@@ -165,7 +165,7 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		if b.state.ChainWedged || b.state.PinFreed || !b.state.actorsDrakeConcealed() {
 			return selected, illegal("the submerged drake can no longer be held at the chain")
 		}
-		selected = intent{at: pinCell, cost: 3}
+		selected = intent{at: point(interaction(ChainID).At), cost: 3}
 	case FreePin:
 		if b.state.PinFreed {
 			return selected, illegal("the locking pin is already free")
@@ -253,6 +253,13 @@ func reachableExit(s State, a Actor) (Point, bool) {
 }
 
 func Apply(s State, command Command) (State, []Event, error) {
+	pack, err := pumpHouse()
+	if err != nil {
+		return s, nil, err
+	}
+	if s.PackVersion != "" && (s.PackNamespace != pack.Namespace || s.PackVersion != pack.Version) {
+		return s, nil, fmt.Errorf("content for saved expedition %s@%s is unavailable", s.PackNamespace, s.PackVersion)
+	}
 	if s.Result != nil {
 		return s, nil, illegal("the expedition has concluded")
 	}
@@ -300,13 +307,13 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		b.endTurn(actor)
 	case WedgeChain:
 		b.state.ChainWedged = true
-		b.emit("chain_wedged", actor.ID, ChainID, pinCell, 0, "The wedge holds the chain below the channel.", "")
+		b.interactEvent("chain_wedged", actor.ID, ChainID)
 	case FreePin:
 		b.state.PinFreed = true
-		b.emit("pin_freed", actor.ID, PinID, pinCell, 0, "The bent locking pin comes free.", "locking-pin")
+		b.interactEvent("pin_freed", actor.ID, PinID)
 	case TurnWinch:
 		b.state.CrossingOpen = true
-		b.emit("crossing_opened", actor.ID, WinchID, winchCell, 0, "The winch turns and the crossing drains.", "gate-rush")
+		b.interactEvent("crossing_opened", actor.ID, WinchID)
 		if !b.state.ChainWedged {
 			b.surface()
 		}
@@ -316,7 +323,7 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 			selected.target.Name+" follows the route to the loading doors.", "")
 	case OpenLocker:
 		b.state.LockerOpened, b.state.LockerHolder = true, actor.ID
-		b.emit("locker_claimed", actor.ID, LockerID, lockerCell, 0, "You claim the millwright's hook.", "")
+		b.interactEvent("locker_claimed", actor.ID, LockerID)
 	case Bandage:
 		selected.target.Stabilized = true
 		b.emit("stabilized", actor.ID, selected.target.ID, selected.at, 0, selected.target.Name+" is stable.", "")
@@ -364,7 +371,8 @@ func (b *battle) surface() {
 		}
 	}
 	drake.Concealed = false
-	b.emit("drake_surfaces", drake.ID, "", drake.At, 0, "The mooring drake rises from the channel.", "chain-strain")
+	pack, _ := pumpHouse()
+	b.emit("drake_surfaces", drake.ID, "", drake.At, 0, pack.Creatures["mooring-drake"].Introduction, "chain-strain")
 }
 
 // Actions lists the same legal decisions accepted by Apply at this state.

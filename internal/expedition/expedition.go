@@ -174,17 +174,19 @@ type Result struct {
 }
 
 type State struct {
-	Approach     Approach `json:"approach"`
-	Actors       []Actor  `json:"actors"`
-	Initiative   []string `json:"initiative"`
-	Active       string   `json:"active,omitempty"`
-	Round        int      `json:"round"`
-	PinFreed     bool     `json:"pin_freed"`
-	ChainWedged  bool     `json:"chain_wedged"`
-	CrossingOpen bool     `json:"crossing_open"`
-	LockerOpened bool     `json:"locker_opened"`
-	Threat       *Threat  `json:"threat,omitempty"`
-	Result       *Result  `json:"result,omitempty"`
+	PackNamespace string   `json:"pack_namespace,omitempty"`
+	PackVersion   string   `json:"pack_version,omitempty"`
+	Approach      Approach `json:"approach"`
+	Actors        []Actor  `json:"actors"`
+	Initiative    []string `json:"initiative"`
+	Active        string   `json:"active,omitempty"`
+	Round         int      `json:"round"`
+	PinFreed      bool     `json:"pin_freed"`
+	ChainWedged   bool     `json:"chain_wedged"`
+	CrossingOpen  bool     `json:"crossing_open"`
+	LockerOpened  bool     `json:"locker_opened"`
+	Threat        *Threat  `json:"threat,omitempty"`
+	Result        *Result  `json:"result,omitempty"`
 
 	Seed          uint64 `json:"seed"`
 	Turn          int    `json:"turn"`
@@ -256,39 +258,49 @@ type initiativeRoll struct {
 }
 
 func New(approach Approach, partySize int, seed uint64) (State, error) {
-	if approach != ApproachLoading && approach != ApproachGallery {
-		return State{}, illegal("choose the loading doors or gallery stairs")
-	}
-	if partySize < 1 || partySize > 4 {
-		return State{}, illegal("the starting expedition accepts one to four novices")
-	}
-
-	s := State{Approach: approach, Seed: seed, Turn: -1, Round: 1, DrakeCanShove: true}
 	heroes := []Actor{
 		{ID: "fighter", Name: "Ida", Kind: "fighter", Team: Party, HP: 12, MaxHP: 12, Defense: 16, MaxAP: 8},
 		{ID: "thief", Name: "Ilen", Kind: "thief", Team: Party, HP: 8, MaxHP: 8, Defense: 13, MaxAP: 8},
 		{ID: "cleric", Name: "Mara", Kind: "cleric", Team: Party, HP: 10, MaxHP: 10, Defense: 15, MaxAP: 8, Cures: 2},
 		{ID: "wizard", Name: "Tovin", Kind: "wizard", Team: Party, HP: 7, MaxHP: 7, Defense: 11, MaxAP: 8, Binds: 1},
 	}
-	positions := []Point{{3, 7}, {3, 8}, {2, 7}, {2, 8}}
+	if partySize < 1 || partySize > len(heroes) {
+		return State{}, illegal("the starting expedition accepts one to four novices")
+	}
+	return newEncounter(approach, heroes[:partySize], seed)
+}
+
+func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error) {
+	if approach != ApproachLoading && approach != ApproachGallery {
+		return State{}, illegal("choose the loading doors or gallery stairs")
+	}
+	positions := []Point{{3, 7}, {3, 8}, {2, 7}, {2, 8}, {3, 9}, {2, 9}}
 	if approach == ApproachGallery {
-		positions = []Point{{11, 3}, {12, 3}, {11, 2}, {12, 2}}
+		positions = []Point{{11, 3}, {12, 3}, {11, 2}, {12, 2}, {13, 2}, {14, 2}}
 	}
-	for i := range partySize {
-		heroes[i].At = positions[i]
-		s.Actors = append(s.Actors, heroes[i])
+	if len(heroes) < 1 || len(heroes) > len(positions) {
+		return State{}, illegal("the encounter accepts one to six adventurers")
 	}
-	s.Actors = append(s.Actors,
-		Actor{ID: "mooring-drake", Name: "Mooring drake", Kind: "drake", Team: Foes,
-			At: Point{8, 7}, HP: 18, MaxHP: 18, Defense: 12, MaxAP: 6,
-			Concealed: approach == ApproachGallery && partySize <= 2},
-		Actor{ID: "reed-slinger", Name: "Reed slinger", Kind: "slinger", Appearance: int(seed & 1), Team: Foes,
-			At: Point{7, 3}, HP: 5, MaxHP: 5, Defense: 11, MaxAP: 6},
-		Actor{ID: "engineer-1", Name: "Rilla", Kind: "engineer", Team: Crew,
-			At: Point{12, 8}, HP: 6, MaxHP: 6, Defense: 10, MaxAP: 3, Crew: Waiting},
-		Actor{ID: "engineer-2", Name: "Bram", Kind: "engineer", Team: Crew,
-			At: Point{13, 8}, HP: 6, MaxHP: 6, Defense: 10, MaxAP: 3, Crew: Waiting},
-	)
+	pack, err := pumpHouse()
+	if err != nil {
+		return State{}, err
+	}
+	s := State{
+		Approach: approach, Seed: seed, Turn: -1, Round: 1, DrakeCanShove: true,
+		PackNamespace: pack.Namespace, PackVersion: pack.Version,
+	}
+	for i, hero := range heroes {
+		hero.At = positions[i]
+		s.Actors = append(s.Actors, hero)
+	}
+	drake := wildActor(pack, "mooring-drake", "mooring-drake", "", "drake", Foes, Point{8, 7})
+	drake.Concealed = approach == ApproachGallery && len(heroes) <= 2
+	slinger := wildActor(pack, "reed-slinger", "reed-slinger", "", "slinger", Foes, Point{7, 3})
+	slinger.Appearance = int(seed & 1)
+	rilla := wildActor(pack, "engineer", "engineer-1", "Rilla", "engineer", Crew, Point{12, 8})
+	bram := wildActor(pack, "engineer", "engineer-2", "Bram", "engineer", Crew, Point{13, 8})
+	rilla.Crew, bram.Crew = Waiting, Waiting
+	s.Actors = append(s.Actors, drake, slinger, rilla, bram)
 
 	b := battle{state: s}
 	order := make([]initiativeRoll, 0, len(s.Actors))

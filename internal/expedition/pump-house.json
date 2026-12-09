@@ -1,0 +1,61 @@
+{
+  "schema": "realms.content.v1",
+  "namespace": "westgate",
+  "version": "1.0.0",
+  "rules": "1.0.0",
+  "origin": "Original The Realms project content and artwork",
+  "assets": {
+    "pump-house-tiles": {"path": "tiles/westgate-pump-house/tiles.png"},
+    "westgate-pieces": {"path": "tiles/westgate-actors/pieces.png"},
+    "drake-portrait": {"path": "tiles/westgate-actors/portraits/mooring-drake-v1.png"},
+    "slinger-portrait": {"path": "tiles/westgate-actors/portraits/reed-slinger-v1.png"}
+  },
+  "creatures": {
+    "mooring-drake": {
+      "name": "Mooring drake", "habitat": "Flooded mill races",
+      "motive": "Keep intruders away from its submerged lair", "faction": "channel",
+      "hp": 18, "defense": 12, "ap": 6, "morale": "territorial",
+      "target_preferences": ["unprotected prey beside the channel"],
+      "actions": ["move", "attack", "shove"],
+      "introduction": "The mooring drake rises from the channel.",
+      "pieces": "westgate-pieces", "portrait": "drake-portrait"
+    },
+    "reed-slinger": {
+      "name": "Reed slinger", "habitat": "Reed beds and mill galleries",
+      "motive": "Keep the captured mill crew", "faction": "reed-band",
+      "hp": 5, "defense": 11, "ap": 6, "morale": "seeks cover under pressure",
+      "target_preferences": ["targets on exposed squares"],
+      "actions": ["move", "attack", "defend"],
+      "introduction": "A sling arcs into view above the gallery rail.",
+      "pieces": "westgate-pieces", "portrait": "slinger-portrait"
+    },
+    "engineer": {
+      "name": "Engineer", "habitat": "The mill works",
+      "motive": "Escape to the loading doors alive", "faction": "westgate",
+      "hp": 6, "defense": 10, "ap": 3, "morale": "waits for an escort",
+      "target_preferences": ["the loading exit after agreeing to follow"],
+      "actions": ["move"], "introduction": "A trapped engineer waves from the far bank.",
+      "pieces": "westgate-pieces"
+    }
+  },
+  "interactions": {
+    "chain": {"target": "chain", "action": "wedge_chain", "at": [10, 4],
+      "asset": "pump-house-tiles", "text": "The wedge holds the chain below the channel."},
+    "locking-pin": {"target": "locking-pin", "action": "free_pin", "at": [10, 4],
+      "asset": "pump-house-tiles", "text": "The bent locking pin comes free.", "sound": "locking-pin"},
+    "winch": {"target": "winch", "action": "turn_winch", "at": [11, 4],
+      "asset": "pump-house-tiles", "text": "The winch turns and the crossing drains.", "sound": "gate-rush"},
+    "tool-locker": {"target": "tool-locker", "action": "open_locker", "at": [14, 9],
+      "asset": "pump-house-tiles", "text": "You claim the millwright's hook."}
+  },
+  "encounters": {
+    "pump-house": {
+      "name": "Westgate Pump House", "map": "pump-house-tiles",
+      "approaches": ["loading", "gallery"],
+      "creatures": ["mooring-drake", "reed-slinger", "engineer"],
+      "interactions": ["chain", "locking-pin", "winch", "tool-locker"],
+      "objectives": ["Open the crossing", "Escort both engineers to the loading doors"],
+      "reward": "Recover the millwright's hook and unlock the freight route"
+    }
+  }
+}
