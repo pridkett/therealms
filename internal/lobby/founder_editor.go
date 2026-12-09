@@ -80,7 +80,7 @@ func (e *founderEditor) editDraft() (bool, error) {
 	case 'A':
 		return true, e.editScores()
 	case 'K':
-		draft.KitID, changed, err = e.pickKit(draft.Class, draft.KitID)
+		draft.KitID, changed, err = e.pickKit(draft)
 	case 'M':
 		draft.Prepared, changed, err = e.pickSpells(draft)
 	case 'H':
@@ -183,46 +183,38 @@ func (e *founderEditor) editScores() error {
 }
 
 func (e *founderEditor) pickBackground(draft founder.Draft) (founder.Background, founder.Skill, bool, error) {
-	options := slices.DeleteFunc(founder.Backgrounds(), func(option founder.BackgroundOption) bool {
-		return len(founder.SkillChoices(draft.Class, option.ID)) == 0
-	})
-	items := make([]screen.Item, 0, len(options)+1)
-	for i, option := range options {
-		items = append(items, screen.Item{Key: byte('1' + i), Label: titleWord(string(option.ID)),
-			Disabled: len(founder.SkillChoices(draft.Class, option.ID)) == 0})
-	}
-	items = append(items, backChoice("Back"))
-	index, err := e.choose("Background", "", nil, items, slices.IndexFunc(options, func(o founder.BackgroundOption) bool { return o.ID == draft.Background }))
-	if err != nil || index < 0 || items[index].Key == 'B' {
+	backgrounds, options, err := founderBackgroundOptions(draft)
+	if err != nil {
 		return draft.Background, draft.BackgroundSkill, false, err
 	}
-	background := options[index].ID
-	skills := founder.SkillChoices(draft.Class, background)
-	items = items[:0]
-	for i, skill := range skills {
-		items = append(items, choice(byte('1'+i), titleWord(string(skill)), ""))
+	index, err := e.chooseFounderOption("Background", options, slices.Index(backgrounds, draft.Background))
+	if err != nil || index < 0 {
+		return draft.Background, draft.BackgroundSkill, false, err
 	}
-	items = append(items, backChoice("Back"))
-	index, err = e.choose("Background skill", "Gain one trained skill", nil, items, slices.Index(skills, draft.BackgroundSkill))
-	if err != nil || index < 0 || items[index].Key == 'B' {
+	background := backgrounds[index]
+	skills, options, err := founderSkillOptions(draft, background)
+	if err != nil {
+		return draft.Background, draft.BackgroundSkill, false, err
+	}
+	index, err = e.chooseFounderOption("Background skill", options, slices.Index(skills, draft.BackgroundSkill))
+	if err != nil || index < 0 {
 		return draft.Background, draft.BackgroundSkill, false, err
 	}
 	return background, skills[index], background != draft.Background || skills[index] != draft.BackgroundSkill, nil
 }
 
-func (e *founderEditor) pickKit(class founder.Class, prior string) (string, bool, error) {
-	options := founder.Kits(class)
-	items := make([]screen.Item, 0, len(options)+1)
-	for i, kit := range options {
-		items = append(items, choice(byte('1'+i), kit.Name,
-			fmt.Sprintf("%s, 1d%d, %d AP. %s.", kit.Weapon.Name, kit.Weapon.DamageSides, kit.Weapon.AP, kit.Armor.Name)))
+func (e *founderEditor) pickKit(draft founder.Draft) (string, bool, error) {
+	kits := founder.Kits(draft.Class)
+	options, err := founderKitOptions(draft, kits)
+	if err != nil {
+		return draft.KitID, false, err
 	}
-	items = append(items, backChoice("Back"))
-	index, err := e.choose("Starting kit", classLabel(class), nil, items, slices.IndexFunc(options, func(kit founder.Kit) bool { return kit.ID == prior }))
-	if err != nil || index < 0 || items[index].Key == 'B' {
-		return prior, false, err
+	prior := slices.IndexFunc(kits, func(kit founder.Kit) bool { return kit.ID == draft.KitID })
+	index, err := e.chooseFounderOption("Starting kit", options, prior)
+	if err != nil || index < 0 {
+		return draft.KitID, false, err
 	}
-	return options[index].ID, options[index].ID != prior, nil
+	return kits[index].ID, index != prior, nil
 }
 
 func (e *founderEditor) pickSpells(draft founder.Draft) ([]founder.Preparation, bool, error) {
