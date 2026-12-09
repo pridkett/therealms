@@ -94,6 +94,8 @@ open directly on the tactical grid.
 
 Use [Westgate art packs](art/westgate-skins.md) to install artwork for future encounters while saved scenes retain their original revision.
 
+See the [Westgate release playtest](PLAYTEST.md) for the launch harness, terminal measurements, and replay checks.
+
 ## Worker client API
 
 The [world client package](world/client.go) connects trusted adapters under the
