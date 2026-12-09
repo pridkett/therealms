@@ -47,7 +47,7 @@ func TestSaveAndReopenFoundingInPartyOrder(t *testing.T) {
 	state = apply(t, state, Command{Kind: BeginHero, Class: Wizard})
 	custom := *state.Pending
 	custom.Name = "Iona"
-	custom.Appearance = Appearance{Face: "round", Palette: "slate", Seed: 31}
+	custom.Appearance = Appearance{Face: "round", Scar: true, FacialHair: "moustache", HairColor: "blue", Palette: "slate", Seed: 31}
 	state = apply(t, state, Command{Kind: UpdateDraft, Draft: &custom})
 	state = save(t, db, key, state)
 	if err := db.Close(); err != nil {

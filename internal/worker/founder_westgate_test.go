@@ -53,6 +53,15 @@ func TestWestgateFieldsSixSavedFoundersAcrossRestart(t *testing.T) {
 	party := buildWestgateCompany(t, ctx, client, scope, []founder.Class{
 		founder.Fighter, founder.Thief, founder.Cleric, founder.Wizard, founder.Ranger, founder.Fighter,
 	})
+	appearance := founder.Appearance{Face: "round", Scar: true, FacialHair: "beard", HairColor: "blue", Palette: "forest"}
+	edited, err := client.OrderFounder(ctx, world.FounderOrder{
+		Scope: scope, Revision: party.Revision, CommandID: "edit-founder-appearance",
+		Order: founder.Command{Kind: founder.ChangeAppearance, HeroID: party.Heroes[0].ID, Appearance: &appearance},
+	})
+	if err != nil || edited.State.Heroes[0].Appearance != appearance {
+		t.Fatalf("update founder appearance = %+v, %v", edited, err)
+	}
+	party = edited.State
 	first, err := client.StartWestgate(ctx, req)
 	if err != nil || first.Scene.Revision != 1 || first.Scene.Remaining != 59 {
 		t.Fatalf("start Westgate = %+v, %v", first, err)
@@ -65,7 +74,8 @@ func TestWestgateFieldsSixSavedFoundersAcrossRestart(t *testing.T) {
 		}
 		hero := party.Heroes[len(lineup)]
 		if actor.Founder == nil || actor.Founder.Weapon.ID != hero.Gear.Weapon.ID ||
-			actor.Founder.Aim != hero.Sheet().Aim || actor.Defense != hero.Sheet().Defense ||
+			actor.Founder.Appearance != hero.Appearance || actor.Founder.Aim != hero.Sheet().Aim ||
+			actor.Defense != hero.Sheet().Defense ||
 			actor.Name != hero.Name || locations[actor.At] {
 			t.Fatalf("actor projection = %+v, hero = %+v", actor, hero)
 		}

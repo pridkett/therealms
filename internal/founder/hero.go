@@ -393,10 +393,6 @@ func (d Draft) validate(complete bool) error {
 	return nil
 }
 
-func validAppearance(appearance Appearance) bool {
-	return slices.Contains(Faces(), appearance.Face) && slices.Contains(Palettes(), appearance.Palette)
-}
-
 func (d Draft) hero(town string) Hero {
 	class, _ := classFor(d.Class)
 	gear := Kits(d.Class)
