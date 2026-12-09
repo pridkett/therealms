@@ -182,6 +182,11 @@ inspect more terrain without spending movement. Operators can change the
 maximum and daily allowance from **Administration → Set movement policy**
 or with `therealms admin movement --ratio N --hexes N`.
 
+The action menu shows where the company is and lists the home seat separately.
+At a settlement, open **Inspect settlement** from the map or **Local settlement**
+from the action menu to check control, access, and services. A founding site
+such as unclaimed Stoneford Rise has no town facilities yet.
+
 Choose **Westgate Pump House → Explore Westgate** to enter in first person.
 Use `[` and `]` to turn, `V` to change views, and the arrows or mouse to select
 a square. Enter or click to move the company one square. Contact starts
@@ -221,8 +226,12 @@ with the site ID. See [Signature encounters](SIGNATURE-ENCOUNTERS.md).
 
 Open **T Town** from a dungeon view to read the construction queue, issue
 standing orders, locate reserve adventurers, and check route delays. The
-governor quotes the materials and estimated completion before funding a
-project. Closing Town returns to the same dungeon square and cursor.
+governor and construction screens share a town-stores bar. Browse a project
+to see what it unlocks, its costs, and its estimated completion. Funding pays
+the full cost from stores and adds the job to the end of the queue. The town
+works on one job at a time. Open a later job and choose **Move to next** to
+prioritize it behind the active job. Closing Town returns to the same dungeon
+square and cursor.
 Healing and chest transfers still require the company to arrive in town.
 
 ## Worker client API
@@ -264,6 +273,9 @@ ID, revision and amount to retrieve its saved result. For overland travel,
 `get_overland` reports the worker's price for each adjacent hex. Pass the
 location revision and destination to `move_overland` to commit one step.
 End a session with `end_session`.
+
+Choose a character's gender while creating their draft. Once the hero is saved,
+changes to gender go through the operator character editor.
 
 ## Operator MCP
 

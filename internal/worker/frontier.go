@@ -207,14 +207,32 @@ func (s *store) frontierSurvey(ctx context.Context, scope world.Scope) (world.Fr
 	if err != nil {
 		return world.FrontierSurvey{}, err
 	}
+	seat, err := homeOrigin(ctx, tx, scope.WorldID, scope.RulerID)
+	if err != nil {
+		return world.FrontierSurvey{}, err
+	}
+	settlements, _, err := settlementViews(ctx, tx, scope, known, offers, seat)
+	if err != nil {
+		return world.FrontierSurvey{}, err
+	}
 	for at := range known {
 		tile := region.At(at)
+		if site, observed := settlements[at]; observed {
+			tile.Landmark = site.Name
+			out.Settlements = append(out.Settlements, site)
+		}
 		if town, observed := damage[at]; observed {
 			tile.Landmark, tile.Memo = town.name, town.memo
 		}
 		out.Known = append(out.Known, tile)
 	}
 	slices.SortFunc(out.Known, func(a, b frontier.Tile) int {
+		if a.At.Q != b.At.Q {
+			return a.At.Q - b.At.Q
+		}
+		return a.At.R - b.At.R
+	})
+	slices.SortFunc(out.Settlements, func(a, b world.Settlement) int {
 		if a.At.Q != b.At.Q {
 			return a.At.Q - b.At.Q
 		}

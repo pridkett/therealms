@@ -66,8 +66,21 @@ func TestHostedFounderRenameAndIdentityStayGraphical(t *testing.T) {
 	press("S", "[S] Scar  None")
 	press("Z", "[H] APPEARANCE   Narrow, scar / Ember")
 	press("S", "Found your company")
+	press("1", "View portrait")
+	savedSheet := press("E", "GENDER   Male")
+	if strings.Contains(savedSheet, "[Y] GENDER") {
+		t.Fatal("a saved hero still exposed the gender editor")
+	}
+	press("S", "Found your company")
 	press("C", "Confirm company?")
 	press("Y", "Movement remaining:")
+	press("P", "Formation and order")
+	savedMenu := press("1", "Change appearance")
+	if strings.Contains(savedMenu, "[Y] Gender") {
+		t.Fatal("the confirmed company still exposed a gender action")
+	}
+	press("B", "Formation and order")
+	press("B", "Movement remaining:")
 	leaveActorTestDoor(t, term, press)
 
 	state, err := client.Founder(ctx, reconnectActorTestRuler(t, ctx, client, scope))

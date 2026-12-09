@@ -161,7 +161,7 @@ func TestHostedOverlandChartRetainsSelectionOnResizeAndTravelsByMouse(t *testing
 		waitFrame(start, marker, size)
 	}
 	compact, expanded := image.Pt(640, 384), image.Pt(640, 688)
-	press("T", "Selected: Home town", compact)
+	press("T", "Selected: Westgate Ford", compact)
 	press("\x1b[C", "Selected: Upper meadow", compact)
 	press("V", "Surveyed region", compact)
 	start := len(term.output.String())
@@ -201,4 +201,23 @@ func TestHostedOverlandChartRetainsSelectionOnResizeAndTravelsByMouse(t *testing
 	if err != nil || view.Location.Hex.At != target || view.Remaining != 94 {
 		t.Fatalf("reopening the chart did not retain the paid move: %+v, %v", view, err)
 	}
+}
+
+func TestHostedTravelShowsStonefordAndKeepsWestgateAsHome(t *testing.T) {
+	client, ctx := founderTestWorker(t)
+	scope := makeSharedDoorRuler(t, ctx, client, 42, "Mara")
+	foundSharedDoorParty(t, ctx, client, scope)
+	term := openSharedDoorCaller(t, client, 42)
+	pressSharedDoor(t, term, "T", "Selected: Westgate Ford")
+	pressSharedDoor(t, term, strings.Repeat("\x1b[B\r", 4), "You reached Stoneford Rise")
+	pressSharedDoor(t, term, "I", "Unclaimed founding site")
+	pressSharedDoor(t, term, "B", "Selected: Stoneford Rise")
+	start := len(term.output.String())
+	term.send(t, "B")
+	term.waitFor(t, start, "Party at Stoneford Rise")
+	term.waitFor(t, start, "Home seat")
+	term.waitFor(t, start, "Westgate Ford")
+	pressSharedDoor(t, term, "B", "Your rulers")
+	term.send(t, "Q")
+	term.waitExit(t)
 }

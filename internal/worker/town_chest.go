@@ -51,12 +51,8 @@ func chestVenue(ctx context.Context, tx *sql.Tx, scope world.Scope) (world.TownC
 	if err != nil || location.Interior != "" {
 		return out, err
 	}
-	err = tx.QueryRowContext(ctx, `SELECT ruler_id FROM frontier_settlements WHERE world_id=? AND q=? AND r=?`,
-		scope.WorldID, location.Hex.At.Q, location.Hex.At.R).Scan(&out.Origin)
-	if errors.Is(err, sql.ErrNoRows) {
-		return out, nil
-	}
-	if err != nil {
+	out.Origin, err = localTownOrigin(ctx, tx, scope, location)
+	if err != nil || out.Origin == "" {
 		return out, err
 	}
 	out.At = location.Hex.At

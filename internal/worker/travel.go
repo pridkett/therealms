@@ -210,7 +210,11 @@ func (s *store) travelView(ctx context.Context, scope world.Scope) (world.Travel
 	if err != nil {
 		return world.TravelView{}, err
 	}
-	return travelProjection(region, loc, player.RemainingMovement, rules), tx.Commit()
+	view, err := addTravelSettlements(ctx, tx, scope, region, travelProjection(region, loc, player.RemainingMovement, rules))
+	if err != nil {
+		return world.TravelView{}, err
+	}
+	return view, tx.Commit()
 }
 
 func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.TravelReceipt, error) {
@@ -263,7 +267,10 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err := s.discoverTradeOnArrival(ctx, tx, scope, req.To); err != nil {
 				return world.TravelReceipt{}, err
 			}
-			view := travelProjection(region, next, player.RemainingMovement, rules)
+			view, err := addTravelSettlements(ctx, tx, scope, region, travelProjection(region, next, player.RemainingMovement, rules))
+			if err != nil {
+				return world.TravelReceipt{}, err
+			}
 			return world.TravelReceipt{CommandID: req.CommandID, Cost: cost, View: view}, nil
 		})
 }

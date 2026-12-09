@@ -46,7 +46,9 @@ func adventureIllustration(key door.Key) image.Image {
 	case 'Y':
 		picture, _ := art.FoundingItemReference("prayer-book")
 		return picture
-	case 'F', 'D':
+	case 'F':
+		return duelIllustration()
+	case 'D':
 		return adventurePlates()["city-under-siege"]
 	case 'N', 'Z', 'U':
 		return adventureTown()

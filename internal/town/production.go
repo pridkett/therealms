@@ -20,6 +20,7 @@ var (
 	ErrReserve   = errors.New("town reserves must be whole nonnegative unit counts")
 	ErrRevision  = errors.New("the town ledger has changed; read it again before placing an order")
 	ErrUnfounded = errors.New("confirm your company before placing town orders")
+	ErrPriority  = errors.New("choose a funded project waiting behind the next job")
 )
 
 type Goods struct {
@@ -159,14 +160,34 @@ func (s *State) project(id string) (Project, bool) {
 }
 
 func (s *State) Fund(id string, now time.Time) error {
-	project, ok := s.project(id)
-	if !ok || slices.Contains(s.Completed, id) || slices.ContainsFunc(s.Queue, func(p FundedProject) bool { return p.Project.ID == id }) {
-		return ErrProject
-	}
-	if err := s.checkGuildProject(id); err != nil {
+	project, err := s.fundable(id)
+	if err != nil {
 		return err
 	}
 	return s.enqueue(project, now)
+}
+
+// FundAvailability reports why a catalog project cannot enter the paid queue.
+func (s State) FundAvailability(id string) error {
+	project, err := s.fundable(id)
+	if err != nil {
+		return err
+	}
+	if !s.canPayFor(project) {
+		return ErrStock
+	}
+	return nil
+}
+
+func (s State) fundable(id string) (Project, error) {
+	project, ok := s.project(id)
+	if !ok || slices.Contains(s.Completed, id) || slices.ContainsFunc(s.Queue, func(p FundedProject) bool { return p.Project.ID == id }) {
+		return Project{}, ErrProject
+	}
+	if err := s.checkGuildProject(id); err != nil {
+		return Project{}, err
+	}
+	return project, nil
 }
 
 // FundWork puts one already-validated order on the civic labor queue.
@@ -175,7 +196,7 @@ func (s *State) FundWork(project Project, now time.Time) error {
 }
 
 func (s *State) enqueue(project Project, now time.Time) error {
-	if s.Ruins || s.Shortage || !s.Stores.funds(project.Cost, s.Reserves) {
+	if !s.canPayFor(project) {
 		return ErrStock
 	}
 	s.Stores = s.Stores.subtract(project.Cost)
@@ -183,6 +204,25 @@ func (s *State) enqueue(project Project, now time.Time) error {
 	if s.NextWork.IsZero() {
 		s.NextWork = now.Add(Day)
 	}
+	s.Revision++
+	return nil
+}
+
+func (s State) canPayFor(project Project) bool {
+	return !s.Ruins && !s.Shortage && s.Stores.funds(project.Cost, s.Reserves)
+}
+
+// Prioritize puts one paid project immediately after the active job. It keeps
+// work already performed, the next labor boundary, and all paid costs intact.
+func (s *State) Prioritize(id string) error {
+	index := slices.IndexFunc(s.Queue, func(job FundedProject) bool { return job.Project.ID == id })
+	if s.Ruins || index < 2 {
+		return ErrPriority
+	}
+	s.Queue = slices.Clone(s.Queue)
+	job := s.Queue[index]
+	copy(s.Queue[2:index+1], s.Queue[1:index])
+	s.Queue[1] = job
 	s.Revision++
 	return nil
 }

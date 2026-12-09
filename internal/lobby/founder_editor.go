@@ -21,7 +21,7 @@ func (e *founderEditor) editDraft() (bool, error) {
 		{Key: 'N', Label: "Name", Detail: terminalText(draft.Name)},
 		{Key: 'C', Label: "Class", Detail: classLabel(draft.Class)},
 		{Key: 'X', Label: "Ancestry", Detail: draft.Ancestry.Label()},
-		{Key: 'Y', Label: "Gender", Detail: draft.Gender.Label()},
+		{Key: 'Y', Label: "Gender", Detail: draft.Gender.Label(), Hidden: draft.HeroID != ""},
 		{Key: 'G', Label: "Background and skill", Detail: titleWord(string(draft.Background)) + " / " + titleWord(string(draft.BackgroundSkill))},
 		{Key: 'A', Label: "Ability scores", Detail: fmt.Sprintf("%d of %d points allocated.", draft.Scores.Total(), founder.ScoreBudget)},
 		{Key: 'K', Label: "Starting kit"},
@@ -70,6 +70,9 @@ func (e *founderEditor) editDraft() (bool, error) {
 			draft.Ancestry = ancestry
 		}
 	case 'Y':
+		if draft.HeroID != "" {
+			return true, nil
+		}
 		var gender founder.Gender
 		gender, changed, err = e.pickGender(draft.VisualIdentity())
 		if changed {

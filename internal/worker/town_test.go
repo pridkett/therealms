@@ -92,6 +92,62 @@ func TestTownFundingCompetesForTheLastTimberFromInsideWestgate(t *testing.T) {
 	}
 }
 
+func TestTownPrioritizesPaidWorkWithoutInterruptingActiveConstruction(t *testing.T) {
+	now := instant("2026-12-09T12:00:00Z")
+	config, clock := timedConfig(t, now)
+	client, stop, ctx := runTimedWorld(t, config)
+	ref, scope := createWestgateFounder(t, ctx, client, config.WorldID)
+	buildWestgateCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
+	stop()
+	starting := town.Goods{Grain: 40, Timber: 30, Stone: 30, Gold: 240}
+	reserves := town.Goods{Grain: 2, Timber: 4, Stone: 4, Gold: 20}
+	configureTradeFixture(t, config, now.Add(-10*town.Day).Add(town.Day),
+		[]tradeFixtureTown{{ref: ref, home: travel.Home, stores: starting, reserves: reserves}})
+	client, stop, ctx = runTimedWorld(t, config)
+	scope = resumeTradeRuler(t, ctx, client, ref)
+	view := getTown(t, ctx, client, scope)
+	for _, name := range []string{"infirmary", "barracks", "timber-landing"} {
+		receipt, err := client.OrderTown(ctx, world.TownOrder{Scope: scope, CommandID: "fund-" + name,
+			Revision: view.State.Revision, Directive: "fund", Project: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		view = receipt.View
+	}
+	clock.Store(now.Add(town.Day).UnixNano())
+	before := getTown(t, ctx, client, scope)
+	if len(before.State.Queue) != 3 || before.State.Queue[0].WorkLeft != town.WorkPerDay {
+		t.Fatalf("fixture requires partly completed active work and two paid jobs: %+v", before.State.Queue)
+	}
+	order := world.TownOrder{Scope: scope, CommandID: "promote-landing", Revision: before.State.Revision,
+		Directive: "prioritize", Project: "timber-landing"}
+	shifted, err := client.OrderTown(ctx, order)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := shifted.View.State
+	want := []town.FundedProject{before.State.Queue[0], before.State.Queue[2], before.State.Queue[1]}
+	if !reflect.DeepEqual(state.Queue, want) || state.Stores != before.State.Stores || state.Reserves != reserves ||
+		!state.NextWork.Equal(before.State.NextWork) || state.Revision != before.State.Revision+1 {
+		t.Fatalf("priority altered paid work or balance: %+v", state)
+	}
+	if replay, err := client.OrderTown(ctx, order); err != nil || !reflect.DeepEqual(replay, shifted) {
+		t.Fatalf("priority command was not idempotent: %+v, %v", replay, err)
+	}
+	order.CommandID, order.Project = "stale-priority", "barracks"
+	_, err = client.OrderTown(ctx, order)
+	checkRemoteError(t, err, "town_order_unavailable")
+	order.Revision, order.Project = state.Revision, "infirmary"
+	_, err = client.OrderTown(ctx, order)
+	checkRemoteError(t, err, "town_order_unavailable")
+	clock.Store(now.Add(3 * town.Day).UnixNano())
+	completed := getTown(t, ctx, client, scope)
+	if !slices.Equal(completed.State.Completed, []string{"infirmary", "timber-landing"}) ||
+		len(completed.State.Queue) != 1 || completed.State.Queue[0] != before.State.Queue[1] {
+		t.Fatalf("worker did not complete work in the prioritized order: %+v", completed.State)
+	}
+}
+
 func TestTownGovernorPreservesReservesAndMailsShortageAtRollover(t *testing.T) {
 	now := instant("2026-12-09T12:00:00Z")
 	config, clock := timedConfig(t, now)

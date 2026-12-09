@@ -43,18 +43,26 @@ func TestSavedFounderGenderAndLegacyUpdates(t *testing.T) {
 		t.Fatalf("legacy hero did not retain its loadout with the default gender: %+v", appearance)
 	}
 
-	reloaded = apply(t, reloaded, Command{Kind: Confirm})
+	female := Female
+	reopened := apply(t, reloaded, Command{Kind: BeginHero, HeroID: saved.ID})
+	tampered := *reopened.Pending
+	tampered.HeroID, tampered.Gender = "", female
+	rejected(t, reopened, Command{Kind: UpdateDraft, Draft: &tampered}, ErrInvalid)
+	tampered.Gender = ""
+	reopened = apply(t, reopened, Command{Kind: UpdateDraft, Draft: &tampered})
+	reopened = apply(t, reopened, Command{Kind: SaveHero})
+	if reopened.Heroes[0].Gender != Male {
+		t.Fatal("saving an existing hero changed their gender")
+	}
+
+	reloaded = apply(t, reopened, Command{Kind: Confirm})
 	reloaded.Heroes[0].HP = 2
 	saved = reloaded.Heroes[0]
-	female := Female
-	changed := apply(t, reloaded, Command{Kind: ChangeAppearance, HeroID: saved.ID, Gender: &female})
-	want := saved
-	want.Gender = female
-	if !reflect.DeepEqual(changed.Heroes[0], want) || !reflect.DeepEqual(reloaded.Heroes[0], saved) {
-		t.Fatalf("gender edit changed gameplay or mutated the original: %+v", changed.Heroes[0])
-	}
 	appearance := Appearance{Face: "scarred", Palette: "ember"}
-	changed = apply(t, changed, Command{Kind: ChangeAppearance, HeroID: want.ID, Appearance: &appearance})
+	rejected(t, reloaded, Command{Kind: ChangeAppearance, HeroID: saved.ID, Gender: &female}, ErrInvalid)
+	rejected(t, reloaded, Command{Kind: ChangeAppearance, HeroID: saved.ID, Appearance: &appearance, Gender: &female}, ErrInvalid)
+	changed := apply(t, reloaded, Command{Kind: ChangeAppearance, HeroID: saved.ID, Appearance: &appearance})
+	want := saved
 	want.Appearance = appearance
 	if !reflect.DeepEqual(changed.Heroes[0], want) {
 		t.Fatalf("appearance-only command changed saved gender: %+v", changed.Heroes[0])

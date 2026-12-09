@@ -47,16 +47,8 @@ type guildVenue struct {
 }
 
 func guildHere(ctx context.Context, tx *sql.Tx, scope world.Scope, location world.Location) (guildVenue, error) {
-	if location.Interior != "" {
-		return guildVenue{}, nil
-	}
-	var host string
-	err := tx.QueryRowContext(ctx, `SELECT ruler_id FROM frontier_settlements WHERE world_id=? AND q=? AND r=?`,
-		scope.WorldID, location.Hex.At.Q, location.Hex.At.R).Scan(&host)
-	if errors.Is(err, sql.ErrNoRows) {
-		return guildVenue{}, nil
-	}
-	if err != nil {
+	host, err := localTownOrigin(ctx, tx, scope, location)
+	if err != nil || host == "" {
 		return guildVenue{}, err
 	}
 	access, err := townAccess(ctx, tx, scope, host)

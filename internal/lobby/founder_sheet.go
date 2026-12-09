@@ -61,7 +61,7 @@ func (e *founderEditor) chooseDraft(draft founder.Draft, details founder.Sheet, 
 	var portrait image.Image
 	notice := e.message
 	focus := e.draftFocus
-	if focus == 0 || (focus == 'M' && !hasPreparation(draft.Class)) {
+	if focus == 0 || (focus == 'M' && !hasPreparation(draft.Class)) || (focus == 'Y' && draft.HeroID != "") {
 		focus = 'N'
 	}
 	key, focused, err := founderGraphicChoice(e.terminal, focus, func(size image.Point, focus door.Key) (founderFrame, error) {
@@ -223,7 +223,7 @@ func (p *founderPainter) paintSheetIdentity(f *founderFrame, box image.Rectangle
 		label, value string
 		active       bool
 	}{
-		{'C', "CLASS", classLabel(draft.Class), true}, {'Y', "GENDER", draft.Gender.Label(), true},
+		{'C', "CLASS", classLabel(draft.Class), true}, {'Y', "GENDER", draft.Gender.Label(), draft.HeroID == ""},
 		{'X', "ANCESTRY", draft.Ancestry.Label(), true}, {'G', "BACKGROUND", titleWord(string(draft.Background)) + " / " + titleWord(string(draft.BackgroundSkill)), true},
 		{'K', "STARTING KIT", kitLabel, true}, {'M', "SPELLS", spells, hasPreparation(draft.Class)},
 		{'H', "APPEARANCE", appearanceSummary(draft.Appearance), true}, {'I', "BATTLE ICON", "Preview in combat", true},
@@ -237,18 +237,26 @@ func (p *founderPainter) paintSheetIdentity(f *founderFrame, box image.Rectangle
 		if item.key == focus {
 			bg, edge = founderFocus, founderGold
 		}
-		if !item.active {
+		if !item.active && item.key != 'Y' {
 			valueInk = founderDim
 		}
 		p.panel(card, bg, edge)
 		inside := card.Inset(p.u(5))
-		p.write(image.Rect(inside.Min.X, inside.Min.Y, inside.Max.X, inside.Min.Y+p.u(10)), fmt.Sprintf("%c   %s", item.key, item.label), 10, true, founderMuted, false)
+		caption := fmt.Sprintf("%c   %s", item.key, item.label)
+		if item.key == 'Y' && !item.active {
+			caption = item.label
+		}
+		p.write(image.Rect(inside.Min.X, inside.Min.Y, inside.Max.X, inside.Min.Y+p.u(10)), caption, 10, true, founderMuted, false)
 		p.write(image.Rect(inside.Min.X, inside.Min.Y+p.u(12), inside.Max.X, inside.Max.Y+p.u(2)), item.value, 13, true, valueInk, false)
 		if item.active {
 			f.controls = append(f.controls, founderControl{card, item.key, item.key})
 			f.order = append(f.order, item.key)
 		}
-		f.text = append(f.text, fmt.Sprintf("[%c] %s   %s", item.key, item.label, item.value))
+		projection := fmt.Sprintf("[%c] %s   %s", item.key, item.label, item.value)
+		if item.key == 'Y' && !item.active {
+			projection = item.label + "   " + item.value
+		}
+		f.text = append(f.text, projection)
 	}
 }
 

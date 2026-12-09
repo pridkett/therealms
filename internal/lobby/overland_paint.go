@@ -10,6 +10,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
+	"github.com/pridkett/therealms/world"
 	imagescale "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/vector"
@@ -119,12 +120,13 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 	}
 	p.write(titleBox, title, titleSize, true, founderGold, false)
 	terrain := overlandTerrainLabel(tile)
+	site, hasSite := m.sites[cursor.hex]
 	tag, detail := "Unsurveyed", "Explore a neighboring hex to reveal more terrain."
 	var prices []string
 	nextCost := 0
 	switch {
 	case m.view.Location.Interior != "":
-		tag, detail = "Inside the pump house", "Leave the building before traveling overland."
+		tag, detail = partyLocationLabel(m.view.Location), "Leave the encounter before traveling overland."
 	case cursor.hex == origin:
 		tag = "You are here"
 		detail = terrain
@@ -154,6 +156,36 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 			prices = append(prices, fmt.Sprintf("Need %d more for next hex", nextCost-remaining))
 		} else if routeCost > remaining {
 			prices = append(prices, fmt.Sprintf("Need %d more for whole route", routeCost-remaining))
+		}
+	}
+	if hasSite && m.view.Location.Interior == "" {
+		tag = settlementTitle(site)
+		if cursor.hex == origin {
+			detail = "You are here"
+			if affiliation := settlementAffiliation(site); affiliation != "" {
+				detail += " · " + affiliation
+			}
+			if site.Kind == world.SettlementFounding {
+				detail += " · no town services"
+				if site.Relation == world.SettlementReserved {
+					detail = "You are here · charter reserved"
+				}
+			}
+		} else if affiliation := settlementAffiliation(site); affiliation != "" {
+			prices = append([]string{affiliation}, prices...)
+		} else if site.Kind == world.SettlementFounding {
+			prices = append([]string{"No town services"}, prices...)
+		}
+	}
+	if m.view.Location.Interior == "" && known {
+		switch tile.Service {
+		case "temple":
+			tag = "Temple landmark"
+			if tile.At == frontier.Temple {
+				tag = "Public temple"
+			}
+		case "market":
+			tag = "Market hub"
 		}
 	}
 	p.write(box(102, 123), tag, 14, true, founderMuted, false)
@@ -188,7 +220,7 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 	}
 	// Venue links stay in the right-hand panel when the party stands there.
 	for _, item := range m.base.Items[len(m.view.Neighbors):] {
-		if item.Key == 'V' || item.Key == 'B' || item.Disabled {
+		if cursor.hex != origin || item.Key == 'V' || item.Key == 'B' || item.Disabled {
 			continue
 		}
 		link := image.Rect(content.Min.X, y-btnHeight, content.Max.X, y)
@@ -199,7 +231,7 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 		paintOverlandButton(p, frame, link, cursor, door.Key(item.Key), label, 0)
 		y -= btnHeight + space
 	}
-	if m.notice != "" {
+	if m.notice != "" && !strings.HasPrefix(m.notice, "You reached ") {
 		notice := box(detailBottom, detailBottom+45)
 		notice.Max.Y = min(notice.Max.Y, y)
 		p.paragraph(notice, m.notice, 13, overlandBlocked)
@@ -439,6 +471,7 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, cells []overlandCell
 
 func (m overlandMap) paintOverlandLandmark(p *founderPainter, tile frontier.Tile, cell overlandCell) {
 	at := cell.center
+	site := m.sites[tile.At]
 	switch {
 	case tile.At == travel.PumpHouse:
 		paintOverlandBuilding(p, at, "pump")
@@ -446,8 +479,17 @@ func (m overlandMap) paintOverlandLandmark(p *founderPainter, tile frontier.Tile
 		paintOverlandBuilding(p, at, "temple")
 	case tile.Service == "market":
 		paintOverlandBuilding(p, at, "market")
-	case tile.At == travel.Home || tile.Landmark == "Stoneford Rise":
+	case site.Kind == world.SettlementTown:
 		paintOverlandBuilding(p, at.Add(image.Pt(-p.u(9), 0)), "town")
+	case site.Kind == world.SettlementOutpost:
+		paintOverlandBuilding(p, at.Add(image.Pt(-p.u(9), 0)), "outpost")
+	case site.Kind == world.SettlementRuins:
+		paintOverlandBuilding(p, at.Add(image.Pt(-p.u(9), 0)), "ruins")
+	case site.Kind == world.SettlementFounding:
+		origin := at.Add(image.Pt(-p.u(9), 0))
+		paintFounderDiamond(p, origin, p.u(7), founderWell)
+		paintFounderDiamond(p, origin, p.u(5), founderGold)
+		paintFounderDiamond(p, origin, p.u(3), founderWell)
 	case tile.Landmark != "" && tile.At != m.view.Location.Hex.At:
 		// A location without a dedicated skyline still gets a signpost.
 		up := at.Sub(image.Pt(0, p.u(7)))
@@ -466,6 +508,18 @@ func paintOverlandBuilding(p *founderPainter, at image.Point, kind string) {
 	}
 	wall := color.NRGBA{211, 181, 129, 255}
 	roof := color.NRGBA{174, 80, 55, 255}
+	switch kind {
+	case "outpost":
+		overlandPolygon(p.NRGBA, []image.Point{point(-9, 5), point(0, -8), point(9, 5)}, wall)
+		overlandPolygon(p.NRGBA, []image.Point{point(-3, 5), point(0, -2), point(3, 5)}, founderWell)
+		return
+	case "ruins":
+		p.fill(box(-9, -1, 10, 6), founderBrass)
+		p.fill(box(-9, -7, -4, 5), founderBrass)
+		p.fill(box(4, -5, 10, 5), founderBrass)
+		p.fill(box(-2, 0, 3, 6), founderWell)
+		return
+	}
 	if kind == "temple" {
 		p.fill(box(-3, -12, 4, -3), founderWell)
 		p.fill(box(-2, -11, 3, -3), wall)

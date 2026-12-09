@@ -8,8 +8,9 @@ import (
 )
 
 type FrontierSurvey struct {
-	Sites []frontier.Offer `json:"settlement_offers"`
-	Known []frontier.Tile  `json:"known_hexes"`
+	Sites       []frontier.Offer `json:"settlement_offers"`
+	Known       []frontier.Tile  `json:"known_hexes"`
+	Settlements []Settlement     `json:"settlements,omitempty"`
 }
 
 func (c *Client) SurveyFrontier(ctx context.Context, scope Scope) (FrontierSurvey, error) {

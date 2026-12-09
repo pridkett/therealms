@@ -26,7 +26,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			info = append(info, notice)
 		}
 		if view.Location.Interior != "" {
-			info = append(info, "The party is inside Westgate Pump House.")
+			info = append(info, partyLocationLabel(view.Location)+".")
 		} else if view.ThresholdCost == 1 {
 			info = append(info, "Choose Westgate Pump House from the ruler menu to enter here for one movement.")
 		}
@@ -37,6 +37,10 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		}
 		items = append(items, screen.Item{Key: 'V', Label: "View surveyed terrain"})
 		if view.Location.Interior == "" {
+			if view.Settlement != nil {
+				info = append(info, settlementTitle(*view.Settlement))
+				items = append(items, screen.Item{Key: 'I', Label: "Inspect settlement", Detail: settlementTitle(*view.Settlement)})
+			}
 			switch view.Location.Hex.At {
 			case frontier.Market:
 				items = append(items, screen.Item{Key: 'M', Label: "Market and shipping routes"})
@@ -64,6 +68,11 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			return err
 		}
 		switch items[selected].Key {
+		case 'I':
+			if err := inspectLocalSettlement(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'M':
 			if err := manageRoutes(ctx, terminal, client, scope); err != nil {
 				return err
@@ -89,7 +98,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			}
 			continue
 		}
-		_, err = client.MoveOverland(ctx, world.TravelMove{
+		receipt, err := client.MoveOverland(ctx, world.TravelMove{
 			Scope: scope, CommandID: rand.Text(), Revision: view.Location.Revision, To: view.Neighbors[selected].At,
 		})
 		if err != nil {
@@ -100,6 +109,10 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			notice = terminalText(refusal.Message)
 			continue
 		}
+		cursor.focus(receipt.View.Location.Hex.At)
 		notice = ""
+		if receipt.View.Settlement != nil {
+			notice = settlementArrival(*receipt.View.Settlement)
+		}
 	}
 }
