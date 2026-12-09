@@ -133,7 +133,9 @@ func (s *store) resolveSession(ctx context.Context, tx *sql.Tx, scope *world.Sco
 	}
 	scope.RulerID, scope.BoardDay = ruler, boardDay
 	if requireActive {
-		_, err := tx.ExecContext(ctx, "UPDATE sessions SET presence_ns = MAX(presence_ns, ?) WHERE world_id = ? AND session_id = ?",
+		_, err := tx.ExecContext(ctx, `UPDATE sessions SET presence_ns = MAX(presence_ns, ?,
+			(SELECT campaign_time_ns FROM board_calendar WHERE world_id = sessions.world_id))
+			WHERE world_id = ? AND session_id = ?`,
 			s.now().UnixNano(), scope.WorldID, scope.SessionID)
 		return err
 	}

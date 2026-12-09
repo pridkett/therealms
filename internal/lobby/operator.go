@@ -35,6 +35,9 @@ func runAdministration(ctx context.Context, session *door.Session, client *world
 		{Key: 'W', Label: "World status"},
 		{Key: 'P', Label: "Set movement policy"},
 		{Key: 'L', Label: rulerLimitTitle},
+		{Key: 'R', Label: "Reset current day"},
+		{Key: 'A', Label: "Advance current day"},
+		{Key: 'E', Label: "Edit players"},
 		{Key: 'M', Label: "Mail administration"},
 		{Key: 'B', Label: backLabel},
 	}
@@ -60,6 +63,10 @@ func runAdministration(ctx context.Context, session *door.Session, client *world
 			feedback, err = changeMovementPolicy(ctx, session, client, worldID, status, backdrop)
 		case 'L':
 			feedback, err = changeRulerLimit(ctx, session, client, worldID, status.DefaultRulerLimit, backdrop)
+		case 'R', 'A':
+			feedback, err = changeOperatorDay(ctx, session, client, worldID, realmName, status.Calendar, key, backdrop)
+		case 'E':
+			err = runOperatorPlayers(ctx, session, client, worldID, realmName)
 		case 'M':
 			err = runOperatorMail(ctx, session, client, worldID, realmName)
 		}

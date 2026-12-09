@@ -260,6 +260,8 @@ func listenLocked(path string) (*net.UnixListener, error) {
 func (s *store) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.operatorRoutes(mux)
+	s.operatorDayRoutes(mux)
+	s.operatorPlayerRoutes(mux)
 	s.clockRoutes(mux)
 	if s.mail != nil {
 		s.mailRoutes(mux, s.mail)

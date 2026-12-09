@@ -110,7 +110,14 @@ func (s *store) restoreBattleClocks(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback()
-	now := s.now()
+	calendar, offset, err := s.loadCalendarState(ctx, tx)
+	if err != nil {
+		return err
+	}
+	now := s.clock.logicalTime(s.now(), offset)
+	if now.Before(calendar.CampaignTime) {
+		now = calendar.CampaignTime
+	}
 	var last int64
 	err = tx.QueryRowContext(ctx, "SELECT heartbeat_ns FROM westgate_worker_clock WHERE world_id = ?", s.worldID).Scan(&last)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {

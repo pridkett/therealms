@@ -163,7 +163,7 @@ func (s *Store) publish(ctx context.Context, tx *sql.Tx, ownerID string, in Noti
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO realm_mail_outbox (number, state, next_attempt_ns)
 		SELECT ?, 'pending', ? FROM realm_mail_accounts
-		WHERE world_id = ? AND owner_id = ? AND copy_to_bbs = 1`, number, in.ReceivedAt.UnixNano(), s.worldID, ownerID)
+		WHERE world_id = ? AND owner_id = ? AND copy_to_bbs = 1`, number, s.now().UnixNano(), s.worldID, ownerID)
 	return number, err
 }
 

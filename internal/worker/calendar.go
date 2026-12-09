@@ -121,6 +121,37 @@ func (b boardClock) atReset(day time.Time) time.Time {
 	return transition.UTC()
 }
 
+func (b boardClock) dayAt(now time.Time) time.Time {
+	y, m, d := now.In(b.zone).Date()
+	day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	if now.Before(b.atReset(day)) {
+		day = day.AddDate(0, 0, -1)
+	}
+	return day
+}
+
+func (b boardClock) logicalTime(now time.Time, offset int) time.Time {
+	if offset == 0 {
+		return now.UTC()
+	}
+	day := b.dayAt(now)
+	wallStart := b.atReset(day)
+	wallLength := b.atReset(day.AddDate(0, 0, 1)).Sub(wallStart)
+	logicalDay := day.AddDate(0, 0, offset)
+	logicalStart := b.atReset(logicalDay)
+	logicalLength := b.atReset(logicalDay.AddDate(0, 0, 1)).Sub(logicalStart)
+	// Preserve the wall reset even when only one interval spans a DST change.
+	// Map progress between the two boundaries so the logical clock stays monotonic.
+	if wallLength <= 0 {
+		return logicalStart
+	}
+	elapsed := now.Sub(wallStart)
+	if logicalLength != wallLength {
+		elapsed = time.Duration(float64(elapsed) * float64(logicalLength) / float64(wallLength))
+	}
+	return logicalStart.Add(elapsed)
+}
+
 func (s *store) initializeCalendar(ctx context.Context, zone, reset, fallbackZone string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -155,11 +186,7 @@ func (s *store) initializeCalendar(ctx context.Context, zone, reset, fallbackZon
 		return err
 	}
 	now := s.now().UTC()
-	y, m, day := now.In(s.clock.zone).Date()
-	boardDay := time.Date(y, m, day, 0, 0, 0, 0, time.UTC)
-	if now.Before(s.clock.atReset(boardDay)) {
-		boardDay = boardDay.AddDate(0, 0, -1)
-	}
+	boardDay := s.clock.dayAt(now)
 	last := s.clock.atReset(boardDay)
 	next := s.clock.atReset(boardDay.AddDate(0, 0, 1))
 	_, err = tx.ExecContext(ctx, `
@@ -174,17 +201,42 @@ func (s *store) initializeCalendar(ctx context.Context, zone, reset, fallbackZon
 }
 
 func (s *store) loadCalendar(ctx context.Context, tx *sql.Tx) (world.Calendar, error) {
+	calendar, _, err := s.loadCalendarState(ctx, tx)
+	return calendar, err
+}
+
+func (s *store) loadCalendarState(ctx context.Context, tx *sql.Tx) (world.Calendar, int, error) {
 	var calendar world.Calendar
 	calendar.WorldID = s.worldID
 	var last, next, campaign int64
+	var offset int
 	err := tx.QueryRowContext(ctx, `
-		SELECT board_zone, board_reset, board_day, last_rollover_ns, next_rollover_ns, campaign_time_ns
+		SELECT board_zone, board_reset, board_day, last_rollover_ns, next_rollover_ns, campaign_time_ns, advance_days
 		FROM board_calendar WHERE world_id = ?`, s.worldID).
-		Scan(&calendar.BoardZone, &calendar.BoardReset, &calendar.BoardDay, &last, &next, &campaign)
+		Scan(&calendar.BoardZone, &calendar.BoardReset, &calendar.BoardDay, &last, &next, &campaign, &offset)
+	if err != nil {
+		return world.Calendar{}, 0, err
+	}
 	calendar.LastRollover = time.Unix(0, last).UTC()
 	calendar.NextRollover = time.Unix(0, next).UTC()
 	calendar.CampaignTime = time.Unix(0, campaign).UTC()
-	return calendar, err
+	if err := s.setWallRollover(&calendar, offset); err != nil {
+		return world.Calendar{}, 0, err
+	}
+	return calendar, offset, nil
+}
+
+func (s *store) setWallRollover(calendar *world.Calendar, offset int) error {
+	calendar.NextWallRollover = calendar.NextRollover
+	if offset == 0 || s.clock.zone == nil {
+		return nil
+	}
+	day, err := time.Parse(time.DateOnly, calendar.BoardDay)
+	if err != nil {
+		return err
+	}
+	calendar.NextWallRollover = s.clock.atReset(day.AddDate(0, 0, 1-offset))
+	return nil
 }
 
 func (s *store) tick(ctx context.Context) (world.Calendar, error) {
@@ -201,11 +253,14 @@ func (s *store) tick(ctx context.Context) (world.Calendar, error) {
 }
 
 func (s *store) catchUp(ctx context.Context, tx *sql.Tx) (world.Calendar, error) {
-	calendar, err := s.loadCalendar(ctx, tx)
+	calendar, offset, err := s.loadCalendarState(ctx, tx)
 	if err != nil {
 		return world.Calendar{}, err
 	}
-	effective := s.now().UTC()
+	return s.catchUpAt(ctx, tx, calendar, s.clock.logicalTime(s.now(), offset), offset)
+}
+
+func (s *store) catchUpAt(ctx context.Context, tx *sql.Tx, calendar world.Calendar, effective time.Time, offset int) (world.Calendar, error) {
 	if effective.Before(calendar.CampaignTime) {
 		effective = calendar.CampaignTime
 	}
@@ -219,6 +274,9 @@ func (s *store) catchUp(ctx context.Context, tx *sql.Tx) (world.Calendar, error)
 		return world.Calendar{}, err
 	}
 	if err := resetIdleSite(ctx, tx, s.worldID, calendar.CampaignTime); err != nil {
+		return world.Calendar{}, err
+	}
+	if err := s.setWallRollover(&calendar, offset); err != nil {
 		return world.Calendar{}, err
 	}
 	return calendar, nil

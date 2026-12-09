@@ -48,7 +48,7 @@ func (s *store) queueWestgateMissionMail(ctx context.Context, tx *sql.Tx, lead w
 		return err
 	}
 	// A rollover can pass while the final action's transaction is in flight.
-	if !calendar.NextRollover.After(s.now()) {
+	if !calendar.NextWallRollover.After(s.now()) {
 		calendar, err = s.catchUp(ctx, tx)
 		if err != nil {
 			return err

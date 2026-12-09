@@ -22,7 +22,13 @@ func paintOperatorDashboard(size image.Point, status world.OperatorStatus, realm
 	pad := p.u(24)
 	left, right := pad, size.X-pad
 	p.write(image.Rect(left, p.u(13), right, p.u(51)), "The Realms Administration", 30, true, founderPaper, false)
-	p.write(image.Rect(left, p.u(52), right, p.u(73)), "Realm · "+realmName, 17, true, founderGold, false)
+	realmRight := right
+	if status.Calendar.BoardDay != "" {
+		realmRight = left + (right-left)*63/100
+		p.write(image.Rect(realmRight, p.u(52), right, p.u(73)),
+			"Board day · "+status.Calendar.BoardDay, 15, false, founderMuted, false)
+	}
+	p.write(image.Rect(left, p.u(52), realmRight-p.u(6), p.u(73)), "Realm · "+realmName, 17, true, founderGold, false)
 	paintFounderRule(p, left, right, p.u(81))
 	bodyY, bottom := p.u(95), size.Y-p.u(42)
 	split := left + (right-left)*42/100
@@ -123,11 +129,13 @@ func operatorDashboardLines(status world.OperatorStatus, realmName string, items
 		"Realm · " + realmName,
 		"Active movement " + describeMovement(status.MovementRules),
 	}
+	if status.Calendar.BoardDay != "" {
+		lines = append(lines, "Board day "+status.Calendar.BoardDay)
+	}
 	if next := status.NextMovementRules; next != nil {
 		lines = append(lines, "Scheduled movement for board day "+next.EffectiveOn+" · "+describeMovement(*next))
 	}
-	if !status.Calendar.NextRollover.IsZero() {
-		at := status.Calendar.NextRollover
+	if at := nextOperatorReset(status.Calendar); !at.IsZero() {
 		if zone, err := time.LoadLocation(status.Calendar.BoardZone); err == nil {
 			at = at.In(zone)
 		}

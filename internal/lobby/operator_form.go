@@ -18,14 +18,17 @@ type operatorField struct {
 	Label string
 	Value string
 	Limit int
+	CP437 bool
 }
 
 type operatorForm struct {
-	Title    string
-	Help     []string
-	Fields   []operatorField
-	Validate func([]string) string
-	Preview  func([]string) string
+	Title         string
+	Help          []string
+	Fields        []operatorField
+	Validate      func([]string) string
+	Preview       func([]string) string
+	SubmitLabel   string
+	DefaultCancel bool
 }
 
 type operatorFormInput struct {
@@ -37,12 +40,18 @@ type operatorFormInput struct {
 }
 
 func newOperatorFormInput(form operatorForm) *operatorFormInput {
+	if form.SubmitLabel == "" {
+		form.SubmitLabel = "Save"
+	}
 	input := &operatorFormInput{form: form, fields: make([]graphicalFieldInput, len(form.Fields))}
 	for i, field := range form.Fields {
 		name := []rune(adventureLabel(field.Value))
-		input.fields[i] = graphicalFieldInput{name: name, cursor: len(name), limit: field.Limit, ascii: true}
+		input.fields[i] = graphicalFieldInput{name: name, cursor: len(name), limit: field.Limit, ascii: !field.CP437}
 	}
 	input.setFocus(0)
+	if form.DefaultCancel {
+		input.setFocus(len(input.fields) + 1)
+	}
 	return input
 }
 
@@ -121,7 +130,7 @@ func (input *operatorFormInput) key(key door.Key) (changed, done, saved bool) {
 		case key == door.KeyBackspace || key == door.KeyDelete:
 			field.name, field.cursor, input.selectAll, input.validation = field.name[:0], 0, false, ""
 			return true, false, false
-		case key == 21 || key >= ' ' && key < 127: // Ctrl-U or printable ASCII
+		case key == 21 || key.IsByte() && key >= ' ' && key != 127 && (!field.ascii || key < 127):
 			field.name, field.cursor, input.selectAll = field.name[:0], 0, false
 		}
 	}
@@ -290,7 +299,7 @@ func paintOperatorForm(view screen.CanvasViewport, background image.Image, input
 	if input.form.Validate != nil || input.form.Preview != nil {
 		feedbackHeight = 2 * row
 	}
-	height := 2*inset + p.u(90) + len(input.fields)*fieldHeight + len(intro)*row + feedbackHeight
+	height := 2*inset + p.u(84) + len(input.fields)*fieldHeight + len(intro)*row + feedbackHeight
 	if height > size.Y-p.u(18) {
 		return operatorFormFrame{}
 	}
@@ -357,12 +366,12 @@ func paintOperatorForm(view screen.CanvasViewport, background image.Image, input
 		lines = append(lines, feedback)
 	}
 	buttonFocus := max(0, input.focus-len(input.fields)+1)
-	buttons := paintGraphicalFieldButtons(p, in, buttonFocus, "Save")
+	buttons := paintGraphicalFieldButtons(p, in, buttonFocus, input.form.SubmitLabel)
 	if hintLeft := buttons[1].Max.X + p.u(12); hintLeft < in.Max.X {
 		hint := image.Rect(hintLeft, buttons[1].Min.Y, in.Max.X, buttons[1].Max.Y)
 		p.write(hint, "Tab to move · Esc to cancel", 13, false, founderMuted, false)
 	}
-	lines = append(lines, "[Save] [Cancel]  Tab to move. Esc to cancel.")
+	lines = append(lines, "["+input.form.SubmitLabel+"] [Cancel]  Tab to move. Esc to cancel.")
 	return operatorFormFrame{founderFrame: founderFrame{Image: p.NRGBA, text: lines}, box: box, fields: fields, buttons: buttons}
 }
 
@@ -472,22 +481,24 @@ func paintTextOperatorForm(profile door.ScreenProfile, input *operatorFormInput)
 		write(terminalText(adventureLabel(feedback)), "\x1b[1m")
 	}
 	if line <= height {
-		buttonText := "[Save] [Cancel]"
-		frame.buttons = [2]image.Rectangle{image.Rect(1, line, min(7, width+1), line+1)}
-		if width >= 8 {
-			frame.buttons[1] = image.Rect(8, line, min(16, width+1), line+1)
+		submit, cancel := "["+input.form.SubmitLabel+"]", "[Cancel]"
+		buttonText := submit + " " + cancel
+		cancelCol := len(submit) + 2
+		frame.buttons = [2]image.Rectangle{image.Rect(1, line, min(len(submit)+1, width+1), line+1)}
+		if width >= cancelCol {
+			frame.buttons[1] = image.Rect(cancelCol, line, min(cancelCol+len(cancel), width+1), line+1)
 		}
 		if profile.Interactive && width >= len(buttonText) && input.focus >= len(input.fields) {
 			if input.focus == len(input.fields) {
-				fmt.Fprintf(&body, "\x1b[%d;1H\x1b[7m[Save]\x1b[0m [Cancel]", line)
+				fmt.Fprintf(&body, "\x1b[%d;1H\x1b[7m%s\x1b[0m %s", line, submit, cancel)
 			} else {
-				fmt.Fprintf(&body, "\x1b[%d;1H[Save] \x1b[7m[Cancel]\x1b[0m", line)
+				fmt.Fprintf(&body, "\x1b[%d;1H%s \x1b[7m%s\x1b[0m", line, submit, cancel)
 			}
 			line++
 		} else {
 			write(buttonText, "")
 		}
 	}
-	write("Tab to move. Enter saves. Esc cancels.", "")
+	write("Tab to move. Enter selects. Esc cancels.", "")
 	return body.String(), frame
 }

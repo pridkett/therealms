@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/travel"
@@ -101,11 +100,11 @@ func (s *store) loadRecruitment(ctx context.Context, tx *sql.Tx, scope world.Sco
 		return recruitmentState{}, err
 	}
 	view.Rerolls = dailyRecruitRerolls - spent
-	var reset int64
-	if err := tx.QueryRowContext(ctx, `SELECT next_rollover_ns FROM board_calendar WHERE world_id=?`, scope.WorldID).Scan(&reset); err != nil {
+	calendar, err := s.loadCalendar(ctx, tx)
+	if err != nil {
 		return recruitmentState{}, err
 	}
-	view.NextRollover = time.Unix(0, reset).UTC()
+	view.NextRollover = calendar.NextWallRollover
 	median, ceiling, conscious := founder.RecruitLevels(company.Heroes)
 	if len(company.Heroes) == 0 && hall.host.ID == scope.RulerID {
 		median, ceiling, conscious = 1, 1, true
