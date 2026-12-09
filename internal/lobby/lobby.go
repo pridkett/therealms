@@ -103,7 +103,7 @@ func enterRealm(ctx context.Context, session *door.Session, client *world.Client
 	action door.Key, canSwitch bool, sound *doorsound.Player,
 ) error {
 	if action == 'A' {
-		return runAdministration(ctx, session, client, realmID)
+		return runAdministration(ctx, session, client, realmID, realmName, canSwitch)
 	}
 	return runRulerMenu(ctx, session, client, realmID, realmName, canSwitch, sound)
 }

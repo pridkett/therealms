@@ -107,8 +107,10 @@ func browseRealms(ctx context.Context, session *door.Session, realms []Realm, ac
 
 func realmMenu(realms []Realm, operator bool, action door.Key) screen.Menu {
 	title := "Choose a realm"
+	detail := "Rulers and campaign progress are saved separately in each realm."
 	if action == 'A' {
 		title = "Choose a realm to administer"
+		detail = "Changes apply to the selected realm. The Renegade door catalog defines which realms are available."
 	}
 	items := make([]screen.Item, 0, len(realms)+2)
 	for i, realm := range realms {
@@ -125,7 +127,7 @@ func realmMenu(realms []Realm, operator bool, action door.Key) screen.Menu {
 	return screen.Menu{
 		Title: title,
 		Items: items,
-		Info:  []string{"Rulers and campaign progress are saved separately in each realm."},
+		Info:  []string{detail},
 		Theme: screen.Amber,
 	}
 }

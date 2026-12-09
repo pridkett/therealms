@@ -2,8 +2,9 @@ package lobby
 
 import (
 	"context"
-	"crypto/rand"
+	"errors"
 	"fmt"
+	"image"
 	"strconv"
 	"strings"
 	"time"
@@ -13,212 +14,179 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
+const rulerLimitTitle = "Set maximum number of rulers per BBS user"
+
 func operatorAllowed(c door.Context) bool {
 	return c.Operator && c.BoardID != "" && c.PlayerID > 0
 }
 
-func runAdministration(ctx context.Context, session *door.Session, client *world.Client, worldID string) error {
+func runAdministration(ctx context.Context, session *door.Session, client *world.Client, worldID, realmName string, canSwitch bool) error {
 	if !operatorAllowed(session.Ctx) {
 		return nil
 	}
-	var feedback string
-	for {
+	if realmName == "" {
+		realmName = worldID
+	}
+	backLabel := "Back to title"
+	if canSwitch {
+		backLabel = "Choose another realm"
+	}
+	items := []screen.Item{
+		{Key: 'W', Label: "World status"},
+		{Key: 'P', Label: "Set movement policy"},
+		{Key: 'L', Label: rulerLimitTitle},
+		{Key: 'M', Label: "Mail administration"},
+		{Key: 'B', Label: backLabel},
+	}
+	focus := door.Key('W')
+	var feedback operatorFeedback
+	for ctx.Err() == nil {
 		status, err := client.OperatorStatus(ctx, worldID)
 		if err != nil {
 			return err
 		}
-		limit := "unlimited"
-		if status.DefaultRulerLimit != nil {
-			limit = strconv.FormatInt(*status.DefaultRulerLimit, 10)
+		backdrop := func(size image.Point) image.Image {
+			return paintOperatorDashboard(size, status, realmName, items, focus, operatorFeedback{}).Image
 		}
-		items := []screen.Item{
-			{Key: 'W', Label: "World status"},
-			{Key: 'P', Label: "Set movement policy"},
-			{Key: 'L', Label: "Set ruler creation limit"},
-			{Key: 'M', Label: "Mail"},
-			{Key: 'B', Label: "Back to The Realms"},
-		}
-		info := []string{fmt.Sprintf("Board reset %s (%s)", status.Calendar.BoardReset, status.Calendar.BoardZone),
-			"Current movement " + describeMovement(status.MovementRules), fmt.Sprintf("Default ruler limit %s", limit),
-			terminalText(status.Mail.Message)}
-		if next := status.NextMovementRules; next != nil {
-			info = append(info, "Movement from board day "+next.EffectiveOn+" will grant "+describeMovement(*next))
-		}
-		if feedback != "" {
-			info = append(info, feedback)
-		}
-		selected, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
-			Title: "The Realms Administration", Subtitle: worldID, Theme: screen.Amber, Items: items, Info: info,
-		})
-		if err != nil || selected < 0 || items[selected].Key == 'B' {
+		key, err := chooseOperatorDashboard(session, status, realmName, items, focus, feedback)
+		if err != nil || key == 'B' || key == 0 {
 			return err
 		}
-		feedback = ""
-		switch items[selected].Key {
+		focus = key
+		switch key {
 		case 'W':
-			if err := showWorldStatus(session, status, limit); err != nil {
-				return err
-			}
+			err = showWorldStatus(session, status, realmName)
 		case 'P':
-			feedback, err = changeMovementPolicy(ctx, session, client, worldID, status.MovementRules)
-			if err != nil {
-				return err
-			}
+			feedback, err = changeMovementPolicy(ctx, session, client, worldID, status, backdrop)
 		case 'L':
-			value, saved, err := askOperatorValue(session, "Set ruler creation limit", []string{
-				"Current default " + limit, "Type a nonnegative count or unlimited.",
-			})
-			if err != nil {
-				return err
-			}
-			if !saved {
-				continue
-			}
-			limit := world.RulerLimit{OwnerRef: world.OwnerRef{WorldID: worldID}}
-			if value != "unlimited" {
-				parsed, err := strconv.ParseInt(value, 10, 64)
-				if err != nil || parsed < 0 {
-					feedback = "Enter a nonnegative count or unlimited."
-					continue
-				}
-				limit.Limit = &parsed
-			}
-			if err := client.SetRulerLimit(ctx, limit); err != nil {
-				feedback = terminalText(err.Error())
-			} else {
-				feedback = "Ruler creation limit saved for future rulers."
-			}
+			feedback, err = changeRulerLimit(ctx, session, client, worldID, status.DefaultRulerLimit, backdrop)
 		case 'M':
-			if err := runOperatorMail(ctx, session, client, worldID); err != nil {
-				return err
-			}
+			err = runOperatorMail(ctx, session, client, worldID, realmName)
+		}
+		if err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+type operatorFeedback struct {
+	text   string
+	failed bool
+}
+
+func chooseOperatorDashboard(session *door.Session, status world.OperatorStatus, realmName string,
+	items []screen.Item, focus door.Key, feedback operatorFeedback,
+) (door.Key, error) {
+	key, _, err := founderGraphicChoice(session, focus, func(size image.Point, current door.Key) (founderFrame, error) {
+		return paintOperatorDashboard(size, status, realmName, items, current, feedback), nil
+	}, nil, nil)
+	if !errors.Is(err, screen.ErrUnavailable) {
+		return key, err
+	}
+	menu := screen.Menu{Title: "The Realms Administration", Subtitle: terminalText(realmName), Items: items, Theme: screen.Amber}
+	lines := operatorDashboardLines(status, realmName, nil, feedback)
+	menu.Info = lines[2:]
+	index, err := screen.Choose(menuPort{session}, session.GetKey, menu)
+	if err != nil || index < 0 {
+		return 0, err
+	}
+	return door.Key(items[index].Key), nil
 }
 
 func describeMovement(rules world.MovementRules) string {
 	return fmt.Sprintf("%d units per day, with a maximum of %d per overland step", rules.Allowance(), rules.UnitsPerHex)
 }
 
-func changeMovementPolicy(ctx context.Context, session *door.Session, client *world.Client, worldID string, current world.MovementRules) (string, error) {
-	value, saved, err := askOperatorValue(session, "Set movement policy", []string{
-		"Current movement " + describeMovement(current), "Enter daily steps at maximum cost, then the maximum cost per step.",
-		"Separate the two numbers with a space.",
-	})
-	if err != nil || !saved {
-		return "", err
+func operatorRulerLimit(value *int64) string {
+	if value == nil {
+		return "Unlimited"
 	}
-	fields := strings.Fields(value)
-	const invalid = "Enter two numbers from 1 to 1000, daily steps first."
-	if len(fields) != 2 {
-		return invalid, nil
-	}
-	hexes, hexErr := strconv.Atoi(fields[0])
-	units, unitErr := strconv.Atoi(fields[1])
-	if hexErr != nil || unitErr != nil || hexes < 1 || hexes > 1000 || units < 1 || units > 1000 {
-		return invalid, nil
-	}
-	rules, err := client.SetMovementRules(ctx, world.TravelSettings{
-		WorldID: worldID, MovementRules: world.MovementRules{UnitsPerHex: units, DailyHexes: hexes},
-	})
-	if err != nil {
-		return terminalText(err.Error()), nil
-	}
-	return "Movement policy saved for board day " + rules.EffectiveOn + ".", nil
+	return strconv.FormatInt(*value, 10)
 }
 
-func showWorldStatus(session *door.Session, status world.OperatorStatus, limit string) error {
-	calendar := status.Calendar
-	lines := []string{
-		fmt.Sprintf("Board day %s. Reset %s (%s).", calendar.BoardDay, calendar.BoardReset, calendar.BoardZone),
-		"Last rollover " + adminTime(calendar.LastRollover),
-		"Next rollover " + adminTime(calendar.NextRollover),
-		"Campaign clock " + adminTime(calendar.CampaignTime),
-		"Current movement " + describeMovement(status.MovementRules),
-		fmt.Sprintf("Ruler limit %s (%d account overrides)", limit, status.RulerOverrides),
-		fmt.Sprintf("Campaign effects %d pending, %d overdue", status.PendingCampaign, status.OverdueCampaign),
-		fmt.Sprintf("Active controllers %d", len(status.Controllers)),
-	}
+func changeMovementPolicy(ctx context.Context, session *door.Session, client *world.Client,
+	worldID string, status world.OperatorStatus, backdrop func(image.Point) image.Image,
+) (operatorFeedback, error) {
+	current := status.MovementRules
+	note := "Changes apply at the next board reset."
 	if next := status.NextMovementRules; next != nil {
-		lines = append(lines, "Movement from board day "+next.EffectiveOn+" will grant "+describeMovement(*next))
+		current = *next
+		note = "Editing the scheduled policy for board day " + next.EffectiveOn + "."
 	}
-	if status.NextCampaign != nil {
-		lines = append(lines, "Next campaign effect "+adminTime(*status.NextCampaign))
+	form := operatorForm{
+		Title: "Set movement policy",
+		Help:  []string{note},
+		Fields: []operatorField{
+			{Label: "Daily steps at maximum cost", Value: strconv.Itoa(current.DailyHexes), Limit: 4},
+			{Label: "Maximum cost per overland step", Value: strconv.Itoa(current.UnitsPerHex), Limit: 4},
+		},
+		Validate: func(values []string) string {
+			if _, ok := readMovementPolicy(values); !ok {
+				return "Enter a whole number from 1 to 1000 in each field."
+			}
+			return ""
+		},
+		Preview: func(values []string) string {
+			if rules, ok := readMovementPolicy(values); ok {
+				return fmt.Sprintf("Daily allowance %d movement units", rules.Allowance())
+			}
+			return ""
+		},
 	}
-	for _, controller := range status.Controllers {
-		lines = append(lines, fmt.Sprintf("%s, board day %s, since %s", terminalText(controller.RulerName),
-			controller.BoardDay, adminTime(controller.StartedAt)))
+	values, saved, err := editOperatorForm(session, backdrop, form)
+	if err != nil || !saved {
+		return operatorFeedback{}, err
 	}
-	for _, pack := range status.ContentPacks {
-		if pack.Error != "" {
-			lines = append(lines, "Content error "+terminalText(pack.Error))
-		} else {
-			lines = append(lines, fmt.Sprintf("Content pack %s %s (rules %s)", pack.Namespace, pack.Version, pack.Rules))
-		}
+	request, _ := readMovementPolicy(values)
+	rules, err := client.SetMovementRules(ctx, world.TravelSettings{WorldID: worldID, MovementRules: request})
+	if err != nil {
+		return operatorFeedback{text: err.Error(), failed: true}, nil
 	}
-	return screen.InfoTheme(menuPort{session}, session.GetKey, "World status", lines, screen.Amber)
+	return operatorFeedback{text: "Movement policy saved for board day " + rules.EffectiveOn + "."}, nil
 }
 
-func runOperatorMail(ctx context.Context, session *door.Session, client *world.Client, worldID string) error {
-	var feedback string
-	for {
-		status, err := client.MailDiagnostics(ctx, worldID)
-		if err != nil {
-			return err
-		}
-		info := []string{
-			terminalText(status.Message),
-			fmt.Sprintf("Board %s / installation %s", terminalText(status.Binding.BoardID), status.Binding.InstallationID),
-			fmt.Sprintf("Pending copies %d / failed %d", status.Pending, status.Failed),
-		}
-		if status.Binding.Identity != nil {
-			info = append(info, "Sender "+terminalText(status.Binding.Identity.DisplayName))
-		}
-		if status.OldestPending != nil {
-			info = append(info, "Oldest pending copy "+adminTime(*status.OldestPending))
-		}
-		if status.LastAck != nil {
-			info = append(info, "Last acknowledgment "+adminTime(*status.LastAck))
-		}
-		if feedback != "" {
-			info = append(info, feedback)
-		}
-		items := []screen.Item{
-			{Key: 'C', Label: "Check configuration"},
-			{Key: 'T', Label: "Send test to my Renegade mailbox"},
-			{Key: 'R', Label: "Retry pending"},
-			{Key: 'B', Label: "Back to Administration"},
-		}
-		selected, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
-			Title: "Mail administration", Theme: screen.Amber, Info: info, Items: items,
-		})
-		if err != nil || selected < 0 || items[selected].Key == 'B' {
-			return err
-		}
-		switch items[selected].Key {
-		case 'C':
-			_, err = client.CheckMail(ctx, worldID)
-			feedback = "Sender configuration checked."
-		case 'R':
-			_, err = client.RetryMail(ctx, worldID)
-			feedback = "Pending copies queued for retry."
-		case 'T':
-			receipt, sendErr := client.SendTestMail(ctx, world.MailTestRequest{
-				MailAdminRequest: world.MailAdminRequest{WorldID: worldID},
-				RecipientID:      session.Ctx.PlayerID, RequestID: rand.Text(),
-			})
-			err = sendErr
-			feedback = fmt.Sprintf("Test delivered to your mailbox (message %d).", receipt.MessageID)
-		}
-		if err != nil {
-			feedback = terminalText(err.Error())
-		}
+func readMovementPolicy(values []string) (world.MovementRules, bool) {
+	steps, stepsErr := strconv.Atoi(strings.TrimSpace(values[0]))
+	maximum, maxErr := strconv.Atoi(strings.TrimSpace(values[1]))
+	ok := stepsErr == nil && maxErr == nil && steps >= 1 && steps <= 1000 && maximum >= 1 && maximum <= 1000
+	return world.MovementRules{UnitsPerHex: maximum, DailyHexes: steps}, ok
+}
+
+func changeRulerLimit(ctx context.Context, session *door.Session, client *world.Client,
+	worldID string, current *int64, backdrop func(image.Point) image.Image,
+) (operatorFeedback, error) {
+	form := operatorForm{
+		Title: rulerLimitTitle,
+		Help:  []string{"This realm’s limit applies when an account creates a ruler."},
+		Fields: []operatorField{
+			{Label: "Maximum rulers per BBS user", Value: operatorRulerLimit(current), Limit: 19},
+		},
+		Validate: func(values []string) string {
+			if _, ok := readOperatorRulerLimit(values[0]); !ok {
+				return "Enter zero, a positive whole number, or unlimited."
+			}
+			return ""
+		},
 	}
+	values, saved, err := editOperatorForm(session, backdrop, form)
+	if err != nil || !saved {
+		return operatorFeedback{}, err
+	}
+	limit, _ := readOperatorRulerLimit(values[0])
+	if err := client.SetRulerLimit(ctx, world.RulerLimit{OwnerRef: world.OwnerRef{WorldID: worldID}, Limit: limit}); err != nil {
+		return operatorFeedback{text: err.Error(), failed: true}, nil
+	}
+	return operatorFeedback{text: "Maximum rulers per BBS user saved."}, nil
+}
+
+func readOperatorRulerLimit(value string) (*int64, bool) {
+	value = strings.TrimSpace(value)
+	if strings.EqualFold(value, "unlimited") {
+		return nil, true
+	}
+	limit, err := strconv.ParseInt(value, 10, 64)
+	return &limit, err == nil && limit >= 0
 }
 
 func adminTime(at time.Time) string { return at.UTC().Format("2006-01-02 15:04 UTC") }
-
-func askOperatorValue(session *door.Session, title string, help []string) (string, bool, error) {
-	value, ok, err := editField(session, title, help, 32)
-	return strings.ToLower(value), ok, err
-}
