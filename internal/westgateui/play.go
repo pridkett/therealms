@@ -282,7 +282,7 @@ type button struct {
 func (b *board) buttons() []button {
 	g := b.layout.geometry
 	if b.data.Exploring {
-		result := []button{{'A', "A Actions"}, {'R', "R Roster"}, {'Q', "Q Return"}, {'V', "V View"}}
+		result := []button{{'A', "A Actions"}, {'H', "H Search"}, {'R', "R Roster"}, {'Q', "Q Return"}, {'V', "V View"}}
 		if b.firstPerson {
 			result = append(result, button{'[', "[ Left"}, button{']', "] Right"})
 		}
@@ -329,7 +329,11 @@ func (b *board) paintStatus() error {
 		}
 	}
 	if b.data.Exploring {
-		header = fmt.Sprintf("%s   Explore   %d movement left", title, b.data.Remaining)
+		mode := "Explore"
+		if b.data.Searching {
+			mode = "Search"
+		}
+		header = fmt.Sprintf("%s   %s   %d movement left", title, mode, b.data.Remaining)
 	}
 	if casting := castStatus(b.data.Actors, b.data.Active); casting != "" {
 		header += "  /  " + terminalText(casting)
@@ -437,6 +441,13 @@ func (b *board) focusText() string {
 			name = strings.ReplaceAll(tile.Object, "-", " ")
 		}
 		parts = append(parts, name)
+		if tile.Trap != "" {
+			trap := string(tile.Trap) + " trap"
+			if tile.Trap == expedition.TrapArmed {
+				trap += fmt.Sprintf(" DC %d", tile.TrapDifficulty)
+			}
+			parts = append(parts, trap)
+		}
 	}
 	if b.path.Cost > 0 {
 		unit := "AP"
@@ -505,6 +516,10 @@ func (b *board) key(key door.Key) (bool, error) {
 		}
 		b.menuKind = "actions"
 		return true, nil
+	case 'H':
+		if i := slices.IndexFunc(b.data.Actions, func(c expedition.Command) bool { return c.Kind == expedition.SearchMode }); i >= 0 {
+			return false, b.order(b.data.Actions[i])
+		}
 	case 'E':
 		if i := slices.IndexFunc(b.data.Actions, func(c expedition.Command) bool { return c.Kind == expedition.EndTurn }); i >= 0 {
 			return false, b.order(b.data.Actions[i])

@@ -157,6 +157,9 @@ func terrain(t expedition.Tile, p expedition.Point, view world.WestgateScene) (f
 			return "stone", "salvage"
 		}
 	}
+	if t.Trap == expedition.TrapArmed {
+		return "stone", "pin-set"
+	}
 	switch t.Kind {
 	case "":
 		return "", ""

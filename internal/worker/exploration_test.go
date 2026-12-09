@@ -47,6 +47,21 @@ func TestWestgateLastDungeonMoveStartsBattleAndDoesNotCamp(t *testing.T) {
 		t.Fatal("entry exposed unseen actors or the far side of the room")
 	}
 	at := expedition.Point{X: 10, Y: 3}
+	toggle := func(id string, from world.WestgateReceipt) world.WestgateReceipt {
+		t.Helper()
+		var next world.WestgateReceipt
+		callRulerMCP(t, ctx, agent, "act", map[string]any{"session_id": control.SessionID,
+			"command_id": id, "expected_revision": from.Scene.Revision,
+			"order": expedition.Command{Kind: expedition.SearchMode}}, &next, false)
+		return next
+	}
+	entry = toggle("search-on-last-move", entry)
+	if !entry.Scene.Searching || entry.Scene.Remaining != 1 || slices.ContainsFunc(entry.Scene.Actions, func(cmd expedition.Command) bool {
+		return cmd.Kind == expedition.Move
+	}) {
+		t.Fatalf("the unaffordable search step appeared legal: %+v", entry.Scene.Actions)
+	}
+	entry = toggle("search-off-last-move", entry)
 	var quote expedition.MovePreview
 	callRulerMCP(t, ctx, agent, "preview_move", map[string]any{
 		"session_id": control.SessionID, "expected_revision": entry.Scene.Revision, "at": at,

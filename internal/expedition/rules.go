@@ -140,6 +140,10 @@ func (b *battle) moveAlong(actor *Actor, path MovePreview) {
 		actor.AP -= cost
 		actor.At = to
 		b.emit("move", actor.ID, "", to, cost, actor.Name+" moves.", "")
+		b.stepOnInspectionTrap(actor, to)
+		if actor.Condition() != Conscious {
+			return
+		}
 		b.expose(actor)
 		if actor.Condition() != Conscious {
 			return

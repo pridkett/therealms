@@ -79,19 +79,21 @@ func TestHostedKittyOpensAndRemembersTheInspectionRoom(t *testing.T) {
 	press("L", "[V View]")
 	press("V", "4,7")
 	press("\x1b[D", "3,7")
-	press("\x1b[B", "3,8")
-	press("\r", "58 movement left")
-	press("\x1b[B", "3,9")
+	press("H", "Search mode is on")
+	press("\x1b[B", "Move 2 movement")
 	press("\r", "57 movement left")
+	press("H", "Search mode is off")
+	press("\x1b[B", "3,9")
+	press("\r", "56 movement left")
 	press("\x1b[B", "Open door (1 movement)")
-	after := press("\r", "The inspection-room door swings inward")
+	after := press("\r", "55 movement left")
 	uploadedPNG(t, after, image.Pt(512, 320))
 	press("\x1b[B", "inspection rack")
 	press("Q", "Resume Westgate Pump House")
 	leaveActorTestDoor(t, term, press)
 
 	restored, err := client.Westgate(ctx, reconnectActorTestRuler(t, ctx, client, scope))
-	if err != nil || !restored.Exploring || restored.Remaining != 56 ||
+	if err != nil || !restored.Exploring || restored.Searching || restored.Remaining != 55 || restored.ExplorationTime != 4 ||
 		!restored.Tiles[9][2].Passable || restored.Tiles[10][2].Object != expedition.InspectionRackID {
 		t.Fatalf("the caller's inspected room reopened differently: %+v, %v", restored.Tiles, err)
 	}

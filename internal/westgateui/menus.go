@@ -48,6 +48,19 @@ func (b *board) inspect() error {
 }
 
 func actionLabel(order expedition.Command, scene world.WestgateScene) string {
+	if order.Kind == expedition.SearchMode {
+		if scene.Searching {
+			return "Turn search off"
+		}
+		return "Search mode (2 movement per step)"
+	}
+	if order.Kind == expedition.DisarmTrap {
+		for _, actor := range scene.Actors {
+			if actor.ID == order.Actor {
+				return fmt.Sprintf("Disarm with %s (%+d, 1 movement)", terminalText(actor.Name), actor.DisarmBonus())
+			}
+		}
+	}
 	if order.Kind == expedition.OpenDoor {
 		if scene.Exploring {
 			return "Open door (1 movement)"
