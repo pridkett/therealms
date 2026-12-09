@@ -1,0 +1,529 @@
+{
+  "format": "realms.actor-art.v1",
+  "revision": 1,
+  "tile_pixels": 32,
+  "atlas_columns": 8,
+  "atlas_tiles": [
+    "fighter.body",
+    "fighter.sword.held-sword",
+    "fighter.sword.hands",
+    "cleric.body",
+    "cleric.mace.held-mace",
+    "cleric.mace.hands",
+    "wizard.body",
+    "wizard.staff.held-staff",
+    "wizard.staff.hands",
+    "worker.body",
+    "thief.body.idle",
+    "thief.body.bow",
+    "thief.idle.hands",
+    "thief.dagger.held-dagger",
+    "thief.dagger.hands",
+    "thief.bow.held-bow",
+    "thief.bow.hands",
+    "reed-slinger.body.idle",
+    "reed-slinger.pouch.0",
+    "reed-slinger.clothes.0.idle",
+    "reed-slinger.0.held-sling",
+    "reed-slinger.0.hands",
+    "reed-slinger.pouch.1",
+    "reed-slinger.clothes.1.idle",
+    "reed-slinger.1.held-sling",
+    "reed-slinger.1.hands",
+    "reed-slinger.body.windup",
+    "reed-slinger.clothes.0.windup",
+    "reed-slinger.0-windup.held-sling",
+    "reed-slinger.0-windup.hands",
+    "reed-slinger.clothes.1.windup",
+    "reed-slinger.1-windup.held-sling",
+    "reed-slinger.1-windup.hands",
+    "silt-runner.body.idle",
+    "silt-runner.body.tell",
+    "mooring-drake.body.idle",
+    "mooring-drake.chain.idle",
+    "mooring-drake.body.windup-1",
+    "mooring-drake.chain.windup-1",
+    "mooring-drake.body.windup-2",
+    "mooring-drake.chain.windup-2",
+    "mooring-drake.body.submerged",
+    "mooring-drake.foam.1",
+    "mooring-drake.foam.2"
+  ],
+  "frames": {
+    "fighter-sword": {
+      "layers": [
+        "fighter.body",
+        "fighter.sword.held-sword",
+        "fighter.sword.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          22,
+          16
+        ],
+        "off_hand": [
+          9,
+          18
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "cleric-mace": {
+      "layers": [
+        "cleric.body",
+        "cleric.mace.held-mace",
+        "cleric.mace.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          22,
+          16
+        ],
+        "off_hand": [
+          9,
+          18
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "wizard-staff": {
+      "layers": [
+        "wizard.body",
+        "wizard.staff.held-staff",
+        "wizard.staff.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          22,
+          16
+        ],
+        "off_hand": [
+          9,
+          18
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "worker": {
+      "layers": [
+        "worker.body"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          20,
+          17
+        ],
+        "off_hand": [
+          8,
+          19
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "thief-idle": {
+      "layers": [
+        "thief.body.idle",
+        "thief.idle.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          20,
+          17
+        ],
+        "off_hand": [
+          9,
+          19
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "thief-dagger": {
+      "layers": [
+        "thief.body.idle",
+        "thief.dagger.held-dagger",
+        "thief.dagger.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          20,
+          17
+        ],
+        "off_hand": [
+          9,
+          19
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "thief-bow": {
+      "layers": [
+        "thief.body.bow",
+        "thief.bow.held-bow",
+        "thief.bow.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          23,
+          14
+        ],
+        "off_hand": [
+          15,
+          14
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "reed-slinger-0": {
+      "layers": [
+        "reed-slinger.body.idle",
+        "reed-slinger.clothes.0.idle",
+        "reed-slinger.pouch.0",
+        "reed-slinger.0.held-sling",
+        "reed-slinger.0.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          23,
+          13
+        ],
+        "off_hand": [
+          8,
+          18
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "reed-slinger-1": {
+      "layers": [
+        "reed-slinger.body.idle",
+        "reed-slinger.clothes.1.idle",
+        "reed-slinger.pouch.1",
+        "reed-slinger.1.held-sling",
+        "reed-slinger.1.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          23,
+          13
+        ],
+        "off_hand": [
+          8,
+          18
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "reed-slinger-0-windup": {
+      "layers": [
+        "reed-slinger.body.windup",
+        "reed-slinger.clothes.0.windup",
+        "reed-slinger.pouch.0",
+        "reed-slinger.0-windup.held-sling",
+        "reed-slinger.0-windup.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          22,
+          10
+        ],
+        "off_hand": [
+          8,
+          18
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "reed-slinger-1-windup": {
+      "layers": [
+        "reed-slinger.body.windup",
+        "reed-slinger.clothes.1.windup",
+        "reed-slinger.pouch.1",
+        "reed-slinger.1-windup.held-sling",
+        "reed-slinger.1-windup.hands"
+      ],
+      "anchors": {
+        "foot": [
+          15,
+          29
+        ],
+        "main_hand": [
+          22,
+          10
+        ],
+        "off_hand": [
+          8,
+          18
+        ]
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "silt-runner-idle": {
+      "layers": [
+        "silt-runner.body.idle"
+      ],
+      "anchors": {
+        "foot": [
+          16,
+          27
+        ],
+        "main_hand": null,
+        "off_hand": null
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "silt-runner-tell": {
+      "layers": [
+        "silt-runner.body.tell"
+      ],
+      "anchors": {
+        "foot": [
+          16,
+          27
+        ],
+        "main_hand": null,
+        "off_hand": null
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "mooring-drake-idle": {
+      "layers": [
+        "mooring-drake.body.idle",
+        "mooring-drake.chain.idle"
+      ],
+      "anchors": {
+        "foot": [
+          16,
+          27
+        ],
+        "main_hand": null,
+        "off_hand": null
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "mooring-drake-windup-1": {
+      "layers": [
+        "mooring-drake.body.windup-1",
+        "mooring-drake.chain.windup-1"
+      ],
+      "anchors": {
+        "foot": [
+          16,
+          27
+        ],
+        "main_hand": null,
+        "off_hand": null
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "mooring-drake-windup-2": {
+      "layers": [
+        "mooring-drake.body.windup-2",
+        "mooring-drake.chain.windup-2"
+      ],
+      "anchors": {
+        "foot": [
+          16,
+          27
+        ],
+        "main_hand": null,
+        "off_hand": null
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "mooring-drake-rise-1": {
+      "layers": [
+        "mooring-drake.body.submerged",
+        "mooring-drake.foam.1"
+      ],
+      "anchors": {
+        "foot": [
+          16,
+          27
+        ],
+        "main_hand": null,
+        "off_hand": null
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "mooring-drake-rise-2": {
+      "layers": [
+        "mooring-drake.body.idle",
+        "mooring-drake.chain.idle",
+        "mooring-drake.foam.2"
+      ],
+      "anchors": {
+        "foot": [
+          16,
+          27
+        ],
+        "main_hand": null,
+        "off_hand": null
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    },
+    "mooring-drake-rise-3": {
+      "layers": [
+        "mooring-drake.body.idle",
+        "mooring-drake.chain.idle"
+      ],
+      "anchors": {
+        "foot": [
+          16,
+          27
+        ],
+        "main_hand": null,
+        "off_hand": null
+      },
+      "footprint": [
+        1,
+        1
+      ]
+    }
+  },
+  "animations": {
+    "mooring-drake-rise": {
+      "frames": [
+        {
+          "id": "mooring-drake-rise-1",
+          "duration_ms": 120
+        },
+        {
+          "id": "mooring-drake-rise-2",
+          "duration_ms": 140
+        },
+        {
+          "id": "mooring-drake-rise-3",
+          "duration_ms": 160
+        }
+      ],
+      "still": "mooring-drake-rise-3"
+    },
+    "mooring-drake-shove": {
+      "frames": [
+        {
+          "id": "mooring-drake-windup-1",
+          "duration_ms": 130
+        },
+        {
+          "id": "mooring-drake-windup-2",
+          "duration_ms": 160
+        }
+      ],
+      "still": "mooring-drake-windup-2"
+    }
+  },
+  "appearances": {
+    "reed-slinger": {
+      "seed_mask": 1,
+      "variants": [
+        {
+          "idle": "reed-slinger-0",
+          "windup": "reed-slinger-0-windup"
+        },
+        {
+          "idle": "reed-slinger-1",
+          "windup": "reed-slinger-1-windup"
+        }
+      ]
+    }
+  },
+  "portraits": {
+    "mooring-drake": "portraits/mooring-drake-v1.png",
+    "reed-slinger": "portraits/reed-slinger-v1.png",
+    "silt-runner": "portraits/silt-runner-v1.png"
+  }
+}

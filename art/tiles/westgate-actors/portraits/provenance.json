@@ -1,0 +1,71 @@
+[
+  {
+    "id": "encounter.mooring-drake.introduction",
+    "revision": 1,
+    "origin": "Original brief for The Realms based on PUMP-HOUSE.md",
+    "usage_basis": "Original encounter artwork for The Realms",
+    "tool": "Built-in image generation",
+    "inputs": [
+      "art/references/mooring-drake-v1.png",
+      "art/references/river-ward-pump-house-v1.png"
+    ],
+    "prompt": "Use case: illustration-story. A landscape encounter illustration for The Realms, an original 1990s tactical RPG. Intended inner crop 320 by 200 logical pixels, 8:5 landscape. Cover the entire frame with a finished original scene. Preserve the supplied creature anatomy, silhouette and gear. Use the Westgate pump house exterior only for authentic material cues. Dense broad hard-edged pixel clusters, selective dark outline, low detail in the distance, tile-cut color groups, readable as a compact in-engine encounter portrait. Foreground light from upper left. An uninterrupted background, no graphic panels, typography, interface, framing ornaments, motion lines, text, or watermark. This is a single present-time beat, keep the warning silhouette readable.\nThe supplied mooring drake rises under a Westgate sluice gate at shoulder height. In the foreground on the right, its low jaws and copper eye appear through silty bottle-green water while its high slate-blue shoulders break the surface. Three ivory-gray shoulder plates tilt upward with clean silhouettes against the dark sluice opening. An old thick iron chain runs taut diagonally back toward a left bank bollard, visible between two fixed points. Pale flood-stained limestone piers, dark oak and a sliver of overhead gallery. A cool darker water area in the bottom left keeps the eye on the chain. No attacking people and no extra creatures. Wider than it is tall, with room above shoulder silhouette and the whole chain in the central 80 percent.",
+    "master": "masters/mooring-drake-v1.png",
+    "master_dimensions": [
+      1586,
+      992
+    ],
+    "runtime": "mooring-drake-v1.png",
+    "runtime_dimensions": [
+      320,
+      200
+    ],
+    "derivation": "Centered full-frame nearest-neighbor resize to 320 × 200 pixels"
+  },
+  {
+    "id": "encounter.reed-slinger.introduction",
+    "revision": 1,
+    "origin": "Original brief for The Realms based on PUMP-HOUSE.md",
+    "usage_basis": "Original encounter artwork for The Realms",
+    "tool": "Built-in image generation",
+    "inputs": [
+      "art/references/reed-slinger-v1.png",
+      "art/references/river-ward-pump-house-v1.png"
+    ],
+    "prompt": "Use case: illustration-story. A landscape encounter illustration for The Realms, an original 1990s tactical RPG. Intended inner crop 320 by 200 logical pixels, 8:5 landscape. Cover the entire frame with a finished original scene. Preserve the supplied creature anatomy, silhouette and gear. Use the Westgate pump house exterior only for authentic material cues. Dense broad hard-edged pixel clusters, selective dark outline, low detail in the distance, tile-cut color groups, readable as a compact in-engine encounter portrait. Foreground light from upper left. An uninterrupted background, no graphic panels, typography, interface, framing ornaments, motion lines, text, or watermark. This is a single present-time beat, keep the warning silhouette readable.\nThe supplied reed slinger is an alert lean adult with a straw ochre woven hood, short dark teal patched jacket and a tan pouch, poised with bent knees on a raised wet-oak gallery. Show the tall three-quarter silhouette and extend the hand to the right with two separate slim cords and one small sling cradle clearly visible against a pale gap beyond the railing. Keep sling away from the body and avoid bows, spears, swords or forks. Hard afternoon light picks up the reed hood's shape. Pale stone pier behind the left third, dim plank walk receding behind the figure, a glimpse of slate-blue river below, no other figures. The whole hand, cord and pouch are central and safe to crop to 8:5.",
+    "master": "masters/reed-slinger-v1.png",
+    "master_dimensions": [
+      1586,
+      992
+    ],
+    "runtime": "reed-slinger-v1.png",
+    "runtime_dimensions": [
+      320,
+      200
+    ],
+    "derivation": "Centered full-frame nearest-neighbor resize to 320 × 200 pixels"
+  },
+  {
+    "id": "encounter.silt-runner.introduction",
+    "revision": 1,
+    "origin": "Original brief for The Realms based on PUMP-HOUSE.md",
+    "usage_basis": "Original encounter artwork for The Realms",
+    "tool": "Built-in image generation",
+    "inputs": [
+      "art/references/silt-runner-v1.png",
+      "art/references/river-ward-pump-house-v1.png"
+    ],
+    "prompt": "Use case: illustration-story. A landscape encounter illustration for The Realms, an original 1990s tactical RPG. Intended inner crop 320 by 200 logical pixels, 8:5 landscape. Cover the entire frame with a finished original scene. Preserve the supplied creature anatomy, silhouette and gear. Use the Westgate pump house exterior only for authentic material cues. Dense broad hard-edged pixel clusters, selective dark outline, low detail in the distance, tile-cut color groups, readable as a compact in-engine encounter portrait. Foreground light from upper left. An uninterrupted background, no graphic panels, typography, interface, framing ornaments, motion lines, text, or watermark. This is a single present-time beat, keep the warning silhouette readable.\nThe supplied silt runner, small marsh mammal with a long low tawny body, near-black shoulder tuft, pale cheek blaze, forward wedged snout, hooked tail and splayed webbed feet, crouches beside the lower approach to a working footbridge. Show one clear animal at ground height across the bottom center, coiled to dart right across a patch of bare wet stone. Pale wall reflection separates its whiskers and paws. Its hooked tail is fully visible to the left. Stone shore and underside of a dark timber bridge are the background, green slate water behind. No people and no extra animals. Leave clear space on right for direction of motion and keep the animal and tail central enough for an 8:5 crop.",
+    "master": "masters/silt-runner-v1.png",
+    "master_dimensions": [
+      1586,
+      992
+    ],
+    "runtime": "silt-runner-v1.png",
+    "runtime_dimensions": [
+      320,
+      200
+    ],
+    "derivation": "Centered full-frame nearest-neighbor resize to 320 × 200 pixels"
+  }
+]
