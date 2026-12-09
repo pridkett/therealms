@@ -96,8 +96,9 @@ func (s *store) settleWestgateMission(ctx context.Context, tx *sql.Tx, cycle int
 		}
 		reopened := firstFreight && len(credited) == 0
 		if _, err := tx.ExecContext(ctx, `INSERT INTO westgate_mission_claims
-			(world_id, ruler_id, site_cycle, mission_day, lead_ruler_id, first_freight, awards_json)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`, lead.WorldID, party.scope.RulerID, cycle, missionDay, lead.RulerID, reopened, string(awards)); err != nil {
+			(world_id, ruler_id, site_cycle, mission_day, lead_ruler_id, first_freight, awards_json, claimed_ns)
+			SELECT world_id, ?, ?, ?, ?, ?, ?, campaign_time_ns FROM board_calendar WHERE world_id = ?`,
+			party.scope.RulerID, cycle, missionDay, lead.RulerID, reopened, string(awards), lead.WorldID); err != nil {
 			return err
 		}
 		if err := recordWestgateDeed(ctx, tx, party.scope, cycle, missionDay, reopened, party.scope.RulerID != lead.RulerID); err != nil {

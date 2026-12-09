@@ -332,8 +332,9 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 	}
 	s.Actors = append(s.Actors, heroes...)
 	s.Participants = participants
+	conscious, support := westgateOpposition(heroes)
 	drake := wildActor(pack, "mooring-drake", "mooring-drake", "", "drake", Foes, Point{8, 7})
-	drake.Concealed = approach == ApproachGallery && len(heroes) <= 2
+	drake.Concealed = approach == ApproachGallery && conscious <= 2
 	slinger := wildActor(pack, "reed-slinger", "reed-slinger", "", "slinger", Foes, Point{7, 3})
 	slinger.Appearance = int(seed & 1)
 	rilla := wildActor(pack, "engineer", "engineer-1", "Rilla", "engineer", Crew, Point{12, 8})
@@ -345,12 +346,12 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 		return tollEncounter(s, collector, rilla, bram), nil
 	}
 	s.Actors = append(s.Actors, drake, slinger)
-	if len(heroes) >= 5 {
+	if support > 0 {
 		second := wildActor(pack, "reed-slinger", "reed-slinger-2", "", "slinger", Foes, Point{14, 3})
 		second.Appearance = slinger.Appearance ^ 1
 		s.Actors = append(s.Actors, second)
 	}
-	if len(participants) == 2 && len(heroes) == 12 {
+	if support == 3 {
 		west := wildActor(pack, "silt-runner", "silt-runner-west", "", "runner", Foes, Point{6, 10})
 		north := wildActor(pack, "silt-runner", "silt-runner-north", "", "runner", Foes, Point{9, 2})
 		s.Actors = append(s.Actors, west, north)

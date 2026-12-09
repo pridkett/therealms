@@ -118,6 +118,11 @@ func saveLocation(ctx context.Context, tx *sql.Tx, scope world.Scope, from world
 	if err := recordExploration(ctx, tx, scope, to); err != nil {
 		return world.Location{}, err
 	}
+	if interior == "" {
+		if err := recordMissionVisit(ctx, tx, scope, region.At(to)); err != nil {
+			return world.Location{}, err
+		}
+	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO travel_locations(world_id, ruler_id, q, r, interior, revision) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(world_id, ruler_id) DO UPDATE SET q = excluded.q, r = excluded.r,
