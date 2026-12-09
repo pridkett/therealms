@@ -62,6 +62,7 @@ func (b *battle) strike(source, target *Actor, w weapon) {
 	if test == 20 {
 		damage += b.roll(w.dice)
 	}
+	damage = max(0, damage)
 	b.damage(source.ID, target, damage, fmt.Sprintf("%s hits %s with %s for %d.", source.Name, target.Name, w.name, damage))
 }
 
@@ -69,6 +70,7 @@ func (b *battle) damage(source string, target *Actor, damage int, message string
 	target.HP -= damage
 	target.Stabilized = false
 	b.emit("hit", source, target.ID, target.At, damage, message, "hit")
+	b.interruptSpell(target)
 	if target.Condition() == Conscious {
 		return
 	}
@@ -109,6 +111,10 @@ func (b *battle) moveAlong(actor *Actor, path MovePreview) {
 		actor.AP -= cost
 		actor.At = to
 		b.emit("move", actor.ID, "", to, cost, actor.Name+" moves.", "")
+		b.expose(actor)
+		if actor.Condition() != Conscious {
+			return
+		}
 		b.react(actor, from)
 		if actor.Condition() != Conscious {
 			return
@@ -138,13 +144,29 @@ func (b *battle) react(mover *Actor, from Point) {
 }
 
 type intent struct {
-	target *Actor
-	at     Point
-	cost   int
+	target  *Actor
+	at      Point
+	cost    int
+	spell   Spell
+	preview SpellPreview
 }
 
 func (b *battle) check(actor *Actor, command Command) (intent, error) {
 	var selected intent
+	if actor.Casting != nil {
+		if !actor.Casting.Ready || (command.Spell != "" && command.Spell != actor.Casting.Spell) {
+			return selected, illegal("the current spell is still being prepared")
+		}
+		switch command.Kind {
+		case ReleaseSpell:
+			preview, err := PreviewSpell(b.state, command.At)
+			return intent{at: command.At, preview: preview}, err
+		case DismissSpell:
+			return selected, nil
+		default:
+			return selected, illegal("release or dismiss the prepared spell first")
+		}
+	}
 	target := b.actor(command.Target)
 	switch command.Kind {
 	case Attack:
@@ -155,7 +177,7 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		if target == nil || !opponents(*actor, *target) || !canStrike(b.state, actor.At, *target, w) {
 			return selected, illegal("target is outside the weapon's reach or sight")
 		}
-		selected = intent{target, target.At, w.cost}
+		selected = intent{target: target, at: target.At, cost: w.cost}
 	case Guard:
 		w := equippedWeapon(*actor)
 		if w.reach != 1 {
@@ -164,6 +186,13 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		selected.cost = w.cost
 	case Defend, EndTurn:
 		return selected, nil
+	case StartSpell:
+		rule, known := SpellInfo(command.Spell)
+		use := spellUses(actor, command.Spell)
+		if !known || use == nil || use.Remaining <= 0 {
+			return selected, illegal("choose an available prepared spell")
+		}
+		selected = intent{cost: rule.AP, spell: command.Spell}
 	case WedgeChain:
 		if b.state.ChainWedged || b.state.PinFreed || !b.state.actorsDrakeConcealed() {
 			return selected, illegal("the submerged drake can no longer be held at the chain")
@@ -183,7 +212,7 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		if target == nil || target.Team != Crew || target.Crew != Waiting || target.Condition() != Conscious {
 			return selected, illegal("choose a waiting engineer")
 		}
-		selected = intent{target, target.At, 3}
+		selected = intent{target: target, at: target.At, cost: 3}
 	case OpenLocker:
 		if b.state.LockerOpened {
 			return selected, illegal("the locker has already been claimed")
@@ -193,18 +222,18 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		if target == nil || target.Team != Party || target.Condition() != Dying || target.Escaped {
 			return selected, illegal("choose a dying adventurer")
 		}
-		selected = intent{target, target.At, 3}
+		selected = intent{target: target, at: target.At, cost: 3}
 	case Cure:
 		if actor.Cures == 0 || target == nil || target.Concealed || target.Escaped ||
 			target.Condition() == Dead || target.Condition() == Gone || target.HP == target.MaxHP {
 			return selected, illegal("choose a living wounded target when a cure is prepared")
 		}
-		selected = intent{target, target.At, 4}
+		selected = intent{target: target, at: target.At, cost: 4}
 	case Bind:
 		if actor.Binds == 0 || target == nil || target.ID == actor.ID || !canStrike(b.state, actor.At, *target, weapon{reach: 6}) {
 			return selected, illegal("choose a visible target within six squares when binding is prepared")
 		}
-		selected = intent{target, target.At, 4}
+		selected = intent{target: target, at: target.At, cost: 4}
 	case Leave, Retreat:
 		if command.Kind == Leave && (!b.state.CrossingOpen || b.state.savedCrew() != 2) {
 			return selected, illegal("the engineers and crossing still need attention")
@@ -268,6 +297,7 @@ func Apply(s State, command Command) (State, []Event, error) {
 	}
 	b := battle{state: s}
 	b.state.Actors = slices.Clone(s.Actors)
+	b.cloneSpellState()
 	actor := b.actor(s.Active)
 	if actor == nil || actor.Team != Party || actor.Condition() != Conscious || actor.Escaped ||
 		(command.Actor != "" && command.Actor != actor.ID) {
@@ -311,6 +341,15 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		b.endTurn(actor)
 	case EndTurn:
 		b.endTurn(actor)
+	case StartSpell:
+		b.beginSpell(actor, selected.spell)
+	case ReleaseSpell:
+		b.releaseSpell(actor, selected.preview)
+		if actor.Condition() != Conscious {
+			b.advance()
+		}
+	case DismissSpell:
+		b.dismissSpell(actor)
 	case WedgeChain:
 		b.state.ChainWedged = true
 		b.interactEvent("chain_wedged", actor.ID, ChainID)
@@ -384,6 +423,9 @@ func Actions(s State) []Command {
 	if s.Result != nil || actor == nil || actor.Team != Party || actor.Escaped || actor.Condition() != Conscious {
 		return nil
 	}
+	if actor.Casting != nil {
+		return releaseActions(s, *actor)
+	}
 	var result []Command
 	addAction := func(kind Action, target string) {
 		command := Command{Kind: kind, Actor: actor.ID, Target: target}
@@ -418,5 +460,11 @@ func Actions(s State) []Command {
 	addAction(EndTurn, "")
 	addAction(Leave, "")
 	addAction(Retreat, "")
+	for _, use := range actor.Spells {
+		command := Command{Kind: StartSpell, Actor: actor.ID, Spell: use.Spell}
+		if _, err := b.check(actor, command); err == nil {
+			result = append(result, command)
+		}
+	}
 	return result
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/draw"
 	"slices"
 	"strings"
@@ -32,6 +33,7 @@ type board struct {
 
 	focus      expedition.Point
 	path       expedition.MovePreview
+	spell      expedition.SpellPreview
 	layout     viewport
 	placedView viewport
 	base       screen.ImageID
@@ -200,6 +202,12 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 			drawRouteDot(frame, at.Add(image.Pt(16, 16)))
 		}
 	}
+	if b.spell.Spell == "" {
+		if _, err := b.previewSpell(b.focus); err != nil {
+			return err
+		}
+	}
+	drawSpellCells(frame, camera, b.spell.Cells, color.NRGBA{R: 248, G: 157, B: 60, A: 95})
 	b.assets.room.draw(frame, "focus", tileOffset(camera, b.focus))
 	encoded, err := pngBytes(frame)
 	if err != nil {
@@ -234,12 +242,18 @@ func (b *board) paintStatus() error {
 			break
 		}
 	}
+	if casting := castStatus(b.data.Actors, b.data.Active); casting != "" {
+		header += "  /  " + terminalText(casting)
+	}
 	message := b.status
 	if message == "" && len(b.data.Recent) > 0 {
 		message = b.data.Recent[len(b.data.Recent)-1].Text
 	}
 	if message == "" {
-		message = "Free the locking pin, drain the channel and bring both engineers out."
+		message = castStatus(b.data.Actors, b.data.Active)
+		if message == "" {
+			message = "Free the locking pin, drain the channel and bring both engineers out."
+		}
 	}
 	if b.data.Threat != nil {
 		message = fmt.Sprintf("Drake shove aimed at %d,%d. %s", b.data.Threat.At.X, b.data.Threat.At.Y, message)
@@ -264,6 +278,9 @@ func fit(text string, width int) string {
 
 func (b *board) focusText() string {
 	p := b.focus
+	if b.spell.Spell != "" {
+		return b.aimText()
+	}
 	var parts []string
 	for _, actor := range b.data.Actors {
 		if actor.At == p && !actor.Escaped && !actor.Destroyed {
@@ -292,8 +309,12 @@ func (b *board) focusText() string {
 func (b *board) key(key door.Key) (bool, error) {
 	if col, row, wheel, click := key.Mouse(); click && wheel == 0 {
 		if point, ok := b.layout.hit(col, row); ok {
+			alreadyAimed := b.spell.Spell != "" && b.spell.Center == point
 			if err := b.point(point); err != nil {
 				return false, err
+			}
+			if b.releaseAt(point) && !alreadyAimed {
+				return false, nil
 			}
 			return b.commitFocus()
 		}
@@ -327,7 +348,7 @@ func (b *board) key(key door.Key) (bool, error) {
 		return true, nil
 	case 'A':
 		for _, action := range b.data.Actions {
-			if action.Kind != expedition.Move {
+			if action.Kind != expedition.Move && action.Kind != expedition.ReleaseSpell {
 				b.menu = append(b.menu, action)
 			}
 		}
@@ -373,7 +394,10 @@ func (b *board) point(p expedition.Point) error {
 	if p == b.focus {
 		return nil
 	}
-	b.focus, b.path, b.focusDirty = p, expedition.MovePreview{}, true
+	b.focus, b.path, b.spell, b.focusDirty = p, expedition.MovePreview{}, expedition.SpellPreview{}, true
+	if ready, err := b.previewSpell(p); ready || err != nil {
+		return err
+	}
 	for _, action := range b.data.Actions {
 		if action.Kind != expedition.Move || action.At != p {
 			continue
@@ -432,6 +456,7 @@ func (b *board) order(order expedition.Command) error {
 				return refreshErr
 			}
 			b.data = scene
+			b.spell = expedition.SpellPreview{}
 		}
 		b.repaint, b.focusDirty, b.status = true, true, remote.Message
 		return nil
@@ -442,7 +467,7 @@ func (b *board) order(order expedition.Command) error {
 		b.focus = sceneFocus(b.data)
 	}
 	b.startAnimation(receipt.Events)
-	b.path, b.status = expedition.MovePreview{}, ""
+	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""
 	b.repaint, b.focusDirty = true, true
 	return nil
 }

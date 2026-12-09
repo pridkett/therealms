@@ -208,6 +208,9 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 			a.room.draw(dst, feature, at)
 		}
 	}
+	for _, area := range data.Areas {
+		drawSpellCells(dst, camera, area.Cells, color.NRGBA{R: 113, G: 197, B: 79, A: 114})
+	}
 	for _, actor := range data.Actors {
 		pos := image.Pt(actor.At.X, actor.At.Y)
 		if !pos.In(camera) || actor.Escaped || actor.Destroyed || actor.Crew == expedition.Safe {

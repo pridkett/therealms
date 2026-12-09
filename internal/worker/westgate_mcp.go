@@ -45,6 +45,16 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			})
 			return path, mcpExpeditionError(err)
 		})
+	doormcp.AddTool(server, "preview_spell", "Preview the release footprint and visible targets of a ready spell. Allies can be affected.", false,
+		func(ctx context.Context, caller doormcp.Caller, in struct {
+			mcpSceneInput
+			At expedition.Point `json:"at" jsonschema:"One-based center of the spell footprint"`
+		}) (expedition.SpellPreview, error) {
+			preview, err := s.previewWestgateSpell(ctx, world.WestgatePreview{
+				Scope: mcpScope(caller, in.Session), Revision: in.Revision, At: in.At,
+			})
+			return preview, mcpExpeditionError(err)
+		})
 	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSceneInput

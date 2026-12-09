@@ -72,6 +72,7 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 		Revision: from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
 		Approach: s.Approach, Actors: s.VisibleActors(), Tiles: tiles, Actions: expedition.Actions(s),
 		Threat: s.Threat, PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
+		Areas:  s.VisibleAreas(),
 		Recent: from.recent, Result: s.Result,
 	}
 }

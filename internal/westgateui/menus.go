@@ -37,6 +37,17 @@ func (b *board) inspect() error {
 }
 
 func actionLabel(order expedition.Command, scene world.WestgateScene) string {
+	if order.Spell != "" {
+		spell, _ := expedition.SpellInfo(order.Spell)
+		switch order.Kind {
+		case expedition.StartSpell:
+			return fmt.Sprintf("Begin %s (%d AP, %d-turn cast)", spell.Name, spell.AP, spell.Turns)
+		case expedition.DismissSpell:
+			return "Dismiss " + spell.Name
+		case expedition.ReleaseSpell:
+			return "Release " + spell.Name
+		}
+	}
 	label := strings.ReplaceAll(string(order.Kind), "_", " ")
 	label = strings.ToUpper(label[:1]) + label[1:]
 	for _, actor := range scene.Actors {

@@ -10,6 +10,7 @@ func (s *store) westgateRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/westgate/start", westgateHandler(s.startWestgate))
 	mux.HandleFunc("POST /v1/westgate/order", westgateHandler(s.orderWestgate))
 	mux.HandleFunc("POST /v1/westgate/preview", westgateHandler(s.previewWestgate))
+	mux.HandleFunc("POST /v1/westgate/preview-spell", westgateHandler(s.previewWestgateSpell))
 }
 
 func westgateHandler[I, O any](handle func(ctx context.Context, in I) (O, error)) http.HandlerFunc {
