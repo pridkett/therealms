@@ -100,6 +100,7 @@ type Actor struct {
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
 	Kind       string     `json:"kind"`
+	Appearance int        `json:"appearance,omitempty"`
 	Team       Team       `json:"team"`
 	At         Point      `json:"at"`
 	HP         int        `json:"hp"`
@@ -281,7 +282,7 @@ func New(approach Approach, partySize int, seed uint64) (State, error) {
 		Actor{ID: "mooring-drake", Name: "Mooring drake", Kind: "drake", Team: Foes,
 			At: Point{8, 7}, HP: 18, MaxHP: 18, Defense: 12, MaxAP: 6,
 			Concealed: approach == ApproachGallery && partySize <= 2},
-		Actor{ID: "reed-slinger", Name: "Reed slinger", Kind: "slinger", Team: Foes,
+		Actor{ID: "reed-slinger", Name: "Reed slinger", Kind: "slinger", Appearance: int(seed & 1), Team: Foes,
 			At: Point{7, 3}, HP: 5, MaxHP: 5, Defense: 11, MaxAP: 6},
 		Actor{ID: "engineer-1", Name: "Rilla", Kind: "engineer", Team: Crew,
 			At: Point{12, 8}, HP: 6, MaxHP: 6, Defense: 10, MaxAP: 3, Crew: Waiting},

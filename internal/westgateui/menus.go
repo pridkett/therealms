@@ -1,0 +1,104 @@
+package westgateui
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/art"
+	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/world"
+)
+
+func (b *board) inspect() error {
+	for _, actor := range b.data.Actors {
+		if actor.At != b.focus || actor.Escaped || actor.Destroyed {
+			continue
+		}
+		if path := b.assets.actorSpecs.Portraits[actor.Kind]; path != "" {
+			bitmap, err := art.WestgateAssets.ReadFile("tiles/westgate-actors/" + path)
+			if err != nil {
+				return err
+			}
+			splash := screen.Splash{PNG: bitmap, Caption: actor.Name, Theme: screen.Amber}
+			if err := splash.Show(menuPort{b.port}, b.port.GetKey); !errors.Is(err, screen.ErrUnavailable) {
+				return err
+			}
+		}
+		break
+	}
+	_, err := screen.Choose(menuPort{b.port}, b.port.GetKey, screen.Menu{
+		Title: "Inspect square", Info: []string{b.focusText()}, Items: []screen.Item{{Key: 'B', Label: "Back to the pump house"}}, Default: 0,
+		Theme: screen.Amber,
+	})
+	return err
+}
+
+func actionLabel(order expedition.Command, scene world.WestgateScene) string {
+	label := strings.ReplaceAll(string(order.Kind), "_", " ")
+	label = strings.ToUpper(label[:1]) + label[1:]
+	for _, actor := range scene.Actors {
+		if actor.ID == order.Target {
+			return label + " " + actor.Name
+		}
+	}
+	return label
+}
+
+func chooseAction(session *door.Session, scene world.WestgateScene, orders []expedition.Command) (expedition.Command, bool, error) {
+	items := make([]screen.Item, 0, len(orders))
+	keys := "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	for i, order := range orders[:min(len(orders), len(keys))] {
+		items = append(items, screen.Item{Key: keys[i], Label: actionLabel(order, scene)})
+	}
+	index, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
+		Title: "Westgate actions", Items: items, Default: 0, Theme: screen.Amber,
+	})
+	if err != nil || index < 0 {
+		return expedition.Command{}, false, err
+	}
+	return orders[index], true, nil
+}
+
+func showRoster(session *door.Session, scene world.WestgateScene) error {
+	var info []string
+	for _, hero := range scene.Actors {
+		if hero.Team == expedition.Party {
+			info = append(info, fmt.Sprintf("%s  HP %d/%d  AP %d/%d  %s",
+				hero.Name, hero.HP, hero.MaxHP, hero.AP, hero.MaxAP, hero.Condition()))
+		}
+	}
+	_, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
+		Title: "Field party", Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to the pump house"}}, Default: 0,
+		Theme: screen.Amber,
+	})
+	return err
+}
+
+func showResult(session *door.Session, outcome *expedition.Result) error {
+	crossing := "Channel still flooded"
+	if outcome.CrossingOpen {
+		crossing = "Crossing open"
+	}
+	info := []string{fmt.Sprintf("Engineers safe: %d of 2", outcome.CrewSaved), crossing}
+	var total int
+	for _, award := range outcome.Awards {
+		total += award.CombatXP + award.MissionXP
+	}
+	if total > 0 {
+		info = append(info, fmt.Sprintf("Party XP earned: %d", total))
+	}
+	for _, item := range outcome.Items {
+		info = append(info, "Recovered: "+item.Name)
+	}
+	if outcome.Reprieved != "" {
+		info = append(info, "A survivor wakes at the town temple.")
+	}
+	_, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
+		Title: "Westgate expedition report", Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to your ruler"}}, Default: 0,
+		Theme: screen.Amber,
+	})
+	return err
+}

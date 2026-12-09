@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -154,21 +153,5 @@ func openRuler(ctx context.Context, terminal *door.Session, client *world.Client
 		defer cancel()
 		_ = client.EndSession(closeCtx, scope)
 	}()
-	snapshot, err := client.Snapshot(ctx, scope)
-	if err != nil {
-		return err
-	}
-	for {
-		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
-			Title: terminalText(ruler.Name), Subtitle: "Board day " + snapshot.BoardDay,
-			Info: []string{fmt.Sprintf("Movement remaining: %d", snapshot.RemainingMovement)}, Theme: screen.Amber,
-			Items: []screen.Item{{Key: 'M', Label: "Messages"}, {Key: 'B', Label: "Back to your rulers"}},
-		})
-		if err != nil || selected != 0 {
-			return err
-		}
-		if err := runMessages(ctx, terminal, client, scope); err != nil {
-			return err
-		}
-	}
+	return rulerWorld(ctx, terminal, client, scope, ruler)
 }

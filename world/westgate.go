@@ -1,0 +1,77 @@
+package world
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/pridkett/therealms/internal/expedition"
+)
+
+type WestgateStart struct {
+	Scope
+	CommandID string              `json:"command_id"`
+	Approach  expedition.Approach `json:"approach"`
+	PartySize int                 `json:"party_size"`
+}
+
+type WestgateOrder struct {
+	Scope
+	CommandID string             `json:"command_id"`
+	Revision  int64              `json:"revision"`
+	Order     expedition.Command `json:"order"`
+}
+
+type WestgatePreview struct {
+	Scope
+	Revision int64            `json:"revision"`
+	At       expedition.Point `json:"at"`
+}
+
+// WestgateScene is the visible projection of the saved encounter. The random
+// stream, hidden creatures and pending internal effects stay with the worker.
+type WestgateScene struct {
+	Revision     int64                `json:"revision"`
+	Remaining    int                  `json:"remaining_movement"`
+	Active       string               `json:"active"`
+	Round        int                  `json:"round"`
+	Approach     expedition.Approach  `json:"approach,omitempty"`
+	Actors       []expedition.Actor   `json:"actors"`
+	Tiles        [][]expedition.Tile  `json:"tiles"`
+	Actions      []expedition.Command `json:"actions"`
+	Threat       *expedition.Threat   `json:"threat,omitempty"`
+	PinFreed     bool                 `json:"pin_freed"`
+	CrossingOpen bool                 `json:"crossing_open"`
+	LockerOpened bool                 `json:"locker_opened"`
+	Recent       []expedition.Event   `json:"recent"`
+	Result       *expedition.Result   `json:"result,omitempty"`
+}
+
+type WestgateReceipt struct {
+	CommandID string             `json:"command_id"`
+	Scene     WestgateScene      `json:"scene"`
+	Events    []expedition.Event `json:"events,omitempty"`
+}
+
+func (c *Client) Westgate(ctx context.Context, scope Scope) (WestgateScene, error) {
+	var scene WestgateScene
+	err := c.call(ctx, http.MethodPost, "/v1/westgate/scene", scope, &scene)
+	return scene, err
+}
+
+func (c *Client) StartWestgate(ctx context.Context, req WestgateStart) (WestgateReceipt, error) {
+	var receipt WestgateReceipt
+	err := c.call(ctx, http.MethodPost, "/v1/westgate/start", req, &receipt)
+	return receipt, err
+}
+
+func (c *Client) OrderWestgate(ctx context.Context, req WestgateOrder) (WestgateReceipt, error) {
+	var receipt WestgateReceipt
+	err := c.call(ctx, http.MethodPost, "/v1/westgate/order", req, &receipt)
+	return receipt, err
+}
+
+func (c *Client) PreviewWestgate(ctx context.Context, req WestgatePreview) (expedition.MovePreview, error) {
+	var path expedition.MovePreview
+	err := c.call(ctx, http.MethodPost, "/v1/westgate/preview", req, &path)
+	return path, err
+}
