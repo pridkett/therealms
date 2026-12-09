@@ -16,6 +16,7 @@ import (
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
+	imagescale "golang.org/x/image/draw"
 )
 
 const tileSize = 32
@@ -236,6 +237,29 @@ func (a actorArt) frameFor(actor expedition.Actor, threat *expedition.Threat) st
 	}
 }
 
+func battleIdentity(actor expedition.Actor) (founder.VisualIdentity, bool) {
+	class := founder.Class(actor.Kind)
+	if look := actor.Founder; look != nil {
+		return founder.VisualIdentity{Class: class, Ancestry: look.Ancestry, Gender: look.Gender,
+			KitID: look.KitID, WeaponID: look.Weapon.ID, WeaponSeed: look.WeaponSeed, Appearance: look.Appearance}, true
+	}
+	if actor.Team != expedition.Party {
+		return founder.VisualIdentity{}, false
+	}
+	kits := founder.Kits(class)
+	if len(kits) == 0 {
+		return founder.VisualIdentity{}, false
+	}
+	kit := kits[0]
+	return founder.VisualIdentity{Class: class, Ancestry: founder.Human, Gender: founder.DefaultGender,
+		KitID: kit.ID, WeaponID: kit.Weapon.ID}, true
+}
+
+func paintBattleIcon(dst draw.Image, at image.Point, size int, sprite image.Image) {
+	target := image.Rect(0, 0, size, size).Add(at)
+	imagescale.ApproxBiLinear.Scale(dst, target, sprite, sprite.Bounds(), draw.Over, nil)
+}
+
 func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
 	if signatureFrame := signatureActorFrame(actor, threat, frame); signatureFrame != "" {
 		a.signature.draw(dst, signatureFrame, at)
@@ -249,12 +273,13 @@ func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Acto
 		a.room.draw(dst, actor.Kind, at)
 		return
 	}
-	if look := actor.Founder; look != nil {
-		sprite := founderIdentitySprite(a.pieces, a.actorSpecs, founder.VisualIdentity{
-			Class: founder.Class(actor.Kind), Ancestry: look.Ancestry, Gender: look.Gender,
-			KitID: look.KitID, WeaponID: look.Weapon.ID, WeaponSeed: look.WeaponSeed, Appearance: look.Appearance,
-		})
-		drawFounderAt(dst, at, sprite, look.Ancestry)
+	if look, ok := battleIdentity(actor); ok {
+		sprite := founderIdentitySprite(a.pieces, a.actorSpecs, look)
+		if sprite.Bounds().Dx() == tileSize {
+			drawFounderAt(dst, at, sprite, look.Ancestry)
+		} else {
+			paintBattleIcon(dst, at, tileSize, sprite)
+		}
 		return
 	}
 	if frame == "" {
@@ -272,6 +297,10 @@ func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Acto
 }
 
 func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOverrides map[string]string) *image.RGBA {
+	return a.sceneAt(data, camera, actorOverrides, tileSize)
+}
+
+func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actorOverrides map[string]string, size int) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*tileSize, camera.Dy()*tileSize))
 	for y := camera.Min.Y; y < camera.Max.Y; y++ {
 		for x := camera.Min.X; x < camera.Max.X; x++ {
@@ -309,26 +338,62 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 	if data.Threat != nil && len(data.Threat.Cells) > 0 {
 		drawSpellCells(dst, camera, data.Threat.Cells, color.NRGBA{R: 241, G: 111, B: 49, A: 139})
 	}
+	type positionedHero struct {
+		look  founder.VisualIdentity
+		actor expedition.Actor
+	}
+	var highResolution []positionedHero
 	for _, actor := range data.Actors {
 		pos := image.Pt(actor.At.X, actor.At.Y)
 		if !pos.In(camera) || actor.Escaped || actor.Destroyed || actor.Crew == expedition.Safe {
 			continue
 		}
+		if size != tileSize {
+			if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
+				highResolution = append(highResolution, positionedHero{look: look, actor: actor})
+				continue
+			}
+		}
 		at := tileOffset(camera, actor.At)
 		a.drawActor(dst, at, actor, data.Threat, actorOverrides[actor.ID])
 		if data.Site == world.DuelSite {
-			marker := color.NRGBA{R: 80, G: 199, B: 221, A: 255}
-			if actor.DuelSide == expedition.Foes {
-				marker = color.NRGBA{R: 243, G: 161, B: 90, A: 255}
-			}
-			bar := image.Rect(at.X+7, at.Y+tileSize-4, at.X+tileSize-7, at.Y+tileSize-2)
-			draw.Draw(dst, bar, image.NewUniform(marker), image.Point{}, draw.Over)
+			drawDuelSide(dst, at, tileSize, actor.DuelSide)
 		}
 	}
-	if data.Threat != nil && len(data.Threat.Cells) == 0 && image.Pt(data.Threat.At.X, data.Threat.At.Y).In(camera) {
-		a.room.draw(dst, "threat", tileOffset(camera, data.Threat.At))
+	hasThreatMark := data.Threat != nil && len(data.Threat.Cells) == 0 &&
+		image.Pt(data.Threat.At.X, data.Threat.At.Y).In(camera)
+	if size == tileSize {
+		if hasThreatMark {
+			a.room.draw(dst, "threat", tileOffset(camera, data.Threat.At))
+		}
+		return dst
 	}
-	return dst
+	scaled := image.NewRGBA(image.Rect(0, 0, camera.Dx()*size, camera.Dy()*size))
+	imagescale.NearestNeighbor.Scale(scaled, scaled.Bounds(), dst, dst.Bounds(), draw.Src, nil)
+	for _, hero := range highResolution {
+		at := image.Pt((hero.actor.At.X-camera.Min.X)*size, (hero.actor.At.Y-camera.Min.Y)*size)
+		paintBattleIcon(scaled, at, size, renderBattleIcon(hero.look))
+		if data.Site == world.DuelSite {
+			drawDuelSide(scaled, at, size, hero.actor.DuelSide)
+		}
+	}
+	if hasThreatMark {
+		mark := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
+		a.room.draw(mark, "threat", image.Point{})
+		at := image.Pt((data.Threat.At.X-camera.Min.X)*size, (data.Threat.At.Y-camera.Min.Y)*size)
+		box := image.Rect(0, 0, size, size).Add(at)
+		imagescale.NearestNeighbor.Scale(scaled, box, mark, mark.Bounds(), draw.Over, nil)
+	}
+	return scaled
+}
+
+func drawDuelSide(dst draw.Image, at image.Point, size int, team expedition.Team) {
+	marker := color.NRGBA{R: 80, G: 199, B: 221, A: 255}
+	if team == expedition.Foes {
+		marker = color.NRGBA{R: 243, G: 161, B: 90, A: 255}
+	}
+	rect := image.Rect(7*size/tileSize, size-4*size/tileSize, size-7*size/tileSize, size-2*size/tileSize)
+	draw.Draw(dst, rect.Add(at), image.NewUniform(marker), image.Point{}, draw.Over)
 }
 
 func tileOffset(camera image.Rectangle, p expedition.Point) image.Point {

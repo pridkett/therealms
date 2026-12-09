@@ -126,30 +126,6 @@ func sheetPortrait(draft founder.Draft) (image.Image, error) {
 	return portrait, nil
 }
 
-// The battle preview includes a uniform staging border around the sprite.
-func cropBattleIcon(portrait image.Image) image.Image {
-	cropper, ok := portrait.(interface {
-		SubImage(image.Rectangle) image.Image
-	})
-	if !ok {
-		return portrait
-	}
-	bounds := portrait.Bounds()
-	background := portrait.At(bounds.Min.X, bounds.Min.Y)
-	var subject image.Rectangle
-	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-		for x := bounds.Min.X; x < bounds.Max.X; x++ {
-			if portrait.At(x, y) != background {
-				subject = subject.Union(image.Rect(x, y, x+1, y+1))
-			}
-		}
-	}
-	if subject.Empty() {
-		return portrait
-	}
-	return cropper.SubImage(subject.Inset(-4).Intersect(bounds))
-}
-
 func paintCharacterSheet(size image.Point, draft founder.Draft, details founder.Sheet, portrait image.Image, focus door.Key, notice string) founderFrame {
 	p := newFounderPainter(size)
 	defer p.close()

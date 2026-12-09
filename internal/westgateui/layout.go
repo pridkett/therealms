@@ -12,6 +12,7 @@ type viewport struct {
 	geometry    door.Geometry
 	camera      image.Rectangle
 	panel       screen.Placement
+	tilePixels  int
 	initiative  int
 	turnStrip   bool
 	perspective bool
@@ -42,9 +43,9 @@ func arrangeView(g door.Geometry, old image.Rectangle, focus expedition.Point, f
 		minX := clampCamera(old.Min.X, focus.X, across, expedition.Width)
 		minY := clampCamera(old.Min.Y, focus.Y, down, expedition.Height)
 		v.camera = image.Rect(minX, minY, minX+across, minY+down)
-		width, height = across*tileSize, down*tileSize
-	}
-	if scale := min(maxW/width, maxH/height); scale > 1 {
+		v.tilePixels = max(1, min(maxW/across, maxH/down, 64))
+		width, height = across*v.tilePixels, down*v.tilePixels
+	} else if scale := min(maxW/width, maxH/height); scale > 1 {
 		width, height = width*scale, height*scale
 	}
 	// Below the first-person native resolution, use the same aspect ratio and

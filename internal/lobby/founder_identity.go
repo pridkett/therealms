@@ -30,15 +30,11 @@ func renderIdentityImages(visual founder.VisualIdentity) (identityImages, error)
 	if err != nil {
 		return identityImages{}, err
 	}
-	battle, err := westgateui.FounderSpritePortrait(visual)
+	battle, err := westgateui.FounderBattleIcon(visual)
 	if err != nil {
 		return identityImages{}, err
 	}
-	icon, err := png.Decode(bytes.NewReader(battle))
-	if err != nil {
-		return identityImages{}, err
-	}
-	return identityImages{portrait: art, battle: cropBattleIcon(icon)}, nil
+	return identityImages{portrait: art, battle: battle}, nil
 }
 
 type identityChoice struct {
@@ -303,5 +299,5 @@ func (p *founderPainter) paintIdentityArt(area image.Rectangle, images identityI
 	dimensions := image.Pt(span, span)
 	tile := image.Rect(0, 0, span, span).Add(iconArea.Min.Add(iconArea.Size().Sub(dimensions).Div(2)))
 	p.panel(tile, color.NRGBA{41, 57, 59, 255}, founderLine)
-	p.illustration(tile.Inset(p.u(6)), images.battle, imagescale.NearestNeighbor)
+	p.illustration(tile.Inset(p.u(6)), images.battle, imagescale.ApproxBiLinear)
 }

@@ -183,7 +183,7 @@ type billboard struct {
 
 func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene, eye expedition.Point, forward direction, walls [viewWidth]wallHit, overrides map[string]string) {
 	var figures []billboard
-	add := func(p expedition.Point, paint func(*image.RGBA)) {
+	add := func(p expedition.Point, paint func() *image.RGBA) {
 		offset := direction{float64(p.X - eye.X), float64(p.Y - eye.Y)}
 		depth := offset.dot(forward)
 		if depth <= 0 || depth >= viewFar {
@@ -193,11 +193,10 @@ func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene,
 		if center < -viewWidth/2 || center >= 3*viewWidth/2 {
 			return
 		}
-		picture := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
-		paint(picture)
+		picture := paint()
 		bottom := 0
-		for y := range tileSize {
-			for x := range tileSize {
+		for y := range picture.Bounds().Dy() {
+			for x := range picture.Bounds().Dx() {
 				if picture.RGBAAt(x, y).A >= 128 {
 					bottom = y + 1
 					break
@@ -213,7 +212,11 @@ func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene,
 				continue
 			}
 			if _, feature := terrain(tile, p, data); feature != "" {
-				add(p, func(img *image.RGBA) { a.room.draw(img, feature, image.Point{}) })
+				add(p, func() *image.RGBA {
+					img := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
+					a.room.draw(img, feature, image.Point{})
+					return img
+				})
 			}
 		}
 	}
@@ -221,21 +224,27 @@ func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene,
 		if actor.Escaped || actor.Destroyed || actor.Crew == expedition.Safe {
 			continue
 		}
-		add(actor.At, func(img *image.RGBA) {
+		add(actor.At, func() *image.RGBA {
+			if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
+				return renderBattleIcon(look)
+			}
+			img := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
 			a.drawActor(img, image.Point{}, actor, data.Threat, overrides[actor.ID])
+			return img
 		})
 	}
 	slices.SortStableFunc(figures, func(a, b billboard) int { return cmp.Compare(b.distance, a.distance) })
 	for _, figure := range figures {
 		side := max(1, int(viewFocal*.91/figure.distance))
 		left, floor := figure.center-side/2, int(viewHorizon+eyeHeight*viewFocal/figure.distance)
-		top := floor - figure.bottom*side/tileSize
+		pixels := figure.image.Bounds().Dx()
+		top := floor - figure.bottom*side/pixels
 		for x := max(0, left); x < min(viewWidth, left+side); x++ {
 			if figure.distance >= walls[x].depth {
 				continue
 			}
 			for y := max(0, top); y < min(viewHeight, floor); y++ {
-				c := figure.image.RGBAAt((x-left)*tileSize/side, (y-top)*tileSize/side)
+				c := figure.image.RGBAAt((x-left)*pixels/side, (y-top)*pixels/side)
 				if c.A >= 128 {
 					view.set(x, y, shade(c, figure.distance), figure.at)
 				}
