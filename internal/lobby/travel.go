@@ -8,6 +8,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -34,6 +35,12 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		}
 		items = append(items, screen.Item{Key: 'V', Label: "View surveyed terrain"})
 		if view.Location.Interior == "" {
+			switch view.Location.Hex.At {
+			case frontier.Market:
+				items = append(items, screen.Item{Key: 'M', Label: "Market and shipping routes"})
+			case frontier.Temple:
+				items = append(items, screen.Item{Key: 'Y', Label: "Visit Lantern Abbey"})
+			}
 			recruitment, err := client.Recruitment(ctx, scope)
 			if err != nil {
 				return err
@@ -51,6 +58,16 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			return err
 		}
 		switch items[selected].Key {
+		case 'M':
+			if err := manageRoutes(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
+		case 'Y':
+			if err := visitTemple(ctx, terminal, client, scope, world.LanternAbbey); err != nil {
+				return err
+			}
+			continue
 		case 'H':
 			if err := runRecruitment(ctx, terminal, client, scope); err != nil {
 				return err
