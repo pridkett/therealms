@@ -136,11 +136,13 @@ func enterArtCompany(t *testing.T, client *world.Client, worldID, owner string) 
 	}
 	order(founder.Command{Kind: founder.ChooseTown, TownID: survey.Sites[0].ID})
 	order(founder.Command{Kind: founder.BeginHero, Class: founder.Ranger})
+	draft := *company.Pending
+	draft.Gender = founder.Male
+	order(founder.Command{Kind: founder.UpdateDraft, Draft: &draft})
 	order(founder.Command{Kind: founder.SaveHero})
 	order(founder.Command{Kind: founder.Confirm})
-	male := founder.Male
 	order(founder.Command{Kind: founder.ChangeAppearance, HeroID: company.Heroes[0].ID,
-		Appearance: &founder.Appearance{Face: "scarred", Palette: "ember"}, Gender: &male})
+		Appearance: &founder.Appearance{Face: "scarred", Palette: "ember"}})
 	entry, err := client.StartWestgate(ctx, world.WestgateStart{
 		Scope: scope, CommandID: "start-westgate", Approach: expedition.ApproachLoading, UseCompany: true,
 	})

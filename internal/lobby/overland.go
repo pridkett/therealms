@@ -23,14 +23,22 @@ type overlandMap struct {
 	view      world.TravelView
 	base      screen.Menu
 	terrain   map[travel.Hex]frontier.Tile
+	sites     map[travel.Hex]world.Settlement
 	neighbors map[travel.Hex]int
 	weighted  bool
 	notice    string
 }
 
-func newOverlandMap(view world.TravelView, base screen.Menu, tiles []frontier.Tile, notice string) overlandMap {
+func newOverlandMap(view world.TravelView, base screen.Menu, tiles []frontier.Tile, notice string, sites ...world.Settlement) overlandMap {
 	m := overlandMap{view: view, base: base, notice: notice,
-		terrain: make(map[travel.Hex]frontier.Tile, len(tiles)), neighbors: make(map[travel.Hex]int, len(view.Neighbors))}
+		terrain: make(map[travel.Hex]frontier.Tile, len(tiles)), neighbors: make(map[travel.Hex]int, len(view.Neighbors)),
+		sites: make(map[travel.Hex]world.Settlement, len(sites))}
+	if view.Settlement != nil {
+		m.sites[view.Settlement.At] = *view.Settlement
+	}
+	for _, site := range sites {
+		m.sites[site.At] = site
+	}
 	for _, tile := range tiles {
 		m.terrain[tile.At] = tile
 	}
@@ -57,7 +65,7 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 		if err != nil {
 			return err
 		}
-		chart := newOverlandMap(view, base, survey.Known, notice)
+		chart := newOverlandMap(view, base, survey.Known, notice, survey.Settlements...)
 		origin := view.Location.Hex.At
 		if !cursor.focused || overlandDistance(cursor.hex, origin) > cursor.radius() {
 			cursor.focus(origin)
@@ -233,6 +241,10 @@ func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, b
 			}
 		}
 		return 0, false
+	case 'I', 'M', 'Y', 'H':
+		if cursor.hex != m.view.Location.Hex.At {
+			return 0, false
+		}
 	}
 	index := slices.IndexFunc(m.base.Items, func(item screen.Item) bool { return door.Key(item.Key) == key })
 	if index < 0 || m.base.Items[index].Disabled {

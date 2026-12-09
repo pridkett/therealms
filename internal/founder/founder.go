@@ -100,7 +100,10 @@ func ApplySurveyed(state State, command Command, offers []TownOffer) (State, err
 	case Reorder:
 		next, err = reorder(state, command.Order)
 	case ChangeAppearance:
-		next, err = changeAppearance(state, command.HeroID, command.Appearance, command.Gender)
+		if command.Gender != nil {
+			return state, invalid("only an operator can change a saved hero's gender")
+		}
+		next, err = changeAppearance(state, command.HeroID, command.Appearance)
 	case Confirm:
 		if len(state.Heroes) == 0 || state.Pending != nil {
 			return state, invalid("save at least one hero and finish editing before confirming")
@@ -179,7 +182,17 @@ func updateDraft(state State, draft *Draft) (State, error) {
 	}
 	updated := *draft
 	updated.HeroID = state.Pending.HeroID
-	if updated.Gender == "" {
+	if updated.HeroID != "" {
+		index := heroIndex(state, updated.HeroID)
+		if index < 0 {
+			return state, invalid("this hero is absent from the lineup")
+		}
+		savedGender := state.Heroes[index].Gender.Effective()
+		if updated.Gender != "" && updated.Gender != savedGender {
+			return state, invalid("only an operator can change a saved hero's gender")
+		}
+		updated.Gender = savedGender
+	} else if updated.Gender == "" {
 		updated.Gender = state.Pending.Gender
 	}
 	updated.Prepared = slices.Clone(draft.Prepared)
@@ -221,6 +234,7 @@ func saveHero(state State) (State, error) {
 		if index < 0 {
 			return state, invalid("this hero is absent from the lineup")
 		}
+		draft.Gender = state.Heroes[index].Gender.Effective()
 		state.Heroes = slices.Clone(state.Heroes)
 		state.Heroes[index] = draft.hero(state.Town.ID)
 	}
@@ -258,24 +272,16 @@ func reorder(state State, order []string) (State, error) {
 	return state, nil
 }
 
-func changeAppearance(state State, id string, appearance *Appearance, gender *Gender) (State, error) {
+func changeAppearance(state State, id string, appearance *Appearance) (State, error) {
 	index := heroIndex(state, id)
-	if index < 0 || (appearance == nil && gender == nil) {
-		return state, invalid("choose a hero and appearance or gender")
+	if index < 0 || appearance == nil {
+		return state, invalid("choose a hero and appearance")
 	}
-	if appearance != nil && !validAppearance(*appearance) {
+	if !validAppearance(*appearance) {
 		return state, invalid("choose an available face and palette")
 	}
-	if gender != nil && *gender != Female && *gender != Male {
-		return state, invalid("choose an available gender")
-	}
 	state.Heroes = slices.Clone(state.Heroes)
-	if appearance != nil {
-		state.Heroes[index].Appearance = *appearance
-	}
-	if gender != nil {
-		state.Heroes[index].Gender = *gender
-	}
+	state.Heroes[index].Appearance = *appearance
 	return state, nil
 }
 

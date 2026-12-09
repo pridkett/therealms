@@ -21,23 +21,28 @@ func runDuels(ctx context.Context, terminal *door.Session, client *world.Client,
 		if err != nil {
 			return err
 		}
-		items := []screen.Item{{Key: 'O', Label: "Offer a duel"}, {Key: 'B', Label: "Back to your ruler"}}
+		items := []screen.Item{
+			{Key: 'O', Label: "Offer a duel", Detail: "Challenge a company you meet on the overland map."},
+			{Key: 'B', Label: "Back to your ruler"},
+		}
 		keys := "123456789ACDEFGHIJKLMNPQRSTUVWXZ"
 		matches := list.Duels[:min(len(list.Duels), len(keys))]
 		for i, match := range matches {
 			items = append(items, screen.Item{Key: keys[i],
 				Label: fmt.Sprintf("%s · %s", terminalText(duelOpponent(match, scope.RulerID)), match.Status)})
 		}
-		selection, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-			Title: "Duels", Info: []string{notice}, Items: items, Default: 0, Theme: screen.Amber,
-		})
+		menu := screen.Menu{Title: "Duels", Info: []string{notice}, Items: items, Theme: screen.Amber}
+		selection, err := chooseAdventureArt(terminal, terminal.GetKey, menu, duelArtwork)
 		if err != nil || selection < 0 || items[selection].Key == 'B' {
 			return err
 		}
 		notice = ""
-		if selection == 0 {
+		switch {
+		case selection == 0 && len(list.Candidates) == 0:
+			err = showNoDuelRivals(terminal, menu)
+		case selection == 0:
 			notice, err = offerDuel(ctx, terminal, client, scope, list.Candidates)
-		} else {
+		default:
 			notice, err = inspectDuel(ctx, terminal, client, scope, matches[selection-2].ID, sound)
 		}
 		if err != nil {
@@ -62,27 +67,24 @@ func duelTerms(terms world.DuelTerms) string {
 }
 
 func offerDuel(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, candidates []world.PublicRuler) (string, error) {
-	if len(candidates) == 0 {
-		return "Meet another confirmed company outside an expedition to offer a duel.", nil
-	}
 	keys := "123456789ACDEFGHIJKLMNOPQRSTUVWYZ"
 	items := make([]screen.Item, 0, len(candidates)+1)
 	for i, person := range candidates {
 		items = append(items, screen.Item{Key: keys[i], Label: terminalText(person.Name)})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	choice, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
+	choice, err := chooseAdventureArt(terminal, terminal.GetKey, screen.Menu{
 		Title: "Choose an opposing company", Items: items, Theme: screen.Amber,
-	})
+	}, duelArtwork)
 	if err != nil || choice < 0 || choice >= len(candidates) {
 		return "", err
 	}
 	opponent := candidates[choice]
-	mode, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
+	mode, err := chooseAdventureArt(terminal, terminal.GetKey, screen.Menu{
 		Title: "Duel terms", Subtitle: terminalText(opponent.Name), Theme: screen.Amber,
 		Items: []screen.Item{{Key: 'P', Label: "Practice · No lasting consequences"},
 			{Key: 'C', Label: "Consequential · Persistent wounds"}, {Key: 'B', Label: "Back"}}, Default: 0,
-	})
+	}, duelArtwork)
 	if err != nil || mode < 0 || mode == 2 {
 		return "", err
 	}
@@ -101,10 +103,10 @@ func offerDuel(ctx context.Context, terminal *door.Session, client *world.Client
 		}
 		terms = world.DuelTerms{Consequential: true, Wager: wager}
 	}
-	confirmed, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
+	confirmed, err := chooseAdventureArt(terminal, terminal.GetKey, screen.Menu{
 		Title: "Offer a duel to " + terminalText(opponent.Name), Info: []string{duelTerms(terms)}, Theme: screen.Amber,
 		Items: []screen.Item{{Key: 'O', Label: "Offer these terms"}, {Key: 'B', Label: "Back"}}, Default: 1,
-	})
+	}, duelArtwork)
 	if err != nil || confirmed != 0 {
 		return "", err
 	}
@@ -150,10 +152,10 @@ func inspectDuel(ctx context.Context, terminal *door.Session, client *world.Clie
 			items = []screen.Item{{Key: 'R', Label: "Resume duel"}, {Key: 'Y', Label: "Yield your company"}}
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back to duels"})
-		choice, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
+		choice, err := chooseAdventureArt(terminal, terminal.GetKey, screen.Menu{
 			Title: terminalText(duelOpponent(match, scope.RulerID)), Subtitle: string(match.Status),
 			Info: info, Items: items, Default: len(items) - 1, Theme: screen.Amber,
-		})
+		}, duelArtwork)
 		if err != nil || choice < 0 || items[choice].Key == 'B' {
 			return "", err
 		}

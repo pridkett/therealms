@@ -47,7 +47,20 @@ func templeAt(ctx context.Context, tx *sql.Tx, scope world.Scope, target string)
 		return templeAdmission{visitor: visitor, host: world.PublicRuler{ID: target, Name: name},
 			name: name, rites: []string{"temple"}}, nil
 	}
-	origin, err := homeOrigin(ctx, tx, scope.WorldID, target)
+	var origin string
+	var err error
+	if target == world.LocalTemple {
+		location, locErr := loadLocation(ctx, tx, scope)
+		if locErr != nil {
+			return templeAdmission{}, locErr
+		}
+		origin, err = localTownOrigin(ctx, tx, scope, location)
+		if err == nil && origin == "" {
+			return templeAdmission{}, errNoTemple
+		}
+	} else {
+		origin, err = homeOrigin(ctx, tx, scope.WorldID, target)
+	}
 	if err != nil {
 		return templeAdmission{}, err
 	}

@@ -34,16 +34,28 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		if err != nil {
 			return err
 		}
+		position, err := client.Travel(ctx, scope)
+		if err != nil {
+			return err
+		}
 		items := adventureHubItems(scene, company.Confirmed)
+		if position.Settlement != nil {
+			items = append(items, screen.Item{Key: 'I', Label: "Local settlement", Detail: settlementTitle(*position.Settlement)})
+		}
 		selected, err := chooseAdventureHub(terminal, adventureHub{
 			ruler: adventureLabel(ruler.Name), boardDay: scope.BoardDay,
-			remaining: scene.Remaining, notice: adventureLabel(notice), company: company, items: items,
+			remaining: position.Remaining, notice: adventureLabel(notice), company: company, position: position, items: items,
 		}, focus)
 		if err != nil || selected < 0 || items[selected].Key == 'B' {
 			return err
 		}
 		focus = door.Key(items[selected].Key)
 		switch items[selected].Key {
+		case 'I':
+			if err := inspectLocalSettlement(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'Z':
 			if err := manageCourt(ctx, terminal, client, scope); err != nil {
 				return err

@@ -391,7 +391,7 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "trade_order_unavailable", err.Error()
 		case errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
 			errors.Is(err, town.ErrGuildPrerequisite), errors.Is(err, town.ErrSchoolSlots),
-			errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded), errors.Is(err, errTownOccupied):
+			errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrPriority), errors.Is(err, town.ErrUnfounded), errors.Is(err, errTownOccupied):
 			status, code, message = http.StatusConflict, "town_order_unavailable", err.Error()
 		case errors.Is(err, errPactAccess):
 			status, code, message = http.StatusNotFound, "pact_unavailable", err.Error()

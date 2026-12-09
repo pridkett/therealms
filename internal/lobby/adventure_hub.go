@@ -19,13 +19,14 @@ var adventureGroups = [...]struct {
 }{
 	{"Adventures", "WEKTORC"},
 	{"Company", "PQYHDZ"},
-	{"Realm", "NJFUM"},
+	{"Realm", "INJFUM"},
 }
 
 type adventureHub struct {
 	ruler, boardDay, notice string
 	remaining               int
 	company                 world.FounderState
+	position                world.TravelView
 	items                   []screen.Item
 }
 
@@ -90,6 +91,7 @@ func chooseAdventureHub(terminal *door.Session, hub adventureHub, start door.Key
 	})
 	if errors.Is(err, screen.ErrUnavailable) {
 		info := []string{hub.movement()}
+		info = append(info, hub.positionLabels()...)
 		if hub.notice != "" {
 			info = append(info, hub.notice)
 		}
@@ -146,11 +148,25 @@ func (hub adventureHub) companyStatus() string {
 			ready++
 		}
 	}
-	status := fmt.Sprintf("%d of %d adventurers conscious", ready, heroes)
-	if hub.company.Town != nil {
-		status = adventureLabel(hub.company.Town.Name) + "  ·  " + status
+	return fmt.Sprintf("%d of %d adventurers conscious", ready, heroes)
+}
+
+func (hub adventureHub) positionLabels() []string {
+	var labels []string
+	if here := partyLocationLabel(hub.position.Location); here != "" {
+		if hub.position.Location.Interior == "" {
+			here = "Party at " + here
+		}
+		labels = append(labels, here)
 	}
-	return status
+	if home := hub.position.Home; home != nil {
+		caption := "Home seat · "
+		if home.Relation != world.SettlementControlled {
+			caption = "Former seat · "
+		}
+		labels = append(labels, caption+adventureLabel(home.Name))
+	}
+	return labels
 }
 
 func paintAdventureHub(size image.Point, hub adventureHub, active int, shown, focus door.Key) founderFrame {
@@ -163,10 +179,18 @@ func paintAdventureHub(size image.Point, hub adventureHub, active int, shown, fo
 	p.write(image.Rect(left, top, right, top+p.u(19)), "Adventure hub", 13, true, founderGold, false)
 	headerSplit := left + (right-left)*56/100
 	p.write(image.Rect(left, top+p.u(17), headerSplit-gap, top+p.u(51)), hub.ruler, 34, true, founderPaper, false)
-	p.write(image.Rect(left, top+p.u(51), headerSplit-gap, top+p.u(67)), hub.companyStatus(), 13, false, founderMuted, false)
+	labels := hub.positionLabels()
+	if len(labels) > 0 {
+		p.write(image.Rect(left, top+p.u(53), headerSplit-gap, top+p.u(72)), labels[0], 16, true, founderGold, false)
+	}
+	caption := hub.companyStatus()
+	if len(labels) > 1 {
+		caption = labels[1] + "   ·   " + caption
+	}
+	p.write(image.Rect(left, top+p.u(76), right, top+p.u(92)), caption, 13, false, founderMuted, false)
 	status := image.Rect(headerSplit, top+p.u(6), right, top+p.u(62))
 	paintAdventureStatus(p, status, hub)
-	ruleY := top + p.u(69)
+	ruleY := top + p.u(97)
 	paintFounderRule(p, left, right, ruleY)
 	tabsTop := ruleY + gap
 	if hub.notice != "" {
@@ -216,14 +240,15 @@ func paintAdventureStatus(p *founderPainter, box image.Rectangle, hub adventureH
 }
 
 func paintAdventureDestinations(p *founderPainter, frame *founderFrame, list image.Rectangle, hub adventureHub, active int, focus door.Key) {
-	keys := adventureGroups[active].keys
-	step := min(list.Dy()/len(keys), p.u(92))
-	for i, key := range keys {
-		at := slices.IndexFunc(hub.items, func(item screen.Item) bool { return rune(item.Key) == key })
-		if at < 0 {
-			continue
+	var group []screen.Item
+	for _, key := range adventureGroups[active].keys {
+		if at := slices.IndexFunc(hub.items, func(item screen.Item) bool { return rune(item.Key) == key }); at >= 0 {
+			group = append(group, hub.items[at])
 		}
-		item := hub.items[at]
+	}
+	step := min(list.Dy()/max(1, len(group)), p.u(92))
+	for i, item := range group {
+		key := door.Key(item.Key)
 		top := list.Min.Y + i*step
 		box := image.Rect(list.Min.X, top, list.Max.X, top+step-p.u(4))
 		label, detail := item.Label, ""
@@ -272,17 +297,28 @@ func paintAdventurePreview(p *founderPainter, box image.Rectangle, hub adventure
 	paintFounderPanel(p, box)
 	inside := box.Inset(p.u(9))
 	caption := image.Rect(inside.Min.X, inside.Max.Y-p.u(108), inside.Max.X, inside.Max.Y)
+	picture := adventureIllustration(shown)
+	label, description := item.Label, adventureDescription(item, hub.company.Confirmed)
+	if site := hub.position.Settlement; shown == 'I' && site != nil {
+		picture = settlementIllustration(*site)
+		label = adventureLabel(site.Name)
+		description = settlementTitle(*site) + "\n" + strings.Join(settlementNotes(*site), " ")
+		if picture == nil {
+			caption = inside
+		}
+	}
 	artBox := image.Rect(inside.Min.X, inside.Min.Y, inside.Max.X, caption.Min.Y)
-	paintAdventureIllustration(p, artBox, adventureIllustration(shown))
+	paintAdventureIllustration(p, artBox, picture)
 	p.fill(caption, color.NRGBA{15, 25, 33, 247})
 	text := caption.Inset(p.u(9))
-	p.write(image.Rect(text.Min.X, text.Min.Y, text.Max.X, text.Min.Y+p.u(27)), item.Label, 23, true, founderGold, false)
+	p.write(image.Rect(text.Min.X, text.Min.Y, text.Max.X, text.Min.Y+p.u(27)), label, 23, true, founderGold, false)
 	p.paragraph(image.Rect(text.Min.X, text.Min.Y+p.u(29), text.Max.X, text.Max.Y),
-		adventureDescription(item, hub.company.Confirmed), 14, founderPaper)
+		description, 14, founderPaper)
 }
 
 func (hub adventureHub) projection(active int, shown door.Key) []string {
 	lines := []string{hub.ruler, "Board day " + hub.boardDay, hub.movement()}
+	lines = append(lines, hub.positionLabels()...)
 	if hub.notice != "" {
 		lines = append(lines, hub.notice)
 	}
@@ -312,6 +348,8 @@ func adventureDescription(item screen.Item, companyReady bool) string {
 		return "Browse local encounters, scout their objectives, and choose a site to enter."
 	case 'T':
 		return "Survey the hex map, see nearby locations, and spend movement to travel."
+	case 'I':
+		return "See who controls this settlement and which local facilities your company can visit."
 	case 'O':
 		return "Read local leads, accept missions, and see their objectives and rewards."
 	case 'R':

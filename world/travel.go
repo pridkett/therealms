@@ -33,6 +33,8 @@ type TravelView struct {
 	Remaining     int               `json:"remaining_movement"`
 	ThresholdCost int               `json:"westgate_entry_cost"`
 	Rules         MovementRules     `json:"movement_rules"`
+	Settlement    *Settlement       `json:"settlement,omitempty"`
+	Home          *Settlement       `json:"home_seat,omitempty"`
 }
 
 type TravelMove struct {

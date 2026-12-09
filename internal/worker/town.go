@@ -183,6 +183,10 @@ func (s *store) orderTown(ctx context.Context, in world.TownOrder) (world.TownRe
 				if err := state.Fund(in.Project, cal.CampaignTime); err != nil {
 					return world.TownReceipt{}, err
 				}
+			case "prioritize":
+				if err := state.Prioritize(in.Project); err != nil {
+					return world.TownReceipt{}, err
+				}
 			case "reserves":
 				if err := state.Reserve(in.Reserves); err != nil {
 					return world.TownReceipt{}, err
@@ -290,12 +294,12 @@ func (s *store) registerTownTools(server *doormcp.Server) {
 			view, err := s.inspectTown(ctx, mcpScope(c, in.Session))
 			return view, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "town_order", "Fund a project, set reserves or give a standing_order using your current town ledger revision. An empty project clears a standing order.", true,
+	doormcp.AddTool(server, "town_order", "Fund a project, move a paid waiting project next, set reserves or give a standing order using the current town ledger revision. An empty project clears a standing order.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			mcpSessionInput
 			CommandID string     `json:"command_id"`
 			Revision  int64      `json:"expected_revision"`
-			Directive string     `json:"directive" jsonschema:"fund, reserves, or standing_order"`
+			Directive string     `json:"directive" jsonschema:"fund, prioritize, reserves, or standing_order"`
 			Project   string     `json:"project,omitempty"`
 			Reserves  town.Goods `json:"reserves,omitempty"`
 		}) (world.TownReceipt, error) {

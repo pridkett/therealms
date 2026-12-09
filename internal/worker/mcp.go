@@ -108,7 +108,7 @@ func mcpGameError(err error) error {
 	case errors.Is(err, errInput), errors.Is(err, errCommandID), errors.Is(err, errNoRuler),
 		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay),
 		errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
-		errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded), errors.Is(err, errTownOccupied):
+		errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrPriority), errors.Is(err, town.ErrUnfounded), errors.Is(err, errTownOccupied):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, civic.ErrControl), errors.Is(err, civic.ErrDemolition), errors.Is(err, civic.ErrRefugees):
 		return doormcp.Refuse(err.Error())

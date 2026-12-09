@@ -53,6 +53,12 @@ func TestWestgateFieldsSixSavedFoundersAcrossRestart(t *testing.T) {
 	party := buildWestgateCompany(t, ctx, client, scope, []founder.Class{
 		founder.Fighter, founder.Thief, founder.Cleric, founder.Wizard, founder.Ranger, founder.Fighter,
 	})
+	gender := founder.Male
+	_, err = client.OrderFounder(ctx, world.FounderOrder{
+		Scope: scope, Revision: party.Revision, CommandID: "edit-saved-gender",
+		Order: founder.Command{Kind: founder.ChangeAppearance, HeroID: party.Heroes[0].ID, Gender: &gender},
+	})
+	checkRemoteError(t, err, "invalid_founder")
 	appearance := founder.Appearance{Face: "round", Scar: true, FacialHair: "beard", HairColor: "blue", Palette: "forest"}
 	edited, err := client.OrderFounder(ctx, world.FounderOrder{
 		Scope: scope, Revision: party.Revision, CommandID: "edit-founder-appearance",

@@ -24,6 +24,12 @@ func chooseAdventure(terminal *door.Session, next func() (door.Key, error), menu
 // chooseAdventureArt keeps selection indices and shortcut behavior compatible
 // with screen.Choose, including caller-supplied timed readers.
 func chooseAdventureArt(terminal *door.Session, next func() (door.Key, error), menu screen.Menu, art adventureArtwork) (int, error) {
+	return chooseAdventureWorkspace(terminal, next, menu, art, (*adventureMenu).paint)
+}
+
+func chooseAdventureWorkspace(terminal *door.Session, next func() (door.Key, error), menu screen.Menu, art adventureArtwork,
+	paint func(*adventureMenu, image.Point) adventureMenuFrame,
+) (int, error) {
 	state := adventureMenu{Menu: menu, art: art, focused: -1}
 	for i, item := range menu.Items {
 		if item.Hidden {
@@ -43,7 +49,7 @@ func chooseAdventureArt(terminal *door.Session, next func() (door.Key, error), m
 			if view.Cells.X < 44 || view.Cells.Y < 15 {
 				return screen.ErrUnavailable
 			}
-			frame := state.paint(view.Pixels)
+			frame := paint(&state, view.Pixels)
 			if err := paintFounderFrame(terminal, canvas, view, frame.founderFrame); errors.Is(err, screen.ErrRedraw) {
 				continue
 			} else if err != nil {
@@ -214,26 +220,8 @@ func (m *adventureMenu) paint(size image.Point) adventureMenuFrame {
 	rowsBox := image.Rect(left, top, split, bottom)
 	panelBox := image.Rect(split+gutter, top, right, bottom)
 	frame := adventureMenuFrame{founderFrame: founderFrame{Image: p.NRGBA}, details: panelBox}
-	frame.capacity = max(1, rowsBox.Dy()/p.u(44))
-	count := min(len(m.visible), frame.capacity)
-	rowHeight := min(p.u(52), rowsBox.Dy()/max(1, count))
-	if m.focused >= 0 {
-		m.top = max(min(m.top, m.focused), m.focused-frame.capacity+1)
-	}
-	m.top = min(m.top, max(0, len(m.visible)-frame.capacity))
-	var focus screen.Item
-	if m.focused >= 0 {
-		focus = m.Items[m.visible[m.focused]]
-	}
-	for visible := m.top; visible < m.top+count; visible++ {
-		item := m.Items[m.visible[visible]]
-		y := top + (visible-m.top)*rowHeight
-		box := image.Rect(left, y, split, y+rowHeight-p.u(4))
-		paintAdventureMenuRow(p, box, item, visible == m.focused)
-		if !item.Disabled {
-			frame.controls = append(frame.controls, founderControl{box: box, focus: door.Key(visible)})
-		}
-	}
+	count := m.paintRows(p, rowsBox, &frame, paintAdventureMenuRow)
+	focus := m.focusedItem()
 	paintFounderPanel(p, panelBox)
 	inset := image.Rect(panelBox.Min.X+p.u(14), panelBox.Min.Y+p.u(11), panelBox.Max.X-p.u(14), panelBox.Max.Y-p.u(10))
 	notes := adventureMenuNotes(m.Menu, focus)
@@ -274,7 +262,40 @@ func (m *adventureMenu) paint(size image.Point) adventureMenuFrame {
 	return frame
 }
 
+func (m *adventureMenu) focusedItem() screen.Item {
+	if m.focused < 0 {
+		return screen.Item{}
+	}
+	return m.Items[m.visible[m.focused]]
+}
+
+func (m *adventureMenu) paintRows(p *founderPainter, rowsBox image.Rectangle, frame *adventureMenuFrame,
+	paintRow func(*founderPainter, image.Rectangle, screen.Item, bool),
+) int {
+	frame.capacity = max(1, rowsBox.Dy()/p.u(44))
+	count := min(len(m.visible), frame.capacity)
+	rowHeight := min(p.u(52), rowsBox.Dy()/max(1, count))
+	if m.focused >= 0 {
+		m.top = max(min(m.top, m.focused), m.focused-frame.capacity+1)
+	}
+	m.top = min(m.top, max(0, len(m.visible)-frame.capacity))
+	for visible := m.top; visible < m.top+count; visible++ {
+		item := m.Items[m.visible[visible]]
+		y := rowsBox.Min.Y + (visible-m.top)*rowHeight
+		box := image.Rect(rowsBox.Min.X, y, rowsBox.Max.X, y+rowHeight-p.u(4))
+		paintRow(p, box, item, visible == m.focused)
+		if !item.Disabled {
+			frame.controls = append(frame.controls, founderControl{box: box, focus: door.Key(visible)})
+		}
+	}
+	return count
+}
+
 func paintAdventureMenuRow(p *founderPainter, box image.Rectangle, item screen.Item, focused bool) {
+	paintAdventureMenuRowDetail(p, box, item, focused, "")
+}
+
+func paintAdventureMenuRowDetail(p *founderPainter, box image.Rectangle, item screen.Item, focused bool, detail string) {
 	paper, edge, ink := founderPanel, founderLine, founderPaper
 	switch {
 	case item.Disabled:
@@ -290,7 +311,13 @@ func paintAdventureMenuRow(p *founderPainter, box image.Rectangle, item screen.I
 		p.write(badge, string(item.Key), 14, true, ink, true)
 		x = badge.Max.X + p.u(8)
 	}
-	p.write(image.Rect(x, box.Min.Y, box.Max.X-p.u(5), box.Max.Y), adventureLabel(item.Label), 16, true, ink, false)
+	caption := image.Rect(x, box.Min.Y, box.Max.X-p.u(5), box.Max.Y)
+	if detail != "" {
+		caption.Min.Y += p.u(3)
+		caption.Max.Y = box.Min.Y + box.Dy()*53/100
+		p.write(image.Rect(caption.Min.X, caption.Max.Y, caption.Max.X, box.Max.Y-p.u(3)), detail, 12, false, founderMuted, false)
+	}
+	p.write(caption, adventureLabel(item.Label), 16, true, ink, false)
 }
 
 func adventureMenuNotes(menu screen.Menu, focus screen.Item) []string {
