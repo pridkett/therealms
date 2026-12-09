@@ -197,7 +197,13 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err != nil {
 				return world.TravelReceipt{}, err
 			}
+			following, err := travelLeader(ctx, tx, scope.WorldID, scope.RulerID)
+			if err != nil {
+				return world.TravelReceipt{}, err
+			}
 			switch {
+			case following != "":
+				return world.TravelReceipt{}, errFollowing
 			case from.Revision != req.Revision:
 				return world.TravelReceipt{}, errTravelRevision
 			case from.Interior != "":
@@ -221,6 +227,9 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			}
 			next, err := saveLocation(ctx, tx, scope, from, req.To, "")
 			if err != nil {
+				return world.TravelReceipt{}, err
+			}
+			if err := moveFollowers(ctx, tx, scope, from.Hex.At, req.To); err != nil {
 				return world.TravelReceipt{}, err
 			}
 			view := travelProjection(region, next, player.RemainingMovement, rules)

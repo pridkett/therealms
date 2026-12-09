@@ -41,6 +41,6 @@ func mcpTravelError(err error) error {
 		errors.Is(err, errTravelBudget), errors.Is(err, travel.ErrBlocked):
 		return doormcp.Refuse(err.Error())
 	default:
-		return mcpGameError(err)
+		return rendezvousError(err)
 	}
 }

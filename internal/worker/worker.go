@@ -238,6 +238,7 @@ func (s *store) routes() http.Handler {
 	s.westgateRoutes(mux)
 	s.travelRoutes(mux)
 	s.socialRoutes(mux)
+	s.rendezvousRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.artRoutes(mux)
@@ -310,6 +311,16 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "campaign_effect_conflict", err.Error()
 		case errors.Is(err, errPastEffect):
 			status, code, message = http.StatusConflict, "past_campaign_effect", err.Error()
+		case errors.Is(err, errInviteMissing):
+			status, code, message = http.StatusNotFound, "invite_unavailable", err.Error()
+		case errors.Is(err, errInviteState):
+			status, code, message = http.StatusConflict, "invite_changed", err.Error()
+		case errors.Is(err, errMeetFirst):
+			status, code, message = http.StatusConflict, "invite_meet_first", err.Error()
+		case errors.Is(err, errRosterLocked):
+			status, code, message = http.StatusConflict, "party_locked", err.Error()
+		case errors.Is(err, errFollowing):
+			status, code, message = http.StatusConflict, "following", err.Error()
 		case errors.Is(err, errPactAccess):
 			status, code, message = http.StatusNotFound, "pact_unavailable", err.Error()
 		case errors.Is(err, errPactRevision), errors.Is(err, errPactState):

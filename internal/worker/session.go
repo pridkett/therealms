@@ -144,10 +144,20 @@ func (s *store) endSession(ctx context.Context, scope world.Scope) error {
 	if err := s.resolveSession(ctx, tx, &scope, false); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE sessions SET ended_ns = COALESCE(ended_ns, ?) WHERE world_id = ? AND session_id = ?`,
-		calendar.CampaignTime.UnixNano(), scope.WorldID, scope.SessionID); err != nil {
+	ended, err := tx.ExecContext(ctx, `
+		UPDATE sessions SET ended_ns = ? WHERE world_id = ? AND session_id = ? AND ended_ns IS NULL`,
+		calendar.CampaignTime.UnixNano(), scope.WorldID, scope.SessionID)
+	if err != nil {
 		return err
+	}
+	number, err := ended.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if number != 0 {
+		if err := clearRendezvousOnLogout(ctx, tx, scope); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
