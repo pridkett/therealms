@@ -39,7 +39,7 @@ func (s *store) openWestgateParty(ctx context.Context, tx *sql.Tx, scope world.S
 // saveCompanyConsequences shares the encounter transaction and command receipt.
 // Conditions carry after each decision, and awards apply at the first conclusion.
 func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope, previous, next expedition.State) error {
-	if !slices.ContainsFunc(next.Actors, func(a expedition.Actor) bool { return a.Founder != nil }) {
+	if !slices.ContainsFunc(next.Actors, func(a expedition.Actor) bool { return westgateFounderOwnedBy(a, scope.RulerID) }) {
 		return nil
 	}
 	key := founderRuler(scope)
@@ -59,10 +59,10 @@ func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope,
 	}
 	changed := false
 	for _, actor := range next.Actors {
-		if actor.Founder == nil {
+		if !westgateFounderOwnedBy(actor, scope.RulerID) {
 			continue
 		}
-		index := slices.IndexFunc(company.Heroes, func(hero founder.Hero) bool { return hero.ID == actor.ID })
+		index := slices.IndexFunc(company.Heroes, func(hero founder.Hero) bool { return hero.ID == actor.SavedHeroID() })
 		if index < 0 {
 			return fmt.Errorf("founder %q is missing from the saved company", actor.ID)
 		}
@@ -109,7 +109,7 @@ func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope,
 				changed = true
 			}
 		}
-		if xp := awards[hero.ID]; xp > 0 {
+		if xp := awards[actor.ID]; xp > 0 {
 			hero.Experience.Denominator = max(1, hero.Experience.Denominator)
 			hero.Experience.Numerator += int64(xp) * hero.Experience.Denominator
 			changed = true
@@ -138,4 +138,8 @@ func spendFounderAmmunition(hero *founder.Hero, ammunition string, quantity int)
 		return item.ID == ammunition && item.Quantity == 0
 	})
 	return nil
+}
+
+func westgateFounderOwnedBy(actor expedition.Actor, rulerID string) bool {
+	return actor.Founder != nil && (actor.RulerID == "" || actor.RulerID == rulerID)
 }

@@ -99,6 +99,10 @@ func loadCampGround(ctx context.Context, tx *sql.Tx, scope world.Scope) (campGro
 			ground.reason = "The party has no current campsite in this room."
 			return ground, nil
 		}
+		if len(encounter.state.Participants) > 0 {
+			ground.reason = "The company is in a shared battle."
+			return ground, nil
+		}
 		ground.site, ground.reason = expedition.CampSite(encounter.state)
 		if slices.ContainsFunc(encounter.state.Actors, func(a expedition.Actor) bool { return a.Founder != nil }) {
 			ground.company, err = founder.Load(ctx, tx, founderRuler(scope))

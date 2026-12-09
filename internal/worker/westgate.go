@@ -35,16 +35,22 @@ var (
 type savedWestgate struct {
 	revision int64
 	cycle    int64
+	leader   string
+	viewer   string
 	site     siteState
 	state    expedition.State
 	recent   []expedition.Event
 }
 
 func loadWestgate(ctx context.Context, tx *sql.Tx, scope world.Scope) (savedWestgate, error) {
-	var current savedWestgate
+	leader, err := sharedWestgateLeader(ctx, tx, scope)
+	if err != nil {
+		return savedWestgate{}, err
+	}
+	current := savedWestgate{leader: leader, viewer: scope.RulerID}
 	var state, recent []byte
-	err := tx.QueryRowContext(ctx, `SELECT revision, cycle, state, recent_events FROM westgate_encounters
-		WHERE world_id = ? AND ruler_id = ?`, scope.WorldID, scope.RulerID).Scan(&current.revision, &current.cycle, &state, &recent)
+	err = tx.QueryRowContext(ctx, `SELECT revision, cycle, state, recent_events FROM westgate_encounters
+		WHERE world_id = ? AND ruler_id = ?`, scope.WorldID, leader).Scan(&current.revision, &current.cycle, &state, &recent)
 	if errors.Is(err, sql.ErrNoRows) {
 		return current, nil
 	}
@@ -61,7 +67,12 @@ func loadWestgate(ctx context.Context, tx *sql.Tx, scope world.Scope) (savedWest
 	if current.state.Result == nil {
 		current.state = current.site.withFixtures(current.state)
 	}
-	return current, json.Unmarshal(recent, &current.recent)
+	if len(current.state.Participants) > 0 {
+		current.recent, err = sharedWestgateRecent(ctx, tx, scope.WorldID, current)
+		return current, err
+	}
+	err = json.Unmarshal(recent, &current.recent)
+	return current, err
 }
 
 func (from savedWestgate) projection(remaining int) world.WestgateScene {
@@ -84,7 +95,7 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 	if s.Exploration != nil && remaining <= 0 {
 		actions = slices.DeleteFunc(actions, func(a expedition.Command) bool { return a.Kind == expedition.Move })
 	}
-	return world.WestgateScene{
+	scene := world.WestgateScene{
 		Site: world.WestgateSite, SiteRevision: from.site.revision, Initiative: s.VisibleInitiative(),
 		ReliefCrew: s.ReliefCrew, LeverTested: s.LeverTested,
 		ArtRevision: artRevision,
@@ -94,6 +105,20 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 		Areas:  s.VisibleAreas(),
 		Recent: from.recent, Result: s.Result,
 	}
+	if len(s.Participants) > 0 {
+		scene.Participants = s.Participants
+		scene.ActiveController, _ = s.ActiveController()
+		scene.Actors = s.VisibleActorsFor(from.viewer)
+		scene.Initiative = s.VisibleInitiativeFor(from.viewer)
+		scene.Actions = expedition.ActionsFor(s, from.viewer)
+		scene.Threat = s.VisibleThreatFor(from.viewer)
+		scene.Areas = s.VisibleAreasFor(from.viewer)
+		scene.Result = westgateResultFor(s, from.viewer)
+		if !slices.ContainsFunc(scene.Actors, func(actor expedition.Actor) bool { return actor.ID == scene.Active }) {
+			scene.Active = ""
+		}
+	}
+	return scene
 }
 
 func (from savedWestgate) save(ctx context.Context, tx *sql.Tx, scope world.Scope) error {
@@ -105,11 +130,15 @@ func (from savedWestgate) save(ctx context.Context, tx *sql.Tx, scope world.Scop
 	if err != nil {
 		return err
 	}
+	holder := from.leader
+	if holder == "" {
+		holder = scope.RulerID
+	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO westgate_encounters(world_id, ruler_id, revision, state, recent_events, cycle) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(world_id, ruler_id) DO UPDATE SET
 		revision = excluded.revision, state = excluded.state, recent_events = excluded.recent_events, cycle = excluded.cycle`,
-		scope.WorldID, scope.RulerID, from.revision, state, recent, from.cycle)
+		scope.WorldID, holder, from.revision, state, recent, from.cycle)
 	return err
 }
 
@@ -180,9 +209,12 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if travelView.ThresholdCost == 0 || player.RemainingMovement < travelView.ThresholdCost {
 				return world.WestgateReceipt{}, errWestgateNoMovement
 			}
+			if err := freezeExpeditionRoster(ctx, tx, scope, site.cycle, from); err != nil {
+				return world.WestgateReceipt{}, err
+			}
 			var seed [8]byte
 			rand.Read(seed[:])
-			state, err := s.openWestgateParty(ctx, tx, scope, req, binary.LittleEndian.Uint64(seed[:]))
+			state, members, err := s.openFrozenWestgate(ctx, tx, scope, req, site.cycle, binary.LittleEndian.Uint64(seed[:]))
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
@@ -190,20 +222,10 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			if err := freezeExpeditionRoster(ctx, tx, scope, site.cycle, from); err != nil {
-				return world.WestgateReceipt{}, err
-			}
-			if err := moveFollowers(ctx, tx, scope, from.Hex.At, travel.PumpHouse); err != nil {
-				return world.WestgateReceipt{}, err
-			}
 			if err := spendTravel(ctx, tx, &player, travelView.ThresholdCost); err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			interior := world.WestgateSite
-			if state.Result != nil {
-				interior = ""
-			}
-			if _, err := saveLocation(ctx, tx, scope, from, travel.PumpHouse, interior); err != nil {
+			if err := saveSharedWestgateLocations(ctx, tx, members, state, true); err != nil {
 				return world.WestgateReceipt{}, err
 			}
 			state = site.withFixtures(state)
@@ -220,16 +242,19 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			current = savedWestgate{revision: current.revision + 1, cycle: site.cycle, site: site, state: state}
+			current = savedWestgate{revision: current.revision + 1, cycle: site.cycle, site: site, state: state,
+				leader: scope.RulerID, viewer: scope.RulerID}
 			if err := current.save(ctx, tx, scope); err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			if err := saveCompanyConsequences(ctx, tx, scope, expedition.State{}, state); err != nil {
-				return world.WestgateReceipt{}, err
-			}
-			if state.Result == nil {
-				if err := beginWestgatePursuit(ctx, tx, scope, current.cycle); err != nil {
+			for _, member := range members {
+				if err := saveCompanyConsequences(ctx, tx, member, expedition.State{}, state); err != nil {
 					return world.WestgateReceipt{}, err
+				}
+				if state.Result == nil {
+					if err := beginWestgatePursuit(ctx, tx, member, current.cycle); err != nil {
+						return world.WestgateReceipt{}, err
+					}
 				}
 			}
 			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
@@ -251,6 +276,9 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			}
 			if current.revision != req.Revision {
 				return world.WestgateReceipt{}, errWestgateRevision
+			}
+			if len(current.state.Participants) > 0 {
+				return s.orderSharedWestgate(ctx, tx, scope, current, req)
 			}
 			next, events, err := applyWestgateOrder(ctx, tx, scope, current.state, req.Order)
 			if err != nil {
@@ -328,7 +356,11 @@ func (s *store) previewWestgate(ctx context.Context, req world.WestgatePreview) 
 	if current.revision != req.Revision {
 		return expedition.MovePreview{}, errWestgateRevision
 	}
-	path, err := expedition.PreviewMove(current.state, req.At)
+	viewer := ""
+	if len(current.state.Participants) > 0 {
+		viewer = req.RulerID
+	}
+	path, err := expedition.PreviewMoveFor(current.state, viewer, req.At)
 	if err != nil {
 		return expedition.MovePreview{}, err
 	}

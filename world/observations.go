@@ -1,6 +1,11 @@
 package world
 
-import "github.com/pridkett/therealms/internal/expedition"
+import (
+	"context"
+	"net/http"
+
+	"github.com/pridkett/therealms/internal/expedition"
+)
 
 const WestgateSite = "westgate-pump-house"
 
@@ -27,4 +32,16 @@ type ObservedEvents struct {
 	Next     int64        `json:"next_cursor"`
 	More     bool         `json:"more"`
 	Batches  []EventBatch `json:"batches"`
+}
+
+type WestgateEventRequest struct {
+	Scope
+	Cursor int64 `json:"after_cursor"`
+	Limit  int   `json:"limit,omitempty"`
+}
+
+func (c *Client) WestgateEvents(ctx context.Context, req WestgateEventRequest) (ObservedEvents, error) {
+	var events ObservedEvents
+	err := c.call(ctx, http.MethodPost, "/v1/westgate/events", req, &events)
+	return events, err
 }

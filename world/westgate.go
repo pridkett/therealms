@@ -34,28 +34,30 @@ type WestgatePreview struct {
 // WestgateScene is the visible projection of the saved encounter. The random
 // stream, hidden creatures and pending internal effects stay with the worker.
 type WestgateScene struct {
-	ReliefCrew   bool                   `json:"relief_crew,omitempty"`
-	LeverTested  bool                   `json:"lever_tested,omitempty"`
-	SiteRevision int64                  `json:"site_revision"`
-	Site         string                 `json:"site,omitempty"`
-	ArtRevision  string                 `json:"art_revision,omitempty"`
-	Initiative   []string               `json:"initiative,omitempty"`
-	Revision     int64                  `json:"revision"`
-	Remaining    int                    `json:"remaining_movement"`
-	Active       string                 `json:"active"`
-	Round        int                    `json:"round"`
-	Approach     expedition.Approach    `json:"approach,omitempty"`
-	Exploring    bool                   `json:"exploring,omitempty"`
-	Actors       []expedition.Actor     `json:"actors"`
-	Tiles        [][]expedition.Tile    `json:"tiles"`
-	Actions      []expedition.Command   `json:"actions"`
-	Threat       *expedition.Threat     `json:"threat,omitempty"`
-	Areas        []expedition.SpellArea `json:"spell_areas,omitempty"`
-	PinFreed     bool                   `json:"pin_freed"`
-	CrossingOpen bool                   `json:"crossing_open"`
-	LockerOpened bool                   `json:"locker_opened"`
-	Recent       []expedition.Event     `json:"recent"`
-	Result       *expedition.Result     `json:"result,omitempty"`
+	Exploring        bool                     `json:"exploring,omitempty"`
+	ReliefCrew       bool                     `json:"relief_crew,omitempty"`
+	LeverTested      bool                     `json:"lever_tested,omitempty"`
+	SiteRevision     int64                    `json:"site_revision"`
+	Site             string                   `json:"site,omitempty"`
+	ArtRevision      string                   `json:"art_revision,omitempty"`
+	Initiative       []string                 `json:"initiative,omitempty"`
+	Participants     []expedition.Participant `json:"participants,omitempty"`
+	ActiveController string                   `json:"active_controller,omitempty"`
+	Revision         int64                    `json:"revision"`
+	Remaining        int                      `json:"remaining_movement"`
+	Active           string                   `json:"active"`
+	Round            int                      `json:"round"`
+	Approach         expedition.Approach      `json:"approach,omitempty"`
+	Actors           []expedition.Actor       `json:"actors"`
+	Tiles            [][]expedition.Tile      `json:"tiles"`
+	Actions          []expedition.Command     `json:"actions"`
+	Threat           *expedition.Threat       `json:"threat,omitempty"`
+	Areas            []expedition.SpellArea   `json:"spell_areas,omitempty"`
+	PinFreed         bool                     `json:"pin_freed"`
+	CrossingOpen     bool                     `json:"crossing_open"`
+	LockerOpened     bool                     `json:"locker_opened"`
+	Recent           []expedition.Event       `json:"recent"`
+	Result           *expedition.Result       `json:"result,omitempty"`
 }
 
 type WestgateReceipt struct {

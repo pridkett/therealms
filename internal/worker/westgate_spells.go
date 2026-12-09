@@ -20,13 +20,17 @@ func (s *store) previewWestgateSpell(ctx context.Context, request world.Westgate
 	if err != nil {
 		return expedition.SpellPreview{}, err
 	}
-	if current.revision == 0 {
+	if current.revision == 0 || current.cycle != current.site.cycle {
 		return expedition.SpellPreview{}, errWestgateMissing
 	}
 	if current.revision != request.Revision {
 		return expedition.SpellPreview{}, errWestgateRevision
 	}
-	preview, err := expedition.PreviewSpell(current.state, request.At)
+	viewer := ""
+	if len(current.state.Participants) > 0 {
+		viewer = request.RulerID
+	}
+	preview, err := expedition.PreviewSpellFor(current.state, viewer, request.At)
 	if err != nil {
 		return expedition.SpellPreview{}, err
 	}

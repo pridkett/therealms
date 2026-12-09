@@ -345,6 +345,8 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "westgate_revision", err.Error()
 		case errors.Is(err, errWestgateMissing):
 			status, code, message = http.StatusConflict, "westgate_missing", err.Error()
+		case errors.Is(err, errSharedCompany):
+			status, code, message = http.StatusConflict, "shared_company_required", err.Error()
 		case errors.Is(err, errUnfoundedCompany):
 			status, code, message = http.StatusConflict, "unfounded_company", err.Error()
 		case errors.Is(err, expedition.ErrIllegal):

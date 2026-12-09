@@ -7,6 +7,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
@@ -27,6 +28,7 @@ func TestRendezvousCostsOwnTravelUntilFollowingAndFreezesTheRoster(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	buildWestgateCompany(t, ctx, client, leader, []founder.Class{founder.Fighter, founder.Cleric})
 	walk := func(scope world.Scope, id string, to travel.Hex) world.TravelReceipt {
 		t.Helper()
 		here, err := client.Travel(ctx, scope)
@@ -40,6 +42,7 @@ func TestRendezvousCostsOwnTravelUntilFollowingAndFreezesTheRoster(t *testing.T)
 		return moved
 	}
 	walk(guestNative, "away", travel.Hex{Q: 1})
+	buildWestgateCompany(t, ctx, client, guestNative, []founder.Class{founder.Thief, founder.Wizard})
 	out, err := client.SpendMovement(ctx, world.SpendMovement{Scope: guestNative, CommandID: "earlier-trips", ExpectedRevision: 1, Amount: 72})
 	if err != nil || out.Snapshot.RemainingMovement != 12 {
 		t.Fatalf("guest's prior travel balance = %+v, %v", out, err)
@@ -98,10 +101,70 @@ func TestRendezvousCostsOwnTravelUntilFollowingAndFreezesTheRoster(t *testing.T)
 		t.Fatalf("party signal missing: %+v, %v", view, err)
 	}
 	rev := moved.View.Location.Revision
-	if _, err := client.StartWestgate(ctx, world.WestgateStart{
-		Scope: leader, CommandID: "westgate", Approach: expedition.ApproachGallery, PartySize: 1, TravelRevision: &rev,
-	}); err != nil {
-		t.Fatal(err)
+	entry, err := client.StartWestgate(ctx, world.WestgateStart{
+		Scope: leader, CommandID: "westgate", Approach: expedition.ApproachGallery, UseCompany: true, TravelRevision: &rev,
+	})
+	if err != nil || len(entry.Scene.Participants) != 2 || entry.Scene.Remaining != 59 {
+		t.Fatalf("joint threshold = %+v, %v", entry, err)
+	}
+	var visitorScene world.WestgateScene
+	callRulerMCP(t, ctx, guestMCP, "get_scene", map[string]any{"session_id": guestScope.SessionID}, &visitorScene, false)
+	if visitorScene.Revision != entry.Scene.Revision || visitorScene.Active != entry.Scene.Active ||
+		visitorScene.Remaining != 0 || len(visitorScene.Participants) != 2 {
+		t.Fatalf("exhausted guest did not share the scene: %+v", visitorScene)
+	}
+	if (len(visitorScene.Actions) > 0) == (len(entry.Scene.Actions) > 0) {
+		t.Fatalf("both or neither controllers could act: leader=%d guest=%d", len(entry.Scene.Actions), len(visitorScene.Actions))
+	}
+	var guestLocation world.TravelView
+	callRulerMCP(t, ctx, guestMCP, "get_overland", map[string]any{"session_id": guestScope.SessionID}, &guestLocation, false)
+	if guestLocation.Location.Interior != world.WestgateSite || guestLocation.Remaining != 0 {
+		t.Fatalf("guest never crossed the jointly paid threshold: %+v", guestLocation)
+	}
+	acting := entry.Scene
+	if acting.ActiveController == leader.RulerID {
+		callRulerMCP(t, ctx, guestMCP, "act", map[string]any{
+			"session_id": guestScope.SessionID, "command_id": "forbidden-assist",
+			"expected_revision": acting.Revision, "order": expedition.Command{Kind: expedition.EndTurn},
+		}, nil, true)
+	} else {
+		_, err := client.OrderWestgate(ctx, world.WestgateOrder{
+			Scope: leader, CommandID: "forbidden-assist", Revision: acting.Revision,
+			Order: expedition.Command{Kind: expedition.EndTurn},
+		})
+		checkRemoteError(t, err, "westgate_illegal")
+		acting = visitorScene
+	}
+	index := slices.IndexFunc(acting.Actions, func(a expedition.Command) bool { return a.Kind == expedition.Move })
+	if index < 0 {
+		t.Fatal("the first company had no playable map movement")
+	}
+	var decision world.WestgateReceipt
+	if acting.ActiveController == leader.RulerID {
+		decision, err = client.OrderWestgate(ctx, world.WestgateOrder{
+			Scope: leader, CommandID: "shared-move", Revision: acting.Revision, Order: acting.Actions[index],
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		callRulerMCP(t, ctx, guestMCP, "act", map[string]any{
+			"session_id": guestScope.SessionID, "command_id": "shared-move",
+			"expected_revision": acting.Revision, "order": acting.Actions[index],
+		}, &decision, false)
+	}
+	if decision.Scene.Revision != acting.Revision+1 || len(decision.Events) == 0 {
+		t.Fatalf("shared move receipt = %+v", decision)
+	}
+	var journal world.ObservedEvents
+	callRulerMCP(t, ctx, guestMCP, "read_events", map[string]any{
+		"session_id": guestScope.SessionID, "after_cursor": acting.Revision,
+	}, &journal, false)
+	if journal.Revision != decision.Scene.Revision || len(journal.Batches) != 1 ||
+		!slices.ContainsFunc(journal.Batches[0].Events, func(e world.ObservedEvent) bool {
+			return e.Kind == "move" && e.Actor == acting.Active
+		}) {
+		t.Fatalf("guest journal missed shared committed action: %+v", journal)
 	}
 	lateMCP := connectRulerMCP(t, ctx, config.Socket, visitor)
 	var lateScope world.Scope

@@ -142,6 +142,13 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 }
 
 func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, company world.FounderState) (world.WestgateScene, bool, error) {
+	group, err := client.Rendezvous(ctx, scope)
+	if err != nil {
+		return world.WestgateScene{}, false, err
+	}
+	if group.Leader != "" {
+		return waitForWestgateLeader(ctx, terminal, client, scope, group)
+	}
 	view, err := client.Travel(ctx, scope)
 	if err != nil {
 		return world.WestgateScene{}, false, err
@@ -155,6 +162,12 @@ func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Cl
 	}
 	if company.Confirmed {
 		items = append([]screen.Item{{Key: 'F', Label: "Field your company", Detail: fmt.Sprintf("%d adventurers in saved marching order.", len(company.Heroes))}}, items...)
+	}
+	if len(group.Followers) > 0 {
+		items = []screen.Item{{Key: 'B', Label: "Back"}}
+		if company.Confirmed {
+			items = append([]screen.Item{{Key: 'F', Label: "Field both companies", Detail: "The leader pays for the shared entrance."}}, items...)
+		}
 	}
 	if view.ThresholdCost == 0 {
 		return world.WestgateScene{}, false, &world.RemoteError{Code: "travel_budget",
