@@ -107,8 +107,12 @@ func (e *founderEditor) chooseTown() (bool, error) {
 func (e *founderEditor) roster() (bool, error) {
 	var items []screen.Item
 	for i, hero := range e.state.Heroes {
+		detail := fmt.Sprintf("%d/%d HP, %s. %s.", hero.HP, hero.MaxHP, hero.Condition(), hero.Gear.Name)
+		if hero.ReadyToTrain() {
+			detail = "Ready to train. " + detail
+		}
 		items = append(items, choice(byte('1'+i), terminalText(hero.Name)+" ("+classLabel(hero.Class)+")",
-			fmt.Sprintf("%d/%d HP, %s. %s.", hero.HP, hero.MaxHP, hero.Condition(), hero.Gear.Name)))
+			detail))
 	}
 	if !e.state.Confirmed {
 		items = append(items, screen.Item{Key: 'A', Label: "Add hero", Disabled: len(e.state.Heroes) >= founder.MaxHeroes})
@@ -170,6 +174,12 @@ func (e *founderEditor) inspectHero(hero founder.Hero) error {
 	}
 	for _, use := range hero.Prepared {
 		info = append(info, fmt.Sprintf("%s %d/%d prepared uses.", titleWord(string(use.Spell)), use.Remaining, use.Prepared))
+	}
+	if hero.ReadyToTrain() {
+		info = append(info, "Ready to train at a guildhall.")
+	}
+	if specialty := hero.Specialty; specialty != nil {
+		info = append(info, fmt.Sprintf("%s rank %d. Inducted at base level %d.", titleWord(string(specialty.Discipline)), specialty.Rank, specialty.InductedAt))
 	}
 	index, err := e.choose(terminalText(hero.Name), classLabel(hero.Class), info, items, 0)
 	if err != nil || index < 0 {

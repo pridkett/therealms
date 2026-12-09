@@ -117,6 +117,7 @@ type Hero struct {
 	BackgroundSkill Skill         `json:"background_skill"`
 	Scores          Scores        `json:"scores"`
 	Level           int           `json:"level"`
+	Specialty       *Specialty    `json:"specialty,omitempty"`
 	Experience      Experience    `json:"experience"`
 	HP              int           `json:"hp"`
 	Stabilized      bool          `json:"stabilized,omitempty"`
@@ -159,7 +160,7 @@ var abilities = [...]Ability{Strength, Dexterity, Constitution, Intelligence, Wi
 
 func (h Hero) Sheet() Sheet {
 	mods := h.Scores.modifiers()
-	proficiency := (h.Level-1)/4 + 2
+	proficiency := ProficiencyAtLevel(h.Level)
 	defenseDex := mods.Dexterity
 	if h.Gear.Armor.DexLimit > 0 {
 		defenseDex = min(h.Gear.Armor.DexLimit, defenseDex)
@@ -184,7 +185,15 @@ func (h Hero) Sheet() Sheet {
 	for skill, ability := range skillAbilities {
 		skills[skill] = mods.forAbility(ability)
 		if slices.Contains(h.Skills, skill) {
-			skills[skill] += proficiency
+			skills[skill] += h.skillTraining(skill, proficiency)
+		}
+	}
+	if specialty := h.Specialty; specialty != nil {
+		if specialty.Discipline == Assassin && h.Gear.Weapon.Range == 1 {
+			damageBonus += specialty.Rank
+		}
+		if specialty.Discipline == DarkCleric {
+			saves[Wisdom] += specialty.Rank
 		}
 	}
 	return Sheet{

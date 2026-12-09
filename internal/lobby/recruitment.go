@@ -22,6 +22,7 @@ func runRecruitment(ctx context.Context, terminal *door.Session, client *world.C
 		items := []screen.Item{}
 		info := []string{fmt.Sprintf("Company vacancies %d", view.Vacancies)}
 		if view.Hall != nil {
+			items = append(items, screen.Item{Key: 'T', Label: "Guild instruction"})
 			info = append(info, fmt.Sprintf("Rerolls remaining %d   Reset %s", view.Rerolls, view.NextRollover.Format("Jan 2 15:04 UTC")))
 			if view.CanRecruit {
 				items = append(items, screen.Item{Key: 'C', Label: "Request a class"})
@@ -61,6 +62,11 @@ func runRecruitment(ctx context.Context, terminal *door.Session, client *world.C
 			command.HeroID, command.OfferRevision = view.Offer.Hero.ID, view.Offer.Revision
 		}
 		switch items[selected].Key {
+		case 'T':
+			if err := runGuildInstruction(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'C':
 			class, err := selectRecruitClass(terminal)
 			if err != nil {
