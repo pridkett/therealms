@@ -40,6 +40,8 @@ type WestgateScene struct {
 	SiteRevision     int64                    `json:"site_revision"`
 	Site             string                   `json:"site,omitempty"`
 	ArtRevision      string                   `json:"art_revision,omitempty"`
+	PackNamespace    string                   `json:"pack_namespace,omitempty"`
+	PackVersion      string                   `json:"pack_version,omitempty"`
 	Initiative       []string                 `json:"initiative,omitempty"`
 	Participants     []expedition.Participant `json:"participants,omitempty"`
 	ActiveController string                   `json:"active_controller,omitempty"`

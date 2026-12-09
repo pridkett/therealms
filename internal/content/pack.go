@@ -31,6 +31,8 @@ type Pack struct {
 	Creatures  map[string]Creature    `json:"creatures"`
 	Features   map[string]Interaction `json:"interactions"`
 	Encounters map[string]Encounter   `json:"encounters"`
+	Scripts    map[string]string      `json:"scripts,omitempty"`
+	compiled   map[string]compiledScript
 }
 
 type Asset struct {
@@ -51,6 +53,7 @@ type Creature struct {
 	Introduction string   `json:"introduction"`
 	Pieces       string   `json:"pieces"`
 	Portrait     string   `json:"portrait,omitempty"`
+	Script       string   `json:"script,omitempty"`
 }
 
 type Interaction struct {
@@ -60,6 +63,7 @@ type Interaction struct {
 	Asset  string `json:"asset"`
 	Text   string `json:"text"`
 	Sound  string `json:"sound,omitempty"`
+	Script string `json:"script,omitempty"`
 }
 
 type Encounter struct {
@@ -99,10 +103,35 @@ func Load(data []byte, files fs.FS, rules Rules) (Pack, error) {
 	if len(pack.Encounters) == 0 {
 		return Pack{}, fmt.Errorf("content pack %q has no encounters", pack.Namespace)
 	}
+	if err := pack.compileScripts(); err != nil {
+		return Pack{}, fmt.Errorf("content pack %s@%s: %w", pack.Namespace, pack.Version, err)
+	}
 	if err := pack.validate(files, rules); err != nil {
 		return Pack{}, fmt.Errorf("content pack %s@%s: %w", pack.Namespace, pack.Version, err)
 	}
 	return pack, nil
+}
+
+func (p *Pack) compileScripts() error {
+	const maxScripts = 16
+	if len(p.Scripts) > maxScripts {
+		return fmt.Errorf("content pack exceeds %d scripts", maxScripts)
+	}
+	if len(p.Scripts) == 0 {
+		return nil
+	}
+	p.compiled = make(map[string]compiledScript, len(p.Scripts))
+	for _, id := range slices.Sorted(maps.Keys(p.Scripts)) {
+		if !identifier.MatchString(id) {
+			return fmt.Errorf("invalid script ID %q", id)
+		}
+		program, err := compileScript(id, p.Scripts[id])
+		if err != nil {
+			return fmt.Errorf("script %q: %w", id, err)
+		}
+		p.compiled[id] = program
+	}
+	return nil
 }
 
 func (p Pack) validate(files fs.FS, rules Rules) error {
@@ -130,6 +159,11 @@ func (p Pack) validate(files fs.FS, rules Rules) error {
 		if p.Assets[c.Pieces].Path == "" || c.Portrait != "" && p.Assets[c.Portrait].Path == "" {
 			return fmt.Errorf("creature %q references missing pieces %q or portrait %q", id, c.Pieces, c.Portrait)
 		}
+		if c.Script != "" {
+			if err := p.checkScript(c.Script, CreatureTurn); err != nil {
+				return fmt.Errorf("creature %q: %w", id, err)
+			}
+		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(p.Features)) {
 		f := p.Features[id]
@@ -142,6 +176,11 @@ func (p Pack) validate(files fs.FS, rules Rules) error {
 		}
 		if p.Assets[f.Asset].Path == "" || f.Sound != "" && !rules.Cues[f.Sound] {
 			return fmt.Errorf("interaction %q references missing asset %q or sound %q", id, f.Asset, f.Sound)
+		}
+		if f.Script != "" {
+			if err := p.checkScript(f.Script, InteractionAttempt); err != nil {
+				return fmt.Errorf("interaction %q: %w", id, err)
+			}
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(p.Encounters)) {

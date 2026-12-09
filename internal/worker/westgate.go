@@ -60,6 +60,10 @@ func loadWestgate(ctx context.Context, tx *sql.Tx, scope world.Scope) (savedWest
 	if err := json.Unmarshal(state, &current.state); err != nil {
 		return savedWestgate{}, err
 	}
+	current.state, err = bindWestgateContent(ctx, tx, scope.WorldID, current.state)
+	if err != nil {
+		return savedWestgate{}, err
+	}
 	current.site, err = readSite(ctx, tx, scope.WorldID)
 	if err != nil {
 		return savedWestgate{}, err
@@ -98,8 +102,9 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 	scene := world.WestgateScene{
 		Site: world.WestgateSite, SiteRevision: from.site.revision, Initiative: s.VisibleInitiative(),
 		ReliefCrew: s.ReliefCrew, LeverTested: s.LeverTested,
-		ArtRevision: artRevision,
-		Revision:    from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
+		ArtRevision:   artRevision,
+		PackNamespace: s.PackNamespace, PackVersion: s.PackVersion,
+		Revision: from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
 		Approach: s.Approach, Exploring: s.Exploration != nil && s.Result == nil, Actors: s.VisibleActors(), Tiles: tiles, Actions: actions,
 		Threat: s.Threat, PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
 		Areas:  s.VisibleAreas(),

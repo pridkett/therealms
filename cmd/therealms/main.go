@@ -34,6 +34,7 @@ func run(ctx context.Context, args []string) error {
   therealms admin status|backup|restore
   therealms mail status|check|retry|test --socket PATH --world-id ID
   therealms content check [--manifest PATH]
+  therealms content install|status|use-builtin --socket PATH --world-id ID
   therealms art install|status|use-builtin --socket PATH --world-id ID
   therealms door --socket PATH --world-id ID
   therealms mcp --dir WORLD --mcp-socket PATH --mcp-world ID
@@ -80,7 +81,7 @@ func run(ctx context.Context, args []string) error {
 			BoardZoneFallback: os.Getenv("RENEGADE_BOARD_ZONE"),
 		})
 	case "content":
-		return checkContent(args[1:])
+		return runContent(ctx, args[1:])
 	case "art":
 		return runArt(ctx, args[1:])
 	case "admin":

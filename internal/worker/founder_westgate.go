@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/pridkett/therealms/internal/content"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
@@ -16,12 +17,12 @@ const westgateCompanyLocation = "westgate-pump-house"
 
 var errUnfoundedCompany = errors.New("confirm your company before taking it to the pump house")
 
-func (s *store) openWestgateParty(ctx context.Context, tx *sql.Tx, scope world.Scope, req world.WestgateStart, seed uint64) (expedition.State, error) {
+func (s *store) openWestgateParty(ctx context.Context, tx *sql.Tx, scope world.Scope, req world.WestgateStart, seed uint64, pack ...content.Pack) (expedition.State, error) {
 	if !req.UseCompany {
 		if req.Explore {
-			return expedition.Explore(req.Approach, req.PartySize, seed)
+			return expedition.Explore(req.Approach, req.PartySize, seed, pack...)
 		}
-		return expedition.New(req.Approach, req.PartySize, seed)
+		return expedition.New(req.Approach, req.PartySize, seed, pack...)
 	}
 	company, err := founder.Load(ctx, tx, founderRuler(scope))
 	if err != nil {
@@ -31,9 +32,9 @@ func (s *store) openWestgateParty(ctx context.Context, tx *sql.Tx, scope world.S
 		return expedition.State{}, errUnfoundedCompany
 	}
 	if req.Explore {
-		return expedition.ExploreWithCompany(req.Approach, company.Heroes, seed)
+		return expedition.ExploreWithCompany(req.Approach, company.Heroes, seed, pack...)
 	}
-	return expedition.NewWithCompany(req.Approach, company.Heroes, seed)
+	return expedition.NewWithCompany(req.Approach, company.Heroes, seed, pack...)
 }
 
 // saveCompanyConsequences shares the encounter transaction and command receipt.

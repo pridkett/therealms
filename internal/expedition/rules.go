@@ -163,6 +163,7 @@ type intent struct {
 	cost    int
 	spell   Spell
 	preview SpellPreview
+	message string
 }
 
 func (b *battle) check(actor *Actor, command Command) (intent, error) {
@@ -291,7 +292,9 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 	if actor.AP < selected.cost {
 		return selected, illegal("the active adventurer lacks action points")
 	}
-	return selected, nil
+	message, err := b.checkInteractionScript(*actor, command.Kind)
+	selected.message = message
+	return selected, err
 }
 
 func (s State) savedCrew() int {
@@ -332,12 +335,8 @@ func ApplyFor(s State, rulerID string, command Command) (State, []Event, error) 
 }
 
 func applyOrder(s State, command Command) (State, []Event, error) {
-	pack, err := pumpHouse()
-	if err != nil {
+	if _, err := s.contentPack(); err != nil {
 		return s, nil, err
-	}
-	if s.PackVersion != "" && (s.PackNamespace != pack.Namespace || s.PackVersion != pack.Version) {
-		return s, nil, fmt.Errorf("content for saved expedition %s@%s is unavailable", s.PackNamespace, s.PackVersion)
 	}
 	if s.Result != nil {
 		return s, nil, illegal("the expedition has concluded")
@@ -363,14 +362,14 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 		if actor.Condition() != Conscious {
 			b.advance()
 		}
-		return b.state, b.events, nil
+		return b.applied(s)
 	}
 	selected, err := b.check(actor, command)
 	if err != nil {
 		return s, nil, err
 	}
 	b.execute(actor, command.Kind, selected)
-	return b.state, b.events, nil
+	return b.applied(s)
 }
 
 func (b *battle) execute(actor *Actor, action Action, selected intent) {
@@ -407,26 +406,30 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		b.dismissSpell(actor)
 	case WedgeChain:
 		b.state.ChainWedged = true
-		b.interactEvent("chain_wedged", actor.ID, ChainID)
+		b.interactEvent("chain_wedged", actor.ID, ChainID, selected.message)
 	case FreePin:
 		b.state.PinFreed = true
-		b.interactEvent("pin_freed", actor.ID, PinID)
+		b.interactEvent("pin_freed", actor.ID, PinID, selected.message)
 	case TurnWinch:
 		b.state.CrossingOpen = true
-		b.interactEvent("crossing_opened", actor.ID, WinchID)
+		b.interactEvent("crossing_opened", actor.ID, WinchID, selected.message)
 		if !b.state.ChainWedged {
 			b.surface()
 		}
 	case TestLever:
 		b.state.LeverTested = true
-		b.emit("lever_tested", actor.ID, WinchID, selected.at, 0, "The inspection lever confirms the gate holds.", "locking-pin")
+		message := selected.message
+		if message == "" {
+			message = "The inspection lever confirms the gate holds."
+		}
+		b.emit("lever_tested", actor.ID, WinchID, selected.at, 0, message, "locking-pin")
 	case Escort:
 		selected.target.Crew = Escorting
 		b.emit("escort_started", actor.ID, selected.target.ID, selected.at, 0,
 			selected.target.Name+" follows the route to the loading doors.", "")
 	case OpenLocker:
 		b.state.LockerOpened, b.state.LockerHolder = true, actor.ID
-		b.interactEvent("locker_claimed", actor.ID, LockerID)
+		b.interactEvent("locker_claimed", actor.ID, LockerID, selected.message)
 	case Bandage:
 		selected.target.Stabilized = true
 		b.emit("stabilized", actor.ID, selected.target.ID, selected.at, 0, selected.target.Name+" is stable.", "")
@@ -470,7 +473,7 @@ func (b *battle) surface() {
 		}
 	}
 	drake.Concealed = false
-	pack, _ := pumpHouse()
+	pack, _ := b.state.contentPack()
 	b.emit("drake_surfaces", drake.ID, "", drake.At, 0, pack.Creatures["mooring-drake"].Introduction, "chain-strain")
 }
 

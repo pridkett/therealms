@@ -64,11 +64,14 @@ func (b *battle) settleParley(speaker, target *Actor, action Action) {
 	b.finish(b.departure())
 }
 
-func tollEncounter(state State, packActor Actor, engineers ...Actor) State {
+func tollEncounter(state State, packActor Actor, engineers ...Actor) (State, error) {
 	state.Actors = append(state.Actors, packActor)
 	state.Actors = append(state.Actors, engineers...)
 	b := battle{state: state}
 	b.rollInitiative()
 	b.advance()
-	return b.state
+	if b.err != nil {
+		return State{}, b.err
+	}
+	return b.state, nil
 }

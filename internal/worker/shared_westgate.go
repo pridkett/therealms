@@ -53,12 +53,16 @@ func westgateMemberScopes(ctx context.Context, tx *sql.Tx, worldID, leader strin
 }
 
 func (s *store) openFrozenWestgate(ctx context.Context, tx *sql.Tx, scope world.Scope, req world.WestgateStart, cycle int64, seed uint64) (expedition.State, []world.Scope, error) {
+	pack, err := activeWestgatePack(ctx, tx, scope.WorldID)
+	if err != nil {
+		return expedition.State{}, nil, err
+	}
 	members, err := westgateMemberScopes(ctx, tx, scope.WorldID, scope.RulerID, cycle)
 	if err != nil {
 		return expedition.State{}, nil, err
 	}
 	if len(members) == 1 {
-		state, err := s.openWestgateParty(ctx, tx, scope, req, seed)
+		state, err := s.openWestgateParty(ctx, tx, scope, req, seed, pack...)
 		return state, []world.Scope{scope}, err
 	}
 	if req.Explore {
@@ -93,7 +97,7 @@ func (s *store) openFrozenWestgate(ctx context.Context, tx *sql.Tx, scope world.
 			RulerID: member.RulerID, Approach: req.Approach, Heroes: company.Heroes,
 		})
 	}
-	state, err := expedition.NewWithParties(parties, seed)
+	state, err := expedition.NewWithParties(parties, seed, pack...)
 	return state, members, err
 }
 

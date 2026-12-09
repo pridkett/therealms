@@ -15,7 +15,7 @@ func (b *battle) advance() {
 		b.endControlTurn(current)
 	}
 	b.state.Active = ""
-	for b.state.Result == nil {
+	for b.state.Result == nil && b.err == nil {
 		if !b.partyStillFighting() {
 			if b.hasEscapee() {
 				b.carryCasualties()
@@ -133,6 +133,9 @@ func bestExitPath(s State, actor Actor, exits []Point) (MovePreview, bool) {
 func (b *battle) enemyTurn(actor *Actor) {
 	if actor.Kind == "collector" && !b.state.ParleyClosed && b.state.Round == 1 {
 		b.emit("parley_offered", actor.ID, "", actor.At, 0, "The toll collector waits to hear terms.", "")
+		return
+	}
+	if b.scriptedEscape(actor) {
 		return
 	}
 	w := equippedWeapon(*actor)
