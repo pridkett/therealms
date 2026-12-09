@@ -55,9 +55,10 @@ func (s *store) startSession(ctx context.Context, ruler world.RulerRef) (world.S
 		SessionID: rand.Text(), BoardDay: calendar.BoardDay,
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO sessions (world_id, session_id, ruler_id, board_day, started_ns, controller_grant)
-		VALUES (?, ?, ?, ?, ?, ?)`, scope.WorldID, scope.SessionID, scope.RulerID,
-		scope.BoardDay, calendar.CampaignTime.UnixNano(), ruler.ControllerGrant); err != nil {
+		INSERT INTO sessions (world_id, session_id, ruler_id, board_day, started_ns, controller_grant, presence_ns, presence_required)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, scope.WorldID, scope.SessionID, scope.RulerID,
+		scope.BoardDay, calendar.CampaignTime.UnixNano(), ruler.ControllerGrant, calendar.CampaignTime.UnixNano(),
+		ruler.PresenceLease || ruler.ControllerGrant != ""); err != nil {
 		return world.Scope{}, err
 	}
 	if entry := ruler.MailEntry; entry != nil && s.mail != nil {
@@ -128,6 +129,11 @@ func (s *store) resolveSession(ctx context.Context, tx *sql.Tx, scope *world.Sco
 		return errSession
 	}
 	scope.RulerID, scope.BoardDay = ruler, boardDay
+	if requireActive {
+		_, err := tx.ExecContext(ctx, "UPDATE sessions SET presence_ns = MAX(presence_ns, ?) WHERE world_id = ? AND session_id = ?",
+			s.now().UnixNano(), scope.WorldID, scope.SessionID)
+		return err
+	}
 	return nil
 }
 
@@ -156,6 +162,9 @@ func (s *store) endSession(ctx context.Context, scope world.Scope) error {
 	}
 	if number != 0 {
 		if err := clearRendezvousOnLogout(ctx, tx, scope); err != nil {
+			return err
+		}
+		if err := s.advanceBattleDeadlines(ctx, tx, calendar); err != nil {
 			return err
 		}
 	}

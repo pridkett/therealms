@@ -15,6 +15,25 @@ type mcpSceneInput struct {
 }
 
 func (s *store) registerExpeditionTools(server *doormcp.Server) {
+	doormcp.AddTool(server, "get_relief_commander", "Read your relief commander for future shared battles.", false,
+		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.ReliefCommander, error) {
+			info, err := s.battleRelief(ctx, mcpScope(caller, in.Session))
+			return info, mcpGameError(err)
+		})
+	doormcp.AddTool(server, "set_relief_commander", "Appoint a pact ally for future battles or clear the appointment. The ally must be in the battle to take over.", true,
+		func(ctx context.Context, caller doormcp.Caller, in struct {
+			mcpSessionInput
+			CommandID string `json:"command_id" jsonschema:"Stable ID for this appointment"`
+			Ruler     string `json:"relief_ruler_id,omitempty" jsonschema:"Active pact ally from contacts; omit to clear"`
+		}) (world.ReliefCommander, error) {
+			info, err := s.setBattleRelief(ctx, world.ReliefOrder{
+				Scope: mcpScope(caller, in.Session), CommandID: in.CommandID, Ruler: in.Ruler,
+			})
+			if errors.Is(err, errBattleRelief) {
+				return world.ReliefCommander{}, doormcp.Refuse(err.Error())
+			}
+			return info, mcpGameError(err)
+		})
 	doormcp.AddTool(server, "start_expedition", "Enter Westgate Pump House with the saved company or a sample party. Set explore to walk before contact. See get_overland for the entry cost.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput

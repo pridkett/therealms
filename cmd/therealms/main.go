@@ -55,6 +55,7 @@ func run(ctx context.Context, args []string) error {
 		flags.StringVar(&config.BoardZone, "board-zone", "", "IANA timezone for a new world (defaults to the Renegade board zone or UTC)")
 		flags.StringVar(&config.Seed, "world-seed", "", "specific uint64 terrain seed for a new world")
 		flags.StringVar(&config.BoardReset, "board-reset", "", "HH:MM local rollover for a new world (default 00:00)")
+		flags.DurationVar(&config.BattleDecisionWindow, "battle-decision-timeout", 0, "shared battle turn decision deadline (default 3m)")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -70,6 +71,7 @@ func run(ctx context.Context, args []string) error {
 		var mcp doormcp.WorkerFlags
 		mcp.AddFlags(flags)
 		dir := flags.String("dir", ".", "installed world directory")
+		decisionWindow := flags.Duration("battle-decision-timeout", 0, "shared battle turn decision deadline (default 3m)")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -78,7 +80,7 @@ func run(ctx context.Context, args []string) error {
 		}
 		return worker.Run(ctx, worker.Config{
 			Database: filepath.Join(*dir, "world.db"), Socket: mcp.Socket, WorldID: mcp.World,
-			BoardZoneFallback: os.Getenv("RENEGADE_BOARD_ZONE"),
+			BoardZoneFallback: os.Getenv("RENEGADE_BOARD_ZONE"), BattleDecisionWindow: *decisionWindow,
 		})
 	case "content":
 		return runContent(ctx, args[1:])

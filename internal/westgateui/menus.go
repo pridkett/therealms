@@ -116,6 +116,9 @@ func showResult(session *door.Session, scene world.WestgateScene) error {
 		crossing = "Crossing open"
 	}
 	info := []string{fmt.Sprintf("Engineers safe: %d of 2", outcome.CrewSaved), crossing}
+	if outcome.Outcome == expedition.Abandoned {
+		info = append(info, "The expedition closed while disconnected. Pending loot was forfeited.")
+	}
 	if scene.ReliefCrew {
 		inspection := "Inspection lever still needs testing."
 		if scene.LeverTested {

@@ -15,6 +15,8 @@ func (s *store) westgateRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/westgate/site", westgateHandler(s.siteStatus))
 	mux.HandleFunc("POST /v1/admin/dungeon", westgateHandler(s.setDungeonIdle))
 	mux.HandleFunc("POST /v1/westgate/start", westgateHandler(s.startWestgate))
+	mux.HandleFunc("POST /v1/westgate/relief", westgateHandler(s.battleRelief))
+	mux.HandleFunc("POST /v1/westgate/set-relief", westgateHandler(s.setBattleRelief))
 	mux.HandleFunc("POST /v1/westgate/order", westgateHandler(s.orderWestgate))
 	mux.HandleFunc("POST /v1/westgate/preview", westgateHandler(s.previewWestgate))
 	mux.HandleFunc("POST /v1/westgate/preview-spell", westgateHandler(s.previewWestgateSpell))

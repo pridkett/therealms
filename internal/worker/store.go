@@ -29,11 +29,12 @@ var (
 )
 
 type store struct {
-	db      *sql.DB
-	worldID string
-	now     func() time.Time
-	clock   boardClock
-	mail    *realmsmail.Store
+	db                   *sql.DB
+	worldID              string
+	now                  func() time.Time
+	clock                boardClock
+	mail                 *realmsmail.Store
+	battleDecisionWindow time.Duration
 }
 
 var migrations = []string{`
@@ -74,7 +75,7 @@ var migrations = []string{`
 		receipt BLOB NOT NULL,
 		PRIMARY KEY (world_id, ruler_id, command_id),
 		FOREIGN KEY (world_id, ruler_id) REFERENCES rulers(world_id, ruler_id)
-	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration, westgateMigration, founderMigration, observationMigration, travelMigration, dungeonMigration, frontierMigration, artMigration, westgateMailMigration, campMigration, socialMigration, rendezvousMigration, westgateClaimsMigration, sharedWestgateMigration, townMigration, missionBoardMigration, jointCampMigration, caravanMigration, outpostMigration, contentMigration}
+	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration, westgateMigration, founderMigration, observationMigration, travelMigration, dungeonMigration, frontierMigration, artMigration, westgateMailMigration, campMigration, socialMigration, rendezvousMigration, westgateClaimsMigration, sharedWestgateMigration, townMigration, missionBoardMigration, jointCampMigration, caravanMigration, outpostMigration, contentMigration, battleClockMigration}
 
 func openStore(ctx context.Context, path, worldID string) (*store, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)

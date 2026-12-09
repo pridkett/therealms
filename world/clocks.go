@@ -15,6 +15,7 @@ type RulerRef struct {
 	OwnerID         string            `json:"owner_id"`
 	RulerID         string            `json:"ruler_id,omitempty"`
 	ControllerGrant string            `json:"-"`
+	PresenceLease   bool              `json:"presence_lease,omitempty"`
 	MailEntry       *MailEntryOptions `json:"mail_entry,omitempty"`
 }
 

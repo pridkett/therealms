@@ -1,6 +1,8 @@
 package westgateui
 
 import (
+	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/pridkett/therealms/internal/expedition"
@@ -23,7 +25,12 @@ func (b *board) refreshShared() error {
 		return err
 	}
 	// A site change can affect terrain without taking an initiative turn.
-	if scene.Revision == b.data.Revision && scene.SiteRevision == b.data.SiteRevision {
+	if scene.Revision == b.data.Revision && scene.SiteRevision == b.data.SiteRevision &&
+		scene.ActiveController == b.data.ActiveController {
+		if !reflect.DeepEqual(scene.BattleDeadlines, b.data.BattleDeadlines) {
+			b.data.BattleDeadlines = scene.BattleDeadlines
+			b.statusDirty = true
+		}
 		return nil
 	}
 	var observed []expedition.Event
@@ -56,4 +63,20 @@ func (b *board) installScene(scene world.WestgateScene, events []expedition.Even
 	b.startAnimation(events)
 	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""
 	b.repaint, b.focusDirty = true, true
+}
+
+func (b *board) deadlineMessage() string {
+	deadlines := b.data.BattleDeadlines
+	if deadlines == nil {
+		return ""
+	}
+	if deadlines.Warn && !b.waitingForAlly() {
+		return fmt.Sprintf("Choose an action in %d seconds.", deadlines.DecisionSeconds)
+	}
+	for _, reconnect := range deadlines.Reconnect {
+		if reconnect.RulerID == b.data.ActiveController && reconnect.Seconds > 0 {
+			return fmt.Sprintf("Waiting %d seconds for your ally to reconnect.", reconnect.Seconds)
+		}
+	}
+	return ""
 }
