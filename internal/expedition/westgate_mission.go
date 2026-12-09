@@ -7,6 +7,7 @@ const WestgateMissionXP = 120
 func GrantWestgateMissionXP(awards []Award) {
 	for i := range awards {
 		awards[i].MissionXP = share(WestgateMissionXP, len(awards), i)
+		awards[i].MissionShare = exactShare(WestgateMissionXP, len(awards))
 	}
 }
 

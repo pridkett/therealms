@@ -51,10 +51,14 @@ func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope,
 		return errUnfoundedCompany
 	}
 
-	awards := make(map[string]int)
+	awards := make(map[string]founder.Experience)
+	carried := make(map[string][]expedition.Item)
 	if previous.Result == nil && next.Result != nil {
 		for _, award := range next.Result.Awards {
-			awards[award.Actor] += award.CombatXP + award.MissionXP
+			awards[award.Actor] = awards[award.Actor].Add(award.TotalExperience())
+		}
+		for _, item := range next.Result.Items {
+			carried[item.Holder] = append(carried[item.Holder], item)
 		}
 	}
 	changed := false
@@ -109,9 +113,17 @@ func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope,
 				changed = true
 			}
 		}
-		if xp := awards[actor.ID]; xp > 0 {
-			hero.Experience.Denominator = max(1, hero.Experience.Denominator)
-			hero.Experience.Numerator += int64(xp) * hero.Experience.Denominator
+		if xp := awards[actor.ID]; xp.Numerator > 0 {
+			hero.Experience = hero.Experience.Add(xp)
+			changed = true
+		}
+		for _, item := range carried[actor.ID] {
+			index := slices.IndexFunc(hero.Gear.Pack, func(stack founder.Item) bool { return stack.ID == item.ID })
+			if index < 0 {
+				hero.Gear.Pack = append(hero.Gear.Pack, founder.Item{ID: item.ID, Name: item.Name, Quantity: 1})
+			} else {
+				hero.Gear.Pack[index].Quantity++
+			}
 			changed = true
 		}
 	}

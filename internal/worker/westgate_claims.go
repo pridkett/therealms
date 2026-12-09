@@ -111,7 +111,7 @@ func (s *store) settleWestgateMission(ctx context.Context, tx *sql.Tx, cycle int
 
 func excludeWestgateMissionXP(awards []expedition.Award) {
 	for i := range awards {
-		awards[i].MissionXP = 0
+		awards[i].ClearMissionExperience()
 	}
 }
 

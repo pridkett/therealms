@@ -51,11 +51,13 @@ func (b *battle) finish(outcome Outcome) {
 		result.Reprieved = b.reprieve()
 	} else {
 		for index, id := range eligible {
-			result.Awards = append(result.Awards, Award{Actor: id, CombatXP: share(b.state.CombatXP, len(eligible), index)})
+			result.Awards = append(result.Awards, Award{Actor: id, CombatXP: share(b.state.CombatXP, len(eligible), index),
+				CombatShare: exactShare(b.state.CombatXP, len(eligible))})
 		}
 		if result.CrewSaved == 2 && (!b.state.ReliefCrew || outcome == Departed) {
 			GrantWestgateMissionXP(result.Awards)
 		}
+		result.Items = append(result.Items, b.state.BorneRewards...)
 		if b.state.LockerHolder != "" {
 			result.Items = append(result.Items, Item{"millwright-hook", "Millwright's hook", b.state.LockerHolder})
 		}

@@ -101,31 +101,32 @@ const (
 )
 
 type Actor struct {
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	Kind       string     `json:"kind"`
-	Motive     string     `json:"motive,omitempty"`
-	Morale     string     `json:"morale,omitempty"`
-	Appearance int        `json:"appearance,omitempty"`
-	Team       Team       `json:"team"`
-	At         Point      `json:"at"`
-	HP         int        `json:"hp"`
-	MaxHP      int        `json:"max_hp"`
-	Defense    int        `json:"defense"`
-	AP         int        `json:"ap"`
-	MaxAP      int        `json:"max_ap"`
-	Perception int        `json:"passive_perception,omitempty"`
-	GuardAP    int        `json:"guard_ap,omitempty"`
-	Defending  bool       `json:"defending,omitempty"`
-	Bound      bool       `json:"bound,omitempty"`
-	Still      bool       `json:"still,omitempty"`
-	Cures      int        `json:"cures,omitempty"`
-	Binds      int        `json:"binds,omitempty"`
-	Concealed  bool       `json:"concealed,omitempty"`
-	Escaped    bool       `json:"escaped,omitempty"`
-	Destroyed  bool       `json:"destroyed,omitempty"`
-	Stabilized bool       `json:"stabilized,omitempty"`
-	Crew       CrewStatus `json:"crew,omitempty"`
+	ID         string       `json:"id"`
+	Name       string       `json:"name"`
+	Kind       string       `json:"kind"`
+	Motive     string       `json:"motive,omitempty"`
+	Morale     string       `json:"morale,omitempty"`
+	Appearance int          `json:"appearance,omitempty"`
+	Carried    *CarriedItem `json:"carried_item,omitempty"`
+	Team       Team         `json:"team"`
+	At         Point        `json:"at"`
+	HP         int          `json:"hp"`
+	MaxHP      int          `json:"max_hp"`
+	Defense    int          `json:"defense"`
+	AP         int          `json:"ap"`
+	MaxAP      int          `json:"max_ap"`
+	Perception int          `json:"passive_perception,omitempty"`
+	GuardAP    int          `json:"guard_ap,omitempty"`
+	Defending  bool         `json:"defending,omitempty"`
+	Bound      bool         `json:"bound,omitempty"`
+	Still      bool         `json:"still,omitempty"`
+	Cures      int          `json:"cures,omitempty"`
+	Binds      int          `json:"binds,omitempty"`
+	Concealed  bool         `json:"concealed,omitempty"`
+	Escaped    bool         `json:"escaped,omitempty"`
+	Destroyed  bool         `json:"destroyed,omitempty"`
+	Stabilized bool         `json:"stabilized,omitempty"`
+	Crew       CrewStatus   `json:"crew,omitempty"`
 
 	Founder    *FounderLoadout `json:"founder,omitempty"`
 	Ammunition int             `json:"ammunition,omitempty"`
@@ -159,9 +160,11 @@ const (
 )
 
 type Award struct {
-	Actor     string `json:"actor"`
-	CombatXP  int    `json:"combat_xp"`
-	MissionXP int    `json:"mission_xp"`
+	Actor        string              `json:"actor"`
+	CombatXP     int                 `json:"combat_xp"`
+	MissionXP    int                 `json:"mission_xp"`
+	CombatShare  *founder.Experience `json:"exact_combat_xp,omitempty"`
+	MissionShare *founder.Experience `json:"exact_mission_xp,omitempty"`
 }
 
 type Item struct {
@@ -212,6 +215,7 @@ type State struct {
 	Turn          int    `json:"turn"`
 	CombatXP      int    `json:"combat_xp"`
 	LockerHolder  string `json:"locker_holder,omitempty"`
+	BorneRewards  []Item `json:"pending_carried_rewards,omitempty"`
 	SlingHolder   string `json:"sling_holder,omitempty"`
 	DrakeCanShove bool   `json:"drake_can_shove"`
 }
@@ -349,6 +353,7 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 	if support > 0 {
 		second := wildActor(pack, "reed-slinger", "reed-slinger-2", "", "slinger", Foes, Point{14, 3})
 		second.Appearance = slinger.Appearance ^ 1
+		second.Carried = &CarriedItem{ID: "lamplighters-bow", Name: "Lamplighter’s bow"}
 		s.Actors = append(s.Actors, second)
 	}
 	if support == 3 {
