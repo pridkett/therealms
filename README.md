@@ -34,6 +34,38 @@ Pass `--board-zone America/New_York --board-reset 02:00` to establish a
 different local reset. Subsequent launches use the saved settings when the
 flags are omitted.
 
+## Inspect, back up, and restore a world
+
+Run the operator commands as the service account. A supervised Renegade world
+prints its `world`, `database` and `socket` in the **Realms world worker ready**
+log line. Use those values for the local launcher or container, and run the
+operator command inside the container for a packaged board. A standalone
+worker uses the paths given to `therealms serve`.
+
+```sh
+therealms admin status --world-id westgate --socket ./westgate/run/worker.sock
+therealms admin backup --world-id westgate --db ./westgate/world.sqlite --backup ./backups/westgate.sqlite
+therealms admin restore --world-id westgate --backup ./backups/westgate.sqlite --db ./rehearsal/world.sqlite
+```
+
+Use `admin status --json` for automation. Status shows the saved board timezone
+and rollover, daily movement, ruler creation limit, active controllers, pending
+campaign effects, content pack versions, and current mail diagnostics. To
+refresh the sender binding immediately after a board configuration change, use
+`mail check`.
+
+Take a backup while the worker is running. SQLite captures committed state in a
+single private file, including recent writes still in its write-ahead log. The
+backup keeps the original world ID and its saved configuration. It includes
+queued mail and player state, so keep it in an operator-controlled directory.
+
+Restore requires a fresh database path, with no existing database or SQLite
+journal files. For a rehearsal, use a separate directory, socket and standalone
+worker with the original world ID. Start it without Renegade mail credentials
+so the restored queue stays local. Compare the active encounter, mail queue,
+rollover and scheduled campaign events before moving any live caller to a
+recovered installation.
+
 ## Open the graphical door
 
 Use the same world ID and socket from a Kitty-capable terminal.
