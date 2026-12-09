@@ -36,6 +36,8 @@ func siteRecords(ctx context.Context, terminal *door.Session, client *world.Clie
 			name = "Millwright's hook"
 		case "reed-sling":
 			name = "Reed sling"
+		case "lamplighters-bow":
+			name = "Lamplighter’s bow"
 		}
 		info = append(info, fmt.Sprintf("%s  %s", label, name))
 	}

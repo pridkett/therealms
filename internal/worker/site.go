@@ -193,6 +193,21 @@ func claimSiteProperty(ctx context.Context, tx *sql.Tx, scope world.Scope, site 
 		{"millwright-hook", before.LockerHolder, &next.LockerHolder},
 		{"reed-sling", before.SlingHolder, &next.SlingHolder},
 	}
+	for i := range next.BorneRewards {
+		drop := &next.BorneRewards[i]
+		var previous string
+		for _, item := range before.BorneRewards {
+			if item.ID == drop.ID {
+				previous = item.Holder
+				break
+			}
+		}
+		claims = append(claims, struct {
+			item   string
+			before string
+			holder *string
+		}{drop.ID, previous, &drop.Holder})
+	}
 	for _, claim := range claims {
 		if *claim.holder == "" || *claim.holder == claim.before {
 			continue

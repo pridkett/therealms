@@ -8,6 +8,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -29,6 +30,9 @@ func (b *board) inspect() error {
 		info := []string{b.focusText()}
 		if actor.Motive != "" {
 			info = append(info, actor.Motive+".", actor.Morale+".")
+		}
+		if actor.Carried != nil {
+			info = append(info, "Carries "+terminalText(actor.Carried.Name)+".")
 		}
 		_, err = screen.Choose(menuPort{b.port}, b.port.GetKey, screen.Menu{
 			Title: terminalText(actor.Name), Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to the pump house"}},
@@ -119,13 +123,13 @@ func showResult(session *door.Session, scene world.WestgateScene) error {
 		}
 		info = append(info, inspection)
 	}
-	var total, mission int
+	var combat, mission founder.Experience
 	for _, award := range outcome.Awards {
-		total += award.CombatXP + award.MissionXP
-		mission += award.MissionXP
+		combat = combat.Add(award.CombatExperience())
+		mission = mission.Add(award.MissionExperience())
 	}
-	if total > 0 {
-		info = append(info, fmt.Sprintf("Party XP earned: %d (%d from the mission)", total, mission))
+	if combat.Numerator > 0 || mission.Numerator > 0 {
+		info = append(info, fmt.Sprintf("Party XP earned: %s combat · %s mission", combat, mission))
 	}
 	for _, item := range outcome.Items {
 		info = append(info, "Recovered: "+item.Name)

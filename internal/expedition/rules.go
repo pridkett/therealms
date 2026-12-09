@@ -74,6 +74,7 @@ func (b *battle) strike(source, target *Actor, w weapon) {
 }
 
 func (b *battle) damage(source string, target *Actor, damage int, message string) {
+	wasConscious := target.Condition() == Conscious
 	target.HP -= damage
 	target.Stabilized = false
 	b.emit("hit", source, target.ID, target.At, damage, message, "hit")
@@ -87,7 +88,11 @@ func (b *battle) damage(source string, target *Actor, damage int, message string
 	}
 	switch target.Team {
 	case Foes:
+		if !wasConscious {
+			return
+		}
 		if credited := b.creditedVictor(source); credited != "" {
+			b.awardCarriedItem(target.Carried, credited)
 			switch target.Kind {
 			case "drake":
 				b.state.CombatXP += 120
@@ -342,6 +347,7 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 	}
 	b := battle{state: s}
 	b.state.Actors = slices.Clone(s.Actors)
+	b.state.BorneRewards = slices.Clone(s.BorneRewards)
 	b.cloneSpellState()
 	actor := b.actor(s.Active)
 	if actor == nil || actor.Condition() != Conscious || actor.Escaped ||
