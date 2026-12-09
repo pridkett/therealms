@@ -207,6 +207,7 @@ func listenLocked(path string) (*net.UnixListener, error) {
 func (s *store) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.clockRoutes(mux)
+	mux.Handle("/mcp", s.playerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("world_id") != s.worldID {
 			writeResponse(w, nil, errWorld)
