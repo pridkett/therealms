@@ -128,12 +128,17 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 
 func founderTestWorker(t *testing.T) (*world.Client, context.Context) {
 	t.Helper()
+	return founderTestRealm(t, "")
+}
+
+func founderTestRealm(t *testing.T, ancestries string) (*world.Client, context.Context) {
+	t.Helper()
 	root, err := os.MkdirTemp("/tmp", "rlm-found-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(root) })
-	config := worker.Config{WorldID: "westgate", Socket: filepath.Join(root, "w.sock"), Database: filepath.Join(root, "world.db")}
+	config := worker.Config{WorldID: "westgate", Socket: filepath.Join(root, "w.sock"), Database: filepath.Join(root, "world.db"), AllowedAncestries: ancestries}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- worker.Run(ctx, config) }()

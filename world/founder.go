@@ -16,7 +16,8 @@ type FounderClass struct {
 }
 
 type FounderCatalog struct {
-	Classes []FounderClass `json:"classes"`
+	Classes    []FounderClass           `json:"classes"`
+	Ancestries []founder.AncestryOption `json:"ancestries"`
 }
 
 type FounderOrder struct {

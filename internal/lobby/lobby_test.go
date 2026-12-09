@@ -204,6 +204,13 @@ type terminalHarness struct {
 
 func openTerminal(t *testing.T, client *world.Client) *terminalHarness {
 	t.Helper()
+	return openLobbyTerminal(t, func(ctx context.Context, session *door.Session) error {
+		return Run(ctx, session, client, "westgate")
+	})
+}
+
+func openLobbyTerminal(t *testing.T, run func(context.Context, *door.Session) error) *terminalHarness {
+	t.Helper()
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("RENEGADE_CONTEXT", "")
 	t.Setenv("RENEGADE_KITTY_GRAPHICS", "")
@@ -263,7 +270,7 @@ func openTerminal(t *testing.T, client *world.Client) *terminalHarness {
 	go func() {
 		defer close(h.done)
 		defer session.Close()
-		h.err = Run(ctx, session, client, "westgate")
+		h.err = run(ctx, session)
 	}()
 	return h
 }

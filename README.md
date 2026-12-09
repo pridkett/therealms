@@ -79,11 +79,73 @@ Use the same world ID and socket from a Kitty-capable terminal.
 ```
 
 Renegade supplies the caller's verified graphics capability at launch. The
-standalone command verifies the terminal directly. On the connection screen,
-press Enter or Escape or click **Return to BBS** to leave. The screen shows the
-installed world's connection status alongside the Westgate pump-house
-illustration. An unsupported terminal returns to the BBS before connecting to
-the world.
+standalone command verifies the terminal directly. The Kitty title advances to
+**Your rulers** when one realm is available. Open **Return to BBS** from the
+ruler picker to leave. An unsupported terminal returns to the BBS before
+connecting to the world.
+
+### Configure realms on Renegade
+
+Use one door definition per realm in Renegade's door catalog. All of them can
+share the same **The Realms** executable. Give each a distinct ID and
+directory. Renegade starts a worker and keeps a separate `world.db` in each
+directory. Keep the `the-realms` entry as the target of the default Games
+menu. When the caller can access several realms, that entry opens the Kitty
+**Choose a realm** screen. A caller with access to one realm goes directly to
+its rulers. From **Your rulers**, the **Choose another realm** action switches
+campaigns when more than one is available.
+
+For example, this Renegade catalog runs the regular campaign and a private
+testing realm with a smaller ancestry selection. Replace the executable and
+world paths with paths on your board, and use the BBS account numbers of your
+testers.
+
+```json
+[
+  {
+    "id": "the-realms",
+    "name": "Westgate",
+    "command": ["/usr/local/bin/therealms"],
+    "directory": "/srv/realms/westgate",
+    "world": "/srv/realms/westgate",
+    "world_worker": "therealms",
+    "access": "S10",
+    "capacity": 8,
+    "inline_context": true,
+    "mcp": true
+  },
+  {
+    "id": "glass-marches",
+    "name": "Glass Marches",
+    "command": ["/usr/local/bin/therealms"],
+    "directory": "/srv/realms/glass-marches",
+    "world": "/srv/realms/glass-marches",
+    "world_worker": "therealms",
+    "access": "S10",
+    "capacity": 8,
+    "inline_context": true,
+    "allow_player_ids": [42, 73],
+    "deny_player_ids": [73],
+    "env": ["REALMS_ALLOWED_ANCESTRIES=elf,dwarf"],
+    "mcp": true
+  }
+]
+```
+
+Start Renegade with `--doors /path/to/doors.json`, or set
+`PLAY_DOORS_FILE=/path/to/doors.json` for its local play launcher.
+`allow_player_ids` limits entry to the listed accounts when it is nonempty.
+`deny_player_ids` takes precedence. These checks apply alongside the
+existing door access rule for terminal players and MCP credentials. In the
+example, account 42 can enter Glass Marches and account 73 cannot.
+
+`REALMS_ALLOWED_ANCESTRIES` limits the built-in choices for new heroes and
+ancestry changes in that realm. Leave it unset to use the full ancestry list.
+Existing characters keep their ancestry. Install artwork separately on each
+realm's worker with [Westgate art packs](art/westgate-skins.md). The realm's
+saved scenes keep the art revision they began with.
+
+### Start adventuring
 
 Choose **Westgate Pump House → Explore Westgate** to enter in first person.
 Use `[` and `]` to turn, `V` to change views, and the arrows or mouse to select
@@ -145,18 +207,20 @@ while no callers are connected.
 
 ## Player MCP pilot
 
-The default Renegade installation connects to the same supervised world as
-the terminal lobby. In **Account Settings → MCP credentials**, choose
-**The Realms** and **Read and play**. Add the displayed URL (normally
-`https://your-bbs.example/mcp/games/the-realms`) to a Streamable HTTP MCP
-client with an `Authorization: Bearer <token>` header. A separate BBS account
-gives a SysOp-run agent its own ruler.
+Each MCP-enabled realm uses the same supervised worker as its terminal
+players. In **Account Settings → MCP credentials**, select the desired realm
+and **Read and play**. Add its displayed URL to a Streamable HTTP MCP client
+with an `Authorization: Bearer <token>` header. For example, Westgate and
+Glass Marches use `/mcp/games/the-realms` and `/mcp/games/glass-marches`.
+The URL and credential select the realm for the connection. Tool arguments
+stay the same. Configure separate client connections and credentials to play
+in more than one realm.
 
-Use `list_players` and `create_player` to manage your roster. Pass the
-selected `ruler_id` to `start_session`; omitting it selects your ruler
-when you have exactly one. To select from the door lobby, press **P** or
-choose **Choose ruler**. A new controller session replaces the previous
-session for that ruler on either interface.
+Use `list_players` and `create_player` to manage the roster in that realm.
+Pass the selected `ruler_id` to `start_session`. Omitting it selects your
+ruler when you have exactly one. A new controller session replaces the
+previous session for that ruler on either interface. A separate BBS account
+gives a SysOp-run agent its own roster.
 
 The worker assigns the board day. Use `get_ruler` with the returned session
 ID, then call `spend_movement` with that session ID, the reported revision,

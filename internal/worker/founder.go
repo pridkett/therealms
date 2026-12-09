@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/town"
@@ -72,6 +73,17 @@ func (s *store) orderFounder(ctx context.Context, request world.FounderOrder) (w
 			next, err := founder.ApplySurveyed(current, request.Order, offers)
 			if err != nil {
 				return world.FounderReceipt{}, err
+			}
+			switch request.Order.Kind {
+			case founder.BeginHero:
+				if request.Order.HeroID == "" {
+					next.Pending.Ancestry = s.newHeroAncestry()
+				}
+			case founder.UpdateDraft:
+				ancestry := next.Pending.Ancestry
+				if ancestry != current.Pending.Ancestry && !includesAncestry(s.playableAncestries(), ancestry) {
+					return world.FounderReceipt{}, fmt.Errorf("%w: %s ancestry is unavailable in this realm", founder.ErrInvalid, ancestry.Label())
+				}
 			}
 			saved, err := founder.Save(ctx, tx, key, next)
 			if err != nil {

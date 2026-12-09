@@ -51,8 +51,17 @@ type identityRow struct {
 }
 
 func (e *founderEditor) pickAncestry(visual founder.VisualIdentity) (founder.Ancestry, bool, error) {
-	var options []identityChoice
-	for _, ancestry := range founder.Ancestries() {
+	catalog, err := e.client.FounderCatalog(e.ctx)
+	if err != nil {
+		return "", false, err
+	}
+	ancestries := catalog.Ancestries
+	if len(ancestries) == 0 {
+		// Older workers omit the ancestry field and offer the built-in list.
+		ancestries = founder.Ancestries()
+	}
+	options := make([]identityChoice, 0, len(ancestries))
+	for _, ancestry := range ancestries {
 		preview := visual
 		preview.Ancestry = ancestry.ID
 		options = append(options, identityChoice{string(ancestry.ID), ancestry.ID.Label(), strings.Join(ancestry.RuleTraits, ", "), preview})

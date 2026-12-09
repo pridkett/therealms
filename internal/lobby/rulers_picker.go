@@ -14,7 +14,7 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
-func chooseRulerPage(session *door.Session, rulers []world.Ruler, items []screen.Item, page int, message string) (int, error) {
+func chooseRulerPage(session *door.Session, rulers []world.Ruler, items []screen.Item, page int, message, realmName string) (int, error) {
 	selected, focus, preview := -1, 0, 0
 	if len(rulers) == 0 {
 		preview = -1
@@ -47,10 +47,10 @@ func chooseRulerPage(session *door.Session, rulers []world.Ruler, items []screen
 			viewport := canvas.Viewport()
 			if viewport != current {
 				view = layoutRulerPicker(viewport, len(rulers), len(items))
-				if err := paintRulerText(session, view, rulers, items, preview, page, message, true); err != nil {
+				if err := paintRulerText(session, view, rulers, items, preview, page, message, realmName, true); err != nil {
 					return err
 				}
-				base = paintRulerBase(view, items, page, message)
+				base = paintRulerBase(view, items, page, message, realmName)
 				frame := base
 				damage = image.Rectangle{}
 				if view.usable {
@@ -78,7 +78,7 @@ func chooseRulerPage(session *door.Session, rulers []world.Ruler, items []screen
 					return err
 				}
 				if preview != paintedPreview {
-					if err := paintRulerText(session, view, rulers, items, preview, page, message, false); err != nil {
+					if err := paintRulerText(session, view, rulers, items, preview, page, message, realmName, false); err != nil {
 						return err
 					}
 				}
@@ -215,7 +215,7 @@ func summarizeRuler(ruler *world.Ruler) rulerCard {
 // Keep a readable text backing for terminal scrollback and host integrations.
 // The visible Kitty frame follows the same choice order and focused ruler.
 func paintRulerText(session *door.Session, view rulerPickerLayout, rulers []world.Ruler, items []screen.Item,
-	preview, page int, message string, full bool) error {
+	preview, page int, message, realmName string, full bool) error {
 	cols, rows := view.viewport.Cells.X, view.viewport.Cells.Y
 	if cols < 2 || rows < 1 {
 		return nil
@@ -232,7 +232,7 @@ func paintRulerText(session *door.Session, view rulerPickerLayout, rulers []worl
 		if !view.usable {
 			line(2, 2, cols-2, "Resize to browse. Q returns to BBS.")
 		} else {
-			line(2, 2, cols-2, fmt.Sprintf("Page %d", page))
+			line(2, 2, cols-2, terminalText(rulerPageLabel(page, realmName)))
 			for i, item := range items {
 				line(2, i+4, cols/2-3, terminalText(fmt.Sprintf("[%c] %s", item.Key, item.Label)))
 			}

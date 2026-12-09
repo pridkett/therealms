@@ -77,7 +77,7 @@ type recruitmentState struct {
 	venue   string
 }
 
-func loadRecruitment(ctx context.Context, tx *sql.Tx, scope world.Scope) (recruitmentState, error) {
+func (s *store) loadRecruitment(ctx context.Context, tx *sql.Tx, scope world.Scope) (recruitmentState, error) {
 	company, err := founder.Load(ctx, tx, founderRuler(scope))
 	if err != nil {
 		return recruitmentState{}, err
@@ -133,7 +133,7 @@ func loadRecruitment(ctx context.Context, tx *sql.Tx, scope world.Scope) (recrui
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		if hall.host.ID == "" {
-			offer, err := makeWanderingRecruit(company, median, ceiling, wanderSeed)
+			offer, err := s.makeWanderingRecruit(company, median, ceiling, wanderSeed)
 			if err != nil {
 				return recruitmentState{}, err
 			}
@@ -170,7 +170,7 @@ func wanderingVenue(ctx context.Context, tx *sql.Tx, scope world.Scope, at trave
 	return venue, seed, nil
 }
 
-func makeWanderingRecruit(company founder.State, median, ceiling int, seed uint64) (world.RecruitOffer, error) {
+func (s *store) makeWanderingRecruit(company founder.State, median, ceiling int, seed uint64) (world.RecruitOffer, error) {
 	options := founder.Classes()
 	class := options[int(seed%uint64(len(options)))].ID
 	level := min(ceiling, max(1, median+int((seed>>32)%3)-1))
@@ -179,6 +179,7 @@ func makeWanderingRecruit(company founder.State, median, ceiling int, seed uint6
 	if err != nil {
 		return world.RecruitOffer{}, err
 	}
+	hero.Ancestry = s.newHeroAncestry()
 	hero, err = founder.RerollRecruit(hero, seed)
 	return world.RecruitOffer{Source: "wilderness", Revision: 1, Hero: hero}, err
 }
@@ -206,7 +207,7 @@ func (s *store) recruitmentView(ctx context.Context, scope world.Scope) (world.R
 	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
 		return world.RecruitmentView{}, err
 	}
-	guild, err := loadRecruitment(ctx, tx, scope)
+	guild, err := s.loadRecruitment(ctx, tx, scope)
 	if err != nil {
 		return world.RecruitmentView{}, err
 	}
@@ -219,7 +220,7 @@ func (s *store) orderRecruit(ctx context.Context, req world.RecruitOrder) (world
 			if err := ensureCourtRosterFree(ctx, tx, scope); err != nil {
 				return world.RecruitReceipt{}, err
 			}
-			current, err := loadRecruitment(ctx, tx, scope)
+			current, err := s.loadRecruitment(ctx, tx, scope)
 			if err != nil {
 				return world.RecruitReceipt{}, err
 			}
@@ -232,15 +233,15 @@ func (s *store) orderRecruit(ctx context.Context, req world.RecruitOrder) (world
 			if !current.view.CanRecruit && req.Action != "dismiss" {
 				return world.RecruitReceipt{}, errRecruitLimit
 			}
-			if err := applyRecruitOrder(ctx, tx, scope, current, req); err != nil {
+			if err := s.applyRecruitOrder(ctx, tx, scope, current, req); err != nil {
 				return world.RecruitReceipt{}, err
 			}
-			next, err := loadRecruitment(ctx, tx, scope)
+			next, err := s.loadRecruitment(ctx, tx, scope)
 			return world.RecruitReceipt{CommandID: req.CommandID, View: next.view}, err
 		})
 }
 
-func applyRecruitOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, current recruitmentState, req world.RecruitOrder) error {
+func (s *store) applyRecruitOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, current recruitmentState, req world.RecruitOrder) error {
 	hall := current.view.Hall != nil
 	company, offer := current.company, current.view.Offer
 	switch req.Action {
@@ -260,6 +261,7 @@ func applyRecruitOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, curre
 		if err != nil {
 			return err
 		}
+		hero.Ancestry = s.newHeroAncestry()
 		return saveRecruitOffer(ctx, tx, scope, current.venue, world.RecruitOffer{Source: "guild", Revision: 1, Hero: hero}, false)
 	case "dismiss":
 		if !hall || current.view.Hall.ID != scope.RulerID {

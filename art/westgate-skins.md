@@ -18,6 +18,8 @@ therealms art use-builtin --world-id westgate --socket ./westgate/run/worker.soc
 
 Reinstall the original manifest to make its existing revision active again. Publish a new version when changing a skin's files or metadata. Invalid files or changed contents under an installed namespace/version produce an error while the current revision stays active. The SQLite backup includes the active selection and the archived replacements.
 
+When the board hosts several realms, use that realm's world ID and worker socket. Each realm keeps its active encounter art in its own database, so installing Copper River in one realm leaves other realms' art selections as they were. The skin controls Westgate encounter assets. The title and other shared menus use their bundled illustrations.
+
 ## Author a skin
 
 Use `realms.westgate-art.v1`, a lowercase namespace and a `major.minor.patch` version. List a stable artwork ID, relative PNG path, origin and permitted use per entry. The asset paths are relative to the manifest directory. Use the frame specifications in the artist's source kits.
