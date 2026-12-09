@@ -123,10 +123,13 @@ type Actor struct {
 
 	Founder    *FounderLoadout `json:"founder,omitempty"`
 	Ammunition int             `json:"ammunition,omitempty"`
+	RulerID    string          `json:"ruler_id,omitempty"`
+	HeroID     string          `json:"hero_id,omitempty"`
 
-	Spells       []SpellUse `json:"spells,omitempty"`
-	Casting      *Casting   `json:"casting,omitempty"`
-	SpellPenalty int        `json:"spell_penalty,omitempty"`
+	Spells       []SpellUse     `json:"spells,omitempty"`
+	Casting      *Casting       `json:"casting,omitempty"`
+	Control      *ControlEffect `json:"control,omitempty"`
+	SpellPenalty int            `json:"spell_penalty,omitempty"`
 }
 
 func (a Actor) Condition() Condition {
@@ -182,21 +185,22 @@ type Result struct {
 }
 
 type State struct {
-	PackNamespace string      `json:"pack_namespace,omitempty"`
-	PackVersion   string      `json:"pack_version,omitempty"`
-	ArtRevision   string      `json:"art_revision,omitempty"`
-	Approach      Approach    `json:"approach"`
-	Actors        []Actor     `json:"actors"`
-	Initiative    []string    `json:"initiative"`
-	Active        string      `json:"active,omitempty"`
-	Round         int         `json:"round"`
-	PinFreed      bool        `json:"pin_freed"`
-	ChainWedged   bool        `json:"chain_wedged"`
-	CrossingOpen  bool        `json:"crossing_open"`
-	LockerOpened  bool        `json:"locker_opened"`
-	Threat        *Threat     `json:"threat,omitempty"`
-	Result        *Result     `json:"result,omitempty"`
-	Areas         []SpellArea `json:"areas,omitempty"`
+	PackNamespace string        `json:"pack_namespace,omitempty"`
+	PackVersion   string        `json:"pack_version,omitempty"`
+	ArtRevision   string        `json:"art_revision,omitempty"`
+	Approach      Approach      `json:"approach"`
+	Actors        []Actor       `json:"actors"`
+	Initiative    []string      `json:"initiative"`
+	Active        string        `json:"active,omitempty"`
+	Round         int           `json:"round"`
+	PinFreed      bool          `json:"pin_freed"`
+	ChainWedged   bool          `json:"chain_wedged"`
+	CrossingOpen  bool          `json:"crossing_open"`
+	LockerOpened  bool          `json:"locker_opened"`
+	Threat        *Threat       `json:"threat,omitempty"`
+	Result        *Result       `json:"result,omitempty"`
+	Areas         []SpellArea   `json:"areas,omitempty"`
+	Participants  []Participant `json:"participants,omitempty"`
 
 	InitiativeRolls []InitiativeRoll `json:"initiative_rolls,omitempty"`
 	// EarlyTurns records actors who already took their activation for this round.
@@ -225,6 +229,10 @@ func (s State) VisibleActors() []Actor {
 	result := make([]Actor, 0, len(s.Actors))
 	for _, actor := range s.Actors {
 		if !actor.Concealed {
+			if actor.Control != nil {
+				effect := *actor.Control
+				actor.Control = &effect
+			}
 			if actor.Casting != nil {
 				visible := *actor.Casting
 				visible.Waiting = nil
@@ -287,13 +295,19 @@ func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error)
 	if approach != ApproachLoading && approach != ApproachGallery {
 		return State{}, illegal("choose the loading doors or gallery stairs")
 	}
-	positions := []Point{{3, 7}, {3, 8}, {2, 7}, {2, 8}, {3, 9}, {2, 9}}
-	if approach == ApproachGallery {
-		positions = []Point{{11, 3}, {12, 3}, {11, 2}, {12, 2}, {13, 2}, {14, 2}}
-	}
+	positions := approachPositions(approach)
 	if len(heroes) < 1 || len(heroes) > len(positions) {
 		return State{}, illegal("the encounter accepts one to six adventurers")
 	}
+	deployed := make([]Actor, 0, len(heroes))
+	for i, hero := range heroes {
+		hero.At = positions[i]
+		deployed = append(deployed, hero)
+	}
+	return deployedEncounter(approach, deployed, nil, seed)
+}
+
+func deployedEncounter(approach Approach, heroes []Actor, participants []Participant, seed uint64) (State, error) {
 	pack, err := pumpHouse()
 	if err != nil {
 		return State{}, err
@@ -302,10 +316,8 @@ func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error)
 		Approach: approach, Seed: seed, Turn: -1, Round: 1, DrakeCanShove: true,
 		PackNamespace: pack.Namespace, PackVersion: pack.Version,
 	}
-	for i, hero := range heroes {
-		hero.At = positions[i]
-		s.Actors = append(s.Actors, hero)
-	}
+	s.Actors = append(s.Actors, heroes...)
+	s.Participants = participants
 	drake := wildActor(pack, "mooring-drake", "mooring-drake", "", "drake", Foes, Point{8, 7})
 	drake.Concealed = approach == ApproachGallery && len(heroes) <= 2
 	slinger := wildActor(pack, "reed-slinger", "reed-slinger", "", "slinger", Foes, Point{7, 3})
@@ -318,6 +330,11 @@ func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error)
 		second := wildActor(pack, "reed-slinger", "reed-slinger-2", "", "slinger", Foes, Point{14, 3})
 		second.Appearance = slinger.Appearance ^ 1
 		s.Actors = append(s.Actors, second)
+	}
+	if len(participants) == 2 && len(heroes) == 12 {
+		west := wildActor(pack, "silt-runner", "silt-runner-west", "", "runner", Foes, Point{6, 10})
+		north := wildActor(pack, "silt-runner", "silt-runner-north", "", "runner", Foes, Point{9, 2})
+		s.Actors = append(s.Actors, west, north)
 	}
 	s.Actors = append(s.Actors, rilla, bram)
 

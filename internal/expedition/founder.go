@@ -20,6 +20,7 @@ type FounderLoadout struct {
 	StrengthSave     int                `json:"strength_save"`
 	DexteritySave    int                `json:"dexterity_save"`
 	ConstitutionSave int                `json:"constitution_save"`
+	WisdomSave       int                `json:"wisdom_save,omitempty"`
 }
 
 func NewWithCompany(approach Approach, heroes []founder.Hero, seed uint64) (State, error) {
@@ -53,6 +54,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 				Weapon: hero.Gear.Weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
 				InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
 				DexteritySave: sheet.Saves[founder.Dexterity], ConstitutionSave: sheet.Saves[founder.Constitution],
+				WisdomSave: sheet.Saves[founder.Wisdom],
 			},
 		}
 		for _, spell := range hero.Prepared {
@@ -125,7 +127,7 @@ func WithCompanyPerception(s State, heroes []founder.Hero) State {
 			continue
 		}
 		for _, hero := range heroes {
-			if hero.ID == a.ID {
+			if hero.ID == a.SavedHeroID() {
 				a.Perception = 10 + hero.Sheet().Skills[founder.Perception]
 				break
 			}

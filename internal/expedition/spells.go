@@ -12,33 +12,41 @@ const (
 	Fireball       Spell = "fireball"
 	StinkingCloud  Spell = "stinking_cloud"
 	GatheringFlame Spell = "gathering_flame"
+	CharmPerson    Spell = "charm_person"
+	DominatePerson Spell = "dominate_person"
 )
 
 const (
 	StartSpell   Action = "start_spell"
 	ReleaseSpell Action = "release_spell"
 	DismissSpell Action = "dismiss_spell"
+	CastControl  Action = "cast_control"
 )
 
 type SpellRule struct {
-	Name   string
-	AP     int
-	Turns  int
-	Range  int
-	Radius int
-	DC     int
-	Dice   int
-	Sides  int
+	Name     string
+	AP       int
+	Turns    int
+	Range    int
+	Radius   int
+	DC       int
+	Dice     int
+	Sides    int
+	Duration int
 }
 
 func SpellInfo(spell Spell) (SpellRule, bool) {
 	switch spell {
 	case Fireball:
-		return SpellRule{"Fireball", 5, 1, 8, 2, 12, 3, 6}, true
+		return SpellRule{Name: "Fireball", AP: 5, Turns: 1, Range: 8, Radius: 2, DC: 12, Dice: 3, Sides: 6}, true
 	case StinkingCloud:
-		return SpellRule{"Stinking Cloud", 5, 1, 8, 2, 12, 1, 4}, true
+		return SpellRule{Name: "Stinking Cloud", AP: 5, Turns: 1, Range: 8, Radius: 2, DC: 12, Dice: 1, Sides: 4}, true
+	case CharmPerson:
+		return SpellRule{Name: "Charm Person", AP: 4, Range: 6, DC: 12, Duration: 3}, true
+	case DominatePerson:
+		return SpellRule{Name: "Dominate Person", AP: 5, Range: 6, DC: 14, Duration: 3}, true
 	case GatheringFlame:
-		return SpellRule{"Gathering Flame", 5, 3, 8, 2, 13, 4, 6}, true
+		return SpellRule{Name: "Gathering Flame", AP: 5, Turns: 3, Range: 8, Radius: 2, DC: 13, Dice: 4, Sides: 6}, true
 	}
 	return SpellRule{}, false
 }
@@ -84,6 +92,10 @@ func (b *battle) cloneSpellState() {
 	for i := range b.state.Actors {
 		actor := &b.state.Actors[i]
 		actor.Spells = slices.Clone(actor.Spells)
+		if actor.Control != nil {
+			effect := *actor.Control
+			actor.Control = &effect
+		}
 		if actor.Casting != nil {
 			cast := *actor.Casting
 			cast.Waiting = slices.Clone(cast.Waiting)
@@ -172,6 +184,20 @@ func (b *battle) interruptSpell(actor *Actor) {
 }
 
 func PreviewSpell(s State, center Point) (SpellPreview, error) {
+	if len(s.Participants) == 0 {
+		return previewSpell(s, center)
+	}
+	return PreviewSpellFor(s, "", center)
+}
+
+func PreviewSpellFor(s State, rulerID string, center Point) (SpellPreview, error) {
+	if !s.ControlsActive(rulerID) {
+		return SpellPreview{}, illegal("only the ruler controlling the active figure can preview a spell")
+	}
+	return previewSpell(s, center)
+}
+
+func previewSpell(s State, center Point) (SpellPreview, error) {
 	caster, found := s.Actor(s.Active)
 	if s.Result != nil || !found || caster.Condition() != Conscious || caster.Casting == nil || !caster.Casting.Ready {
 		return SpellPreview{}, illegal("there is no spell ready to release")

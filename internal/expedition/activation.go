@@ -11,6 +11,9 @@ func (b *battle) endTurn(actor *Actor) {
 }
 
 func (b *battle) advance() {
+	if current := b.actor(b.state.Active); current != nil {
+		b.endControlTurn(current)
+	}
 	b.state.Active = ""
 	for b.state.Result == nil {
 		if !b.partyStillFighting() {
@@ -39,7 +42,12 @@ func (b *battle) advance() {
 	}
 }
 
-func (b *battle) takeTurn(actor *Actor) bool {
+func (b *battle) takeTurn(actor *Actor) (playerTurn bool) {
+	defer func() {
+		if !playerTurn {
+			b.endControlTurn(actor)
+		}
+	}()
 	b.spellOpportunity(actor.ID)
 	b.advanceAreas(actor.ID)
 	if actor.Escaped || actor.Concealed {
@@ -62,13 +70,16 @@ func (b *battle) takeTurn(actor *Actor) bool {
 		actor.AP = 0
 		return false
 	}
-	switch actor.Team {
-	case Party:
+	if _, player := actor.playerController(); player {
 		b.state.Active = actor.ID
 		return true
-	case Crew:
+	}
+	if actor.Casting != nil {
+		b.dismissSpell(actor)
+	}
+	if actor.Team == Crew && actor.Control == nil {
 		b.guideEngineer(actor)
-	case Foes:
+	} else {
 		b.enemyTurn(actor)
 	}
 	actor.AP = 0
@@ -120,7 +131,7 @@ func bestExitPath(s State, actor Actor, exits []Point) (MovePreview, bool) {
 }
 
 func (b *battle) enemyTurn(actor *Actor) {
-	w := arm(actor.Kind)
+	w := equippedWeapon(*actor)
 	target := b.enemyTarget(actor)
 	if actor.Kind == "slinger" && actor.HP <= 2 && b.drakeDefeated() {
 		if path, ok := bestExitPath(b.state, *actor, galleryExits); ok {
@@ -164,9 +175,9 @@ func (b *battle) enemyTurn(actor *Actor) {
 			"The drake raises its shoulder plates. Its mooring chain pulls taut.", "chain-strain")
 		return
 	}
-	for target != nil && actor.AP >= w.cost && canStrike(b.state, actor.At, *target, w) {
+	for target != nil && actor.AP >= w.cost && !outOfAmmunition(*actor) && canStrike(b.state, actor.At, *target, w) {
 		actor.AP -= w.cost
-		b.strike(actor, target, w)
+		b.weaponAttack(actor, target, w)
 		target = b.enemyTarget(actor)
 	}
 	if actor.Kind == "drake" {
@@ -178,7 +189,7 @@ func (b *battle) enemyTarget(actor *Actor) *Actor {
 	var best *Actor
 	bestDistance := Width + Height
 	bestCanStrike := false
-	w := arm(actor.Kind)
+	w := equippedWeapon(*actor)
 	for i := range b.state.Actors {
 		candidate := &b.state.Actors[i]
 		if !opponents(*actor, *candidate) || candidate.Condition() != Conscious || candidate.Escaped ||

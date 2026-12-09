@@ -222,8 +222,19 @@ func (p paths) to(at Point) (MovePreview, bool) {
 }
 
 func PreviewMove(s State, at Point) (MovePreview, error) {
+	return PreviewMoveFor(s, "", at)
+}
+
+func PreviewMoveFor(s State, rulerID string, at Point) (MovePreview, error) {
+	if !s.ControlsActive(rulerID) {
+		return MovePreview{}, illegal("only the ruler controlling the active figure can preview movement")
+	}
+	return previewMove(s, at)
+}
+
+func previewMove(s State, at Point) (MovePreview, error) {
 	actor, ok := s.Actor(s.Active)
-	if s.Result != nil || !ok || actor.Team != Party || actor.Condition() != Conscious || actor.Still || actor.Casting != nil || actor.AP <= 0 || at == actor.At {
+	if s.Result != nil || !ok || actor.Condition() != Conscious || actor.Still || actor.Casting != nil || actor.AP <= 0 || at == actor.At {
 		return MovePreview{}, illegal("the active adventurer cannot move")
 	}
 	path, found := findPaths(s, actor.At, actor.AP).to(at)
