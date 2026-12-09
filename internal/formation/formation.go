@@ -156,19 +156,21 @@ const (
 )
 
 type Group struct {
-	ID           string        `json:"id"`
-	Units        []string      `json:"units"`
-	At           travel.Hex    `json:"at"`
-	Task         Task          `json:"standing_order"`
-	Wagon        string        `json:"escort_wagon_id,omitempty"`
-	Grain        int           `json:"grain_train"`
-	Short        bool          `json:"out_of_supply"`
-	Route        []travel.Hex  `json:"route,omitempty"`
-	Step         int           `json:"route_step"`
-	NextMove     time.Time     `json:"next_crossing,omitempty"`
-	NextRation   time.Time     `json:"next_ration,omitempty"`
-	RationCredit time.Duration `json:"partial_ration_day,omitempty"`
-	FeedingSince time.Time     `json:"campaign_started_at,omitempty"`
+	Engagement     string        `json:"engagement,omitempty"`
+	CompanyDefense bool          `json:"company_defense,omitempty"`
+	ID             string        `json:"id"`
+	Units          []string      `json:"units"`
+	At             travel.Hex    `json:"at"`
+	Task           Task          `json:"standing_order"`
+	Wagon          string        `json:"escort_wagon_id,omitempty"`
+	Grain          int           `json:"grain_train"`
+	Short          bool          `json:"out_of_supply"`
+	Route          []travel.Hex  `json:"route,omitempty"`
+	Step           int           `json:"route_step"`
+	NextMove       time.Time     `json:"next_crossing,omitempty"`
+	NextRation     time.Time     `json:"next_ration,omitempty"`
+	RationCredit   time.Duration `json:"partial_ration_day,omitempty"`
+	FeedingSince   time.Time     `json:"campaign_started_at,omitempty"`
 }
 
 type State struct {

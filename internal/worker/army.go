@@ -189,8 +189,22 @@ func applyArmyOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, p *armyP
 	if !found {
 		return formation.ErrUnit
 	}
+	if group.Engagement != "" {
+		return formation.ErrOrders
+	}
 	previous := group.Task
 	switch order.Directive {
+	case "commit_company":
+		loc, err := loadLocation(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		if loc.Interior != "" || loc.Hex.At != group.At {
+			return errFieldSite
+		}
+		group.CompanyDefense = true
+	case "release_company":
+		group.CompanyDefense = false
 	case "garrison":
 		group.Pause(p.Now)
 		if err := detachEscort(ctx, tx, scope, group.ID); err != nil {
@@ -384,7 +398,7 @@ func (s *store) advanceArmy(ctx context.Context, tx *sql.Tx, ruler string, at ti
 		if err := stores.Debit(town.Goods{Gold: unit.PayOwed}); err == nil {
 			unit.PayOwed = 0
 		}
-		unit.Quiet(unit.Group == "" || state.Groups[unit.Group].Task == formation.Garrison, at)
+		unit.Quiet(unit.Group == "" || (state.Groups[unit.Group].Task == formation.Garrison && state.Groups[unit.Group].Engagement == ""), at)
 		unit.NextPay = at.Add(town.Day)
 		state.Units[id] = unit
 	}
@@ -422,7 +436,7 @@ func (s *store) advanceArmy(ctx context.Context, tx *sql.Tx, ruler string, at ti
 func updateUnitRest(state *formation.State, group formation.Group, at time.Time) {
 	for _, id := range group.Units {
 		unit := state.Units[id]
-		unit.Quiet(group.Task == formation.Garrison, at)
+		unit.Quiet(group.Task == formation.Garrison && group.Engagement == "", at)
 		state.Units[id] = unit
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/pridkett/doorgames-common/doormcp"
+	"github.com/pridkett/therealms/internal/armybattle"
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/formation"
 	"github.com/pridkett/therealms/internal/outpost"
@@ -81,6 +82,7 @@ func (s *store) playerMCP() http.Handler {
 	s.registerTownTools(server)
 	s.registerTradeTools(server)
 	s.registerArmyTools(server)
+	s.registerFieldBattleTools(server)
 	if s.mail != nil {
 		s.registerMailTools(server, s.mail)
 	}
@@ -93,6 +95,9 @@ func mcpGameError(err error) error {
 		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay),
 		errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
 		errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded):
+		return doormcp.Refuse(err.Error())
+	case errors.Is(err, errFieldSite), errors.Is(err, errFieldUnavailable), errors.Is(err, errFieldRevision),
+		errors.Is(err, armybattle.ErrOrder), errors.Is(err, armybattle.ErrTile), errors.Is(err, armybattle.ErrTarget):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, errArmyRevision), errors.Is(err, formation.ErrBarracks), errors.Is(err, formation.ErrPasture),
 		errors.Is(err, formation.ErrUnit), errors.Is(err, formation.ErrOrders), errors.Is(err, formation.ErrSupplies), errors.Is(err, formation.ErrRoute):
