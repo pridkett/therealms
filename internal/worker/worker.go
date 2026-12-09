@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/pridkett/therealms/internal/camp"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/internal/travel"
@@ -239,6 +240,7 @@ func (s *store) routes() http.Handler {
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.artRoutes(mux)
+	s.campRoutes(mux)
 	mux.Handle("/mcp", s.playerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("world_id") != s.worldID {
@@ -327,6 +329,10 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "unfounded_company", err.Error()
 		case errors.Is(err, expedition.ErrIllegal):
 			status, code, message = http.StatusBadRequest, "westgate_illegal", err.Error()
+		case errors.Is(err, errCampRevision):
+			status, code, message = http.StatusConflict, "camp_revision", err.Error()
+		case errors.Is(err, camp.ErrAction):
+			status, code, message = http.StatusConflict, "camp_unavailable", err.Error()
 		case errors.Is(err, errInput):
 			status, code, message = http.StatusBadRequest, "invalid_request", err.Error()
 		default:
