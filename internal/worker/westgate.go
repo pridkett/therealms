@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -25,10 +26,8 @@ const westgateMigration = `
 	) STRICT;
 `
 
-const westgateEntryMovement = 37 // Three world hexes and one entrance move.
-
 var (
-	errWestgateNoMovement = errors.New("the road and entrance require 37 movement")
+	errWestgateNoMovement = errors.New("the party has insufficient movement for the remaining road and entrance")
 	errWestgateRevision   = errors.New("the encounter changed; refresh before giving another order")
 	errWestgateMissing    = errors.New("enter the pump house before giving an order")
 )
@@ -128,7 +127,25 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if current.revision != 0 {
 				return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
 			}
-			if player.RemainingMovement < westgateEntryMovement {
+			from, err := loadLocation(ctx, tx, scope)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if req.TravelRevision != nil && *req.TravelRevision != from.Revision {
+				return world.WestgateReceipt{}, errTravelRevision
+			}
+			if from.Interior != "" {
+				return world.WestgateReceipt{}, errTravelInterior
+			}
+			rules, err := rulesOn(ctx, tx, scope.WorldID, scope.BoardDay)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			travelView, err := travelProjection(from, player.RemainingMovement, rules)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if player.RemainingMovement < travelView.ThresholdCost {
 				return world.WestgateReceipt{}, errWestgateNoMovement
 			}
 			var seed [8]byte
@@ -137,9 +154,14 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			player.RemainingMovement -= westgateEntryMovement
-			player.Revision++
-			if err := recordSpend(ctx, tx, &world.Receipt{Snapshot: player}, westgateEntryMovement); err != nil {
+			if err := spendTravel(ctx, tx, &player, travelView.ThresholdCost); err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			interior := world.WestgateSite
+			if state.Result != nil {
+				interior = ""
+			}
+			if _, err := saveLocation(ctx, tx, scope, from, travel.PumpHouse, interior); err != nil {
 				return world.WestgateReceipt{}, err
 			}
 			current = savedWestgate{revision: 1, state: state}
@@ -172,6 +194,19 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			}
 			if err := saveCompanyConsequences(ctx, tx, scope, current.state, next); err != nil {
 				return world.WestgateReceipt{}, err
+			}
+			if next.Result != nil {
+				from, err := loadLocation(ctx, tx, scope)
+				if err != nil {
+					return world.WestgateReceipt{}, err
+				}
+				dest := travel.PumpHouse
+				if next.Result.Reprieved != "" {
+					dest = travel.Home
+				}
+				if _, err := saveLocation(ctx, tx, scope, from, dest, ""); err != nil {
+					return world.WestgateReceipt{}, err
+				}
 			}
 			player, err := readSnapshot(ctx, tx, scope)
 			if err != nil {

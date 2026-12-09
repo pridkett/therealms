@@ -15,17 +15,18 @@ type mcpSceneInput struct {
 }
 
 func (s *store) registerExpeditionTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "start_expedition", "Enter Westgate Pump House with the saved company or a sample party. Entering costs 37 daily movement units.", true,
+	doormcp.AddTool(server, "start_expedition", "Enter Westgate Pump House with the saved company or a sample party. See get_overland for the current entry cost.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
-			CommandID  string              `json:"command_id" jsonschema:"Stable ID for this entry request"`
-			Approach   expedition.Approach `json:"approach" jsonschema:"loading or gallery"`
-			PartySize  int                 `json:"party_size,omitempty" jsonschema:"Sample novices from 1 to 4; omit when fielding the saved company"`
-			UseCompany bool                `json:"use_company,omitempty" jsonschema:"Field the confirmed company in its saved marching order"`
+			CommandID      string              `json:"command_id" jsonschema:"Stable ID for this entry request"`
+			Approach       expedition.Approach `json:"approach" jsonschema:"loading or gallery"`
+			PartySize      int                 `json:"party_size,omitempty" jsonschema:"Sample novices from 1 to 4; omit when fielding the saved company"`
+			TravelRevision *int64              `json:"expected_travel_revision,omitempty" jsonschema:"Quoted location revision from get_overland"`
+			UseCompany     bool                `json:"use_company,omitempty" jsonschema:"Field the confirmed company in its saved marching order"`
 		}) (world.WestgateReceipt, error) {
 			receipt, err := s.startWestgate(ctx, world.WestgateStart{
 				Scope: mcpScope(caller, in.Session), CommandID: in.CommandID,
-				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany,
+				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany, TravelRevision: in.TravelRevision,
 			})
 			return receipt, mcpExpeditionError(err)
 		})
@@ -64,6 +65,6 @@ func mcpExpeditionError(err error) error {
 	case errors.Is(err, errWestgateRevision):
 		return doormcp.Refuse("The encounter changed. Call get_scene for its current revision and legal orders.")
 	default:
-		return mcpGameError(err)
+		return mcpTravelError(err)
 	}
 }

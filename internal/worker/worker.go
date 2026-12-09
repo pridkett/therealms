@@ -15,6 +15,7 @@ import (
 
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/realmsmail"
+	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 	"golang.org/x/sys/unix"
 )
@@ -230,6 +231,7 @@ func (s *store) routes() http.Handler {
 	}
 	s.rulerRoutes(mux)
 	s.westgateRoutes(mux)
+	s.travelRoutes(mux)
 	s.founderRoutes(mux)
 	mux.Handle("/mcp", s.playerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
@@ -299,6 +301,14 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "campaign_effect_conflict", err.Error()
 		case errors.Is(err, errPastEffect):
 			status, code, message = http.StatusConflict, "past_campaign_effect", err.Error()
+		case errors.Is(err, errTravelRevision):
+			status, code, message = http.StatusConflict, "travel_revision", err.Error()
+		case errors.Is(err, errTravelBudget):
+			status, code, message = http.StatusConflict, "travel_budget", err.Error()
+		case errors.Is(err, errTravelInterior):
+			status, code, message = http.StatusConflict, "travel_in_expedition", err.Error()
+		case errors.Is(err, travel.ErrBlocked):
+			status, code, message = http.StatusBadRequest, "travel_blocked", err.Error()
 		case errors.Is(err, errWestgateNoMovement):
 			status, code, message = http.StatusConflict, "westgate_movement", err.Error()
 		case errors.Is(err, errWestgateRevision):

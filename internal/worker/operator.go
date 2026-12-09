@@ -28,13 +28,17 @@ func (s *store) operatorStatus(ctx context.Context) (world.OperatorStatus, error
 	}
 	defer tx.Rollback()
 	status := world.OperatorStatus{
-		Status:        world.Status{WorldID: s.worldID, SchemaVersion: len(migrations)},
-		DailyMovement: initialMovement,
+		Status: world.Status{WorldID: s.worldID, SchemaVersion: len(migrations)},
 	}
 	status.Calendar, err = s.loadCalendar(ctx, tx)
 	if err != nil {
 		return world.OperatorStatus{}, err
 	}
+	status.MovementRules, err = rulesOn(ctx, tx, s.worldID, status.Calendar.BoardDay)
+	if err != nil {
+		return world.OperatorStatus{}, err
+	}
+	status.DailyMovement = status.MovementRules.Allowance()
 	if err := tx.QueryRowContext(ctx, `
 		SELECT MAX(CASE WHEN owner_id = '' THEN maximum END), COUNT(CASE WHEN owner_id <> '' THEN 1 END)
 		FROM ruler_limits WHERE world_id = ?`, s.worldID).Scan(&status.DefaultRulerLimit, &status.RulerOverrides); err != nil {
