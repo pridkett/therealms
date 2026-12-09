@@ -1,0 +1,69 @@
+{
+  "format": "realms.room-art.v1",
+  "source": "PUMP-HOUSE.md#site-layout-and-objectives",
+  "reference": "art/references/river-ward-pump-house-v1.png",
+  "origin": "Original hand-drawn pixel patterns for The Realms",
+  "tile_pixels": 32,
+  "atlas_columns": 8,
+  "atlas_tiles": [
+    "stone", "stone-damp", "wall", "wet-boards", "water-north", "water-south", "bridge", "drained-stone",
+    "stair", "jamb", "door-open", "door-closed", "rail", "bollard", "winch-rest", "winch-turned",
+    "pin-set", "pin-free", "locker", "bin", "drag-marks", "damp-moss", "focus", "threat"
+  ],
+  "legend": {
+    "#": {"tile": "wall", "passable": false},
+    ".": {"tile": "stone", "passable": true},
+    "W": {"tile": "wet-boards", "passable": true},
+    "~": {"tile": "water-north", "passable": false},
+    "_": {"tile": "water-south", "passable": false},
+    "=": {"tile": "bridge", "passable": true},
+    "S": {"tile": "stair", "passable": true},
+    "D": {"tile": "stone", "passable": true}
+  },
+  "initial_ground": [
+    "##########SS####",
+    "#...WW...WW....#",
+    "#.WWWWWWWWWWWW.#",
+    "#WWWWWWWWWWWWWW#",
+    "#~~~=~~~~~~~~~~#",
+    "#___=__________#",
+    "D..............#",
+    "D..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "drained_ground": {
+    "cells": [[10, 5], [11, 5], [12, 5], [10, 6], [11, 6], [12, 6]],
+    "tile": "drained-stone",
+    "passable": true
+  },
+  "layers": {
+    "decals": [
+      {"tile": "drag-marks", "cells": [[2, 7], [3, 7], [2, 8]]},
+      {"tile": "damp-moss", "cells": [[2, 7], [4, 7], [8, 7], [13, 7], [14, 7], [15, 7], [2, 9], [15, 11]]}
+    ],
+    "fixtures": [
+      {"tile": "jamb", "cells": [[1, 7], [1, 8]]},
+      {"tile": "door-open", "alternate": "door-closed", "cells": [[1, 7], [1, 8]]},
+      {"tile": "bollard", "cells": [[6, 7]]},
+      {"tile": "pin-set", "drained": "pin-free", "cells": [[10, 4]]},
+      {"tile": "winch-rest", "drained": "winch-turned", "cells": [[11, 4]]},
+      {"tile": "bin", "cells": [[12, 9], [13, 9]]},
+      {"tile": "locker", "cells": [[14, 9]]}
+    ],
+    "foreground": [
+      {"tile": "rail", "cells": [[2, 4], [3, 4], [6, 4], [7, 4], [8, 4], [9, 4], [13, 4], [14, 4], [15, 4]]}
+    ]
+  },
+  "preview_overlays": {
+    "initial": [
+      {"tile": "focus", "cells": [[10, 4]]},
+      {"tile": "threat", "cells": [[7, 7]]}
+    ],
+    "drained": [
+      {"tile": "focus", "cells": [[11, 4], [11, 5]]}
+    ]
+  }
+}
