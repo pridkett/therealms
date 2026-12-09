@@ -237,6 +237,7 @@ func (s *store) routes() http.Handler {
 	s.rulerRoutes(mux)
 	s.westgateRoutes(mux)
 	s.travelRoutes(mux)
+	s.socialRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.artRoutes(mux)
@@ -309,6 +310,10 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "campaign_effect_conflict", err.Error()
 		case errors.Is(err, errPastEffect):
 			status, code, message = http.StatusConflict, "past_campaign_effect", err.Error()
+		case errors.Is(err, errPactAccess):
+			status, code, message = http.StatusNotFound, "pact_unavailable", err.Error()
+		case errors.Is(err, errPactRevision), errors.Is(err, errPactState):
+			status, code, message = http.StatusConflict, "pact_changed", err.Error()
 		case errors.Is(err, errFoundingSurvey):
 			status, code, message = http.StatusConflict, "founding_survey_changed", err.Error()
 		case errors.Is(err, errTravelRevision):

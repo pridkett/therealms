@@ -54,6 +54,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			{Key: 'R', Label: "Camp"},
 			{Key: 'C', Label: "Westgate records"},
 			{Key: 'M', Label: "Messages"},
+			{Key: 'U', Label: "Contacts"},
 			{Key: 'P', Label: partyLabel},
 			{Key: 'B', Label: "Back to your rulers"},
 		}
@@ -65,6 +66,11 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			return err
 		}
 		switch items[selected].Key {
+		case 'U':
+			if err := runSocial(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'C':
 			if err := siteRecords(ctx, terminal, client, scope); err != nil {
 				return err

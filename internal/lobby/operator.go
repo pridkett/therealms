@@ -219,33 +219,6 @@ func runOperatorMail(ctx context.Context, session *door.Session, client *world.C
 func adminTime(at time.Time) string { return at.UTC().Format("2006-01-02 15:04 UTC") }
 
 func askOperatorValue(session *door.Session, title string, help []string) (string, bool, error) {
-	prompt := screen.Prompt{
-		Title: title, Lines: help, Theme: screen.Amber, Editing: true,
-		Buttons: []screen.PromptButton{{Label: "Save", Key: door.KeyEnter}, {Label: "Cancel", Key: door.KeyEsc}},
-	}
-	var saved bool
-	err := screen.WithKitty(session, func(terminal *screen.KittyScreen) error {
-		for {
-			key, err := terminal.Panels().ReadPrompt(session.GetKey, &prompt)
-			if err != nil {
-				return err
-			}
-			switch key {
-			case door.KeyEnter:
-				saved = true
-				return nil
-			case door.KeyEsc:
-				return nil
-			case door.KeyBackspace:
-				if len(prompt.Field) > 0 {
-					prompt.Field = prompt.Field[:len(prompt.Field)-1]
-				}
-			default:
-				if key >= 32 && key < 127 && len(prompt.Field) < 32 {
-					prompt.Field += string(rune(key))
-				}
-			}
-		}
-	})
-	return strings.ToLower(strings.TrimSpace(prompt.Field)), saved, err
+	value, ok, err := editField(session, title, help, 32)
+	return strings.ToLower(value), ok, err
 }
