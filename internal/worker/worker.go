@@ -26,20 +26,24 @@ import (
 )
 
 type Config struct {
-	Database          string
-	Socket            string
-	WorldID           string
-	Seed              string
-	BoardZone         string
-	BoardReset        string
-	BoardZoneFallback string
-	Now               func() time.Time
+	Database             string
+	Socket               string
+	WorldID              string
+	Seed                 string
+	BoardZone            string
+	BoardReset           string
+	BoardZoneFallback    string
+	Now                  func() time.Time
+	BattleDecisionWindow time.Duration
 }
 
 // Run serves one board's world until the supervisor cancels ctx.
 func Run(ctx context.Context, config Config) error {
 	if !validID.MatchString(config.WorldID) || config.Database == "" || config.Socket == "" {
 		return errors.New("serve requires a valid world ID, database path and socket path")
+	}
+	if config.BattleDecisionWindow < 0 {
+		return errors.New("the shared battle decision timeout cannot be negative")
 	}
 	dbPath, err := storagePath(config.Database)
 	if err != nil {
@@ -56,6 +60,7 @@ func Run(ctx context.Context, config Config) error {
 		return fmt.Errorf("open world database: %w", err)
 	}
 	defer s.db.Close()
+	s.battleDecisionWindow = config.BattleDecisionWindow
 	if config.Now != nil {
 		s.now = config.Now
 	}
@@ -70,6 +75,9 @@ func Run(ctx context.Context, config Config) error {
 	}
 	if err := s.initializeTownEconomies(ctx); err != nil {
 		return fmt.Errorf("initialize town economies: %w", err)
+	}
+	if err := s.restoreBattleClocks(ctx); err != nil {
+		return fmt.Errorf("restore battle clocks: %w", err)
 	}
 	if _, err := s.tick(ctx); err != nil {
 		return fmt.Errorf("catch up world calendar: %w", err)
@@ -366,6 +374,8 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "westgate_movement", err.Error()
 		case errors.Is(err, errSiteRevision), errors.Is(err, errWestgateRevision):
 			status, code, message = http.StatusConflict, "westgate_revision", err.Error()
+		case errors.Is(err, errBattleRelief):
+			status, code, message = http.StatusConflict, "battle_relief", err.Error()
 		case errors.Is(err, errWestgateMissing):
 			status, code, message = http.StatusConflict, "westgate_missing", err.Error()
 		case errors.Is(err, errSharedCompany):

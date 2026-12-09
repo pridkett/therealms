@@ -38,6 +38,7 @@ type board struct {
 	base           screen.ImageID
 	background     *image.RGBA
 	repaint        bool
+	statusDirty    bool
 	focusDirty     bool
 	status         string
 	sound          effects
@@ -217,6 +218,9 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 		b.focusDirty = false
 		return b.paintStatus()
 	}
+	if b.statusDirty {
+		return b.paintStatus()
+	}
 	return nil
 }
 
@@ -288,11 +292,14 @@ func (b *board) buttons() []button {
 }
 
 func (b *board) paintStatus() error {
+	b.statusDirty = false
 	cols, rows := b.layout.geometry.Cells.X, b.layout.geometry.Cells.Y
 	header := fmt.Sprintf("Westgate Pump House   Round %d", b.data.Round)
 	if len(b.data.Participants) > 0 {
 		if b.waitingForAlly() {
 			header = "Ally's turn   " + header
+		} else if b.data.BattleDeadlines != nil && b.data.BattleDeadlines.ActingFor != "" {
+			header = "Relief turn   " + header
 		} else {
 			header = "Your turn   " + header
 		}
@@ -330,6 +337,9 @@ func (b *board) paintStatus() error {
 		message = "No movement left. Your company stays here."
 	} else if b.data.Exploring && b.status == "" && len(b.data.Recent) == 0 {
 		message = "Arrows or mouse select a square. Enter or click to move."
+	}
+	if warning := b.deadlineMessage(); warning != "" {
+		message = warning + " " + message
 	}
 	if b.data.Threat != nil {
 		message = fmt.Sprintf("Drake shove aimed at %d,%d. %s", b.data.Threat.At.X, b.data.Threat.At.Y, message)

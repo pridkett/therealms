@@ -153,6 +153,10 @@ func (s *store) westgate(ctx context.Context, scope world.Scope) (world.Westgate
 		return world.WestgateScene{}, err
 	}
 	defer tx.Rollback()
+	calendar, err := s.catchUp(ctx, tx)
+	if err != nil {
+		return world.WestgateScene{}, err
+	}
 	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
 		return world.WestgateScene{}, err
 	}
@@ -164,7 +168,11 @@ func (s *store) westgate(ctx context.Context, scope world.Scope) (world.Westgate
 	if err != nil {
 		return world.WestgateScene{}, err
 	}
-	return saved.projection(player.RemainingMovement), tx.Commit()
+	view := saved.projection(player.RemainingMovement)
+	if err := decorateBattleDeadlines(ctx, tx, scope, saved, calendar.CampaignTime, &view); err != nil {
+		return world.WestgateScene{}, err
+	}
+	return view, tx.Commit()
 }
 
 func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (world.WestgateReceipt, error) {
@@ -262,6 +270,15 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 					}
 				}
 			}
+			if state.Result == nil {
+				cal, err := s.loadCalendar(ctx, tx)
+				if err != nil {
+					return world.WestgateReceipt{}, err
+				}
+				if err := s.advanceBattle(ctx, tx, current, cal); err != nil {
+					return world.WestgateReceipt{}, err
+				}
+			}
 			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
 		})
 }
@@ -348,6 +365,9 @@ func (s *store) previewWestgate(ctx context.Context, req world.WestgatePreview) 
 		return expedition.MovePreview{}, err
 	}
 	defer tx.Rollback()
+	if _, err := s.catchUp(ctx, tx); err != nil {
+		return expedition.MovePreview{}, err
+	}
 	if err := s.resolveSession(ctx, tx, &req.Scope, true); err != nil {
 		return expedition.MovePreview{}, err
 	}
@@ -363,7 +383,10 @@ func (s *store) previewWestgate(ctx context.Context, req world.WestgatePreview) 
 	}
 	viewer := ""
 	if len(current.state.Participants) > 0 {
-		viewer = req.RulerID
+		viewer, err = authorizeSharedBattle(ctx, tx, req.Scope, current)
+		if err != nil {
+			return expedition.MovePreview{}, err
+		}
 	}
 	path, err := expedition.PreviewMoveFor(current.state, viewer, req.At)
 	if err != nil {

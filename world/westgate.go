@@ -45,6 +45,7 @@ type WestgateScene struct {
 	Initiative       []string                 `json:"initiative,omitempty"`
 	Participants     []expedition.Participant `json:"participants,omitempty"`
 	ActiveController string                   `json:"active_controller,omitempty"`
+	BattleDeadlines  *BattleDeadlines         `json:"battle_deadlines,omitempty"`
 	Revision         int64                    `json:"revision"`
 	Remaining        int                      `json:"remaining_movement"`
 	Active           string                   `json:"active"`

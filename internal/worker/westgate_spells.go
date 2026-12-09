@@ -13,6 +13,9 @@ func (s *store) previewWestgateSpell(ctx context.Context, request world.Westgate
 		return expedition.SpellPreview{}, err
 	}
 	defer tx.Rollback()
+	if _, err := s.catchUp(ctx, tx); err != nil {
+		return expedition.SpellPreview{}, err
+	}
 	if err := s.resolveSession(ctx, tx, &request.Scope, true); err != nil {
 		return expedition.SpellPreview{}, err
 	}
@@ -28,7 +31,10 @@ func (s *store) previewWestgateSpell(ctx context.Context, request world.Westgate
 	}
 	viewer := ""
 	if len(current.state.Participants) > 0 {
-		viewer = request.RulerID
+		viewer, err = authorizeSharedBattle(ctx, tx, request.Scope, current)
+		if err != nil {
+			return expedition.SpellPreview{}, err
+		}
 	}
 	preview, err := expedition.PreviewSpellFor(current.state, viewer, request.At)
 	if err != nil {

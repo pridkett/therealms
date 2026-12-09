@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"sync/atomic"
 	"testing"
 
 	"github.com/pridkett/doorgames-common/doormcp"
@@ -16,14 +17,15 @@ import (
 
 type sharedWestgateFixture struct {
 	config Config
+	clock  *atomic.Int64
 	leader world.RulerRef
 	guest  world.RulerRef
 	caller doormcp.Caller
 }
 
-func startSharedWestgateFixture(t *testing.T) (sharedWestgateFixture, world.Scope, world.Scope) {
+func startSharedWestgateFixture(t *testing.T, configure ...func(context.Context, *world.Client, world.Scope, world.Scope)) (sharedWestgateFixture, world.Scope, world.Scope) {
 	t.Helper()
-	config, _ := timedConfig(t, instant("2026-12-09T12:00:00Z"))
+	config, clock := timedConfig(t, instant("2026-12-09T12:00:00Z"))
 	client, stop, ctx := runTimedWorld(t, config)
 	leader := testSession(t, ctx, client, config.WorldID)
 	caller := doormcp.Caller{BoardID: "board", PlayerID: 42, World: config.WorldID, Grant: "guest-controller", Play: true}
@@ -49,6 +51,9 @@ func startSharedWestgateFixture(t *testing.T) (sharedWestgateFixture, world.Scop
 		}
 	}
 	buildWestgateCompany(t, ctx, client, guest, classes)
+	for _, setup := range configure {
+		setup(ctx, client, leader, guest)
+	}
 	invited, err := client.OrderRendezvous(ctx, world.RendezvousCommand{Scope: leader, CommandID: "invite-member",
 		Action: "invite", Target: guest.RulerID, Objective: "Rescue the engineers.", Terms: "Shared approach."})
 	if err != nil {
@@ -71,7 +76,7 @@ func startSharedWestgateFixture(t *testing.T) (sharedWestgateFixture, world.Scop
 	}
 	stop()
 	return sharedWestgateFixture{
-		config: config, caller: caller, guest: guestRef,
+		config: config, clock: clock, caller: caller, guest: guestRef,
 		leader: world.RulerRef{WorldID: leader.WorldID, OwnerID: leader.OwnerID, RulerID: leader.RulerID},
 	}, leader, guest
 }

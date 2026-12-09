@@ -21,9 +21,22 @@ func (s *store) orderSharedWestgate(ctx context.Context, tx *sql.Tx, scope world
 	case camp.Proposed, camp.Resting, camp.Paused:
 		return world.WestgateReceipt{}, fmt.Errorf("%w: break the shared camp before giving a battle order", camp.ErrAction)
 	}
-	next, events, err := expedition.ApplyFor(current.state, scope.RulerID, req.Order)
+	controller, err := authorizeSharedBattle(ctx, tx, scope, current)
 	if err != nil {
 		return world.WestgateReceipt{}, err
+	}
+	next, events, err := expedition.ApplyFor(current.state, controller, req.Order)
+	if err != nil {
+		return world.WestgateReceipt{}, err
+	}
+	if controller != scope.RulerID {
+		delegate, err := contact(ctx, tx, scope.WorldID, scope.RulerID)
+		if err != nil {
+			return world.WestgateReceipt{}, err
+		}
+		events = append([]expedition.Event{{
+			Kind: "relief_order", Actor: current.state.Active, Text: delegate.Name + " issues an appointed relief order.",
+		}}, events...)
 	}
 	members, err := westgateMemberScopes(ctx, tx, scope.WorldID, current.leader, current.cycle)
 	if err != nil {
@@ -72,9 +85,14 @@ func (s *store) orderSharedWestgate(ctx context.Context, tx *sql.Tx, scope world
 	if err != nil {
 		return world.WestgateReceipt{}, err
 	}
+	view := current.projection(player.RemainingMovement)
+	if continuing, active := next.ActiveController(); active && continuing == controller && scope.RulerID != controller {
+		view.ActiveController = scope.RulerID
+		view.Actions = expedition.ActionsFor(next, controller)
+		view.BattleDeadlines = &world.BattleDeadlines{ActingFor: controller}
+	}
 	return world.WestgateReceipt{
-		CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement),
-		Events: next.VisibleEventsFor(scope.RulerID, events),
+		CommandID: req.CommandID, Scene: view, Events: next.VisibleEventsFor(scope.RulerID, events),
 	}, nil
 }
 
