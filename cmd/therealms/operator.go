@@ -57,8 +57,8 @@ func runOperator(ctx context.Context, args []string) error {
 		return err
 	case "movement":
 		socket := fs.String("socket", "", "private world worker socket")
-		ratio := fs.Int("ratio", 0, "movement units per overland hex")
-		hexes := fs.Int("hexes", 0, "daily overland hex allowance")
+		ratio := fs.Int("ratio", 0, "maximum movement cost per overland step")
+		hexes := fs.Int("hexes", 0, "daily allowance measured in maximum-cost steps")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -151,11 +151,11 @@ func formatOperatorStatus(status world.OperatorStatus) string {
 	if status.DefaultRulerLimit != nil {
 		limit = fmt.Sprint(*status.DefaultRulerLimit)
 	}
-	fmt.Fprintf(&display, "Daily movement %d units (%d hexes at %d per hex)\n",
-		status.DailyMovement, status.MovementRules.DailyHexes, status.MovementRules.UnitsPerHex)
+	fmt.Fprintf(&display, "Daily movement %d units, with a maximum of %d per overland step\n",
+		status.DailyMovement, status.MovementRules.UnitsPerHex)
 	if next := status.NextMovementRules; next != nil {
-		fmt.Fprintf(&display, "Movement from board day %s will allow %d hexes at %d units per hex\n",
-			next.EffectiveOn, next.DailyHexes, next.UnitsPerHex)
+		fmt.Fprintf(&display, "Movement from board day %s will grant %d units, with a maximum of %d per overland step\n",
+			next.EffectiveOn, next.Allowance(), next.UnitsPerHex)
 	}
 	fmt.Fprintf(&display, "Ruler limit %s (%d account overrides)\n", limit, status.RulerOverrides)
 	fmt.Fprintf(&display, "Campaign effects %d pending, %d overdue\n", status.PendingCampaign, status.OverdueCampaign)

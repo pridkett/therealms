@@ -43,8 +43,8 @@ func TestRendezvousCostsOwnTravelUntilFollowingAndFreezesTheRoster(t *testing.T)
 	}
 	walk(guestNative, "away", travel.Hex{Q: 1})
 	buildWestgateCompany(t, ctx, client, guestNative, []founder.Class{founder.Thief, founder.Wizard})
-	out, err := client.SpendMovement(ctx, world.SpendMovement{Scope: guestNative, CommandID: "earlier-trips", ExpectedRevision: 1, Amount: 72})
-	if err != nil || out.Snapshot.RemainingMovement != 12 {
+	out, err := client.SpendMovement(ctx, world.SpendMovement{Scope: guestNative, CommandID: "earlier-trips", ExpectedRevision: 1, Amount: 92})
+	if err != nil || out.Snapshot.RemainingMovement != 2 {
 		t.Fatalf("guest's prior travel balance = %+v, %v", out, err)
 	}
 	invite := func(target string) world.Invitation {
@@ -70,11 +70,12 @@ func TestRendezvousCostsOwnTravelUntilFollowingAndFreezesTheRoster(t *testing.T)
 	if away.Location.Hex.At != (travel.Hex{Q: 1}) {
 		t.Fatalf("accept teleported the guest: %+v", away.Location)
 	}
+	assertTravelQuote(t, away, travel.Home, 2)
 	var arrived world.TravelReceipt
 	callRulerMCP(t, ctx, guestMCP, "move_overland", map[string]any{
 		"session_id": guestScope.SessionID, "command_id": "meet", "expected_revision": away.Location.Revision, "to": travel.Home,
 	}, &arrived, false)
-	if arrived.View.Remaining != 0 {
+	if arrived.Cost != 2 || arrived.View.Remaining != 0 {
 		t.Fatalf("guest did not pay for the road to the meeting: %+v", arrived.View)
 	}
 	var receipt world.RendezvousReceipt
@@ -90,7 +91,7 @@ func TestRendezvousCostsOwnTravelUntilFollowingAndFreezesTheRoster(t *testing.T)
 	moved := walk(leader, "together", travel.Hex{Q: 1})
 	var behind world.TravelView
 	callRulerMCP(t, ctx, guestMCP, "get_overland", map[string]any{"session_id": guestScope.SessionID}, &behind, false)
-	if moved.View.Remaining != 84 || behind.Remaining != 0 || behind.Location.Hex.At != moved.View.Location.Hex.At {
+	if moved.View.Remaining != 94 || behind.Remaining != 0 || behind.Location.Hex.At != moved.View.Location.Hex.At {
 		t.Fatalf("group travel cost or location diverged: %+v, %+v", moved, behind)
 	}
 	callRulerMCP(t, ctx, guestMCP, "rendezvous_order", map[string]any{
@@ -104,7 +105,7 @@ func TestRendezvousCostsOwnTravelUntilFollowingAndFreezesTheRoster(t *testing.T)
 	entry, err := client.StartWestgate(ctx, world.WestgateStart{
 		Scope: leader, CommandID: "westgate", Approach: expedition.ApproachGallery, UseCompany: true, TravelRevision: &rev,
 	})
-	if err != nil || len(entry.Scene.Participants) != 2 || entry.Scene.Remaining != 59 {
+	if err != nil || len(entry.Scene.Participants) != 2 || entry.Scene.Remaining != 87 {
 		t.Fatalf("joint threshold = %+v, %v", entry, err)
 	}
 	var visitorScene world.WestgateScene

@@ -20,8 +20,8 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		if err != nil {
 			return err
 		}
-		info := []string{fmt.Sprintf("%d movement left (%d world hexes). Each overland step costs %d.",
-			view.Remaining, view.Remaining/view.Rules.UnitsPerHex, view.Rules.UnitsPerHex)}
+		info := []string{fmt.Sprintf("%d movement left. Steps cost up to %d movement.",
+			view.Remaining, view.Rules.UnitsPerHex)}
 		if notice != "" {
 			info = append(info, notice)
 		}
@@ -32,7 +32,8 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		}
 		var items []screen.Item
 		for i, near := range view.Neighbors {
-			items = append(items, screen.Item{Key: byte('1' + i), Label: near.Name, Detail: near.Terrain})
+			detail := fmt.Sprintf("%d movement · %s", overlandNeighborCost(view, i), near.Terrain)
+			items = append(items, screen.Item{Key: byte('1' + i), Label: near.Name, Detail: detail})
 		}
 		items = append(items, screen.Item{Key: 'V', Label: "View surveyed terrain"})
 		if view.Location.Interior == "" {

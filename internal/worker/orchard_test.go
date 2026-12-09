@@ -38,8 +38,10 @@ func TestOrchardUpgradePreservesBothLiveSitesAndReceipts(t *testing.T) {
 	startedOrchard, err := client.StartOrchard(ctx, world.WestgateStart{
 		Scope: orchard, CommandID: "older-orchard", Approach: expedition.ApproachOrchardLower,
 	})
-	if err != nil || startedOrchard.Scene.Title != "Drowned Orchard" || startedOrchard.Scene.PackVersion != "1.0.0" {
-		t.Fatalf("starting orchard = %q %s, %v", startedOrchard.Scene.Title, startedOrchard.Scene.PackVersion, err)
+	if err != nil || startedOrchard.Scene.Title != "Drowned Orchard" || startedOrchard.Scene.PackVersion != "1.0.0" ||
+		startedOrchard.Scene.Remaining != 91 {
+		t.Fatalf("starting orchard = %q %s with %d movement, %v", startedOrchard.Scene.Title,
+			startedOrchard.Scene.PackVersion, startedOrchard.Scene.Remaining, err)
 	}
 	square := expedition.Point{X: 6, Y: 7}
 	move := world.WestgateOrder{Scope: orchard, CommandID: "old-step", Revision: startedOrchard.Scene.Revision,

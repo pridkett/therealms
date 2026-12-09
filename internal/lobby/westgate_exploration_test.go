@@ -36,18 +36,18 @@ func TestWestgateExplorationDetourResizesBeforeContact(t *testing.T) {
 	// Queue the old placement's bottom-right floor cell before the new layout
 	// can be displayed. It must leave the detour selected and uncommitted.
 	term.send(t, "\x1b[<0;54;11M")
-	output = term.waitFor(t, len(output), "59 movement left")
+	output = term.waitFor(t, len(output), "87 movement left")
 	time.Sleep(180 * time.Millisecond) // Allow the resize and old pointer queue to settle.
 	press("\x1b[D", "4,7  floor / Move 1 movement")
 	press("\x1b[<35;77;21M", "4,8  floor / Move 1 movement")
-	press("\x1b[<0;77;21M", "58 movement left")
+	press("\x1b[<0;77;21M", "86 movement left")
 	contact := press("\r", "Initiative")
 	uploadedPNG(t, contact, image.Pt(784, 588))
 	press("Q", "Resume Westgate Pump House")
 	leaveActorTestDoor(t, term, press)
 
 	scene, err := client.Westgate(ctx, reconnectActorTestRuler(t, ctx, client, scope))
-	if err != nil || scene.Exploring || scene.Remaining != 57 || len(scene.Initiative) == 0 {
+	if err != nil || scene.Exploring || scene.Remaining != 85 || len(scene.Initiative) == 0 {
 		t.Fatalf("contact did not preserve dungeon spending and initiative: %+v, %v", scene, err)
 	}
 	var steps []expedition.Point
@@ -81,19 +81,19 @@ func TestHostedKittyOpensAndRemembersTheInspectionRoom(t *testing.T) {
 	press("\x1b[D", "3,7")
 	press("H", "Search mode is on")
 	press("\x1b[B", "Move 2 movement")
-	press("\r", "57 movement left")
+	press("\r", "85 movement left")
 	press("H", "Search mode is off")
 	press("\x1b[B", "3,9")
-	press("\r", "56 movement left")
+	press("\r", "84 movement left")
 	press("\x1b[B", "Open door (1 movement)")
-	after := press("\r", "55 movement left")
+	after := press("\r", "83 movement left")
 	uploadedPNG(t, after, image.Pt(512, 320))
 	press("\x1b[B", "inspection rack")
 	press("Q", "Resume Westgate Pump House")
 	leaveActorTestDoor(t, term, press)
 
 	restored, err := client.Westgate(ctx, reconnectActorTestRuler(t, ctx, client, scope))
-	if err != nil || !restored.Exploring || restored.Searching || restored.Remaining != 55 || restored.ExplorationTime != 4 ||
+	if err != nil || !restored.Exploring || restored.Searching || restored.Remaining != 83 || restored.ExplorationTime != 4 ||
 		!restored.Tiles[9][2].Passable || restored.Tiles[10][2].Object != expedition.InspectionRackID {
 		t.Fatalf("the caller's inspected room reopened differently: %+v, %v", restored.Tiles, err)
 	}

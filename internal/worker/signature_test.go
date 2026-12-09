@@ -28,7 +28,7 @@ func TestSignatureTannerySharesVisibleFallAndRiseAcrossClients(t *testing.T) {
 	entry, err := client.StartSignature(ctx, world.WestgateStart{
 		Scope: scope, Site: expedition.TannerySite, Approach: expedition.SignatureSouth, CommandID: "tannery-entry",
 	})
-	if err != nil || entry.Scene.Title != "Cinder Tannery" || entry.Scene.Revision != 1 {
+	if err != nil || entry.Scene.Title != "Cinder Tannery" || entry.Scene.Revision != 1 || entry.Scene.Remaining != 93 {
 		t.Fatalf("entry = %+v, %v", entry.Scene, err)
 	}
 	stop()

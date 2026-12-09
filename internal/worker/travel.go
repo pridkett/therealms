@@ -150,17 +150,39 @@ func regionalLandmark(region frontier.Region, at travel.Hex) travel.Landmark {
 func travelProjection(region frontier.Region, location world.Location, remaining int, rules world.MovementRules) world.TravelView {
 	view := world.TravelView{Location: location, Remaining: remaining, Rules: rules}
 	if location.Interior == "" {
-		from := location.Hex.At
-		if distance, found := region.Distances(travel.PumpHouse, 16)[from]; found {
-			view.ThresholdCost = distance*rules.UnitsPerHex + 1
-		}
-		for _, near := range frontier.Neighborhood(from) {
-			if region.At(near).Passable {
-				view.Neighbors = append(view.Neighbors, regionalLandmark(region, near))
+		from := region.At(location.Hex.At)
+		view.ThresholdCost = expeditionEntryCost(region, from.At, travel.PumpHouse, rules.UnitsPerHex)
+		for _, near := range frontier.Neighborhood(from.At) {
+			cost := frontier.TravelCost(rules.UnitsPerHex, from, region.At(near))
+			if cost > 0 {
+				landmark := regionalLandmark(region, near)
+				landmark.Cost = cost
+				view.Neighbors = append(view.Neighbors, landmark)
 			}
 		}
 	}
 	return view
+}
+
+const expeditionTravelReach = 16
+
+// expeditionEntryCost includes the first dungeon square. Keep the site's
+// existing overland reach and price the best route within that area.
+func expeditionEntryCost(region frontier.Region, from, site travel.Hex, maximum int) int {
+	reachable := region.Distances(site, expeditionTravelReach)
+	if _, ok := reachable[from]; !ok {
+		return 0
+	}
+	_, cost, ok := frontier.CheapestRoute(from, site, func(from, to travel.Hex) int {
+		if _, allowed := reachable[to]; !allowed {
+			return 0
+		}
+		return frontier.TravelCost(maximum, region.At(from), region.At(to))
+	})
+	if !ok {
+		return 0
+	}
+	return cost + 1
 }
 
 func (s *store) travelView(ctx context.Context, scope world.Scope) (world.TravelView, error) {
@@ -224,10 +246,11 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err != nil {
 				return world.TravelReceipt{}, err
 			}
-			if player.RemainingMovement < rules.UnitsPerHex {
+			cost := frontier.TravelCost(rules.UnitsPerHex, region.At(from.Hex.At), region.At(req.To))
+			if player.RemainingMovement < cost {
 				return world.TravelReceipt{}, errTravelBudget
 			}
-			if err := spendTravel(ctx, tx, &player, rules.UnitsPerHex); err != nil {
+			if err := spendTravel(ctx, tx, &player, cost); err != nil {
 				return world.TravelReceipt{}, err
 			}
 			next, err := saveLocation(ctx, tx, scope, from, req.To, "")
@@ -241,7 +264,7 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 				return world.TravelReceipt{}, err
 			}
 			view := travelProjection(region, next, player.RemainingMovement, rules)
-			return world.TravelReceipt{CommandID: req.CommandID, Cost: rules.UnitsPerHex, View: view}, nil
+			return world.TravelReceipt{CommandID: req.CommandID, Cost: cost, View: view}, nil
 		})
 }
 

@@ -24,19 +24,19 @@ type overlandMap struct {
 	base      screen.Menu
 	terrain   map[travel.Hex]frontier.Tile
 	neighbors map[travel.Hex]int
+	weighted  bool
 	notice    string
 }
 
 func newOverlandMap(view world.TravelView, base screen.Menu, tiles []frontier.Tile, notice string) overlandMap {
 	m := overlandMap{view: view, base: base, notice: notice,
-		terrain: make(map[travel.Hex]frontier.Tile), neighbors: make(map[travel.Hex]int, len(view.Neighbors))}
+		terrain: make(map[travel.Hex]frontier.Tile, len(tiles)), neighbors: make(map[travel.Hex]int, len(view.Neighbors))}
 	for _, tile := range tiles {
-		if overlandDistance(tile.At, view.Location.Hex.At) <= overlandSurveyRadius {
-			m.terrain[tile.At] = tile
-		}
+		m.terrain[tile.At] = tile
 	}
 	for i, near := range view.Neighbors {
 		m.neighbors[near.At] = i
+		m.weighted = m.weighted || near.Cost > 0
 	}
 	return m
 }
@@ -145,7 +145,7 @@ func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, 
 		}
 		if at, hit := frame.hexAt(pt); hit {
 			cursor.focus(at)
-			if index, isNeighbor := m.neighbors[at]; isNeighbor && m.canMove() {
+			if index, isNeighbor := m.neighbors[at]; isNeighbor && m.canMove(m.neighborCost(index)) {
 				return door.Key('1' + index), false
 			}
 			return 0, true
@@ -226,8 +226,11 @@ func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, b
 	case 'V':
 		return 0, m.zoom(cursor, !cursor.wide)
 	case 'G':
-		if route := m.route(cursor.hex, cursor.radius()); len(route) > 0 && m.canMove() {
-			return door.Key('1' + m.neighbors[route[0]]), false
+		if route, _ := m.route(cursor.hex); len(route) > 0 {
+			first := m.neighbors[route[0]]
+			if m.canMove(m.neighborCost(first)) {
+				return door.Key('1' + first), false
+			}
 		}
 		return 0, false
 	}
@@ -237,7 +240,7 @@ func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, b
 	}
 	if index < len(m.view.Neighbors) {
 		cursor.focus(m.view.Neighbors[index].At)
-		if !m.canMove() {
+		if !m.canMove(m.neighborCost(index)) {
 			return 0, true
 		}
 	}
@@ -255,42 +258,44 @@ func (m overlandMap) zoom(cursor *overlandCursor, wide bool) bool {
 	return true
 }
 
-func (m overlandMap) canMove() bool {
-	return m.view.Location.Interior == "" && m.view.Remaining >= m.view.Rules.UnitsPerHex && len(m.view.Neighbors) > 0
+func (m overlandMap) canMove(cost int) bool {
+	return m.view.Location.Interior == "" && cost > 0 && m.view.Remaining >= cost
 }
 
-// route plans through surveyed, passable hexes, starting with one of the
-// worker's current legal neighbors. Taking it always commits one step.
-func (m overlandMap) route(goal travel.Hex, radius int) []travel.Hex {
+func overlandNeighborCost(view world.TravelView, index int) int {
+	if cost := view.Neighbors[index].Cost; cost > 0 {
+		return cost
+	}
+	return view.Rules.UnitsPerHex
+}
+
+func (m overlandMap) neighborCost(index int) int {
+	return overlandNeighborCost(m.view, index)
+}
+
+// route prices the cheapest known trail. The worker supplies the current
+// legal neighbors and their prices. Projected steps stay on surveyed ground.
+func (m overlandMap) route(goal travel.Hex) (path []travel.Hex, cost int) {
 	origin := m.view.Location.Hex.At
 	if goal == origin || !m.terrain[goal].Passable {
-		return nil
+		return nil, 0
 	}
-	queue := make([]travel.Hex, 0, len(m.terrain))
-	previous := map[travel.Hex]travel.Hex{origin: origin}
-	for _, neighbor := range m.view.Neighbors {
-		queue = append(queue, neighbor.At)
-		previous[neighbor.At] = origin
-	}
-	for i := 0; i < len(queue); i++ {
-		at := queue[i]
-		if at == goal {
-			path := []travel.Hex{}
-			for at != origin {
-				path = append(path, at)
-				at = previous[at]
-			}
-			slices.Reverse(path)
-			return path
+	path, cost, _ = frontier.CheapestRoute(origin, goal, func(from, to travel.Hex) int {
+		if !m.terrain[to].Passable {
+			return 0
 		}
-		for _, next := range frontier.Neighborhood(at) {
-			if _, visited := previous[next]; !visited && overlandDistance(next, origin) <= radius && m.terrain[next].Passable {
-				previous[next] = at
-				queue = append(queue, next)
+		if from == origin {
+			if index, allowed := m.neighbors[to]; allowed {
+				return m.neighborCost(index)
 			}
+			return 0
 		}
-	}
-	return nil
+		if !m.weighted {
+			return m.view.Rules.UnitsPerHex
+		}
+		return frontier.TravelCost(m.view.Rules.UnitsPerHex, m.terrain[from], m.terrain[to])
+	})
+	return path, cost
 }
 
 func overlandDistance(a, b travel.Hex) int {

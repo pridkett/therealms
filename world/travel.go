@@ -7,6 +7,7 @@ import (
 	"github.com/pridkett/therealms/internal/travel"
 )
 
+// MovementRules sets a realm's maximum overland step price and daily budget.
 type MovementRules struct {
 	UnitsPerHex int    `json:"units_per_hex"`
 	DailyHexes  int    `json:"daily_hexes"`

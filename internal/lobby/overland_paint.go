@@ -46,7 +46,7 @@ func paintOverland(size image.Point, atlas *regionalAtlas, chart overlandMap, cu
 	here := chart.view.Location.Hex.At
 	facts := chart.terrain[cursor.hex]
 	_, known := chart.terrain[cursor.hex]
-	route := chart.route(cursor.hex, cursor.radius())
+	route, routeCost := chart.route(cursor.hex)
 	terrainBox := image.Rect(mapBox.Min.X+p.u(7), mapBox.Min.Y+p.u(26), mapBox.Max.X-p.u(7), mapBox.Max.Y-p.u(8))
 	frame := overlandFrame{
 		founderFrame: founderFrame{Image: p.NRGBA, text: append([]string{chart.base.Title, chart.base.Subtitle}, chart.base.Info...)},
@@ -59,10 +59,14 @@ func paintOverland(size image.Point, atlas *regionalAtlas, chart overlandMap, cu
 		fmt.Sprintf("%+d, %+d", here.Q, here.R), 13, false, founderMuted, true)
 	paintOverlandCompass(p, terrainBox.Min.Add(image.Pt(p.u(22), p.u(35))))
 
-	chart.paintOverlandDetails(p, &frame, side, cursor, facts, known, route)
+	chart.paintOverlandDetails(p, &frame, side, cursor, facts, known, route, routeCost)
 	frame.text = append(frame.text, chartLabel, "Selected: "+chart.locationName(cursor.hex, facts, known))
-	for _, item := range chart.base.Items {
-		frame.text = append(frame.text, fmt.Sprintf("[%c] %s", item.Key, item.Label))
+	for i, item := range chart.base.Items {
+		label := fmt.Sprintf("[%c] %s", item.Key, item.Label)
+		if i < len(chart.view.Neighbors) {
+			label += fmt.Sprintf(" · %d movement", chart.neighborCost(i))
+		}
+		frame.text = append(frame.text, label)
 	}
 	legend := image.Rect(pad, size.Y-p.u(34), size.X-pad, size.Y-p.u(12))
 	paintOverlandLegend(p, legend)
@@ -87,16 +91,15 @@ func paintOverlandLegend(p *founderPainter, box image.Rectangle) {
 }
 
 func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFrame, side image.Rectangle, cursor overlandCursor,
-	tile frontier.Tile, known bool, route []travel.Hex) {
+	tile frontier.Tile, known bool, route []travel.Hex, routeCost int) {
 	content := side.Inset(p.u(12))
 	box := func(y1, y2 int) image.Rectangle {
 		return image.Rect(content.Min.X, content.Min.Y+p.u(y1), content.Max.X, content.Min.Y+p.u(y2))
 	}
 	origin := m.view.Location.Hex.At
-	cost := m.view.Rules.UnitsPerHex
 	remaining := m.view.Remaining
-	p.write(box(0, 21), "MOVEMENT", 13, true, founderMuted, false)
-	p.write(box(20, 45), fmt.Sprintf("%d left  ·  %d per hex", remaining, cost), 17, true, founderPaper, false)
+	p.write(box(0, 21), fmt.Sprintf("MOVEMENT · MAX %d/HEX", m.view.Rules.UnitsPerHex), 13, true, founderMuted, false)
+	p.write(box(20, 45), fmt.Sprintf("%d left", remaining), 17, true, founderPaper, false)
 	budget := box(49, 53)
 	p.fill(budget, founderWell)
 	if total := m.view.Rules.Allowance(); total > 0 {
@@ -117,6 +120,8 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 	p.write(titleBox, title, titleSize, true, founderGold, false)
 	terrain := overlandTerrainLabel(tile)
 	tag, detail := "Unsurveyed", "Explore a neighboring hex to reveal more terrain."
+	var prices []string
+	nextCost := 0
 	switch {
 	case m.view.Location.Interior != "":
 		tag, detail = "Inside the pump house", "Leave the building before traveling overland."
@@ -133,18 +138,37 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 		tag, detail = terrain, "No surveyed route from here."
 	default:
 		tag = terrain
+		nextCost = m.neighborCost(m.neighbors[route[0]])
+		detail = ""
 		if len(route) == 1 {
-			detail = fmt.Sprintf("Adjacent · %d movement. Click the hex to travel.", cost)
+			prices = append(prices, fmt.Sprintf("Step cost %d", nextCost))
 		} else {
-			detail = fmt.Sprintf("%d hexes · %d movement. Travel one hex at a time.", len(route), len(route)*cost)
+			prices = append(prices, fmt.Sprintf("Cheapest route %d · %d hexes", routeCost, len(route)))
+			next := fmt.Sprintf("Next hex %d", nextCost)
+			if direct, adjacent := m.neighbors[cursor.hex]; adjacent {
+				next += fmt.Sprintf(" · Direct %d", m.neighborCost(direct))
+			}
+			prices = append(prices, next)
 		}
-		if len(route)*cost > remaining {
-			detail = fmt.Sprintf("%d hexes · %d movement. Beyond today's allowance.", len(route), len(route)*cost)
+		if nextCost > remaining {
+			prices = append(prices, fmt.Sprintf("Need %d more for next hex", nextCost-remaining))
+		} else if routeCost > remaining {
+			prices = append(prices, fmt.Sprintf("Need %d more for whole route", routeCost-remaining))
 		}
 	}
 	p.write(box(102, 123), tag, 14, true, founderMuted, false)
-	p.paragraph(box(127, 169), detail, 14, founderPaper)
-	frame.text = append(frame.text, tag, detail)
+	detailBottom := 169
+	frame.text = append(frame.text, tag)
+	if detail != "" {
+		p.paragraph(box(127, detailBottom), detail, 14, founderPaper)
+		frame.text = append(frame.text, detail)
+	}
+	for i, price := range prices {
+		top := 125 + i*20
+		p.write(box(top, top+20), price, 14, i == 0, founderPaper, false)
+		detailBottom = top + 22
+	}
+	frame.text = append(frame.text, prices...)
 
 	btnHeight, space := p.u(29), p.u(6)
 	footer := image.Rect(content.Min.X, content.Max.Y-btnHeight, content.Max.X, content.Max.Y)
@@ -156,10 +180,10 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 	left := image.Rect(footer.Min.X, footer.Min.Y, split-space, footer.Max.Y)
 	right := image.Rect(split, footer.Min.Y, footer.Max.X, footer.Max.Y)
 	y := footer.Min.Y - space
-	if len(route) > 0 && m.canMove() {
-		show := fmt.Sprintf("Travel next hex · %d", cost)
+	if m.canMove(nextCost) {
+		show := fmt.Sprintf("Travel next hex · %d", nextCost)
 		step := image.Rect(content.Min.X, y-btnHeight, content.Max.X, y)
-		paintOverlandButton(p, frame, step, cursor, 'G', show)
+		paintOverlandButton(p, frame, step, cursor, 'G', show, 0)
 		y -= btnHeight + space
 	}
 	// Venue links stay in the right-hand panel when the party stands there.
@@ -172,11 +196,11 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 		if item.Key == 'M' {
 			label = "Market & shipping"
 		}
-		paintOverlandButton(p, frame, link, cursor, door.Key(item.Key), label)
+		paintOverlandButton(p, frame, link, cursor, door.Key(item.Key), label, 0)
 		y -= btnHeight + space
 	}
 	if m.notice != "" {
-		notice := box(167, 214)
+		notice := box(detailBottom, detailBottom+45)
 		notice.Max.Y = min(notice.Max.Y, y)
 		p.paragraph(notice, m.notice, 13, overlandBlocked)
 	}
@@ -190,17 +214,17 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 				choice.key = key
 			}
 			row := image.Rect(content.Min.X, top, content.Max.X, top+btnHeight-p.u(4))
-			paintOverlandButton(p, frame, row, choice, key, terminalText(adjacent.Name))
+			paintOverlandButton(p, frame, row, choice, key, terminalText(adjacent.Name), m.neighborCost(i))
 			top += btnHeight
 		}
 		// Tab already visits these destinations on the chart itself.
 		frame.order = frame.order[:len(frame.order)-len(m.view.Neighbors)]
 	}
-	paintOverlandButton(p, frame, left, cursor, 'V', surveyLabel)
-	paintOverlandButton(p, frame, right, cursor, 'B', "Back")
+	paintOverlandButton(p, frame, left, cursor, 'V', surveyLabel, 0)
+	paintOverlandButton(p, frame, right, cursor, 'B', "Back", 0)
 }
 
-func paintOverlandButton(p *founderPainter, frame *overlandFrame, box image.Rectangle, cursor overlandCursor, key door.Key, label string) {
+func paintOverlandButton(p *founderPainter, frame *overlandFrame, box image.Rectangle, cursor overlandCursor, key door.Key, label string, cost int) {
 	fill, edge, text := founderPanel, founderBrass, founderPaper
 	if key == cursor.key || key == 'G' {
 		fill, edge, text = founderFocus, founderGold, founderGold
@@ -209,8 +233,14 @@ func paintOverlandButton(p *founderPainter, frame *overlandFrame, box image.Rect
 	keyBox := image.Rect(box.Min.X+p.u(4), box.Min.Y+p.u(3), box.Min.X+p.u(24), box.Max.Y-p.u(3))
 	p.panel(keyBox, founderWell, edge)
 	p.write(keyBox, string(rune(key)), 13, true, founderGold, true)
-	p.write(image.Rect(keyBox.Max.X+p.u(6), box.Min.Y, box.Max.X-p.u(4), box.Max.Y),
-		label, 14, true, text, false)
+	labelBox := image.Rect(keyBox.Max.X+p.u(6), box.Min.Y, box.Max.X-p.u(4), box.Max.Y)
+	if cost > 0 {
+		priceBox := labelBox
+		priceBox.Min.X = priceBox.Max.X - p.u(35)
+		p.write(priceBox, fmt.Sprint(cost), 14, true, founderGold, true)
+		labelBox.Max.X = priceBox.Min.X
+	}
+	p.write(labelBox, label, 14, true, text, false)
 	frame.controls = append(frame.controls, founderControl{box, key, key})
 	frame.order = append(frame.order, key)
 }

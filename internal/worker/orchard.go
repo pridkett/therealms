@@ -99,9 +99,8 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
-		distance, reachable := region.Distances(orchardGrounds, 16)[from.Hex.At]
-		cost := distance*rules.UnitsPerHex + 1
-		if !reachable || player.RemainingMovement < cost {
+		cost := expeditionEntryCost(region, from.Hex.At, orchardGrounds, rules.UnitsPerHex)
+		if cost == 0 || player.RemainingMovement < cost {
 			return world.WestgateReceipt{}, errTravelBudget
 		}
 		var heroes []founder.Hero
