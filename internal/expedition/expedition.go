@@ -198,6 +198,7 @@ type State struct {
 	Participants  []Participant `json:"participants,omitempty"`
 	ReliefCrew    bool          `json:"relief_crew,omitempty"`
 	LeverTested   bool          `json:"lever_tested,omitempty"`
+	Exploration   *Exploration  `json:"exploration,omitempty"`
 
 	InitiativeRolls []InitiativeRoll `json:"initiative_rolls,omitempty"`
 	// EarlyTurns records actors who already took their activation for this round.
@@ -225,7 +226,7 @@ func (s State) Actor(id string) (Actor, bool) {
 func (s State) VisibleActors() []Actor {
 	result := make([]Actor, 0, len(s.Actors))
 	for _, actor := range s.Actors {
-		if !actor.Concealed {
+		if !actor.Concealed && (s.Exploration == nil || actor.Team == Party || s.explorationSight(actor.At)) {
 			if actor.Control != nil {
 				effect := *actor.Control
 				actor.Control = &effect
@@ -275,6 +276,14 @@ func (b *battle) roll(sides int) int {
 }
 
 func New(approach Approach, partySize int, seed uint64) (State, error) {
+	return newSample(approach, partySize, seed, false)
+}
+
+func Explore(approach Approach, partySize int, seed uint64) (State, error) {
+	return newSample(approach, partySize, seed, true)
+}
+
+func newSample(approach Approach, partySize int, seed uint64, exploring bool) (State, error) {
 	heroes := []Actor{
 		{ID: "fighter", Name: "Ida", Kind: "fighter", Team: Party, HP: 12, MaxHP: 12, Defense: 16, MaxAP: 8},
 		{ID: "thief", Name: "Ilen", Kind: "thief", Team: Party, HP: 8, MaxHP: 8, Defense: 13, MaxAP: 8, Perception: 13},
@@ -285,10 +294,14 @@ func New(approach Approach, partySize int, seed uint64) (State, error) {
 	if partySize < 1 || partySize > len(heroes) {
 		return State{}, illegal("the starting expedition accepts one to four novices")
 	}
-	return newEncounter(approach, heroes[:partySize], seed)
+	return newEncounterMode(approach, heroes[:partySize], seed, exploring)
 }
 
 func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error) {
+	return newEncounterMode(approach, heroes, seed, false)
+}
+
+func newEncounterMode(approach Approach, heroes []Actor, seed uint64, exploring bool) (State, error) {
 	if approach != ApproachLoading && approach != ApproachGallery {
 		return State{}, illegal("choose the loading doors or gallery stairs")
 	}
@@ -301,10 +314,10 @@ func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error)
 		hero.At = positions[i]
 		deployed = append(deployed, hero)
 	}
-	return deployedEncounter(approach, deployed, nil, seed)
+	return deployedEncounter(approach, deployed, nil, seed, exploring)
 }
 
-func deployedEncounter(approach Approach, heroes []Actor, participants []Participant, seed uint64) (State, error) {
+func deployedEncounter(approach Approach, heroes []Actor, participants []Participant, seed uint64, exploring bool) (State, error) {
 	pack, err := pumpHouse()
 	if err != nil {
 		return State{}, err
@@ -336,6 +349,10 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 	s.Actors = append(s.Actors, rilla, bram)
 
 	b := battle{state: s}
+	if exploring {
+		b.beginExploration()
+		return b.state, nil
+	}
 	b.rollInitiative()
 	b.advance()
 	return b.state, nil

@@ -332,6 +332,9 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 	if s.Result != nil {
 		return s, nil, illegal("the expedition has concluded")
 	}
+	if s.Exploration != nil {
+		return applyExploration(s, command)
+	}
 	b := battle{state: s}
 	b.state.Actors = slices.Clone(s.Actors)
 	b.cloneSpellState()
@@ -466,6 +469,9 @@ func ActionsFor(s State, rulerID string) []Command {
 }
 
 func actions(s State) []Command {
+	if s.Exploration != nil {
+		return explorationActions(s)
+	}
 	b := battle{state: s}
 	actor := b.actor(s.Active)
 	if s.Result != nil || actor == nil || actor.Escaped || actor.Condition() != Conscious {

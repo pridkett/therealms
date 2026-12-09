@@ -15,7 +15,7 @@ type mcpSceneInput struct {
 }
 
 func (s *store) registerExpeditionTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "start_expedition", "Enter Westgate Pump House with the saved company or a sample party. See get_overland for the current entry cost.", true,
+	doormcp.AddTool(server, "start_expedition", "Enter Westgate Pump House with the saved company or a sample party. Set explore to walk before contact. See get_overland for the entry cost.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
 			CommandID      string              `json:"command_id" jsonschema:"Stable ID for this entry request"`
@@ -23,10 +23,11 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			PartySize      int                 `json:"party_size,omitempty" jsonschema:"Sample novices from 1 to 4; omit when fielding the saved company"`
 			TravelRevision *int64              `json:"expected_travel_revision,omitempty" jsonschema:"Quoted location revision from get_overland"`
 			UseCompany     bool                `json:"use_company,omitempty" jsonschema:"Field the confirmed company in its saved marching order"`
+			Explore        bool                `json:"explore,omitempty" jsonschema:"Enter before contact and spend dungeon movement one square at a time"`
 		}) (world.WestgateReceipt, error) {
 			receipt, err := s.startWestgate(ctx, world.WestgateStart{
 				Scope: mcpScope(caller, in.Session), CommandID: in.CommandID,
-				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany, TravelRevision: in.TravelRevision,
+				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany, TravelRevision: in.TravelRevision, Explore: in.Explore,
 			})
 			return receipt, mcpExpeditionError(err)
 		})
@@ -35,7 +36,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			scene, err := s.westgate(ctx, mcpScope(caller, in.Session))
 			return scene, mcpExpeditionError(err)
 		})
-	doormcp.AddTool(server, "preview_move", "Quote steps and action points for a destination from the current Westgate scene.", false,
+	doormcp.AddTool(server, "preview_move", "Quote dungeon movement before contact or action points during initiative.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSceneInput
 			At expedition.Point `json:"at" jsonschema:"One-based scene coordinates"`

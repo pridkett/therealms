@@ -95,6 +95,17 @@ func ApplyCamp(s State, party []camp.Member) State {
 // activation precedes the adventurer whose turn was suspended by camp
 // when the party fails to spot it.
 func CampAmbush(s State, revision int64, text string) (State, []Event, error) {
+	if s.Exploration != nil {
+		b := battle{state: s}
+		b.state.Exploration, b.state.Round = nil, 1
+		b.rollInitiative()
+		b.state.Turn = slices.Index(b.state.Initiative, s.Active)
+		b.state.Actors = slices.Clone(s.Actors)
+		if lead := b.actor(s.Active); lead != nil {
+			lead.AP = lead.MaxAP
+		}
+		s = b.state
+	}
 	active, ok := s.Actor(s.Active)
 	if !ok || s.Turn < 0 || s.Turn >= len(s.Initiative) {
 		return s, nil, illegal("there is no adventurer to ambush")

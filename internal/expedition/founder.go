@@ -31,6 +31,14 @@ func NewWithCompany(approach Approach, heroes []founder.Hero, seed uint64) (Stat
 	return newEncounter(approach, actors, seed)
 }
 
+func ExploreWithCompany(approach Approach, heroes []founder.Hero, seed uint64) (State, error) {
+	actors, err := companyActors(heroes)
+	if err != nil {
+		return State{}, err
+	}
+	return newEncounterMode(approach, actors, seed, true)
+}
+
 func companyActors(heroes []founder.Hero) ([]Actor, error) {
 	if len(heroes) < 1 || len(heroes) > founder.MaxHeroes {
 		return nil, illegal("field one to six adventurers")

@@ -147,6 +147,7 @@ func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Cl
 		return world.WestgateScene{}, false, err
 	}
 	items := []screen.Item{
+		{Key: 'X', Label: "Explore Westgate", Detail: "Follow your company through the pump house before contact."},
 		{Key: 'G', Label: "Gallery stairs", Detail: "One sample novice. Wedge the chain before turning the winch."},
 		{Key: 'L', Label: "Loading doors", Detail: "Four sample adventurers, including a wizard with prepared area spells."},
 		{Key: 'B', Label: "Back"},
@@ -170,6 +171,17 @@ func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Cl
 	}
 	request := world.WestgateStart{Scope: scope, CommandID: rand.Text(), TravelRevision: &view.Location.Revision}
 	switch items[choice].Key {
+	case 'X':
+		partySize := len(company.Heroes)
+		if !company.Confirmed {
+			partySize = 4
+		}
+		approach, selected, err := chooseCompanyEntrance(terminal, partySize)
+		if err != nil || !selected {
+			return world.WestgateScene{}, false, err
+		}
+		request.Approach, request.PartySize = approach, partySize
+		request.Explore, request.UseCompany = true, company.Confirmed
 	case 'G':
 		request.Approach, request.PartySize = expedition.ApproachGallery, 1
 	case 'L':

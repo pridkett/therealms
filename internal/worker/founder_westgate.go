@@ -18,6 +18,9 @@ var errUnfoundedCompany = errors.New("confirm your company before taking it to t
 
 func (s *store) openWestgateParty(ctx context.Context, tx *sql.Tx, scope world.Scope, req world.WestgateStart, seed uint64) (expedition.State, error) {
 	if !req.UseCompany {
+		if req.Explore {
+			return expedition.Explore(req.Approach, req.PartySize, seed)
+		}
 		return expedition.New(req.Approach, req.PartySize, seed)
 	}
 	company, err := founder.Load(ctx, tx, founderRuler(scope))
@@ -26,6 +29,9 @@ func (s *store) openWestgateParty(ctx context.Context, tx *sql.Tx, scope world.S
 	}
 	if !company.Confirmed {
 		return expedition.State{}, errUnfoundedCompany
+	}
+	if req.Explore {
+		return expedition.ExploreWithCompany(req.Approach, company.Heroes, seed)
 	}
 	return expedition.NewWithCompany(req.Approach, company.Heroes, seed)
 }

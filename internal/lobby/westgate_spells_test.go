@@ -1,10 +1,13 @@
 package lobby
 
 import (
+	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/creack/pty"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/world"
 )
@@ -48,7 +51,26 @@ func TestDefaultLoadingDoorUsesPreviewBeforeReleasingSpell(t *testing.T) {
 	if !strings.Contains(turn, "Fireball is ready") || !strings.Contains(turn, "Fireball reaches") || !strings.Contains(turn, "friendly") {
 		t.Fatalf("the release footprint was not presented: %q", turn[max(0, len(turn)-500):])
 	}
-	press(strings.Repeat("\x1b[C", 5), "[E End turn]")
+	var aim string
+	for range 5 {
+		aim = press("\x1b[C", "[E End turn]")
+	}
+	center := regexp.MustCompile(`([0-9]+,[0-9]+)  Fireball`).FindStringSubmatch(aim)
+	if len(center) != 2 {
+		t.Fatalf("keyboard selection lost the spell area: %q", aim[max(0, len(aim)-350):])
+	}
+	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 120, Rows: 44, X: 960, Y: 704}); err != nil {
+		t.Fatal(err)
+	}
+	beforeResize := len(output)
+	output = term.waitFor(t, beforeResize, "Initiative")
+	if !strings.Contains(output[beforeResize:], center[1]+"  Fireball") {
+		t.Fatal("resizing dropped the chosen spell center")
+	}
+	var selected expedition.Point
+	if _, err := fmt.Sscanf(center[1], "%d,%d", &selected.X, &selected.Y); err != nil {
+		t.Fatal(err)
+	}
 	press("\r", "[E End turn]")
 	press("Q", "Resume Westgate Pump House")
 	press("B", "Your rulers")
@@ -65,8 +87,8 @@ func TestDefaultLoadingDoorUsesPreviewBeforeReleasingSpell(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(saved.Recent, func(event expedition.Event) bool {
-		return event.Kind == "spell_released" && event.Actor == "wizard"
+		return event.Kind == "spell_released" && event.Actor == "wizard" && event.At == selected
 	}) {
-		t.Fatalf("the default door never released the spell: %+v", saved.Recent)
+		t.Fatalf("the default door did not release the spell at %+v after resize: %+v", selected, saved.Recent)
 	}
 }

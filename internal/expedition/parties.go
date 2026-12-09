@@ -70,7 +70,7 @@ func NewWithParties(parties []PartyInput, seed uint64) (State, error) {
 		deployed = append(deployed, actors...)
 		participants = append(participants, Participant{RulerID: party.RulerID, Approach: party.Approach})
 	}
-	return deployedEncounter(parties[0].Approach, deployed, participants, seed)
+	return deployedEncounter(parties[0].Approach, deployed, participants, seed, false)
 }
 
 func approachPositions(approach Approach) []Point {

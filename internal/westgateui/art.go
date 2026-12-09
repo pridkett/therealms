@@ -133,6 +133,8 @@ func (a atlas) draw(dst draw.Image, key string, at image.Point) {
 
 func terrain(t expedition.Tile, p expedition.Point, view world.WestgateScene) (floor, fixture string) {
 	switch t.Kind {
+	case "":
+		return "", ""
 	case expedition.Wall:
 		return "wall", ""
 	case expedition.Water:
@@ -199,13 +201,31 @@ func (a actorArt) frameFor(actor expedition.Actor, threat *expedition.Threat) st
 	}
 }
 
+func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
+	if look := actor.Founder; look != nil {
+		sprite := founderSprite(a.pieces, a.actorSpecs, founder.Class(actor.Kind), look.KitID, look.Weapon.ID, look.Appearance)
+		drawFounderAt(dst, at, sprite, look.Ancestry)
+		return
+	}
+	if frame == "" {
+		frame = a.actorSpecs.frameFor(actor, threat)
+	}
+	for _, layer := range a.actorSpecs.Frames[frame].Layers {
+		a.pieces.draw(dst, layer, at)
+	}
+}
+
 func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOverrides map[string]string) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*tileSize, camera.Dy()*tileSize))
 	for y := camera.Min.Y; y < camera.Max.Y; y++ {
 		for x := camera.Min.X; x < camera.Max.X; x++ {
 			p := expedition.Point{X: x, Y: y}
 			at := tileOffset(camera, p)
-			base, feature := terrain(data.Tiles[y-1][x-1], p, data)
+			tile := data.Tiles[y-1][x-1]
+			if tile.Kind == "" {
+				continue
+			}
+			base, feature := terrain(tile, p, data)
 			a.room.draw(dst, base, at)
 			for _, decal := range a.decals[p] {
 				a.room.draw(dst, decal, at)
@@ -214,6 +234,9 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 				a.room.draw(dst, "jamb", at)
 			}
 			a.room.draw(dst, feature, at)
+			if tile.Remembered {
+				drawRemembered(dst, at)
+			}
 		}
 	}
 	for _, area := range data.Areas {
@@ -224,20 +247,7 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 		if !pos.In(camera) || actor.Escaped || actor.Destroyed || actor.Crew == expedition.Safe {
 			continue
 		}
-		at := tileOffset(camera, actor.At)
-		if actor.Founder != nil {
-			look := actor.Founder
-			sprite := founderSprite(a.pieces, a.actorSpecs, founder.Class(actor.Kind), look.KitID, look.Weapon.ID, look.Appearance)
-			drawFounderAt(dst, at, sprite, look.Ancestry)
-			continue
-		}
-		key := a.actorSpecs.frameFor(actor, data.Threat)
-		if frame := actorOverrides[actor.ID]; frame != "" {
-			key = frame
-		}
-		for _, layer := range a.actorSpecs.Frames[key].Layers {
-			a.pieces.draw(dst, layer, at)
-		}
+		a.drawActor(dst, tileOffset(camera, actor.At), actor, data.Threat, actorOverrides[actor.ID])
 	}
 	if data.Threat != nil && image.Pt(data.Threat.At.X, data.Threat.At.Y).In(camera) {
 		a.room.draw(dst, "threat", tileOffset(camera, data.Threat.At))
