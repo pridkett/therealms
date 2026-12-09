@@ -122,6 +122,12 @@ approaches and saves its scene independently. Board MCP uses
 `start_expedition`, `get_scene`, `act`, `inspect_map`, and `read_events`
 with the site ID. See [Signature encounters](SIGNATURE-ENCOUNTERS.md).
 
+Open **T Town** from a dungeon view to read the construction queue, issue
+standing orders, locate reserve adventurers, and check route delays. The
+governor quotes the materials and estimated completion before funding a
+project. Closing Town returns to the same dungeon square and cursor.
+Healing and chest transfers still require the company to arrive in town.
+
 ## Worker client API
 
 The [world client package](world/client.go) connects trusted adapters under the

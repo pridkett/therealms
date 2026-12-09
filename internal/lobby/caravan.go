@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
@@ -25,14 +26,7 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 		}
 		var entries []routeEntry
 		for _, w := range view.Wagons {
-			detail := fmt.Sprintf("%s at %d,%d", w.Phase, w.At.Q, w.At.R)
-			if !w.ETA.IsZero() {
-				detail += " · arrives " + w.ETA.Format("Jan 2 15:04 UTC")
-			}
-			if w.Cargo.Units > 0 {
-				detail += fmt.Sprintf(" · %d %s", w.Cargo.Units, w.Cargo.Good)
-			}
-			entries = append(entries, routeEntry{w.ID, detail, func() (world.TradeCommand, error) {
+			entries = append(entries, routeEntry{w.ID, wagonRouteStatus(w), func() (world.TradeCommand, error) {
 				return orderWagon(terminal, view.Home, w)
 			}})
 		}
@@ -166,6 +160,25 @@ func selectRouteEntry(terminal *door.Session, entries []routeEntry, notice strin
 	}
 }
 
+func wagonRouteStatus(wagon world.TradeWagon) string {
+	location := fmt.Sprintf("%d,%d", wagon.At.Q, wagon.At.R)
+	if wagon.Battle != "" {
+		status := "Delayed by a battle at " + location
+		if wagon.PausedLeg > 0 {
+			status += ", " + wagon.PausedLeg.Round(time.Second).String() + " on this leg after release"
+		}
+		return status
+	}
+	detail := strings.ReplaceAll(string(wagon.Phase), "_", " ") + " at " + location
+	if !wagon.ETA.IsZero() {
+		detail += ", arrives " + wagon.ETA.UTC().Format("Jan 2 15:04 UTC")
+	}
+	if wagon.Cargo.Units > 0 {
+		detail += fmt.Sprintf(", %d %s", wagon.Cargo.Units, wagon.Cargo.Good)
+	}
+	return detail
+}
+
 func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon) (world.TradeCommand, error) {
 	items := []screen.Item{
 		{Key: 'S', Label: "Scout and return", Disabled: !wagon.Ready(wagon.At)},
@@ -176,7 +189,7 @@ func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon)
 		{Key: 'U', Label: "Unload at home", Disabled: wagon.At != home || (wagon.Cargo.Units == 0 && wagon.SeizedFreight == (town.Goods{})) || wagon.Sale != "" || wagon.Voyage != nil},
 		{Key: 'B', Label: "Back"},
 	}
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: wagon.ID, Items: items, Theme: screen.Amber})
+	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: wagon.ID, Info: []string{wagonRouteStatus(wagon)}, Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 {
 		return world.TradeCommand{}, err
 	}

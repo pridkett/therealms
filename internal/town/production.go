@@ -177,6 +177,33 @@ func (s *State) enqueue(project Project, now time.Time) error {
 	return nil
 }
 
+// ConstructionEstimates uses today's labor for the funded queue and an
+// optional proposed project. A shortage leaves the completion dates unknown.
+func (s State) ConstructionEstimates(now time.Time, proposal *Project) []time.Time {
+	work := make([]int, 0, len(s.Queue)+1)
+	for _, job := range s.Queue {
+		work = append(work, job.WorkLeft)
+	}
+	if proposal != nil {
+		work = append(work, proposal.WorkDays*WorkPerDay)
+	}
+	finish := make([]time.Time, len(work))
+	labor := s.Households + s.Citizens
+	if s.Shortage || labor <= 0 {
+		return finish
+	}
+	firstWork := s.NextWork
+	if firstWork.IsZero() {
+		firstWork = now.Add(Day)
+	}
+	days := 0
+	for i, remaining := range work {
+		days += max(1, (remaining+labor-1)/labor)
+		finish[i] = firstWork.Add(time.Duration(days-1) * Day)
+	}
+	return finish
+}
+
 func (s *State) Reserve(reserve Goods) error {
 	for _, units := range []int{reserve.Grain, reserve.Timber, reserve.Stone, reserve.Gold} {
 		if units < 0 || units > 1_000_000 {

@@ -3,15 +3,17 @@ package world
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/pridkett/therealms/internal/town"
 )
 
 type TownView struct {
-	State     town.State     `json:"state"`
-	Estimates town.Goods     `json:"estimated_daily_production"`
-	Purse     int            `json:"party_purse"`
-	Projects  []town.Project `json:"projects"`
+	CampaignTime time.Time      `json:"campaign_time"`
+	State        town.State     `json:"state"`
+	Estimates    town.Goods     `json:"estimated_daily_production"`
+	Purse        int            `json:"party_purse"`
+	Projects     []town.Project `json:"projects"`
 }
 
 type TownOrder struct {

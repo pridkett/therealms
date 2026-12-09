@@ -104,9 +104,9 @@ func (s *store) initializeTownEconomies(ctx context.Context) error {
 	return tx.Commit()
 }
 
-func townView(ctx context.Context, tx *sql.Tx, key founder.Key, state town.State) (world.TownView, error) {
+func townView(ctx context.Context, tx *sql.Tx, key founder.Key, state town.State, now time.Time) (world.TownView, error) {
 	company, err := founder.Load(ctx, tx, key)
-	return world.TownView{State: state, Estimates: state.Estimates(), Purse: company.Purse, Projects: town.Catalog()}, err
+	return world.TownView{CampaignTime: now, State: state, Estimates: state.Estimates(), Purse: company.Purse, Projects: town.Catalog()}, err
 }
 
 func (s *store) inspectTown(ctx context.Context, scope world.Scope) (world.TownView, error) {
@@ -115,7 +115,8 @@ func (s *store) inspectTown(ctx context.Context, scope world.Scope) (world.TownV
 		return world.TownView{}, err
 	}
 	defer tx.Rollback()
-	if _, err := s.catchUp(ctx, tx); err != nil {
+	cal, err := s.catchUp(ctx, tx)
+	if err != nil {
 		return world.TownView{}, err
 	}
 	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
@@ -133,7 +134,7 @@ func (s *store) inspectTown(ctx context.Context, scope world.Scope) (world.TownV
 	if err != nil {
 		return world.TownView{}, err
 	}
-	view, err := townView(ctx, tx, key, state)
+	view, err := townView(ctx, tx, key, state, cal.CampaignTime)
 	if err != nil {
 		return world.TownView{}, err
 	}
@@ -162,12 +163,12 @@ func (s *store) orderTown(ctx context.Context, in world.TownOrder) (world.TownRe
 			if in.Revision != state.Revision {
 				return world.TownReceipt{}, town.ErrRevision
 			}
+			cal, err := s.loadCalendar(ctx, tx)
+			if err != nil {
+				return world.TownReceipt{}, err
+			}
 			switch in.Directive {
 			case "fund":
-				cal, err := s.loadCalendar(ctx, tx)
-				if err != nil {
-					return world.TownReceipt{}, err
-				}
 				if err := state.Fund(in.Project, cal.CampaignTime); err != nil {
 					return world.TownReceipt{}, err
 				}
@@ -185,7 +186,7 @@ func (s *store) orderTown(ctx context.Context, in world.TownOrder) (world.TownRe
 			if err := saveTown(ctx, tx, key, state); err != nil {
 				return world.TownReceipt{}, err
 			}
-			view, err := townView(ctx, tx, key, state)
+			view, err := townView(ctx, tx, key, state, cal.CampaignTime)
 			return world.TownReceipt{CommandID: in.CommandID, View: view}, err
 		})
 }

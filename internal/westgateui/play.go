@@ -29,6 +29,7 @@ type board struct {
 	scope  world.Scope
 	data   world.WestgateScene
 	duel   world.Duel
+	town   func() error
 	assets artwork
 
 	focus          expedition.Point
@@ -62,11 +63,11 @@ type animation struct {
 
 // Play opens the current encounter. The worker owns all commands and dice.
 // Closing this view leaves the saved action, turn and wounds in place.
-func Play(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player) error {
-	return playEncounter(ctx, session, client, scope, scene, sound, world.Duel{})
+func Play(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player, town func() error) error {
+	return playEncounter(ctx, session, client, scope, scene, sound, world.Duel{}, town)
 }
 
-func playEncounter(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player, duel world.Duel) error {
+func playEncounter(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player, duel world.Duel, town func() error) error {
 	assets, err := loadSceneArt(ctx, client, scope.WorldID, scene.ArtRevision)
 	if err == nil {
 		if scene.Site == world.OrchardSite {
@@ -79,7 +80,7 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 		return err
 	}
 	b := &board{
-		ctx: ctx, port: session, client: client, scope: scope, data: scene, assets: assets, duel: duel,
+		ctx: ctx, port: session, client: client, scope: scope, data: scene, assets: assets, duel: duel, town: town,
 		focus: sceneFocus(scene), sound: effects{player: sound, revision: scene.Revision},
 	}
 	b.firstPerson = scene.Exploring
@@ -111,6 +112,12 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 		}
 		if b.menuKind == "" {
 			return nil
+		}
+		if b.menuKind == "town" {
+			if err := b.town(); err != nil {
+				return err
+			}
+			continue
 		}
 		if b.menuKind == "roster" {
 			if err := showRoster(session, b.data); err != nil {
@@ -284,6 +291,10 @@ type button struct {
 }
 
 func (b *board) buttons() []button {
+	var town []button
+	if b.town != nil {
+		town = []button{{'T', "T Town"}}
+	}
 	g := b.layout.geometry
 	if b.data.Exploring {
 		result := []button{{'A', "A Actions"}, {'H', "H Search"}, {'R', "R Roster"}, {'Q', "Q Return"}, {'V', "V View"}}
@@ -293,9 +304,15 @@ func (b *board) buttons() []button {
 		return result
 	}
 	if b.firstPerson {
-		return []button{{'A', "A Actions"}, {'[', "[ Left"}, {']', "] Right"}, {'V', "V Map"}, {'R', "R Roster"}, {'E', "E End turn"}, {'Q', "Q Return"}}
+		start := append([]button{{'A', "A Act"}}, town...)
+		return append(start, button{'[', "[ Left"}, button{']', "] Right"}, button{'V', "V Map"},
+			button{'R', "R Party"}, button{'E', "E End turn"}, button{'Q', "Q Back"})
 	}
-	result := []button{{'A', "A Actions"}, {'E', "E End turn"}, {'R', "R Roster"}, {'Q', "Q Return"}}
+	actions, roster, back := "A Actions", "R Roster", "Q Return"
+	if b.town != nil && g.Cells.X < 86 {
+		actions, roster, back = "A Act", "R Party", "Q Back"
+	}
+	result := append([]button{{'A', actions}, {'E', "E End turn"}, {'R', roster}, {'Q', back}}, town...)
 	if g.Cells.X >= 60 {
 		result = append(result, button{'S', "S Sound"}, button{'M', "M Motion"})
 	}
@@ -511,6 +528,11 @@ func (b *board) key(key door.Key) (bool, error) {
 	switch key.Upper() {
 	case door.KeyEsc, 'Q':
 		return true, nil
+	case 'T':
+		if b.town != nil {
+			b.menuKind = "town"
+			return true, nil
+		}
 	case 'R':
 		b.menuKind = "roster"
 		return true, nil
