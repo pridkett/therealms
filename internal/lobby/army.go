@@ -47,7 +47,7 @@ func manageArmy(ctx context.Context, terminal *door.Session, client *world.Clien
 				Detail: fmt.Sprintf("%s (%d,%d) · %d grain · %d road hexes/day",
 					g.Task, g.At.Q, g.At.R, g.Grain, g.Speed)})
 		}
-		i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Retinue and formations", Info: notes, Items: items, Theme: screen.Amber,
 		})
 		if err != nil || i < 0 || items[i].Key == 'B' {
@@ -107,7 +107,7 @@ func chooseMuster(terminal *door.Session, view world.ArmyView) (world.ArmyComman
 			Disabled: rule.Kind == formation.Scouts && !view.Pasture})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Muster a formation", Items: items, Theme: screen.Amber,
 	})
 	if err != nil || i < 0 || items[i].Key == 'B' {
@@ -136,7 +136,7 @@ func chooseArmyTask(terminal *door.Session, group world.ArmyGroup) (world.ArmyCo
 	if group.Short {
 		info = append(info, "Out of campaign supply. The army can withdraw.")
 	}
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey,
+	i, err := chooseAdventure(terminal, terminal.GetKey,
 		screen.Menu{Title: group.ID, Info: info, Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 || items[i].Key == 'B' {
 		return world.ArmyCommand{}, err

@@ -20,14 +20,16 @@ magick ../references/realms-landing-v1.png -resize '544x340!' -strip png:- |
   pngquant --speed 1 --force --output landscape.png 232 -
 ```
 
-The normal BBS door layers the landscape and transparent wordmark at runtime
-and uploads the result as one Kitty image. This preserves the sky under the
-transparent lettering in Renegade, where a second placement owns the cells it
-covers. Live terminal controls sit over the lower foreground and their cell
-bounds also define the clickable areas.
-Press any key to advance to the ruler picker. A is reserved for administration
-and opens it only for an authorized operator. Click Return to BBS on the title
-or press Q in the ruler picker to leave the door.
+The normal BBS door fills the Kitty viewport with a proportional landscape
+crop. Tall crops favor the city and the aqueduct on the right. Wide crops keep
+the skyline and the illuminated part of the valley. The transparent wordmark,
+world caption, and graphical controls are drawn over the image at runtime and
+uploaded as one placement.
+
+Regular players reach the ruler picker after a short splash. A click or any
+key other than `A` continues immediately. Authorized operators can use the
+Administration button or `A`, and their title stays open until they choose.
+The ruler picker provides the way back to the BBS.
 
 ## Generation prompt
 

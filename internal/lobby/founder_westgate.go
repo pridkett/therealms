@@ -16,7 +16,7 @@ func chooseCompanyEntrance(terminal *door.Session, heroes int) (expedition.Appro
 		{Key: 'L', Label: "Loading doors", Detail: "Enter along the south bank."},
 		{Key: 'B', Label: "Back"},
 	}
-	selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	selected, err := chooseWestgateBriefing(terminal, terminal.GetKey, screen.Menu{
 		Title: "Choose your company's approach", Items: items, Default: 0, Theme: screen.Amber,
 	})
 	if err != nil || selected < 0 || items[selected].Key == 'B' {

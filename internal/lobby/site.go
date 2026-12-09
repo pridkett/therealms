@@ -57,7 +57,7 @@ func siteRecords(ctx context.Context, terminal *door.Session, client *world.Clie
 	if len(info) == 0 {
 		info = []string{"Your ruler has no Westgate records yet."}
 	}
-	_, err = screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	_, err = chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Westgate records", Info: info, Theme: screen.Amber,
 		Items: []screen.Item{{Key: 'B', Label: "Back to your ruler"}},
 	})

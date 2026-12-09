@@ -1,0 +1,161 @@
+package lobby
+
+import (
+	"fmt"
+	"image"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/creack/pty"
+	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/travel"
+	"github.com/pridkett/therealms/world"
+)
+
+func TestOverlandChartRoutesAndHitTargets(t *testing.T) {
+	origin, causeway := travel.Home, travel.Hex{Q: 1}
+	meadow, wall := travel.Hex{Q: 1, R: -1}, travel.Hex{Q: 2, R: -1}
+	river := travel.Hex{Q: 2}
+	view := world.TravelView{
+		Location:  world.Location{Hex: travel.Landmark{At: origin, Name: "Home town"}},
+		Neighbors: []travel.Landmark{{At: causeway, Name: "Old causeway"}, {At: meadow, Name: "Upper meadow"}},
+		Rules:     world.MovementRules{UnitsPerHex: 12, DailyHexes: 8}, Remaining: 96,
+	}
+	menu := screen.Menu{Title: "Westgate overland map", Items: []screen.Item{
+		{Key: '1', Label: "Old causeway"}, {Key: '2', Label: "Upper meadow"}, {Key: 'V', Label: "View surveyed terrain"}, {Key: 'B', Label: "Back"},
+	}}
+	chart := newOverlandMap(view, menu, []frontier.Tile{
+		{At: origin, Terrain: "farmland", Road: true, Passable: true},
+		{At: causeway, Terrain: "plains", Road: true, Passable: true},
+		{At: meadow, Terrain: "grass", Passable: true},
+		{At: wall, Terrain: "mountain"},
+		{At: river, Terrain: "plains", Road: true, Passable: true},
+	}, "")
+	if route := chart.route(river, 2); !slices.Equal(route, []travel.Hex{causeway, river}) {
+		t.Fatalf("route to the river = %v", route)
+	}
+	if chart.route(wall, 2) != nil || chart.route(travel.Hex{R: 2}, 2) != nil {
+		t.Fatal("route crossed blocked or unknown terrain")
+	}
+	atlas, err := loadRegionalAtlas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor := overlandCursor{hex: river, focused: true}
+	for _, size := range []image.Point{image.Pt(640, 400), image.Pt(640, 688)} {
+		frame := paintOverland(size, atlas, chart, cursor)
+		if len(frame.cells) != 19 {
+			t.Fatalf("local chart drew %d cells at %v", len(frame.cells), size)
+		}
+		positions := map[travel.Hex]image.Point{}
+		for _, cell := range frame.cells {
+			positions[cell.at] = cell.center
+			if picked, ok := frame.hexAt(cell.center); !ok || picked != cell.at {
+				t.Fatalf("center of %v hit %v (%v) at %v", cell.at, picked, ok, size)
+			}
+		}
+		source, top, bottom := positions[origin], positions[meadow], positions[causeway]
+		if top.X <= source.X || top.X != bottom.X || top.Y >= source.Y || bottom.Y <= source.Y {
+			t.Fatalf("flat-top axial steps did not alternate above and below the origin: %v, %v, %v", source, top, bottom)
+		}
+		if _, ok := frame.hexAt(image.Pt(size.X-1, size.Y-1)); ok {
+			t.Fatal("hit outside the chart")
+		}
+		if key, _ := chart.activate(&cursor, 'G'); key != '1' {
+			t.Fatalf("travel next hex requested %v instead of the first step", key)
+		}
+	}
+	road, _ := chart.overlandEdges(atlas, chart.terrain[causeway], cursor)
+	if road != 1<<2|1<<5 {
+		t.Fatalf("causeway did not connect to both matching road edges: %06b", road)
+	}
+	if key, redraw := chart.activate(&cursor, 'V'); key != 0 || !redraw || !cursor.wide {
+		t.Fatal("survey shortcut triggered travel or failed to zoom")
+	}
+	if frame := paintOverland(image.Pt(640, 400), atlas, chart, cursor); len(frame.cells) != 91 {
+		t.Fatalf("wider chart drew %d cells", len(frame.cells))
+	}
+	chart.view.Remaining = 11
+	if key, redraw := chart.activate(&cursor, '1'); key != 0 || !redraw || cursor.hex != causeway {
+		t.Fatal("an unaffordable move did not remain as a preview")
+	}
+}
+
+func TestHostedOverlandChartRetainsSelectionOnResizeAndTravelsByMouse(t *testing.T) {
+	client, ctx := founderTestWorker(t)
+	scope := makeSharedDoorRuler(t, ctx, client, 42, "Mara")
+	foundSharedDoorParty(t, ctx, client, scope)
+	view, err := client.Travel(ctx, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Location.Hex.At != travel.Home {
+		t.Fatalf("expected to start at home, got %+v", view.Location.Hex)
+	}
+	survey, err := client.SurveyFrontier(ctx, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	atlas, err := loadRegionalAtlas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	term := openSharedDoorCaller(t, client, 42)
+	waitFrame := func(start int, marker string, size image.Point) {
+		out := term.waitFor(t, start, marker)
+		start += strings.Index(out[start:], marker) + len(marker)
+		const final = "\x1b_Gm=0;"
+		out = term.waitFor(t, start, final)
+		end := start + strings.Index(out[start:], final) + len(final)
+		out = term.waitFor(t, end, "\x1b\\")
+		uploadedPNG(t, out[start:], size)
+	}
+	press := func(keys, marker string, size image.Point) {
+		start := len(term.output.String())
+		term.send(t, keys)
+		waitFrame(start, marker, size)
+	}
+	compact, expanded := image.Pt(640, 384), image.Pt(640, 688)
+	press("T", "Selected: Home town", compact)
+	press("\x1b[C", "Selected: Upper meadow", compact)
+	press("V", "Surveyed region", compact)
+	start := len(term.output.String())
+	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 80, Rows: 43, X: 640, Y: 688}); err != nil {
+		t.Fatal(err)
+	}
+	waitFrame(start, "Selected: Upper meadow", expanded)
+	press("V", "Local chart", expanded)
+
+	// Use the same axial geometry to choose a terminal cell whose center is
+	// genuinely in the causeway, independent of the terminal's pixel size.
+	chart := newOverlandMap(view, screen.Menu{Items: make([]screen.Item, len(view.Neighbors))}, survey.Known, "")
+	frame := paintOverland(expanded, atlas, chart, overlandCursor{hex: travel.Hex{Q: 1, R: -1}, focused: true})
+	target := travel.Hex{Q: 1}
+	var mouse image.Point
+	for _, cell := range frame.cells {
+		if cell.at == target {
+			mouse = image.Pt(1+cell.center.X*80/expanded.X, 1+cell.center.Y*43/expanded.Y)
+			break
+		}
+	}
+	press(fmt.Sprintf("\x1b[<35;%d;%dM", mouse.X, mouse.Y), "Selected: Old causeway", expanded)
+	press(fmt.Sprintf("\x1b[<0;%d;%dM", mouse.X, mouse.Y), "Selected: Old causeway", expanded)
+	if !strings.Contains(term.output.String()[start:], "84 movement left") {
+		t.Fatal("click did not spend exactly one overland step")
+	}
+	pressSharedDoor(t, term, "B", "Movement remaining: 84")
+	pressSharedDoor(t, term, "B", "Your rulers")
+	term.send(t, "Q")
+	term.waitExit(t)
+
+	scope, err = client.StartSession(ctx, world.RulerRef{WorldID: scope.WorldID, OwnerID: scope.OwnerID, RulerID: scope.RulerID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err = client.Travel(ctx, scope)
+	if err != nil || view.Location.Hex.At != target || view.Remaining != 84 {
+		t.Fatalf("reopening the chart did not retain the paid move: %+v, %v", view, err)
+	}
+}

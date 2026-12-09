@@ -18,7 +18,7 @@ func waitForWestgateLeader(ctx context.Context, terminal *door.Session, client *
 		if err != nil || scene.Revision > 0 {
 			return scene, err == nil, err
 		}
-		_, err = screen.Choose(menuPort{terminal}, func() (door.Key, error) {
+		_, err = chooseAdventure(terminal, func() (door.Key, error) {
 			key, ready, err := terminal.KeyWithin(time.Second)
 			if err == nil && !ready {
 				return 0, errPollSharedEntry

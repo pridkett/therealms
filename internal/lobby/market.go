@@ -67,7 +67,7 @@ func orderNeutralMarket(terminal *door.Session, market world.NeutralMarket, view
 	if market.ID == world.OldMarchMarket && view.RoadCrisis != nil && !view.RoadCrisis.Resolved {
 		info = append(info, "A company watching the ford can protect your grain wagon.")
 	}
-	n, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	n, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: market.Name, Info: info, Items: items, Theme: screen.Amber,
 	})
 	if err != nil || n < 0 || n >= len(operations) {
@@ -96,7 +96,7 @@ func chooseMarketCargo(terminal *door.Session, market world.NeutralMarket, order
 		offers = append(offers, offer)
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	index, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	index, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: market.Name, Items: items, Theme: screen.Amber,
 	})
 	if err != nil || index < 0 || index >= len(offers) {
@@ -118,7 +118,7 @@ func chooseMarketCargo(terminal *door.Session, market world.NeutralMarket, order
 	if selling {
 		verb = "Sell"
 	}
-	confirm, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	confirm, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: fmt.Sprintf("%s %d %s for %d gold", verb, units, offer.Good, units*offer.Ask), Theme: screen.Amber,
 		Items: []screen.Item{{Key: 'Y', Label: "Reserve and dispatch"}, {Key: 'B', Label: "Back"}}, Default: 1,
 	})
@@ -150,7 +150,7 @@ func orderGrainRoad(terminal *door.Session, view world.TradeView) (world.TradeCo
 		info = []string{"The repaired ford is open to grain wagons."}
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back to routes"})
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Grain road", Info: info, Items: items, Theme: screen.Amber,
 	})
 	if err != nil || i < 0 || i >= len(orders) {

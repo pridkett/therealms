@@ -33,7 +33,7 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 			if !errors.As(err, &remote) || remote.Code != "town_order_unavailable" {
 				return err
 			}
-			i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+			i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 				Title: "Town governor", Info: []string{terminalText(remote.Message)}, Theme: screen.Amber,
 				Items: []screen.Item{{Key: 'B', Label: "Back"}, {Key: 'Z', Label: "Court and reserves"}},
 			})
@@ -78,7 +78,7 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 			{Key: 'A', Label: "Retinue and formations"}, {Key: 'T', Label: "Home temple"},
 			{Key: 'C', Label: "Town chest"}, {Key: 'Z', Label: "Court and reserves"}, {Key: 'B', Label: "Back"},
 		}
-		pick, err := screen.Choose(menuPort{terminal}, terminal.GetKey,
+		pick, err := chooseAdventure(terminal, terminal.GetKey,
 			screen.Menu{Title: terminalText(state.Name), Info: info, Items: items, Theme: screen.Amber})
 		if err != nil || pick < 0 || items[pick].Key == 'B' {
 			return err
@@ -186,7 +186,7 @@ func chooseTownProject(terminal *door.Session, view world.TownView, standing boo
 		items = append(items, screen.Item{Key: 'C', Label: "Clear standing order"})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	pick, err := screen.Choose(menuPort{terminal}, terminal.GetKey,
+	pick, err := chooseAdventure(terminal, terminal.GetKey,
 		screen.Menu{Title: "Construction", Items: items, Theme: screen.Amber})
 	if err != nil || pick < 0 || items[pick].Key == 'B' {
 		return "", false, err
@@ -208,7 +208,7 @@ func chooseTownProject(terminal *door.Session, view world.TownView, standing boo
 	} else if project.Service != "" {
 		info = append(info, "Opens "+project.Name+" when work is complete.")
 	}
-	confirmed, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	confirmed, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: project.Name, Info: info, Theme: screen.Amber, Default: 1,
 		Items: []screen.Item{{Key: 'F', Label: "Fund from town stores"}, {Key: 'B', Label: "Back"}},
 	})
@@ -235,14 +235,14 @@ func showConstructionQueue(terminal *door.Session, view world.TownView) error {
 		if len(jobs) == 0 {
 			info = []string{"There are no funded projects."}
 		}
-		pick, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		pick, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Construction queue", Info: info, Items: items, Theme: screen.Amber,
 		})
 		if err != nil || pick < 0 || pick >= len(jobs) {
 			return err
 		}
 		job := jobs[pick]
-		_, err = screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		_, err = chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: job.Project.Name, Info: []string{"Paid  " + civicGoods(job.Project.Cost), constructionDate(dates[pick])},
 			Items: []screen.Item{{Key: 'B', Label: "Back"}}, Theme: screen.Amber,
 		})
@@ -277,7 +277,7 @@ func showAdventurerRetinue(ctx context.Context, terminal *door.Session, client *
 		}
 		info = append(info, fmt.Sprintf("%s | %s | %s", terminalText(hero.Name), hero.Condition(), terminalText(where)))
 	}
-	_, err = screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	_, err = chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Adventurer retinue", Info: info, Items: []screen.Item{{Key: 'B', Label: "Back"}}, Theme: screen.Amber,
 	})
 	return err

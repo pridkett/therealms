@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"sync"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
@@ -19,12 +20,20 @@ import (
 
 type terrainAtlas struct {
 	Size    [2]int   `json:"tile_pixels"`
+	Anchor  [2]int   `json:"anchor"`
+	Polygon [][2]int `json:"polygon"`
 	Columns int      `json:"atlas_columns"`
 	Names   []string `json:"atlas_tiles"`
 	Edges   []struct {
 		Index    int    `json:"index"`
 		Neighbor [2]int `json:"neighbor_delta"`
 	} `json:"edges"`
+}
+
+type regionalAtlas struct {
+	terrainAtlas
+	image  image.Image
+	lookup map[string]image.Point
 }
 
 func showSurvey(terminal *door.Session, tiles []frontier.Tile, center travel.Hex, caption string) error {
@@ -49,7 +58,7 @@ func showSurvey(terminal *door.Session, tiles []frontier.Tile, center travel.Hex
 	return err
 }
 
-func paintSurvey(tiles []frontier.Tile, center travel.Hex) ([]byte, error) {
+var loadRegionalAtlas = sync.OnceValues(func() (*regionalAtlas, error) {
 	const dir = "tiles/regional-terrain/"
 	var spec terrainAtlas
 	manifest, err := art.RegionalAssets.ReadFile(dir + "manifest.json")
@@ -71,6 +80,21 @@ func paintSurvey(tiles []frontier.Tile, center travel.Hex) ([]byte, error) {
 	for i, name := range spec.Names {
 		lookup[name] = image.Pt((i%spec.Columns)*spec.Size[0], (i/spec.Columns)*spec.Size[1])
 	}
+	return &regionalAtlas{terrainAtlas: spec, image: atlas, lookup: lookup}, nil
+})
+
+func (atlas *regionalAtlas) drawTile(dst draw.Image, key string, at image.Point) {
+	if src, ok := atlas.lookup[key]; ok {
+		box := image.Rectangle{Max: image.Pt(atlas.Size[0], atlas.Size[1])}.Add(at)
+		draw.Draw(dst, box, atlas.image, src, draw.Over)
+	}
+}
+
+func paintSurvey(tiles []frontier.Tile, center travel.Hex) ([]byte, error) {
+	spec, err := loadRegionalAtlas()
+	if err != nil {
+		return nil, err
+	}
 
 	visible := make(map[travel.Hex]frontier.Tile)
 	pixel := func(hex travel.Hex) image.Point {
@@ -87,12 +111,6 @@ func paintSurvey(tiles []frontier.Tile, center travel.Hex) ([]byte, error) {
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, bounds.Dx()+16, bounds.Dy()+16))
 	draw.Draw(dst, dst.Bounds(), image.NewUniform(color.RGBA{R: 16, G: 23, B: 28, A: 255}), image.Point{}, draw.Src)
-	drawTile := func(key string, at image.Point) {
-		if src, ok := lookup[key]; ok {
-			box := image.Rectangle{Max: image.Pt(spec.Size[0], spec.Size[1])}.Add(at)
-			draw.Draw(dst, box, atlas, src, draw.Over)
-		}
-	}
 	for _, tile := range tiles {
 		if _, ok := visible[tile.At]; !ok {
 			continue
@@ -105,7 +123,7 @@ func paintSurvey(tiles []frontier.Tile, center travel.Hex) ([]byte, error) {
 		case "grass":
 			name = "plains"
 		}
-		drawTile(name, at)
+		spec.drawTile(dst, name, at)
 		if tile.Road {
 			mask := 0
 			for _, edge := range spec.Edges {
@@ -115,11 +133,11 @@ func paintSurvey(tiles []frontier.Tile, center travel.Hex) ([]byte, error) {
 				}
 			}
 			if mask != 0 {
-				drawTile(fmt.Sprintf("road-%02d", mask), at)
+				spec.drawTile(dst, fmt.Sprintf("road-%02d", mask), at)
 			}
 		}
 		if tile.At == travel.PumpHouse {
-			drawTile("cave", at)
+			spec.drawTile(dst, "cave", at)
 		}
 		mark := color.RGBA{}
 		switch {

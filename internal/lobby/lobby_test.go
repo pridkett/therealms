@@ -17,54 +17,58 @@ import (
 
 	"github.com/creack/pty"
 	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/world"
 )
 
-func TestHostedDoorResizesAndLeavesByMouse(t *testing.T) {
-	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"alias":"Westgate Keeper","kitty_graphics":true}`)
-	client, calls := testWorld(t)
+const firstLandingFrame = "\x1b_Ga=T,"
+
+func TestHostedTitleFillsTerminalAndContinuesByMouse(t *testing.T) {
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","operator":true,"kitty_graphics":true}`)
+	client, calls := testWorld(t, emptyRulerList)
 	term := openTerminal(t, client)
 
-	initialGeometry := door.Geometry{Cells: image.Pt(80, 24), Pixels: image.Pt(640, 384)}
-	initial := arrangeLanding(initialGeometry, false)
-	first := term.waitFor(t, 0, fmt.Sprintf("c=%d,r=%d,z=-1", initial.panel.Cols, initial.panel.Rows))
+	first := term.waitFor(t, 0, "c=80,r=24,z=10")
 	if !strings.Contains(first, "Connected world  westgate") ||
-		!strings.Contains(first, "Press any key to continue") ||
-		!strings.Contains(first, "Click: Return to BBS") ||
-		strings.Count(first, "\x1b_Ga=t,") != 1 ||
-		strings.Contains(first, "A: Administration") ||
-		strings.Contains(first, "a=q,") {
-		t.Fatal("expected a hosted connection frame and an uploaded illustration")
+		!strings.Contains(first, "Continue") ||
+		strings.Contains(first, "Return to BBS") ||
+		!strings.Contains(first, firstLandingFrame) {
+		t.Fatal("title did not fill the terminal with a Kitty image and a Continue action")
 	}
-	if len(first) > 192*1024 {
-		t.Fatalf("initial terminal frame is %d bytes", len(first))
-	}
-
 	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 44, Rows: 16, X: 352, Y: 256}); err != nil {
 		t.Fatal(err)
 	}
-	// This click uses the former exit hit box and can arrive before the
-	// worker sees the resize notification.
-	oldExit := initial.buttons[len(initial.buttons)-1].bounds.Min
-	term.send(t, fmt.Sprintf("\x1b[<0;%d;%dM", oldExit.X, oldExit.Y))
-	resized := arrangeLanding(door.Geometry{Cells: image.Pt(44, 16), Pixels: image.Pt(352, 256)}, false)
-	second := term.waitFor(t, len(first), fmt.Sprintf("c=%d,r=%d,z=-1", resized.panel.Cols, resized.panel.Rows))
-	if strings.Count(second, "\x1b_Ga=t,") != 1 ||
-		strings.Count(second[len(first):], "a=d,d=i") != 1 {
-		t.Fatal("resize must replace the placement without re-uploading the illustration")
-	}
-
-	newExit := resized.buttons[len(resized.buttons)-1].bounds.Min
-	term.send(t, fmt.Sprintf("\x1b[<0;%d;%dM", newExit.X, newExit.Y))
-	final := term.waitFor(t, len(second), "\x1b[?25h")
+	second := term.waitFor(t, len(first), "c=44,r=16,z=10")
+	term.send(t, "\x1b[<0;22;8M")
+	rulers := term.waitFor(t, len(second), "[Q] Return to BBS")
+	layout := layoutRulerPicker(screen.CanvasViewport{Cells: image.Pt(44, 16), Pixels: image.Pt(352, 256)}, 0, 3)
+	exit := layout.actions[2].Min.Add(layout.actions[2].Size().Div(2))
+	term.send(t, fmt.Sprintf("\x1b[<0;%d;%dM", exit.X/8+1, exit.Y/16+1))
+	final := term.waitFor(t, len(rulers), "\x1b[?25h")
 	term.waitExit(t)
-	if strings.Count(final[len(second):], "a=d,d=I") != 1 ||
-		!strings.Contains(final[len(second):], "\x1b[?1006l") ||
-		!strings.Contains(final[len(second):], "\x1b[?1049l") {
-		t.Fatal("exiting must release the image and restore the terminal")
+	if !strings.Contains(final[len(rulers):], "\x1b[?1006l") ||
+		!strings.Contains(final[len(rulers):], "\x1b[?1049l") {
+		t.Fatal("exiting from the ruler picker did not restore the terminal")
 	}
 	if calls.Load() != 1 {
-		t.Fatalf("world calls = %d; want 1", calls.Load())
+		t.Fatalf("world status calls = %d; want 1", calls.Load())
+	}
+}
+
+func TestHostedTitleAutomaticallyContinuesForRegularPlayers(t *testing.T) {
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
+	client, _ := testWorld(t, emptyRulerList)
+	term := openTerminal(t, client)
+	landing := term.waitFor(t, 0, firstLandingFrame)
+	picker := term.waitFor(t, len(landing), "[Q] Return to BBS")
+	if strings.Contains(picker[len(landing):], "Back to title") {
+		t.Fatal("regular player's picker linked back to the automatic splash")
+	}
+	term.send(t, "\x1b")
+	final := term.waitFor(t, len(picker), "\x1b[?25h")
+	term.waitExit(t)
+	if strings.Contains(final[len(picker):], "Connected world") {
+		t.Fatal("leaving the ruler picker reopened the title")
 	}
 }
 
@@ -82,7 +86,7 @@ func TestStandaloneDoorProbesAndAdvancesByKeyboard(t *testing.T) {
 		t.Fatal("the world was contacted before a valid Kitty probe")
 	}
 	term.send(t, "\x1b_Gi="+id[1]+";OK\x1b\\")
-	initial := term.waitFor(t, len(query), "z=-1")
+	initial := term.waitFor(t, len(query), firstLandingFrame)
 	term.send(t, "\r")
 	rulers := term.waitFor(t, len(initial), "[Q] Return to BBS")
 	term.send(t, "Q")
@@ -105,7 +109,7 @@ func TestHostedDoorAnyKeyAdvancesAndRulerQReturnsToBBS(t *testing.T) {
 		t.Run(input.name, func(t *testing.T) {
 			client, _ := testWorld(t, emptyRulerList)
 			term := openTerminal(t, client)
-			landing := term.waitFor(t, 0, "z=-1")
+			landing := term.waitFor(t, 0, firstLandingFrame)
 			term.send(t, input.keys)
 			rulers := term.waitFor(t, len(landing), "[Q] Return to BBS")
 			term.send(t, "Q")
@@ -116,29 +120,28 @@ func TestHostedDoorAnyKeyAdvancesAndRulerQReturnsToBBS(t *testing.T) {
 }
 
 func TestHostedDoorPointerMotionAndFocusReportsStayOnTitle(t *testing.T) {
-	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","operator":true,"kitty_graphics":true}`)
 	var rulerRequests atomic.Int32
 	client, _ := testWorld(t, func(mux *http.ServeMux) {
 		mux.HandleFunc("POST /v1/rulers/list", func(w http.ResponseWriter, _ *http.Request) {
 			rulerRequests.Add(1)
-			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(world.RulerPage{})
 		})
 	})
 	term := openTerminal(t, client)
-	landing := term.waitFor(t, 0, "z=-1")
-	g := door.Geometry{Cells: image.Pt(80, 24), Pixels: image.Pt(640, 384)}
-	p := arrangeLanding(g, false).buttons[0].bounds.Min
-	const pointerReports = "\x1b[<35;%[1]d;%[2]dM" + // Hover
-		"\x1b[<32;%[1]d;%[2]dM" + // Drag
-		"\x1b[<0;%[1]d;%[2]dm" + // Release
-		"\x1b[<64;%[1]d;%[2]dM" // Wheel
-	term.send(t, fmt.Sprintf(pointerReports, p.X, p.Y))
-	term.send(t, "\x1b[I\x1b[O")
-	clickLandingExit(t, term, false)
-	term.waitFor(t, len(landing), "\x1b[?25h")
+	landing := term.waitFor(t, 0, firstLandingFrame)
+	const pointerReports = "\x1b[<35;40;18M" + // Hover
+		"\x1b[<32;40;18M" + // Drag
+		"\x1b[<0;40;18m" + // Release
+		"\x1b[<64;40;18M" // Wheel
+	term.send(t, pointerReports+"\x1b[I\x1b[O")
+	time.Sleep(150 * time.Millisecond)
 	if count := rulerRequests.Load(); count != 0 {
 		t.Fatalf("terminal reports opened the ruler picker in %d requests", count)
 	}
+	term.send(t, "P")
+	term.waitFor(t, len(landing), "[Q] Return to BBS")
+	term.send(t, "Q")
 	term.waitExit(t)
 }
 
@@ -146,20 +149,6 @@ func emptyRulerList(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/rulers/list", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(world.RulerPage{})
 	})
-}
-
-func clickLandingExit(t *testing.T, terminal *terminalHarness, operator bool) {
-	t.Helper()
-	size, err := pty.GetsizeFull(terminal.master)
-	if err != nil {
-		t.Fatal(err)
-	}
-	view := arrangeLanding(door.Geometry{
-		Cells:  image.Pt(int(size.Cols), int(size.Rows)),
-		Pixels: image.Pt(int(size.X), int(size.Y)),
-	}, operator)
-	exit := view.buttons[len(view.buttons)-1].bounds
-	terminal.send(t, fmt.Sprintf("\x1b[<0;%d;%dM", exit.Min.X, exit.Min.Y))
 }
 
 func TestUnsupportedHostedDoorNeverContactsWorld(t *testing.T) {
@@ -307,12 +296,25 @@ func (h *terminalHarness) send(t *testing.T, data string) {
 
 func (h *terminalHarness) waitExit(t *testing.T) {
 	t.Helper()
-	select {
-	case <-h.done:
-		if h.err != nil {
-			t.Fatal(h.err)
+	timer := time.NewTimer(5 * time.Second)
+	defer timer.Stop()
+	chunks := h.chunks
+	for {
+		select {
+		case <-h.done:
+			if h.err != nil {
+				t.Fatal(h.err)
+			}
+			return
+		case chunk, ok := <-chunks:
+			// A complete image can fill the PTY before the door reads Q.
+			if !ok {
+				chunks = nil
+				continue
+			}
+			h.output.WriteString(chunk)
+		case <-timer.C:
+			t.Fatal("door did not exit")
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("door did not exit")
 	}
 }

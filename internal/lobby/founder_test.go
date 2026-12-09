@@ -22,7 +22,7 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	}
 
 	terminal := openTerminal(t, client)
-	landed := terminal.waitFor(t, 0, "\x1b_Ga=p,")
+	landed := terminal.waitFor(t, 0, firstLandingFrame)
 	pressed := func(keys, want string) string {
 		t.Helper()
 		terminal.send(t, keys)
@@ -54,12 +54,11 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("B", "Edit hero")
 	pressed("B", "Movement remaining: 96")
 	pressed("B", "Your rulers")
-	pressed("B", "\x1b_Ga=p,")
-	clickLandingExit(t, terminal, false)
+	terminal.send(t, "Q")
 	terminal.waitExit(t)
 
 	terminal = openTerminal(t, client)
-	landed = terminal.waitFor(t, 0, "\x1b_Ga=p,")
+	landed = terminal.waitFor(t, 0, firstLandingFrame)
 	pressed("P", "Your rulers")
 	resumed := pressed("1", "Edit hero")
 	if !strings.Contains(resumed, "Sella / Fighter") {
@@ -103,8 +102,7 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("B", "Party purse  24 gold")
 	pressed("B", "Resume Westgate Pump House")
 	pressed("B", "Your rulers")
-	pressed("B", "\x1b_Ga=p,")
-	clickLandingExit(t, terminal, false)
+	terminal.send(t, "Q")
 	terminal.waitExit(t)
 
 	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})

@@ -52,7 +52,7 @@ func runEquipment(ctx context.Context, terminal *door.Session, client *world.Cli
 			items = append(items, screen.Item{Key: 'N', Label: "Next weapons"})
 		}
 		items = append(items, screen.Item{Key: 'T', Label: "Town chest"}, screen.Item{Key: 'B', Label: "Back"})
-		index, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Company equipment",
+		index, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Company equipment",
 			Subtitle: terminalText(view.Workshop), Info: info, Items: items, Theme: screen.Amber})
 		if err != nil || index < 0 || items[index].Key == 'B' {
 			return err
@@ -126,7 +126,7 @@ func equipmentItem(ctx context.Context, terminal *door.Session, client *world.Cl
 		}
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	index, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: terminalText(weapon.Name),
+	index, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(weapon.Name),
 		Info: info, Items: items, Theme: screen.Amber})
 	if err != nil || index < 0 || items[index].Key == 'B' {
 		return "", err
@@ -162,7 +162,7 @@ func equipmentItem(ctx context.Context, terminal *door.Session, client *world.Cl
 		order.HeroID, err = chooseEquipmentMember(terminal, view, item.Holder, "Lend to whom?")
 	case 'S':
 		order.Action = "salvage"
-		yes, err := screen.Confirm(menuPort{terminal}, terminal.GetKey, "Salvage "+terminalText(weapon.Name)+"?",
+		yes, err := confirmAdventure(terminal, terminal.GetKey, "Salvage "+terminalText(weapon.Name)+"?",
 			"The workshop destroys this weapon and returns any invested points to their original investor.", false)
 		if err != nil || !yes {
 			return "", err
@@ -199,7 +199,7 @@ func chooseEquipmentMember(terminal *door.Session, view world.EquipmentView, exc
 		members = append(members, member)
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	index, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: title, Items: items, Theme: screen.Amber})
+	index, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: title, Items: items, Theme: screen.Amber})
 	if err != nil || index < 0 || index >= len(members) {
 		return "", err
 	}
@@ -223,7 +223,7 @@ func chooseEquipmentEnchantment(terminal *door.Session, view world.EquipmentView
 		items = append(items, screen.Item{Key: equipmentKeys[len(choices)-1], Label: choice.Name + " / " + choice.Description})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	index, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Workshop enchantment",
+	index, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Workshop enchantment",
 		Info: []string{fmt.Sprintf("Rank %d costs %d points   Holder has %d", item.Rank+1, item.Rank+1, points),
 			"The bonus applies while the investor wields this weapon."}, Items: items, Theme: screen.Amber})
 	if err != nil || index < 0 || index >= len(choices) {

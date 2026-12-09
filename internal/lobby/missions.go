@@ -29,7 +29,7 @@ func runMissionBoard(ctx context.Context, terminal *door.Session, client *world.
 		if message == "" && len(board.Offers) == 0 {
 			message = "No new offers within reach. Explore farther to find other leads."
 		}
-		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Mission board", Info: []string{message}, Items: items, Theme: screen.Amber,
 		})
 		if err != nil || selected < 0 || selected >= len(board.Offers) {
@@ -76,7 +76,7 @@ func showMissionOffer(ctx context.Context, terminal *door.Session, client *world
 		items = append(items, screen.Item{Key: 'A', Label: "Accept mission"})
 	}
 	subtitle := fmt.Sprintf("%s   (%d,%d)   %s", offer.Patron, offer.At.Q, offer.At.R, missionStatus(offer.Status))
-	selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: terminalText(offer.Title), Subtitle: terminalText(subtitle), Info: info, Items: items, Theme: screen.Amber,
 	})
 	if err != nil || selected < 0 {

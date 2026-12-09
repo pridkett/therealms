@@ -29,7 +29,7 @@ func runOrchard(ctx context.Context, terminal *door.Session, client *world.Clien
 	if scene.Result != nil {
 		items = append([]screen.Item{{Key: 'R', Label: "Previous expedition report"}}, items...)
 	}
-	chosen, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	chosen, err := chooseOrchardBriefing(terminal, terminal.GetKey, screen.Menu{
 		Title: "Drowned Orchard", Subtitle: "Follow the path from the river bend",
 		Info:  []string{"Reach the spillway and guide both pruners to higher ground."},
 		Items: items, Theme: screen.Amber,

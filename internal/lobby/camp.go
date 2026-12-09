@@ -159,7 +159,7 @@ func chooseCamp(terminal *door.Session, view world.CampView, notice string) (byt
 			return key, err
 		}
 	}
-	chosen, err := screen.Choose(menuPort{terminal}, next, screen.Menu{
+	chosen, err := chooseAdventure(terminal, next, screen.Menu{
 		Title: title, Subtitle: subtitle, Info: slices.DeleteFunc(info, func(text string) bool { return text == "" }),
 		Items: items, Default: 0, Theme: screen.Amber,
 	})
@@ -247,7 +247,7 @@ func showCampParty(terminal *door.Session, view world.CampView) error {
 			info = append(info, "After rest: "+strings.Join(spells, ", "))
 		}
 	}
-	_, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	_, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Party at camp", Info: info, Theme: screen.Amber, Default: 0,
 		Items: []screen.Item{{Key: 'B', Label: "Back to camp"}},
 	})
@@ -264,7 +264,7 @@ func chooseCampPreparation(terminal *door.Session, view world.CampView) (camp.Co
 		}
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Prepare spells", Items: items, Default: 0, Theme: screen.Amber,
 	})
 	if err != nil || i < 0 || i >= len(options) {
@@ -295,7 +295,7 @@ func editCampPreparation(terminal *door.Session, caster camp.Member, prepared []
 			used += counts[i]
 		}
 		items = append(items, screen.Item{Key: 'S', Label: "Save for after rest"}, screen.Item{Key: 'B', Label: "Back"})
-		i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: terminalText(caster.Name), Subtitle: fmt.Sprintf("Prepared slots %d/%d", used, caster.Slots),
 			Items: items, Default: 0, Theme: screen.Amber,
 		})

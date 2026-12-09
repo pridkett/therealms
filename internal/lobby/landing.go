@@ -2,214 +2,188 @@ package lobby
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"image"
-	"math"
-	"strings"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"sync"
 	"time"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/art"
+	imagescale "golang.org/x/image/draw"
 )
 
-type landingButton struct {
-	label  string
-	key    door.Key
-	bounds image.Rectangle
-}
+const landingPause = 1500 * time.Millisecond
 
-type landingLayout struct {
-	panel     screen.Placement
-	buttons   []landingButton
-	titleRow  int
-	statusRow int
-}
+var landingWordmark = sync.OnceValues(func() (image.Image, error) {
+	return png.Decode(art.LandingWordmark())
+})
 
-func arrangeLanding(g door.Geometry, operator bool) landingLayout {
-	cols, rows := g.Cells.X, g.Cells.Y
-	width := max(0, cols-2)
-	controls := landingControls(width, operator)
-
-	var l landingLayout
-	if cols >= 24 && rows >= 10 && g.Pixels.X > 0 && g.Pixels.Y > 0 {
-		// Fit the 8:5 rendition using the pixel aspect ratio of the caller's cells.
-		colsPerRow := 1.6 * float64(g.Pixels.Y) * float64(cols) / (float64(g.Pixels.X) * float64(rows))
-		artCols := min(width, 110, int(math.Floor(float64(rows-2)*colsPerRow)))
-		artRows := int(math.Round(float64(artCols) / colsPerRow))
-		if artCols >= 20 && artRows >= len(controls)+2 {
-			top := (rows-artRows)/2 + 1
-			l.panel = screen.Placement{Col: center(cols, artCols), Row: top, Cols: artCols, Rows: artRows, Z: -1}
-			l.statusRow = top + artRows
-		}
-	}
-	firstButtonRow := l.statusRow - len(controls)
-	if l.panel.Cols == 0 {
-		top := max(1, (rows-2-len(controls))/2+1)
-		firstButtonRow = top
-		if rows >= len(controls)+2 {
-			l.titleRow = top
-			l.statusRow = top + 1
-			firstButtonRow += 2
-		}
-	}
-	for i, buttons := range controls {
-		row := firstButtonRow + i
-		if row > rows {
-			continue
-		}
-		buttonX := center(cols, buttonRowWidth(buttons))
-		for _, b := range buttons {
-			b.bounds = image.Rect(buttonX, row, buttonX+len(b.label), row+1)
-			l.buttons = append(l.buttons, b)
-			buttonX = b.bounds.Max.X + landingButtonGap
-		}
-	}
-	return l
-}
-
-const landingButtonGap = 2
-
-func landingControls(width int, operator bool) [][]landingButton {
-	if width < 1 {
-		return nil
-	}
-	fit := func(full, shorter string) string {
-		if len(full) <= width {
-			return full
-		}
-		return clip(shorter, width)
-	}
-	play := landingButton{label: fit("  Press any key to continue  ", " Continue "), key: 'P'}
-	exit := landingButton{label: fit(" Click: Return to BBS ", " Exit "), key: 0}
-	if operator {
-		admin := landingButton{label: fit(" A: Administration ", " A: Admin "), key: 'A'}
-		secondary := []landingButton{admin, exit}
-		if buttonRowWidth(secondary) <= width {
-			return [][]landingButton{{play}, secondary}
-		}
-		return [][]landingButton{{play}, {admin}, {exit}}
-	}
-	return [][]landingButton{{play}, {exit}}
-}
-
-func buttonRowWidth(buttons []landingButton) int {
-	width := (len(buttons) - 1) * landingButtonGap
-	for _, b := range buttons {
-		width += len(b.label)
-	}
-	return width
-}
-
-func (l landingLayout) paint(session *door.Session, geometry door.Geometry, worldID string) error {
-	cols, rows := geometry.Cells.X, geometry.Cells.Y
-	var output strings.Builder
-	output.WriteString("\x1b[0m\x1b[2J")
-	line := func(row int, style, label string) {
-		label = clip(label, cols-2)
-		if row > 0 && row <= rows && label != "" {
-			fmt.Fprintf(&output, "\x1b[%d;%dH%s%s\x1b[0m", row, center(cols, len(label)), style, label)
-		}
-	}
-	titleStyle, statusStyle := "\x1b[1m", ""
-	primaryStyle, otherStyle := "\x1b[1;7m", "\x1b[7m"
-	if session.TerminalProfile().Colors >= 1<<24 {
-		titleStyle, statusStyle = "\x1b[1;38;2;246;212;145m", "\x1b[38;2;195;179;160m"
-		primaryStyle = "\x1b[1;38;2;35;23;18;48;2;246;212;145m"
-		otherStyle = "\x1b[1;38;2;255;237;200;48;2;45;32;38m"
-	}
-	line(l.titleRow, titleStyle, "The Realms")
-	line(l.statusRow, statusStyle, "Connected world  "+worldID)
-	for _, b := range l.buttons {
-		style := otherStyle
-		if b.key == 'P' {
-			style = primaryStyle
-		}
-		fmt.Fprintf(&output, "\x1b[%d;%dH%s%s\x1b[0m", b.bounds.Min.Y, b.bounds.Min.X, style, b.label)
-	}
-	if _, err := session.Write([]byte(output.String())); err != nil {
-		return err
-	}
-	return session.Flush()
-}
-
-func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, worldID string) (door.Key, error) {
+func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, worldID string) (key door.Key, err error) {
 	operator := operatorAllowed(session.Ctx)
-	var picture screen.ImageID
-	var placed bool
+	canvas := terminal.Canvas()
+	defer func() { err = errors.Join(err, canvas.Close()) }()
+	var advanceAt time.Time
 	for ctx.Err() == nil {
-		geometry := session.Geometry()
-		current := arrangeLanding(geometry, operator)
-		if placed {
-			if err := terminal.Invalidate(picture, 1); err != nil {
-				return 0, err
-			}
-			placed = false
-		}
-		if err := current.paint(session, geometry, worldID); err != nil {
+		viewport := canvas.Viewport()
+		frame, err := paintLanding(viewport.Pixels, worldID, operator)
+		if err != nil {
 			return 0, err
 		}
-		if current.panel.Cols > 0 {
-			if picture == 0 {
-				encoded, err := art.LandingScene()
-				if err != nil {
-					return 0, err
-				}
-				picture, err = terminal.Upload(encoded)
-				if err != nil {
-					return 0, err
-				}
-			}
-			// A font or window change can occur while the initial image uploads.
-			if session.Geometry() != geometry {
-				continue
-			}
-			if err := terminal.Place(picture, 1, current.panel); err != nil {
-				if session.Geometry() != geometry {
-					continue
-				}
-				return 0, err
-			}
-			placed = true
+		if err := paintFounderFrame(session, canvas, viewport, frame); errors.Is(err, screen.ErrRedraw) {
+			continue
+		} else if err != nil {
+			return 0, err
+		}
+		if !operator && advanceAt.IsZero() {
+			advanceAt = time.Now().Add(landingPause)
 		}
 
 		for ctx.Err() == nil {
-			key, ok, err := session.KeyWithin(100 * time.Millisecond)
+			wait := 100 * time.Millisecond
+			if !advanceAt.IsZero() {
+				remaining := time.Until(advanceAt)
+				if remaining <= 0 {
+					return 'P', nil
+				}
+				wait = min(wait, remaining)
+			}
+			key, ok, err := session.KeyWithin(wait)
 			if err != nil {
 				return 0, err
 			}
 			if !ok {
 				continue
 			}
-			if key == door.KeyResize || key == screen.Redraw {
+			if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
 				break
 			}
-			if x, y, wheel, mouse := key.Mouse(); mouse {
-				if session.Geometry() != geometry {
-					break
-				}
-				if wheel == 0 {
-					for _, b := range current.buttons {
-						if image.Pt(x, y).In(b.bounds) {
-							return b.key, nil
-						}
-					}
-				}
-				continue
+			if action := landingAction(key, operator, viewport, frame); action != 0 {
+				return action, nil
 			}
-			// Passive pointer events are negative. Unknown terminal reports
-			// such as focus changes can arrive as a positive named key.
-			if key <= 0 || key == door.KeyUnknown {
-				continue
-			}
-			if key.Upper() == 'A' {
-				if operator {
-					return 'A', nil
-				}
-				continue
-			}
-			return 'P', nil
 		}
 	}
 	return 0, nil
+}
+
+func landingAction(key door.Key, operator bool, viewport screen.CanvasViewport, frame founderFrame) door.Key {
+	if x, y, wheel, mouse := key.Mouse(); mouse {
+		point, valid := viewport.Point(x, y)
+		if !valid || wheel != 0 {
+			return 0
+		}
+		if button, hit := frame.hit(point); hit && operator && button.action == 'A' {
+			return 'A'
+		}
+		return 'P'
+	}
+	// Passive mouse reports are negative, and focus reports can arrive as
+	// the named unknown key. Neither is a decision to continue.
+	if key <= 0 || key == door.KeyUnknown {
+		return 0
+	}
+	if key.Upper() == 'A' {
+		if operator {
+			return 'A'
+		}
+		return 0
+	}
+	return 'P'
+}
+
+func paintLanding(size image.Point, worldID string, operator bool) (founderFrame, error) {
+	landscape := founderLandscape()
+	if landscape == nil {
+		return founderFrame{}, errors.New("cannot decode embedded title landscape")
+	}
+	mark, err := landingWordmark()
+	if err != nil {
+		return founderFrame{}, err
+	}
+	p := newFounderPainter(size)
+	defer p.close()
+	crop := landingCrop(size, landscape.Bounds())
+	imagescale.ApproxBiLinear.Scale(p.NRGBA, p.Bounds(), landscape, crop, draw.Src, nil)
+	paintLandingFade(p, size.Y/4, true)
+	paintLandingFade(p, size.Y/5, false)
+
+	markTop := max(p.u(11), size.Y/20)
+	markWidth := min(size.X*83/100, p.u(610))
+	markHeight := max(1, markWidth*mark.Bounds().Dy()/mark.Bounds().Dx())
+	p.illustration(image.Rect((size.X-markWidth)/2, markTop, (size.X+markWidth)/2, markTop+markHeight), mark, imagescale.ApproxBiLinear)
+	subtitle := "Connected world  " + worldID
+	subtitleBox := image.Rect(p.u(12), markTop+markHeight-p.u(13), size.X-p.u(12), markTop+markHeight+p.u(14))
+	p.write(subtitleBox.Add(image.Pt(0, p.u(1))), subtitle, 17, true, founderInk, true)
+	p.write(subtitleBox, subtitle, 17, true, founderPaper, true)
+
+	frame := founderFrame{Image: p.NRGBA, text: []string{"The Realms", subtitle, "Continue"}}
+	bottom := size.Y - max(p.u(22), size.Y/20)
+	height := p.u(46)
+	mainWidth, adminWidth, gap := p.u(184), p.u(190), p.u(14)
+	total := mainWidth
+	if operator {
+		total += gap + adminWidth
+	}
+	left := (size.X - total) / 2
+	continueBox := image.Rect(left, bottom-height, left+mainWidth, bottom)
+	paintLandingButton(p, continueBox, "Continue", 0, true)
+	frame.controls = append(frame.controls, founderControl{continueBox, 'P', 'P'})
+	if operator {
+		left += mainWidth + gap
+		adminBox := image.Rect(left, bottom-height, left+adminWidth, bottom)
+		paintLandingButton(p, adminBox, "Administration", 'A', false)
+		frame.controls = append(frame.controls, founderControl{adminBox, 'A', 'A'})
+		frame.text = append(frame.text, "A  Administration")
+	}
+	return frame, nil
+}
+
+func landingCrop(size image.Point, source image.Rectangle) image.Rectangle {
+	if size.X*source.Dy() < size.Y*source.Dx() {
+		width := max(1, source.Dy()*size.X/size.Y)
+		// Tall terminals favor the city and the aqueduct on the right.
+		center := source.Min.X + source.Dx()*66/100
+		left := max(source.Min.X, min(center-width/2, source.Max.X-width))
+		return image.Rect(left, source.Min.Y, left+width, source.Max.Y)
+	}
+	height := max(1, source.Dx()*size.Y/size.X)
+	// Wide terminals preserve the skyline and the lit half of the valley.
+	center := source.Min.Y + source.Dy()*45/100
+	top := max(source.Min.Y, min(center-height/2, source.Max.Y-height))
+	return image.Rect(source.Min.X, top, source.Max.X, top+height)
+}
+
+func paintLandingFade(p *founderPainter, height int, top bool) {
+	size := p.Bounds().Size()
+	for step := range height {
+		row, alpha := size.Y-1-step, uint8(134*(height-step)/height)
+		if top {
+			row, alpha = step, uint8(105*(height-step)/height)
+		}
+		p.fill(image.Rect(0, row, size.X, row+1), color.NRGBA{R: 13, G: 12, B: 23, A: alpha})
+	}
+}
+
+func paintLandingButton(p *founderPainter, box image.Rectangle, label string, key door.Key, primary bool) {
+	ink, edge := founderPaper, founderBrass
+	button := color.NRGBA{R: 25, G: 24, B: 30, A: 225}
+	if primary {
+		ink, edge = color.NRGBA{R: 29, G: 25, B: 23, A: 255}, founderPaper
+		button = color.NRGBA{R: 235, G: 186, B: 110, A: 251}
+	}
+	p.fill(box, button)
+	paintFounderEdge(p, box, edge)
+	inset := box.Inset(p.u(4))
+	paintFounderEdge(p, inset, founderBronze)
+	if key == 0 {
+		p.write(inset, label+"  ›", 20, true, ink, true)
+		return
+	}
+	badge := image.Rect(inset.Min.X+p.u(7), inset.Min.Y+p.u(5), inset.Min.X+p.u(28), inset.Max.Y-p.u(5))
+	p.panel(badge, founderWell, edge)
+	p.write(badge, string(rune(key)), 15, true, founderGold, true)
+	p.write(image.Rect(badge.Max.X+p.u(9), inset.Min.Y, inset.Max.X-p.u(5), inset.Max.Y), label, 17, true, ink, false)
 }

@@ -19,14 +19,16 @@ func TestMaximumSecurityDoesNotUnlockAdministration(t *testing.T) {
 			adminCalls.Add(1)
 			w.WriteHeader(http.StatusForbidden)
 		})
+		emptyRulerList(mux)
 	})
 	term := openTerminal(t, client)
-	first := term.waitFor(t, 0, "\x1b_Ga=p,")
+	first := term.waitFor(t, 0, firstLandingFrame)
 	if strings.Contains(first, "Administration") {
 		t.Fatal("ordinary player saw the operator entry")
 	}
 	term.send(t, "A")
-	clickLandingExit(t, term, false)
+	term.waitFor(t, len(first), "[Q] Return to BBS")
+	term.send(t, "Q")
 	term.waitExit(t)
 	if adminCalls.Load() != 0 {
 		t.Fatal("ordinary player's key opened the operator route")
@@ -79,9 +81,10 @@ func TestOperatorCanSendTestOnlyToTheirLaunchAccount(t *testing.T) {
 			recipient.Store(request.RecipientID)
 			_ = json.NewEncoder(w).Encode(doormail.Receipt{MessageID: 7})
 		})
+		emptyRulerList(mux)
 	})
 	term := openTerminal(t, client)
-	first := term.waitFor(t, 0, "\x1b_Ga=p,")
+	first := term.waitFor(t, 0, firstLandingFrame)
 	if !strings.Contains(first, "Administration") {
 		t.Fatal("verified operator did not see the administration entry")
 	}
@@ -104,7 +107,9 @@ func TestOperatorCanSendTestOnlyToTheirLaunchAccount(t *testing.T) {
 	term.send(t, "B")
 	admin = term.waitFor(t, len(out), "The Realms Administration")
 	term.send(t, "B")
-	term.waitFor(t, len(admin), "\x1b_Ga=p,")
-	clickLandingExit(t, term, true)
+	title := term.waitFor(t, len(admin), firstLandingFrame)
+	term.send(t, "P")
+	term.waitFor(t, len(title), "[Q] Return to BBS")
+	term.send(t, "Q")
 	term.waitExit(t)
 }

@@ -40,7 +40,7 @@ func runBattleRelief(ctx context.Context, terminal *door.Session, client *world.
 		eligible = append(eligible, ally)
 	}
 	items = append(items, screen.Item{Key: 'C', Label: "Clear appointment"}, screen.Item{Key: 'B', Label: "Back"})
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Relief commander", Info: info, Items: items, Default: len(items) - 1, Theme: screen.Amber,
 	})
 	if err != nil || i < 0 || items[i].Key == 'B' {

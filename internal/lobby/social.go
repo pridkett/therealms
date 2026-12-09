@@ -67,7 +67,7 @@ func (v *socialView) menu(title string, info []string, items []screen.Item) (int
 		info = append(info, v.notice)
 		v.notice = ""
 	}
-	return screen.Choose(menuPort{v.terminal}, v.terminal.GetKey, screen.Menu{
+	return chooseAdventure(v.terminal, v.terminal.GetKey, screen.Menu{
 		Title: title, Info: info, Items: items, Theme: screen.Amber,
 	})
 }

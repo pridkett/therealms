@@ -17,7 +17,7 @@ func TestDefaultDoorCanNegotiateForTheEngineers(t *testing.T) {
 		t.Fatal(err)
 	}
 	terminal := openTerminal(t, client)
-	pos := len(terminal.waitFor(t, 0, "\x1b_Ga=p,"))
+	pos := len(terminal.waitFor(t, 0, firstLandingFrame))
 	press := func(key, text string) {
 		t.Helper()
 		terminal.send(t, key)
@@ -34,7 +34,6 @@ func TestDefaultDoorCanNegotiateForTheEngineers(t *testing.T) {
 	press("2", "Engineers safe: 2 of 2")
 	press("B", "Westgate expedition report")
 	press("B", "Your rulers")
-	press("B", "\x1b_Ga=p,")
-	clickLandingExit(t, terminal, false)
+	terminal.send(t, "Q")
 	terminal.waitExit(t)
 }

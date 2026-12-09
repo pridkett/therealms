@@ -23,7 +23,7 @@ func runTownChest(ctx context.Context, terminal *door.Session, client *world.Cli
 			info = append(info, terminalText(notice))
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back"})
-		picked, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Town chest", Subtitle: terminalText(chest.Town),
+		picked, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Town chest", Subtitle: terminalText(chest.Town),
 			Info: info, Items: items, Theme: screen.Amber})
 		if err != nil || picked < 0 || items[picked].Key == 'B' {
 			return err
@@ -96,7 +96,7 @@ func chooseChestDeposit(terminal *door.Session, chest world.TownChest) (world.Ch
 		return world.ChestOrder{}, err
 	}
 	item := chest.Deposit[index]
-	yes, err := screen.Confirm(menuPort{terminal}, terminal.GetKey, "Deposit "+terminalText(item.Spec.Weapon.Name)+"?",
+	yes, err := confirmAdventure(terminal, terminal.GetKey, "Deposit "+terminalText(item.Spec.Weapon.Name)+"?",
 		"Any ruler with current chest access may take it. The chest stays with the town if control changes.", false)
 	if err != nil || !yes {
 		return world.ChestOrder{}, err
@@ -142,7 +142,7 @@ func showChestActivity(terminal *door.Session, chest world.TownChest) error {
 			items = append(items, screen.Item{Key: 'N', Label: "Next"})
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back"})
-		picked, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		picked, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Chest records", Info: info, Items: items, Theme: screen.Amber,
 		})
 		if err != nil || picked < 0 || items[picked].Key == 'B' {
@@ -171,7 +171,7 @@ func chooseChestEntry(terminal *door.Session, title string, entries []screen.Ite
 			items = append(items, screen.Item{Key: 'N', Label: "Next"})
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back"})
-		picked, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: title, Items: items, Theme: screen.Amber})
+		picked, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: title, Items: items, Theme: screen.Amber})
 		if err != nil || picked < 0 || items[picked].Key == 'B' {
 			return -1, err
 		}

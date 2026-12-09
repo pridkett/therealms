@@ -29,7 +29,7 @@ func TestHostedThiefKeepsTheSameBattleIconIdentityWithEitherWeapon(t *testing.T)
 	endActorTestSession(t, ctx, client, scope)
 
 	term := openTerminal(t, client)
-	output := term.waitFor(t, 0, "\x1b_Ga=p,")
+	output := term.waitFor(t, 0, firstLandingFrame)
 	press := actorTestPress(t, term, &output)
 	press("P", "Your rulers")
 	press("1", "Continue with Renegade mailbox copies")
@@ -108,7 +108,7 @@ func TestHostedSlingerCostumesAndStillDrakeTellSurviveReplay(t *testing.T) {
 	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 80, Rows: 43, X: 640, Y: 688}); err != nil {
 		t.Fatal(err)
 	}
-	output := term.waitFor(t, 0, "\x1b_Ga=p,")
+	output := term.waitFor(t, 0, firstLandingFrame)
 	press := actorTestPress(t, term, &output)
 	press("P", "Your rulers")
 	press("1", "Continue with Renegade mailbox copies")
@@ -141,7 +141,7 @@ func TestHostedSlingerCostumesAndStillDrakeTellSurviveReplay(t *testing.T) {
 	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 80, Rows: 43, X: 640, Y: 688}); err != nil {
 		t.Fatal(err)
 	}
-	output = term.waitFor(t, 0, "\x1b_Ga=p,")
+	output = term.waitFor(t, 0, firstLandingFrame)
 	press = actorTestPress(t, term, &output)
 	press("P", "Your rulers")
 	press("1", "Resume Westgate Pump House")
@@ -217,8 +217,7 @@ func actorTestPress(t *testing.T, term *terminalHarness, output *string) func(st
 func leaveActorTestDoor(t *testing.T, term *terminalHarness, press func(string, string) string) {
 	t.Helper()
 	press("B", "Your rulers")
-	press("B", "\x1b_Ga=p,")
-	clickLandingExit(t, term, false)
+	term.send(t, "Q")
 	term.waitExit(t)
 }
 

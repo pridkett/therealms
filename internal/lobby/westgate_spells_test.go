@@ -23,7 +23,7 @@ func TestDefaultLoadingDoorUsesPreviewBeforeReleasingSpell(t *testing.T) {
 		t.Fatal(err)
 	}
 	term := openTerminal(t, client)
-	output := term.waitFor(t, 0, "\x1b_Ga=p,")
+	output := term.waitFor(t, 0, firstLandingFrame)
 	press := func(keys, want string) string {
 		t.Helper()
 		start := len(output)
@@ -74,8 +74,7 @@ func TestDefaultLoadingDoorUsesPreviewBeforeReleasingSpell(t *testing.T) {
 	press("\r", "[E End turn]")
 	press("Q", "Resume Westgate Pump House")
 	press("B", "Your rulers")
-	press("B", "\x1b_Ga=p,")
-	clickLandingExit(t, term, false)
+	term.send(t, "Q")
 	term.waitExit(t)
 
 	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})

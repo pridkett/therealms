@@ -14,6 +14,7 @@ import (
 
 func runTravel(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
 	var notice string
+	var cursor overlandCursor
 	for {
 		view, err := client.Travel(ctx, scope)
 		if err != nil {
@@ -50,10 +51,14 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			}
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back to your ruler"})
-		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		menu := screen.Menu{
 			Title: "Westgate overland map", Subtitle: view.Location.Hex.Name,
 			Info: info, Items: items, Theme: screen.Amber,
-		})
+		}
+		selected, err := chooseOverland(ctx, terminal, client, scope, view, menu, notice, &cursor)
+		if errors.Is(err, screen.ErrUnavailable) {
+			selected, err = screen.Choose(menuPort{terminal}, terminal.GetKey, menu)
+		}
 		if err != nil || selected < 0 || items[selected].Key == 'B' {
 			return err
 		}

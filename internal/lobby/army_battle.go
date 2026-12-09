@@ -35,7 +35,7 @@ func fieldBattleMenu(ctx context.Context, terminal *door.Session, client *world.
 				Detail: fmt.Sprintf("%s faces %s at %d,%d", target.OwnArmy, target.Army, target.At.Q, target.At.R)})
 		}
 		items = append(items, screen.Item{Key: 'X', Label: "Back"})
-		i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Field battles", Items: items, Theme: screen.Amber})
+		i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Field battles", Items: items, Theme: screen.Amber})
 		if err != nil || i < 0 || items[i].Key == 'X' {
 			return err
 		}
@@ -48,7 +48,7 @@ func fieldBattleMenu(ctx context.Context, terminal *door.Session, client *world.
 		target := targets[i-len(battles)]
 		choices := []screen.Item{{Key: 'H', Label: "Engage with my company if present"},
 			{Key: 'A', Label: "Engage with formations only"}, {Key: 'B', Label: "Back"}}
-		pick, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		pick, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Order the engagement", Items: choices, Theme: screen.Amber,
 		})
 		if err != nil {
@@ -62,7 +62,7 @@ func fieldBattleMenu(ctx context.Context, terminal *door.Session, client *world.
 		if err != nil {
 			var remote *world.RemoteError
 			if errors.As(err, &remote) && remote.Code == "field_order_unavailable" {
-				_, err = screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Field battles",
+				_, err = chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Field battles",
 					Info: []string{terminalText(remote.Message)}, Items: []screen.Item{{Key: 'B', Label: "Back"}}, Theme: screen.Amber})
 				if err == nil {
 					continue
@@ -109,7 +109,7 @@ func playFieldBattle(ctx context.Context, terminal *door.Session, client *world.
 		if sc.Winner != "" {
 			title = "Field won by the " + string(sc.Winner)
 		}
-		i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: title,
+		i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: title,
 			Info: info, Items: items, Theme: screen.Amber})
 		if err != nil || i < 0 || items[i].Key == 'B' {
 			return err
@@ -192,7 +192,7 @@ func chooseFieldPiece(terminal *door.Session, scene armybattle.State, ruler stri
 		{Key: 'F', Label: "Prepare Fireball", Disabled: piece.Hero == nil || piece.Hero.Fires == 0},
 		{Key: 'C', Label: "Cure one ally", Disabled: piece.Hero == nil || piece.Hero.Cures == 0},
 		{Key: 'B', Label: "Back"}}
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: terminalText(piece.Name),
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(piece.Name),
 		Info:  []string{fmt.Sprintf("%d/%d HP · %d AP · at %d,%d", piece.HP, piece.MaxHP, piece.AP, piece.At.X, piece.At.Y)},
 		Items: options, Theme: screen.Amber})
 	if err != nil || i < 0 || options[i].Key == 'B' {
@@ -249,7 +249,7 @@ func selectFieldPiece(terminal *door.Session, title string, pieces []armybattle.
 		items = append(items, screen.Item{Key: keys[i], Label: terminalText(piece.Name), Detail: detail})
 	}
 	items = append(items, screen.Item{Key: 'X', Label: "Back"})
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: title,
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: title,
 		Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 || items[i].Key == 'X' {
 		return armybattle.Piece{}, false, err

@@ -28,7 +28,7 @@ func runDuels(ctx context.Context, terminal *door.Session, client *world.Client,
 			items = append(items, screen.Item{Key: keys[i],
 				Label: fmt.Sprintf("%s · %s", terminalText(duelOpponent(match, scope.RulerID)), match.Status)})
 		}
-		selection, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		selection, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Duels", Info: []string{notice}, Items: items, Default: 0, Theme: screen.Amber,
 		})
 		if err != nil || selection < 0 || items[selection].Key == 'B' {
@@ -71,14 +71,14 @@ func offerDuel(ctx context.Context, terminal *door.Session, client *world.Client
 		items = append(items, screen.Item{Key: keys[i], Label: terminalText(person.Name)})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	choice, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	choice, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Choose an opposing company", Items: items, Theme: screen.Amber,
 	})
 	if err != nil || choice < 0 || choice >= len(candidates) {
 		return "", err
 	}
 	opponent := candidates[choice]
-	mode, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	mode, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Duel terms", Subtitle: terminalText(opponent.Name), Theme: screen.Amber,
 		Items: []screen.Item{{Key: 'P', Label: "Practice · No lasting consequences"},
 			{Key: 'C', Label: "Consequential · Persistent wounds"}, {Key: 'B', Label: "Back"}}, Default: 0,
@@ -101,7 +101,7 @@ func offerDuel(ctx context.Context, terminal *door.Session, client *world.Client
 		}
 		terms = world.DuelTerms{Consequential: true, Wager: wager}
 	}
-	confirmed, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	confirmed, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Offer a duel to " + terminalText(opponent.Name), Info: []string{duelTerms(terms)}, Theme: screen.Amber,
 		Items: []screen.Item{{Key: 'O', Label: "Offer these terms"}, {Key: 'B', Label: "Back"}}, Default: 1,
 	})
@@ -150,7 +150,7 @@ func inspectDuel(ctx context.Context, terminal *door.Session, client *world.Clie
 			items = []screen.Item{{Key: 'R', Label: "Resume duel"}, {Key: 'Y', Label: "Yield your company"}}
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back to duels"})
-		choice, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		choice, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: terminalText(duelOpponent(match, scope.RulerID)), Subtitle: string(match.Status),
 			Info: info, Items: items, Default: len(items) - 1, Theme: screen.Amber,
 		})
@@ -171,7 +171,7 @@ func inspectDuel(ctx context.Context, terminal *door.Session, client *world.Clie
 			}
 			return "", nil
 		case 'Y':
-			selection, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+			selection, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 				Title: "Yield this duel?", Info: []string{duelTerms(match.Terms)}, Theme: screen.Amber,
 				Items: []screen.Item{{Key: 'Y', Label: "Yield and settle"}, {Key: 'B', Label: "Continue duel"}}, Default: 1,
 			})
