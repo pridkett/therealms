@@ -166,10 +166,52 @@ company still receives the full mission award. The four- and six-hero
 companies attain level two and spend exactly 80 and 120 gold despite retrying
 every training order. Both allied companies remain at level one.
 
+## Supply-route war
+
+The campaign rehearsal starts with three founded rulers, a wounded guard, and
+seeded treasury stocks and formations. It advances the campaign clock and
+restarts the worker between operations. The convoy, siege, civic and court orders
+use the ordinary world socket. [Supply-war rehearsal](internal/worker/supply_war_test.go)
+
+Two orders target the same wagon at the ford. One commits. The assigned
+offline guard withdraws at the published threshold with 2 HP, so the raider
+keeps the wagon, four grain and two timber. The four displaced households
+remain in their own record. Replaying the interception returns the original
+receipt without transferring the cargo again.
+
+The siege stalls after 48 supplied hours. A wagon delivers twelve grain
+while the worker is down, starting the final five supplied days at the
+recorded arrival. The worker rejects an assault one second early. Once the
+deadline arrives, the attacker opens the gate and holds the square through
+an offline garrison activation. The town changes hands with 48 grain, 18
+timber, 20 stone and 120 gold.
+
+Two scheduled demolitions leave the old site in ruins. The ally admits the
+original settler group and both refugee waves, 28 households in total, for
+28 grain and ten timber. Two remaining rebels move to the conqueror’s own
+town after a separate parley. A restart preserves the three shelter
+admissions, captured cargo and private notices.
+
+The court enters exile when its last town falls. Two reserves evacuate to
+the ally and the demolition leaves the original recovery deadline in
+place. Two competing resettlement orders yield one new seat with six
+households and one grant of provisions. The two reserves return six
+campaign hours apart. A restart between arrivals preserves the first
+adventurer’s new station and the second’s journey. The field company
+travels to the new town and recovers both adventurers with their original
+identities and wounds. There is one notice each for exile, founding
+eligibility and the new seat.
+
+The default Renegade door in Chromium named Ida and showed her current
+health in the guard confirmation. The same screen said that the company
+holds its current hex, may fight while the ruler is offline, and can be
+wounded or killed. It showed the 25% withdrawal threshold before the order
+was accepted. The explanatory text was readable at the tested browser
+terminal size.
+
 ## Playtest decisions still open
 
 - Establish an acceptable cursor-update budget over a slow serial connection.
   The measured updates each send the visible rectangle again.
 - Run a recognition session with independent players using a compact terminal.
   The current review exercises explicit pose and palette cues on known actors.
-- Finish the campaign rehearsal for [supply-route war](https://github.com/pridkett/therealms/issues/58).

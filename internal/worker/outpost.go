@@ -11,6 +11,7 @@ import (
 
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/civic"
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/internal/town"
@@ -199,6 +200,9 @@ func startSettlers(ctx context.Context, tx *sql.Tx, state *tradeCommandState, cm
 	if kit < 0 {
 		return outpost.ErrStores
 	}
+	if state.town.Households < outpost.Households {
+		return outpost.ErrHouseholds
+	}
 	var err error
 	path := cmd.Path
 	purpose := outpost.Wander
@@ -228,10 +232,10 @@ func startSettlers(ctx context.Context, tx *sql.Tx, state *tradeCommandState, cm
 	if err := wagon.Dispatch(caravan.Settlers, path, state.now, state.region); err != nil {
 		return err
 	}
+	count, residents := state.town.SendHouseholds(outpost.Households)
 	wagon.Voyage = &outpost.Voyage{Purpose: purpose, Alternate: cmd.Alternate, Started: state.now, RulerOrder: rank,
-		Grain: outpost.BundleGrain, Timber: outpost.BundleTimber, Households: outpost.Households}
+		Grain: outpost.BundleGrain, Timber: outpost.BundleTimber, Households: count, Residents: &residents}
 	state.town.Completed = slices.Delete(state.town.Completed, kit, kit+1)
-	state.town.Revision++
 	state.ledger.Wagons[wagon.ID] = wagon
 	return nil
 }
@@ -287,7 +291,7 @@ func (s *store) completeOutpostCrossing(ctx context.Context, tx *sql.Tx, ledger 
 		if !arrived {
 			return true, nil
 		}
-		if err := creditTown(ctx, tx, s.worldID, wagon.Owner, v.Goods()); err != nil {
+		if err := s.returnSettlers(ctx, tx, *wagon, at); err != nil {
 			return true, err
 		}
 		wagon.Voyage = nil
@@ -315,6 +319,9 @@ func (s *store) completeOutpostCrossing(ctx context.Context, tx *sql.Tx, ledger 
 			return true, err
 		}
 		if offer, ok := region.OutpostOffer(wagon.At, occupied); ok {
+			if err := settleLegacyHouseholds(ctx, tx, s.worldID, *wagon); err != nil {
+				return true, err
+			}
 			site := outpost.State{ID: offer.ID, Owner: wagon.Owner, At: offer.At, FoundedAt: at,
 				Name: offer.Name, Resource: offer.Resource, Households: v.Households}
 			site.Deliver(v.Goods(), at)
@@ -344,7 +351,7 @@ func (s *store) completeOutpostCrossing(ctx context.Context, tx *sql.Tx, ledger 
 		}
 		v.Purpose = outpost.Return
 		if wagon.At == wagon.Home {
-			if err := creditTown(ctx, tx, s.worldID, wagon.Owner, v.Goods()); err != nil {
+			if err := s.returnSettlers(ctx, tx, *wagon, at); err != nil {
 				return true, err
 			}
 			wagon.Voyage = nil
@@ -352,6 +359,63 @@ func (s *store) completeOutpostCrossing(ctx context.Context, tx *sql.Tx, ledger 
 		return true, returnOutpostWagon(wagon, region, at)
 	}
 	return true, nil
+}
+
+func settlerHome(ctx context.Context, tx *sql.Tx, worldID string, wagon caravan.Wagon) (founder.Key, error) {
+	key := founder.Key{WorldID: worldID, RulerID: wagon.Owner}
+	err := tx.QueryRowContext(ctx, `SELECT ruler_id FROM frontier_settlements WHERE world_id=? AND q=? AND r=?`,
+		worldID, wagon.Home.Q, wagon.Home.R).Scan(&key.RulerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return key, err
+}
+
+func (s *store) returnSettlers(ctx context.Context, tx *sql.Tx, wagon caravan.Wagon, at time.Time) error {
+	key, err := settlerHome(ctx, tx, s.worldID, wagon)
+	if err != nil {
+		return err
+	}
+	state, err := loadTown(ctx, tx, key)
+	if err != nil {
+		return err
+	}
+	voyage := wagon.Voyage
+	state.Credit(voyage.Goods())
+	if voyage.Residents != nil {
+		controller, err := settlementController(ctx, tx, s.worldID, key.RulerID)
+		if err != nil {
+			return err
+		}
+		if state.Ruins || controller != wagon.Owner {
+			group := civic.Refugees{ID: fmt.Sprintf("former-settlers:%s:%d", wagon.ID, voyage.Started.UnixNano()),
+				Origin: key.RulerID, Source: state.Name, Former: wagon.Owner, At: wagon.Home, Households: voyage.Households}
+			if err := s.routeRefugees(ctx, tx, &group, at); err != nil {
+				return err
+			}
+		} else {
+			state.RestoreHouseholds(voyage.Households, *voyage.Residents)
+		}
+	}
+	return saveTown(ctx, tx, key, state)
+}
+
+// Voyages saved before resident tracking kept the settlers in the home
+// population. Settle that older balance if the households end up elsewhere.
+func settleLegacyHouseholds(ctx context.Context, tx *sql.Tx, worldID string, wagon caravan.Wagon) error {
+	if wagon.Voyage.Residents != nil || wagon.Voyage.Households == 0 {
+		return nil
+	}
+	key, err := settlerHome(ctx, tx, worldID, wagon)
+	if err != nil {
+		return err
+	}
+	state, err := loadTown(ctx, tx, key)
+	if err != nil {
+		return err
+	}
+	state.Depart(wagon.Voyage.Households)
+	return saveTown(ctx, tx, key, state)
 }
 
 func returnOutpostWagon(wagon *caravan.Wagon, region frontier.Region, at time.Time) error {
@@ -481,6 +545,9 @@ func (s *store) runOutpostSupply(ctx context.Context, tx *sql.Tx, ledger *tradeL
 }
 
 func (s *store) recordDisplacedSettlers(ctx context.Context, tx *sql.Tx, worldID, id string, wagon caravan.Wagon, at time.Time) error {
+	if err := settleLegacyHouseholds(ctx, tx, worldID, wagon); err != nil {
+		return err
+	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO displaced_settlers(world_id,id,ruler_id,households,q,r,displaced_ns)
 		VALUES(?,?,?,?,?,?,?)`, worldID, id, wagon.Owner, wagon.Voyage.Households, wagon.At.Q, wagon.At.R, at.UnixNano())
 	if err != nil {

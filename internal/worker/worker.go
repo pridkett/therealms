@@ -378,7 +378,7 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "army_order_unavailable", err.Error()
 		case errors.Is(err, errConvoyWatch), errors.Is(err, caravan.ErrRoute), errors.Is(err, caravan.ErrTerms), errors.Is(err, caravan.ErrVehicle),
 			errors.Is(err, caravan.ErrCapture), errors.Is(err, caravan.ErrCargo),
-			errors.Is(err, outpost.ErrSite), errors.Is(err, outpost.ErrStores), errors.Is(err, outpost.ErrSupply), errors.Is(err, outpost.ErrStanding):
+			errors.Is(err, outpost.ErrSite), errors.Is(err, outpost.ErrStores), errors.Is(err, outpost.ErrHouseholds), errors.Is(err, outpost.ErrSupply), errors.Is(err, outpost.ErrStanding):
 			status, code, message = http.StatusConflict, "trade_order_unavailable", err.Error()
 		case errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
 			errors.Is(err, town.ErrGuildPrerequisite), errors.Is(err, town.ErrSchoolSlots),
