@@ -133,6 +133,7 @@ func townAccess(ctx context.Context, tx *sql.Tx, scope world.Scope, host string)
 	}
 	out.Present = visitor.Interior == "" && visitor.Hex.At == home
 	out.Temple = allowed && out.Present && slices.Contains(founded.Town.Services, "temple")
+	out.Guild = allowed && out.Present && slices.Contains(founded.Town.Services, "guild")
 	out.Chest = chest && out.Present
 	return out, nil
 }

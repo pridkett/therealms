@@ -83,6 +83,7 @@ type FacilityAccess struct {
 	Host    PublicRuler `json:"host"`
 	Present bool        `json:"at_town"`
 	Temple  bool        `json:"temple"`
+	Guild   bool        `json:"guild"`
 	Chest   bool        `json:"shared_chest"`
 }
 
