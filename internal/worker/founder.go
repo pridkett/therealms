@@ -34,13 +34,8 @@ func (s *store) orderFounder(ctx context.Context, request world.FounderOrder) (w
 	}{request, "founder"}
 	return commitGameCommand(ctx, s, request.Scope, request.CommandID, payload,
 		func(tx *sql.Tx, scope world.Scope) (world.FounderReceipt, error) {
-			var dueling bool
-			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM party_duels WHERE world_id=? AND status='live'
-				AND (proposer=? OR recipient=?))`, scope.WorldID, scope.RulerID, scope.RulerID).Scan(&dueling); err != nil {
+			if err := ensureDuelRosterFree(ctx, tx, scope); err != nil {
 				return world.FounderReceipt{}, err
-			}
-			if dueling {
-				return world.FounderReceipt{}, errDuelRoster
 			}
 			key := founderRuler(scope)
 			current, err := founder.Load(ctx, tx, key)
@@ -77,6 +72,18 @@ func (s *store) orderFounder(ctx context.Context, request world.FounderOrder) (w
 			}
 			return world.FounderReceipt{CommandID: request.CommandID, State: saved}, nil
 		})
+}
+
+func ensureDuelRosterFree(ctx context.Context, tx *sql.Tx, scope world.Scope) error {
+	var dueling bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM party_duels WHERE world_id=? AND status='live'
+		AND (proposer=? OR recipient=?))`, scope.WorldID, scope.RulerID, scope.RulerID).Scan(&dueling); err != nil {
+		return err
+	}
+	if dueling {
+		return errDuelRoster
+	}
+	return nil
 }
 
 func founderRuler(scope world.Scope) founder.Key {

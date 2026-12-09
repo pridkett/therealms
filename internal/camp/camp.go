@@ -61,13 +61,14 @@ type Command struct {
 }
 
 type Member struct {
-	ID       string                `json:"id"`
-	Name     string                `json:"name"`
-	HP       int                   `json:"hp"`
-	MaxHP    int                   `json:"max_hp"`
-	Known    []founder.Spell       `json:"known,omitempty"`
-	Slots    int                   `json:"slots,omitempty"`
-	Prepared []founder.PreparedUse `json:"prepared,omitempty"`
+	ID          string                `json:"id"`
+	Name        string                `json:"name"`
+	HP          int                   `json:"hp"`
+	MaxHP       int                   `json:"max_hp"`
+	Known       []founder.Spell       `json:"known,omitempty"`
+	Slots       int                   `json:"slots,omitempty"`
+	CurePenalty int                   `json:"cure_penalty,omitempty"`
+	Prepared    []founder.PreparedUse `json:"prepared,omitempty"`
 }
 
 type Event struct {
@@ -175,7 +176,7 @@ func step(s State, party []Member, site Site) (State, []Member, error) {
 		next := cloneParty(party)
 		next[healer].Prepared[use].Remaining--
 		target := &next[patient]
-		healed := min(target.MaxHP-target.HP, roll(&s.Seed, 8)+2)
+		healed := min(target.MaxHP-target.HP, founder.CureRecovery(roll(&s.Seed, 8), next[healer].CurePenalty))
 		target.HP += healed
 		s.Last = Event{Kind: "cure", Healer: next[healer].ID, Target: target.ID, Amount: healed,
 			Text: fmt.Sprintf("%s restores %d HP to %s.", next[healer].Name, healed, target.Name)}

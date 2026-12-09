@@ -215,6 +215,9 @@ func (s *store) recruitmentView(ctx context.Context, scope world.Scope) (world.R
 func (s *store) orderRecruit(ctx context.Context, req world.RecruitOrder) (world.RecruitReceipt, error) {
 	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req,
 		func(tx *sql.Tx, scope world.Scope) (world.RecruitReceipt, error) {
+			if err := ensureDuelRosterFree(ctx, tx, scope); err != nil {
+				return world.RecruitReceipt{}, err
+			}
 			current, err := loadRecruitment(ctx, tx, scope)
 			if err != nil {
 				return world.RecruitReceipt{}, err

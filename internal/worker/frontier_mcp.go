@@ -9,11 +9,22 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
+type founderMCPState struct {
+	world.FounderState
+	ReadyToTrain []string `json:"ready_to_train"`
+}
+
 func (s *store) registerFounderTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "get_founder", "Read your town, company, marching order and any unfinished character draft.", false,
-		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.FounderState, error) {
+		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (founderMCPState, error) {
 			state, err := s.founderState(ctx, mcpScope(caller, in.Session))
-			return state, mcpGameError(err)
+			out := founderMCPState{FounderState: state, ReadyToTrain: []string{}}
+			for _, hero := range state.Heroes {
+				if hero.ReadyToTrain() {
+					out.ReadyToTrain = append(out.ReadyToTrain, hero.ID)
+				}
+			}
+			return out, mcpGameError(err)
 		})
 	doormcp.AddTool(server, "founder_act", "Commit a founding or character editor command. Use survey_frontier to choose a currently offered town and get_founder for the editor revision.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {

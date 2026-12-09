@@ -41,7 +41,7 @@ func (s *store) registerRecruitmentTools(server *doormcp.Server) {
 
 func recruitmentError(err error) error {
 	if errors.Is(err, errRecruitVenue) || errors.Is(err, errRecruitLimit) || errors.Is(err, errRecruitOffer) ||
-		errors.Is(err, errRecruitRolls) || errors.Is(err, founder.ErrRevision) || errors.Is(err, founder.ErrInvalid) {
+		errors.Is(err, errRecruitRolls) || errors.Is(err, founder.ErrRevision) || errors.Is(err, founder.ErrInvalid) || errors.Is(err, errDuelRoster) {
 		return doormcp.Refuse(err.Error())
 	}
 	return mcpGameError(err)

@@ -58,6 +58,11 @@ var projects = [...]Project{
 	{"barracks", "Barracks", Goods{Timber: 8, Gold: 40}, 1, "barracks"},
 	{"timber-landing", "Timber landing", Goods{Stone: 8, Gold: 40}, 1, "timber-landing"},
 	{"guild-extension", "Guild extension", Goods{Timber: 12, Stone: 8, Gold: 120}, 3, "guild-extension"},
+	{"guild-academy", "Guild academy", Goods{Timber: 16, Stone: 12, Gold: 180}, 4, "guild-academy"},
+	{"guild-mastery", "Guild mastery", Goods{Timber: 20, Stone: 16, Gold: 240}, 5, "guild-mastery"},
+	{"school-illusionist", "Illusion school", Goods{Timber: 8, Stone: 6, Gold: 80}, 2, "school-illusionist"},
+	{"school-assassin", "Assassin school", Goods{Timber: 8, Stone: 6, Gold: 80}, 2, "school-assassin"},
+	{"school-dark-cleric", "Dark cleric school", Goods{Timber: 8, Stone: 6, Gold: 80}, 2, "school-dark-cleric"},
 	{"settler-stores", "Settler stores", Goods{Grain: 12, Timber: 12, Gold: 60}, 1, ""},
 }
 
@@ -147,6 +152,9 @@ func (s *State) Fund(id string, now time.Time) error {
 	project, ok := s.project(id)
 	if !ok || slices.Contains(s.Completed, id) || slices.ContainsFunc(s.Queue, func(p FundedProject) bool { return p.Project.ID == id }) {
 		return ErrProject
+	}
+	if err := s.checkGuildProject(id); err != nil {
+		return err
 	}
 	return s.enqueue(project, now)
 }

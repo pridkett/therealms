@@ -3,6 +3,8 @@ package expedition
 import (
 	"fmt"
 	"slices"
+
+	"github.com/pridkett/therealms/internal/founder"
 )
 
 type weapon struct {
@@ -63,6 +65,9 @@ func (b *battle) strike(source, target *Actor, w weapon) {
 	}
 	if target.Defending {
 		defense += 2
+		if target.Founder != nil {
+			defense += target.Founder.DecoyDefense
+		}
 	}
 	test := b.roll(20)
 	if test == 1 || (test != 20 && test+w.toHit < defense) {
@@ -480,7 +485,11 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		actor.Cures--
 		target := selected.target
 		previous := target.HP
-		target.HP = min(target.MaxHP, target.HP+b.roll(8)+2)
+		penalty := 0
+		if actor.Founder != nil {
+			penalty = actor.Founder.CurePenalty
+		}
+		target.HP = min(target.MaxHP, target.HP+founder.CureRecovery(b.roll(8), penalty))
 		b.emit("cure", actor.ID, target.ID, target.At, target.HP-previous, target.Name+" recovers health.", "spell")
 	case Bind:
 		actor.Binds--

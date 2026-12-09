@@ -18,6 +18,7 @@ import (
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/formation"
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/internal/temple"
@@ -267,6 +268,7 @@ func (s *store) routes() http.Handler {
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.recruitmentRoutes(mux)
+	s.instructionRoutes(mux)
 	s.artRoutes(mux)
 	s.contentRoutes(mux)
 	s.campRoutes(mux)
@@ -344,7 +346,7 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "invite_changed", err.Error()
 		case errors.Is(err, errMeetFirst):
 			status, code, message = http.StatusConflict, "invite_meet_first", err.Error()
-		case errors.Is(err, errRosterLocked):
+		case errors.Is(err, errRosterLocked), errors.Is(err, errDuelRoster):
 			status, code, message = http.StatusConflict, "party_locked", err.Error()
 		case errors.Is(err, errFollowing):
 			status, code, message = http.StatusConflict, "following", err.Error()
@@ -361,6 +363,7 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			errors.Is(err, outpost.ErrSite), errors.Is(err, outpost.ErrStores), errors.Is(err, outpost.ErrSupply), errors.Is(err, outpost.ErrStanding):
 			status, code, message = http.StatusConflict, "trade_order_unavailable", err.Error()
 		case errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
+			errors.Is(err, town.ErrGuildPrerequisite), errors.Is(err, town.ErrSchoolSlots),
 			errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded):
 			status, code, message = http.StatusConflict, "town_order_unavailable", err.Error()
 		case errors.Is(err, errPactAccess):
@@ -377,6 +380,10 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "recruitment_changed", err.Error()
 		case errors.Is(err, errRecruitRolls):
 			status, code, message = http.StatusConflict, "recruitment_rerolls", err.Error()
+		case errors.Is(err, errInstructionGuild):
+			status, code, message = http.StatusConflict, "instruction_location", err.Error()
+		case errors.Is(err, errInstructionTuition), errors.Is(err, errInstructionTeaching), errors.Is(err, founder.ErrTraining), errors.Is(err, founder.ErrInduction):
+			status, code, message = http.StatusConflict, "instruction_unavailable", err.Error()
 		case errors.Is(err, errContentInvalid):
 			status, code, message = http.StatusBadRequest, "content_invalid", err.Error()
 		case errors.Is(err, errContentVersion):

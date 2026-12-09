@@ -24,6 +24,8 @@ type FounderLoadout struct {
 	DexteritySave    int                `json:"dexterity_save"`
 	ConstitutionSave int                `json:"constitution_save"`
 	WisdomSave       int                `json:"wisdom_save,omitempty"`
+	DecoyDefense     int                `json:"decoy_defense,omitempty"`
+	CurePenalty      int                `json:"cure_penalty,omitempty"`
 }
 
 func NewWithCompany(approach Approach, heroes []founder.Hero, seed uint64, override ...content.Pack) (State, error) {
@@ -66,7 +68,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 				Weapon: hero.Gear.Weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
 				Influence: sheet.Modifiers.Charisma, InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
 				DexteritySave: sheet.Saves[founder.Dexterity], ConstitutionSave: sheet.Saves[founder.Constitution],
-				WisdomSave: sheet.Saves[founder.Wisdom],
+				WisdomSave: sheet.Saves[founder.Wisdom], DecoyDefense: hero.DecoyDefense(), CurePenalty: hero.CurePenalty(),
 			},
 		}
 		for _, spell := range hero.Prepared {
