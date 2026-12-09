@@ -20,6 +20,7 @@ import (
 const campReadTime = 2 * time.Second
 
 var errCampTick = errors.New("advance recovery after waiting for a stop")
+var errCampRefresh = errors.New("refresh shared camp after waiting")
 
 func runCamp(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, sound *doorsound.Player) (bool, error) {
 	view, err := client.Camp(ctx, scope)
@@ -40,6 +41,12 @@ func runCamp(ctx context.Context, terminal *door.Session, client *world.Client, 
 		}
 		cmd := camp.Command{Action: campAction(action)}
 		switch action {
+		case 'F':
+			view, err = client.Camp(ctx, scope)
+			if err != nil {
+				return false, err
+			}
+			continue
 		case 'B':
 			cmd.Action = camp.Pause
 		case 'V':
@@ -81,7 +88,7 @@ func runCamp(ctx context.Context, terminal *door.Session, client *world.Client, 
 				sound.Play("notification")
 			}
 		}
-		if action == 'B' {
+		if action == 'B' || view.Attendance == camp.Departed {
 			return false, nil
 		}
 	}
@@ -91,6 +98,10 @@ func campAction(key byte) camp.Action {
 	switch key {
 	case 'R':
 		return camp.Begin
+	case 'J':
+		return camp.Join
+	case 'K':
+		return camp.Skip
 	case 'N':
 		return camp.Step
 	case 'S':
@@ -114,6 +125,9 @@ func chooseCamp(terminal *door.Session, view world.CampView, notice string) (byt
 	case camp.Passage:
 		title = "Pump-house passage camp"
 	}
+	if view.Shared && view.Site != "" {
+		title = "Shared " + strings.ToLower(title)
+	}
 	if view.Site != "" {
 		if view.Risk > 0 {
 			subtitle += fmt.Sprintf(" | Patrol risk 1 in %d each stretch", view.Risk)
@@ -130,11 +144,17 @@ func chooseCamp(terminal *door.Session, view world.CampView, notice string) (byt
 	}
 	items := campItems(view)
 	next := terminal.GetKey
-	if view.Phase == camp.Resting {
+	wait := error(nil)
+	if view.Shared && (view.Phase == camp.Proposed || view.Phase == camp.Paused) {
+		wait = errCampRefresh
+	} else if view.Phase == camp.Resting {
+		wait = errCampTick
+	}
+	if wait != nil {
 		next = func() (door.Key, error) {
 			key, ready, err := terminal.KeyWithin(campReadTime)
 			if err == nil && !ready {
-				return 0, errCampTick
+				return 0, wait
 			}
 			return key, err
 		}
@@ -146,6 +166,8 @@ func chooseCamp(terminal *door.Session, view world.CampView, notice string) (byt
 	switch {
 	case errors.Is(err, errCampTick):
 		return 'N', nil
+	case errors.Is(err, errCampRefresh):
+		return 'F', nil
 	case err != nil || chosen < 0:
 		return 'B', err
 	default:
@@ -158,12 +180,22 @@ func campItems(view world.CampView) []screen.Item {
 	switch view.Phase {
 	case camp.Ready, camp.Closed:
 		if view.Site != "" {
-			items = append(items, screen.Item{Key: 'R', Label: "Rest until healed"})
+			label := "Rest until healed"
+			if view.Shared {
+				label = "Propose camp"
+			}
+			items = append(items, screen.Item{Key: 'R', Label: label})
+		}
+	case camp.Proposed:
+		if view.Attendance == camp.Invited {
+			items = append(items, screen.Item{Key: 'J', Label: "Join camp"})
 		}
 	case camp.Resting:
 		items = append(items, screen.Item{Key: 'S', Label: "Stop recovery"}, screen.Item{Key: 'N', Label: "Next recovery step"})
 	case camp.Paused:
-		items = append(items, screen.Item{Key: 'U', Label: "Resume recovery"})
+		if !view.Shared || view.LocalPhase == camp.Paused {
+			items = append(items, screen.Item{Key: 'U', Label: "Resume recovery"})
+		}
 	case camp.Ambushed:
 		items = append(items, screen.Item{Key: 'W', Label: "Return to battle"})
 	}
@@ -171,10 +203,16 @@ func campItems(view world.CampView) []screen.Item {
 		items = append(items, screen.Item{Key: 'V', Label: "Party health and prepared spells"})
 	}
 	preparable := view.Phase == camp.Ready || view.Phase == camp.Resting || view.Phase == camp.Paused
+	if view.Shared {
+		preparable = view.Attendance == camp.Staying && (view.LocalPhase == camp.Resting || view.LocalPhase == camp.Paused)
+		if view.Elapsed == 0 && (view.Phase == camp.Proposed || view.Phase == camp.Resting || view.Phase == camp.Paused) {
+			items = append(items, screen.Item{Key: 'K', Label: "Skip camp through an exit"})
+		}
+	}
 	if view.Site != "" && preparable && slices.ContainsFunc(view.Party, campCaster) {
 		items = append(items, screen.Item{Key: 'P', Label: "Choose spells for next rest"})
 	}
-	if view.Phase != camp.Ready && view.Phase != camp.Closed {
+	if view.Phase != camp.Ready && view.Phase != camp.Closed && (!view.Shared || view.Phase != camp.Ambushed) {
 		items = append(items, screen.Item{Key: 'X', Label: "Break camp"})
 	}
 	return append(items, screen.Item{Key: 'B', Label: "Back to ruler"})

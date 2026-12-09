@@ -179,11 +179,22 @@ func (s *store) campView(ctx context.Context, scope world.Scope) (world.CampView
 	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
 		return world.CampView{}, err
 	}
-	saved, err := readCamp(ctx, tx, scope)
+	ground, err := loadCampGround(ctx, tx, scope)
 	if err != nil {
 		return world.CampView{}, err
 	}
-	ground, err := loadCampGround(ctx, tx, scope)
+	if len(ground.encounter.state.Participants) > 0 {
+		joint, err := newJointCampGround(ctx, tx, scope, ground.encounter)
+		if err != nil {
+			return world.CampView{}, err
+		}
+		saved, err := loadJointCamp(ctx, tx, scope.WorldID, joint.scene)
+		if err != nil {
+			return world.CampView{}, err
+		}
+		return saved.view(joint, scope.RulerID), tx.Commit()
+	}
+	saved, err := readCamp(ctx, tx, scope)
 	if err != nil {
 		return world.CampView{}, err
 	}
@@ -193,21 +204,24 @@ func (s *store) campView(ctx context.Context, scope world.Scope) (world.CampView
 func (s *store) orderCamp(ctx context.Context, req world.CampOrder) (world.CampReceipt, error) {
 	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req,
 		func(tx *sql.Tx, scope world.Scope) (world.CampReceipt, error) {
-			return applyCampOrder(ctx, tx, scope, req)
+			ground, err := loadCampGround(ctx, tx, scope)
+			if err != nil {
+				return world.CampReceipt{}, err
+			}
+			if len(ground.encounter.state.Participants) > 0 {
+				return s.orderJointCamp(ctx, tx, scope, ground.encounter, req)
+			}
+			return applyCampOrder(ctx, tx, scope, req, ground)
 		})
 }
 
-func applyCampOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, req world.CampOrder) (world.CampReceipt, error) {
+func applyCampOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, req world.CampOrder, ground campGround) (world.CampReceipt, error) {
 	saved, err := readCamp(ctx, tx, scope)
 	if err != nil {
 		return world.CampReceipt{}, err
 	}
 	if req.Revision != saved.revision {
 		return world.CampReceipt{}, errCampRevision
-	}
-	ground, err := loadCampGround(ctx, tx, scope)
-	if err != nil {
-		return world.CampReceipt{}, err
 	}
 	saved = saved.at(ground)
 	if ground.site == "" && req.Order.Action != camp.Pause && req.Order.Action != camp.Break {

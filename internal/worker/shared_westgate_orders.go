@@ -3,13 +3,24 @@ package worker
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"slices"
+
+	"github.com/pridkett/therealms/internal/camp"
 
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/world"
 )
 
 func (s *store) orderSharedWestgate(ctx context.Context, tx *sql.Tx, scope world.Scope, current savedWestgate, req world.WestgateOrder) (world.WestgateReceipt, error) {
+	rest, err := loadJointCamp(ctx, tx, scope.WorldID, current)
+	if err != nil {
+		return world.WestgateReceipt{}, err
+	}
+	switch rest.state.Phase {
+	case camp.Proposed, camp.Resting, camp.Paused:
+		return world.WestgateReceipt{}, fmt.Errorf("%w: break the shared camp before giving a battle order", camp.ErrAction)
+	}
 	next, events, err := expedition.ApplyFor(current.state, scope.RulerID, req.Order)
 	if err != nil {
 		return world.WestgateReceipt{}, err
