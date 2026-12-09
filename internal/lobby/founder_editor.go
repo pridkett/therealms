@@ -183,7 +183,9 @@ func (e *founderEditor) editScores() error {
 }
 
 func (e *founderEditor) pickBackground(draft founder.Draft) (founder.Background, founder.Skill, bool, error) {
-	options := founder.Backgrounds()
+	options := slices.DeleteFunc(founder.Backgrounds(), func(option founder.BackgroundOption) bool {
+		return len(founder.SkillChoices(draft.Class, option.ID)) == 0
+	})
 	items := make([]screen.Item, 0, len(options)+1)
 	for i, option := range options {
 		items = append(items, screen.Item{Key: byte('1' + i), Label: titleWord(string(option.ID)),
@@ -231,35 +233,79 @@ func (e *founderEditor) pickSpells(draft founder.Draft) ([]founder.Preparation, 
 			break
 		}
 	}
-	var spell founder.Spell
+	var spells []founder.Spell
 	var info []string
 	for _, known := range class.Known {
 		if slices.Contains(class.AtWill, known) {
-			info = append(info, titleWord(string(known))+" is always available.")
+			info = append(info, spellLabel(known)+" is always available.")
 		} else {
-			spell = known
+			spells = append(spells, known)
 		}
 	}
-	if spell == "" {
+	if len(spells) == 0 {
 		return draft.Prepared, false, nil
 	}
+	prepared := slices.Clone(draft.Prepared)
+	used := func(spell founder.Spell) int {
+		for _, preparation := range prepared {
+			if preparation.Spell == spell {
+				return preparation.Uses
+			}
+		}
+		return 0
+	}
+	selected, changed := 0, false
+	for {
+		total := 0
+		for _, preparation := range prepared {
+			total += preparation.Uses
+		}
+		if len(spells) > 1 {
+			var choices []screen.Item
+			for i, spell := range spells {
+				choices = append(choices, choice(byte('1'+i), spellLabel(spell), fmt.Sprintf("%d prepared", used(spell))))
+			}
+			choices = append(choices, backChoice("Done"))
+			var err error
+			selected, err = e.choose("Prepared spells", fmt.Sprintf("%d of %d uses allocated", total, class.PreparationSlots), info, choices, selected)
+			if err != nil || selected < 0 || selected == len(spells) {
+				return prepared, changed, err
+			}
+		}
+		spell := spells[selected]
+		active := used(spell)
+		limit := class.PreparationSlots - total + active
+		count, err := e.pickSpellUses(spell, info, active, limit)
+		if err != nil {
+			return draft.Prepared, false, err
+		}
+		if count >= 0 && count != active {
+			at := slices.IndexFunc(prepared, func(use founder.Preparation) bool { return use.Spell == spell })
+			switch {
+			case count == 0:
+				prepared = slices.Delete(prepared, at, at+1)
+			case at < 0:
+				prepared = append(prepared, founder.Preparation{Spell: spell, Uses: count})
+			default:
+				prepared[at].Uses = count
+			}
+			changed = true
+		}
+		if len(spells) == 1 {
+			return prepared, changed, nil
+		}
+	}
+}
+
+func (e *founderEditor) pickSpellUses(spell founder.Spell, info []string, active, limit int) (int, error) {
 	var items []screen.Item
-	for count := 0; count <= class.PreparationSlots; count++ {
+	for count := 0; count <= limit; count++ {
 		items = append(items, choice(byte('0'+count), fmt.Sprintf("%d prepared uses", count), ""))
 	}
 	items = append(items, backChoice("Back"))
-	active := 0
-	for _, use := range draft.Prepared {
-		if use.Spell == spell {
-			active = use.Uses
-		}
+	index, err := e.choose("Prepare "+spellLabel(spell), "", info, items, active)
+	if err != nil || index < 0 || items[index].Key == 'B' {
+		return -1, err
 	}
-	index, err := e.choose("Prepare "+titleWord(string(spell)), "", info, items, active)
-	if err != nil || index < 0 || items[index].Key == 'B' || index == active {
-		return draft.Prepared, false, err
-	}
-	if index == 0 {
-		return nil, true, nil
-	}
-	return []founder.Preparation{{Spell: spell, Uses: index}}, true, nil
+	return index, nil
 }

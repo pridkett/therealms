@@ -157,6 +157,7 @@ var skillAbilities = map[Skill]Ability{
 	Locks:     Dexterity, Stealth: Dexterity, Traps: Dexterity,
 	Arcana: Intelligence, Investigation: Intelligence, Religion: Intelligence,
 	Medicine: Wisdom, Perception: Wisdom, Survival: Wisdom,
+	Influence: Charisma,
 }
 
 var abilities = [...]Ability{Strength, Dexterity, Constitution, Intelligence, Wisdom, Charisma}
@@ -171,6 +172,8 @@ func (h Hero) Sheet() Sheet {
 	defense := h.Gear.Armor.Defense + defenseDex
 	if h.EquippedShield() {
 		defense += 2
+	} else if h.Class == Monk && h.Gear.Armor.ID == robes.ID {
+		defense += max(0, mods.Wisdom)
 	}
 	weapon := h.EquippedWeapon()
 	ability := mods.forAbility(weapon.Ability)
@@ -246,6 +249,20 @@ func DefaultDraft(class Class) (Draft, error) {
 	case Ranger:
 		draft.Name, draft.Background = "Alden", Soldier
 		draft.Scores = Scores{12, 16, 14, 8, 12, 10}
+	case Bard:
+		draft.Name, draft.Background = "Carys", Artisan
+		draft.Scores = Scores{8, 14, 12, 10, 12, 16}
+		draft.Prepared = []Preparation{{CharmPerson, 1}}
+		draft.Appearance.Palette = "slate"
+	case Monk:
+		draft.Name, draft.Background = "Suri", Acolyte
+		draft.Scores = Scores{10, 16, 14, 8, 14, 10}
+		draft.Appearance.Palette = "ember"
+	case Druid:
+		draft.Name, draft.Background = "Rowan", Scout
+		draft.Scores = Scores{8, 14, 14, 10, 16, 10}
+		draft.Prepared = []Preparation{{Cure, 1}, {Entangle, 1}}
+		draft.Appearance.Palette = "forest"
 	}
 	draft.BackgroundSkill = backgroundSkills(draft.Background, option)[0]
 	return draft, nil
@@ -279,6 +296,12 @@ func rollScores(class Class, seed uint64, normalize bool) (Scores, error) {
 		priority = [6]int{3, 1, 2, 4, 5, 0}
 	case Ranger:
 		priority = [6]int{1, 2, 4, 0, 5, 3}
+	case Bard:
+		priority = [6]int{5, 1, 2, 4, 3, 0}
+	case Monk:
+		priority = [6]int{1, 4, 2, 0, 5, 3}
+	case Druid:
+		priority = [6]int{4, 2, 1, 3, 5, 0}
 	default:
 		return Scores{}, fmt.Errorf("%w: choose a starting class", ErrInvalid)
 	}

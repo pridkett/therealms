@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+
+	"github.com/pridkett/therealms/internal/founder"
 )
 
 type Spell string
@@ -12,8 +14,9 @@ const (
 	Fireball       Spell = "fireball"
 	StinkingCloud  Spell = "stinking_cloud"
 	GatheringFlame Spell = "gathering_flame"
-	CharmPerson    Spell = "charm_person"
+	CharmPerson    Spell = Spell(founder.CharmPerson)
 	DominatePerson Spell = "dominate_person"
+	Entangle       Spell = Spell(founder.Entangle)
 )
 
 const (
@@ -47,6 +50,8 @@ func SpellInfo(spell Spell) (SpellRule, bool) {
 		return SpellRule{Name: "Dominate Person", AP: 5, Range: 6, DC: 14, Duration: 3}, true
 	case GatheringFlame:
 		return SpellRule{Name: "Gathering Flame", AP: 5, Turns: 3, Range: 8, Radius: 2, DC: 13, Dice: 4, Sides: 6}, true
+	case Entangle:
+		return SpellRule{Name: "Entangle", AP: 4, Turns: 1, Range: 6, Radius: 1, DC: 12}, true
 	}
 	return SpellRule{}, false
 }
@@ -225,7 +230,7 @@ func previewSpell(s State, center Point) (SpellPreview, error) {
 		}
 	}
 	for _, actor := range s.Actors {
-		if spellOccupant(actor) && slices.Contains(result.Cells, actor.At) {
+		if spellOccupant(actor) && (result.Spell != Entangle || actor.Condition() == Conscious) && slices.Contains(result.Cells, actor.At) {
 			result.Actors = append(result.Actors, actor.ID)
 		}
 	}
@@ -266,6 +271,19 @@ func (b *battle) releaseSpell(caster *Actor, preview SpellPreview) {
 	caster.Casting = nil
 	rules, _ := SpellInfo(preview.Spell)
 	b.emit("spell_released", caster.ID, "", preview.Center, 0, caster.Name+" releases "+rules.Name+".", "spell")
+	if preview.Spell == Entangle {
+		for _, id := range preview.Actors {
+			target := b.actor(id)
+			save := b.roll(20) + bindingSave(*target)
+			if save >= rules.DC {
+				b.emit("entangle_resisted", caster.ID, target.ID, target.At, save, target.Name+" pulls free of the roots.", "")
+				continue
+			}
+			target.Bound = true
+			b.emit("entangled", caster.ID, target.ID, target.At, save, target.Name+" cannot move during the next activation.", "")
+		}
+		return
+	}
 	if preview.Spell == StinkingCloud {
 		b.state.Areas = append(b.state.Areas, SpellArea{
 			Spell: preview.Spell, Caster: caster.ID, Center: preview.Center, Cells: preview.Cells,

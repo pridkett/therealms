@@ -16,17 +16,10 @@ import (
 	imagescale "golang.org/x/image/draw"
 )
 
-var classDescriptions = map[founder.Class]string{
-	founder.Fighter: "Hold the front rank with mail and shield. Choose a sword for steady strikes or an axe for heavier blows.",
-	founder.Thief:   "Scout ahead, search for traps and open locks. Strike quickly with a dagger or keep distance with a shortbow.",
-	founder.Cleric:  "Keep the company standing with Cure. Carry a mace and shield when the front rank needs support.",
-	founder.Wizard:  "Cast Spark at will. Prepare Binding to stop enemies before they reach the company.",
-	founder.Ranger:  "Scout the wilds and cover the company with a shortbow. Dexterity sharpens your aim and defense.",
-}
-
 var classTints = map[founder.Class]color.NRGBA{
 	founder.Fighter: {148, 74, 55, 255}, founder.Thief: {100, 70, 119, 255},
 	founder.Cleric: {151, 113, 65, 255}, founder.Wizard: {74, 94, 148, 255}, founder.Ranger: {79, 119, 94, 255},
+	founder.Bard: {137, 77, 120, 255}, founder.Monk: {151, 82, 64, 255}, founder.Druid: {83, 128, 74, 255},
 }
 
 var classIllustrations = func() map[founder.Class]func() (image.Image, error) {
@@ -162,7 +155,7 @@ func paintClassPicker(size image.Point, options []founder.ClassOption, shown int
 	copyBox := image.Rect(figure.Max.X+p.u(15), preview.Min.Y+p.u(16), preview.Max.X-p.u(12), preview.Max.Y-p.u(10))
 	p.write(image.Rect(copyBox.Min.X, copyBox.Min.Y, copyBox.Max.X, copyBox.Min.Y+p.u(43)), classLabel(current.ID), 32, true, founderGold, false)
 	intro := image.Rect(copyBox.Min.X, copyBox.Min.Y+p.u(51), copyBox.Max.X, copyBox.Max.Y-p.u(90))
-	p.paragraph(intro, classDescriptions[current.ID], 17, founderPaper)
+	p.paragraph(intro, current.Summary, 17, founderPaper)
 	for i, metric := range [][2]string{{"HIT DIE", fmt.Sprintf("d%d", current.HitDie)}, {"PREPARED SPELL SLOTS", fmt.Sprint(current.PreparationSlots)}} {
 		y := copyBox.Max.Y - p.u(76-i*39)
 		row := image.Rect(copyBox.Min.X, y, copyBox.Max.X, y+p.u(35))
@@ -171,6 +164,6 @@ func paintClassPicker(size image.Point, options []founder.ClassOption, shown int
 		p.write(image.Rect(row.Max.X-p.u(48), row.Min.Y, row.Max.X-p.u(5), row.Max.Y), metric[1], 20, true, founderPaper, true)
 	}
 	p.write(image.Rect(pad, size.Y-p.u(34), size.X-pad, size.Y-p.u(10)), "Hover or use arrows to preview   •   Enter or click to choose", 13, false, founderMuted, false)
-	frame.text = append(frame.text, classLabel(current.ID), classDescriptions[current.ID], classStats(current))
+	frame.text = append(frame.text, classLabel(current.ID), current.Summary, classStats(current))
 	return frame, nil
 }
