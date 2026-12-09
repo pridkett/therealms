@@ -51,13 +51,18 @@ func runEquipment(ctx context.Context, terminal *door.Session, client *world.Cli
 		if end < len(view.Items) {
 			items = append(items, screen.Item{Key: 'N', Label: "Next weapons"})
 		}
-		items = append(items, screen.Item{Key: 'B', Label: "Back"})
+		items = append(items, screen.Item{Key: 'T', Label: "Town chest"}, screen.Item{Key: 'B', Label: "Back"})
 		index, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Company equipment",
 			Subtitle: terminalText(view.Workshop), Info: info, Items: items, Theme: screen.Amber})
 		if err != nil || index < 0 || items[index].Key == 'B' {
 			return err
 		}
 		switch items[index].Key {
+		case 'T':
+			if err := runTownChest(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			notice = ""
 		case 'P':
 			page--
 		case 'N':

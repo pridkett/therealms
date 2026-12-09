@@ -80,6 +80,7 @@ func (s *store) playerMCP() http.Handler {
 	s.registerRecruitmentTools(server)
 	s.registerInstructionTools(server)
 	s.registerEquipmentTools(server)
+	s.registerChestTools(server)
 	s.registerCampTools(server)
 	s.registerSocialTools(server)
 	s.registerRendezvousTools(server)

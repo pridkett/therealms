@@ -272,6 +272,7 @@ func (s *store) routes() http.Handler {
 	s.recruitmentRoutes(mux)
 	s.instructionRoutes(mux)
 	s.equipmentRoutes(mux)
+	s.chestRoutes(mux)
 	s.artRoutes(mux)
 	s.contentRoutes(mux)
 	s.campRoutes(mux)
@@ -385,6 +386,10 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "recruitment_changed", err.Error()
 		case errors.Is(err, errRecruitRolls):
 			status, code, message = http.StatusConflict, "recruitment_rerolls", err.Error()
+		case errors.Is(err, errChestAccess):
+			status, code, message = http.StatusConflict, "chest_access", err.Error()
+		case errors.Is(err, errChestItem):
+			status, code, message = http.StatusConflict, "chest_item", err.Error()
 		case isEquipmentError(err):
 			status, code, message = http.StatusConflict, "equipment_unavailable", err.Error()
 		case errors.Is(err, errInstructionGuild):
