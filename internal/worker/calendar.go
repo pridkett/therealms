@@ -225,6 +225,9 @@ func (s *store) processCalendar(ctx context.Context, tx *sql.Tx, calendar *world
 	}
 	orderArrivals(due)
 	for _, effect := range due {
+		if err := s.runTownProduction(ctx, tx, effect.EffectiveAt); err != nil {
+			return err
+		}
 		if err := s.processRollovers(ctx, tx, calendar, effect.EffectiveAt); err != nil {
 			return err
 		}
@@ -234,6 +237,9 @@ func (s *store) processCalendar(ctx context.Context, tx *sql.Tx, calendar *world
 		if _, err := tx.ExecContext(ctx, "UPDATE campaign_effects SET applied = 1 WHERE world_id = ? AND effect_id = ?", s.worldID, effect.ID); err != nil {
 			return err
 		}
+	}
+	if err := s.runTownProduction(ctx, tx, effective); err != nil {
+		return err
 	}
 	if err := s.processRollovers(ctx, tx, calendar, effective); err != nil {
 		return err

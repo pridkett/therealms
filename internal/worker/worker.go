@@ -17,6 +17,7 @@ import (
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/internal/temple"
+	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 	"golang.org/x/sys/unix"
@@ -64,6 +65,9 @@ func Run(ctx context.Context, config Config) error {
 	}
 	if err := s.initializeRegion(ctx, config.Seed); err != nil {
 		return fmt.Errorf("initialize world region: %w", err)
+	}
+	if err := s.initializeTownEconomies(ctx); err != nil {
+		return fmt.Errorf("initialize town economies: %w", err)
 	}
 	if _, err := s.tick(ctx); err != nil {
 		return fmt.Errorf("catch up world calendar: %w", err)
@@ -241,6 +245,7 @@ func (s *store) routes() http.Handler {
 	s.socialRoutes(mux)
 	s.rendezvousRoutes(mux)
 	s.templeRoutes(mux)
+	s.townRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.artRoutes(mux)
@@ -325,6 +330,9 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "following", err.Error()
 		case errors.Is(err, errNoTemple), errors.Is(err, errTemplePrice), errors.Is(err, temple.ErrTreatment):
 			status, code, message = http.StatusConflict, "temple_unavailable", err.Error()
+		case errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
+			errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded):
+			status, code, message = http.StatusConflict, "town_order_unavailable", err.Error()
 		case errors.Is(err, errPactAccess):
 			status, code, message = http.StatusNotFound, "pact_unavailable", err.Error()
 		case errors.Is(err, errPactRevision), errors.Is(err, errPactState):

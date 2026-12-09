@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/pridkett/doorgames-common/doormcp"
+	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -73,6 +74,7 @@ func (s *store) playerMCP() http.Handler {
 	s.registerSocialTools(server)
 	s.registerRendezvousTools(server)
 	s.registerTempleTools(server)
+	s.registerTownTools(server)
 	if s.mail != nil {
 		s.registerMailTools(server, s.mail)
 	}
@@ -82,7 +84,9 @@ func (s *store) playerMCP() http.Handler {
 func mcpGameError(err error) error {
 	switch {
 	case errors.Is(err, errInput), errors.Is(err, errCommandID), errors.Is(err, errNoRuler),
-		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay):
+		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay),
+		errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
+		errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, errSession), errors.Is(err, errOwner):
 		return doormcp.Refuse("That ruler session is unavailable for this account.")

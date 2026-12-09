@@ -1,0 +1,242 @@
+// Package town models funded construction and recurring campaign production.
+// The worker supplies dates and commits the resulting ledger transactions.
+package town
+
+import (
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/pridkett/therealms/internal/founder"
+)
+
+const Day = 24 * time.Hour
+const WorkPerDay = 24
+
+var (
+	ErrStock     = errors.New("the town cannot fund this work without using reserved stores")
+	ErrProject   = errors.New("choose an available project that is not already built or queued")
+	ErrReserve   = errors.New("town reserves must be whole nonnegative unit counts")
+	ErrRevision  = errors.New("the town ledger has changed; read it again before placing an order")
+	ErrUnfounded = errors.New("confirm your company before placing town orders")
+)
+
+type Goods struct {
+	Grain  int `json:"grain"`
+	Timber int `json:"timber"`
+	Stone  int `json:"stone"`
+	Gold   int `json:"gold"`
+}
+
+func (g Goods) add(h Goods) Goods {
+	return Goods{g.Grain + h.Grain, g.Timber + h.Timber, g.Stone + h.Stone, g.Gold + h.Gold}
+}
+
+func (g Goods) subtract(h Goods) Goods {
+	return Goods{g.Grain - h.Grain, g.Timber - h.Timber, g.Stone - h.Stone, g.Gold - h.Gold}
+}
+
+func (g Goods) funds(cost, reserve Goods) bool {
+	balance := g.subtract(cost)
+	return (cost.Grain == 0 || balance.Grain >= reserve.Grain) &&
+		(cost.Timber == 0 || balance.Timber >= reserve.Timber) &&
+		(cost.Stone == 0 || balance.Stone >= reserve.Stone) &&
+		(cost.Gold == 0 || balance.Gold >= reserve.Gold)
+}
+
+type Project struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Cost     Goods  `json:"cost"`
+	WorkDays int    `json:"work_days"`
+	Service  string `json:"service"`
+}
+
+var projects = [...]Project{
+	{"infirmary", "Temple infirmary", Goods{Timber: 8, Stone: 4, Gold: 12}, 2, "infirmary"},
+	{"barracks", "Barracks", Goods{Timber: 8, Gold: 40}, 1, "barracks"},
+}
+
+func Catalog() []Project { return slices.Clone(projects[:]) }
+
+type FundedProject struct {
+	Project   Project   `json:"project"`
+	WorkLeft  int       `json:"work_left"`
+	ReserveAt time.Time `json:"funded_at"`
+}
+
+func (p FundedProject) DaysAtFullLabor() int { return (p.WorkLeft + WorkPerDay - 1) / WorkPerDay }
+
+type State struct {
+	ID             string          `json:"id"`
+	Name           string          `json:"name"`
+	Resource       string          `json:"resource"`
+	Revision       int64           `json:"revision"`
+	Stores         Goods           `json:"stores"`
+	Reserves       Goods           `json:"reserves"`
+	Standing       string          `json:"standing_project,omitempty"`
+	Waiting        string          `json:"governor_status,omitempty"`
+	Households     int             `json:"households"`
+	Citizens       int             `json:"citizens"`
+	Shortage       bool            `json:"grain_shortage"`
+	Queue          []FundedProject `json:"construction_queue"`
+	Completed      []string        `json:"completed_projects"`
+	NextProduction time.Time       `json:"next_production"`
+	NextWork       time.Time       `json:"next_project_work,omitempty"`
+	Fractions      Goods           `json:"fractions_24ths"`
+}
+
+type Event struct {
+	Kind    string
+	Project string
+	At      time.Time
+}
+
+func New(settlement founder.Town, now time.Time) State {
+	stores := Goods{Grain: 12, Timber: 8, Stone: 4, Gold: 40}
+	for _, item := range settlement.Stores {
+		switch item.Item {
+		case "grain":
+			stores.Grain = max(stores.Grain, item.Quantity)
+		case "timber":
+			stores.Timber = max(stores.Timber, item.Quantity)
+		case "stone":
+			stores.Stone = max(stores.Stone, item.Quantity)
+		}
+	}
+	return State{
+		ID: settlement.ID, Name: settlement.Name, Resource: settlement.Output, Revision: 1,
+		Stores: stores, Reserves: Goods{Grain: 2}, Households: 12, Citizens: 12,
+		Queue: []FundedProject{}, Completed: []string{}, NextProduction: now.Add(Day),
+	}
+}
+
+func (s State) Next() time.Time {
+	if s.NextWork.IsZero() || s.NextProduction.Before(s.NextWork) {
+		return s.NextProduction
+	}
+	return s.NextWork
+}
+
+func (s State) Estimates() Goods {
+	units := s.Households + s.Citizens
+	out := Goods{Grain: (3*24 - 4*s.Households) / 24, Gold: (8 * units) / 24}
+	switch s.Resource {
+	case "timber":
+		out.Timber = 2 * units / 24
+	case "stone":
+		out.Stone = 2 * units / 24
+	}
+	return out
+}
+
+func (s *State) project(id string) (Project, bool) {
+	for _, project := range projects {
+		if project.ID == id {
+			return project, true
+		}
+	}
+	return Project{}, false
+}
+
+func (s *State) Fund(id string, now time.Time) error {
+	project, ok := s.project(id)
+	if !ok || slices.Contains(s.Completed, id) || slices.ContainsFunc(s.Queue, func(p FundedProject) bool { return p.Project.ID == id }) {
+		return ErrProject
+	}
+	if s.Shortage || !s.Stores.funds(project.Cost, s.Reserves) {
+		return ErrStock
+	}
+	s.Stores = s.Stores.subtract(project.Cost)
+	s.Queue = append(s.Queue, FundedProject{Project: project, WorkLeft: project.WorkDays * WorkPerDay, ReserveAt: now})
+	if s.NextWork.IsZero() {
+		s.NextWork = now.Add(Day)
+	}
+	s.Revision++
+	return nil
+}
+
+func (s *State) Reserve(reserve Goods) error {
+	for _, units := range []int{reserve.Grain, reserve.Timber, reserve.Stone, reserve.Gold} {
+		if units < 0 || units > 1_000_000 {
+			return ErrReserve
+		}
+	}
+	s.Reserves, s.Revision = reserve, s.Revision+1
+	return nil
+}
+
+func (s *State) StandingOrder(id string) error {
+	if _, ok := s.project(id); id != "" && !ok {
+		return ErrProject
+	}
+	s.Standing, s.Waiting, s.Revision = id, "", s.Revision+1
+	return nil
+}
+
+// Step commits exactly one dated production or construction boundary. Food is
+// checked first when production and construction are due at the same instant.
+func (s *State) Step(at time.Time) []Event {
+	var events []Event
+	if s.NextProduction.Equal(at) {
+		wasShort := s.Shortage
+		s.harvest()
+		s.NextProduction = at.Add(Day)
+		if s.Shortage && !wasShort {
+			events = append(events, Event{Kind: "grain-shortage", At: at})
+		}
+		s.govern(at)
+	}
+	if s.NextWork.Equal(at) {
+		if s.Shortage {
+			s.NextWork = at.Add(Day)
+		} else if len(s.Queue) > 0 {
+			job := &s.Queue[0]
+			job.WorkLeft -= s.Households + s.Citizens
+			if job.WorkLeft <= 0 {
+				s.Completed = append(s.Completed, job.Project.ID)
+				events = append(events, Event{Kind: "project-completed", Project: job.Project.ID, At: at})
+				s.Queue = s.Queue[1:]
+			}
+			s.NextWork = time.Time{}
+			if len(s.Queue) > 0 {
+				s.NextWork = at.Add(Day)
+			}
+		}
+	}
+	s.Revision++
+	return events
+}
+
+func (s *State) harvest() {
+	units := s.Households + s.Citizens
+	fractions := s.Fractions
+	grain := 24*s.Stores.Grain + fractions.Grain + 3*24 - 4*s.Households
+	fractions.Gold += 8 * units
+	switch s.Resource {
+	case "stone":
+		fractions.Stone += 2 * units
+	case "timber":
+		fractions.Timber += 2 * units
+	}
+	s.Stores = s.Stores.add(Goods{Timber: fractions.Timber / 24, Stone: fractions.Stone / 24, Gold: fractions.Gold / 24})
+	s.Shortage = grain < 0
+	grain = max(0, grain)
+	s.Stores.Grain = grain / 24
+	s.Fractions = Goods{grain % 24, fractions.Timber % 24, fractions.Stone % 24, fractions.Gold % 24}
+}
+
+func (s *State) govern(at time.Time) {
+	if s.Standing == "" {
+		return
+	}
+	if s.Shortage {
+		s.Waiting = "The governor is holding goods for subsistence during the grain shortage."
+		return
+	}
+	if err := s.Fund(s.Standing, at); errors.Is(err, ErrStock) {
+		s.Waiting = "The standing order is waiting for stock above the reserves."
+	} else {
+		s.Waiting = ""
+	}
+}

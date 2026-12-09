@@ -7,12 +7,12 @@ import (
 	"time"
 )
 
-// QueueForRolloverTx records an unpublished mission notice in the same
-// transaction as the mission action. The caller uses the next board boundary
+// QueueForRolloverTx records a pending world notice in the same transaction
+// as the mission or civic event. The caller uses the next board boundary
 // after the action commits, independent of the player's pinned session day.
 func (s *Store) QueueForRolloverTx(ctx context.Context, tx *sql.Tx, boundary time.Time, in NoticeInput) error {
 	in.ReceivedAt = boundary.UTC()
-	if in.Kind != "mission" || !validNotice(in) {
+	if (in.Kind != "mission" && in.Kind != "campaign") || !validNotice(in) {
 		return ErrInvalid
 	}
 	payload, err := json.Marshal(in)
