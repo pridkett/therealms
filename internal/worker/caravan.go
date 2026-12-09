@@ -30,6 +30,7 @@ const caravanMigration = `
 	) STRICT;`
 
 type tradeLedger struct {
+	Neutral  *neutralTrade                            `json:"neutral_trade,omitempty"`
 	NextID   int64                                    `json:"next_id"`
 	Issued   map[string]bool                          `json:"issued"`
 	Contacts map[string]map[string]world.TradeContact `json:"contacts"`
@@ -43,12 +44,16 @@ func loadTrade(ctx context.Context, tx *sql.Tx, worldID string) (tradeLedger, er
 		Wagons: map[string]caravan.Wagon{}, Offers: map[string]caravan.Sale{}}
 	err := tx.QueryRowContext(ctx, "SELECT document FROM caravan_ledger WHERE world_id = ?", worldID).Scan(&data)
 	if errors.Is(err, sql.ErrNoRows) {
+		ledger.Neutral = foundingMarket()
 		return ledger, nil
 	}
 	if err != nil {
 		return ledger, err
 	}
 	err = json.Unmarshal(data, &ledger)
+	if ledger.Neutral == nil {
+		ledger.Neutral = foundingMarket()
+	}
 	return ledger, err
 }
 
@@ -217,6 +222,9 @@ func (s *store) tradeView(ctx context.Context, scope world.Scope) (world.TradeVi
 	if err := outpostView(ctx, tx, scope, state.region, &view); err != nil {
 		return world.TradeView{}, err
 	}
+	if err := addNeutralTrade(ctx, tx, state, &view); err != nil {
+		return world.TradeView{}, err
+	}
 	view.Watches, err = convoyWatches(ctx, tx, scope)
 	if err != nil {
 		return world.TradeView{}, err
@@ -252,6 +260,9 @@ func (s *store) orderTrade(ctx context.Context, req world.TradeOrder) (world.Tra
 			if err := outpostView(ctx, tx, scope, state.region, &view); err != nil {
 				return world.TradeReceipt{}, err
 			}
+			if err := addNeutralTrade(ctx, tx, state, &view); err != nil {
+				return world.TradeReceipt{}, err
+			}
 			view.Watches, err = convoyWatches(ctx, tx, scope)
 			if err != nil {
 				return world.TradeReceipt{}, err
@@ -268,7 +279,8 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 	ledger, ruler := state.ledger, state.scope.RulerID
 	wagon, owned := ledger.Wagons[in.Wagon]
 	sale, open := ledger.Offers[in.Sale]
-	if in.Directive == "purchase" || in.Directive == "ship" || in.Directive == "supply_siege" || in.Directive == "unload" {
+	switch in.Directive {
+	case "purchase", "ship", "supply_siege", "unload", "market_buy", "market_sell", "repair_road":
 		controller, err := settlementController(ctx, tx, state.scope.WorldID, ruler)
 		if err != nil {
 			return err
@@ -280,6 +292,8 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 	switch in.Directive {
 	case "supply_siege":
 		return s.siegeSupplyOrder(ctx, tx, state, in)
+	case "market_scout", "market_buy", "market_sell", "repair_road":
+		return s.orderMarket(ctx, tx, state, in)
 	case "guard_wagon", "release_wagon":
 		return watchConvoy(ctx, tx, state, in)
 	case "settle", "seek_outpost", "stand_supply", "stop_supply", "supply_outpost":
@@ -465,7 +479,7 @@ func caravanPathWithin(region frontier.Region, from, to travel.Hex, known map[tr
 }
 
 func (s *store) tradeNotice(ctx context.Context, tx *sql.Tx, ruler, key, subject, body string, at time.Time) error {
-	if s.mail == nil {
+	if s.mail == nil || ruler == world.OldMarchMarket || ruler == world.LanternAbbey {
 		return nil
 	}
 	_, err := s.mail.PublishTx(ctx, tx, realmsmail.NoticeInput{RulerID: ruler, EventKey: key, Kind: "campaign",
@@ -487,7 +501,7 @@ func (s *store) captureTrade(ctx context.Context, tx *sql.Tx, state *tradeComman
 	ledger := state.ledger
 	victim := wagon.Owner
 	if sale, exists := ledger.Offers[wagon.Sale]; exists && sale.State == caravan.InTransit {
-		if err := creditTown(ctx, tx, state.scope.WorldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
+		if err := creditTradeStock(ctx, tx, state.ledger, state.scope.WorldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
 			return err
 		}
 		if err := s.tradeNotice(ctx, tx, sale.Buyer, "trade:"+sale.ID+":refund", "Caravan intercepted",
@@ -528,12 +542,16 @@ func (s *store) captureTrade(ctx context.Context, tx *sql.Tx, state *tradeComman
 
 func (s *store) resolveRetreat(ctx context.Context, tx *sql.Tx, state *tradeCommandState, wagon caravan.Wagon, at time.Time) error {
 	if sale, exists := state.ledger.Offers[wagon.Sale]; exists && sale.State == caravan.InTransit {
-		if err := creditTown(ctx, tx, state.scope.WorldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
+		if err := creditTradeStock(ctx, tx, state.ledger, state.scope.WorldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
 			return err
 		}
 		sale.State, sale.Escrow, sale.Changed = caravan.Refunded, 0, at
 		state.ledger.Offers[sale.ID] = sale
-		state.town.Credit(cargoGoods(wagon.Cargo))
+		if sale.Seller == state.scope.RulerID {
+			state.town.Credit(cargoGoods(wagon.Cargo))
+		} else if err := creditTradeStock(ctx, tx, state.ledger, state.scope.WorldID, sale.Seller, cargoGoods(wagon.Cargo)); err != nil {
+			return err
+		}
 		wagon.Cargo, wagon.Sale = caravan.Cargo{}, ""
 	}
 	wagon.Stop(caravan.Available)
@@ -600,6 +618,14 @@ func (s *store) runCaravans(ctx context.Context, tx *sql.Tx, until time.Time) er
 		}
 		if _, err := s.learnTradeContact(ctx, tx, &ledger, scope, other, wagon.At, at, "caravan"); err != nil {
 			return err
+		}
+		lost, err := s.crossGrainRoad(ctx, tx, &ledger, &wagon, from, region, at)
+		if err != nil {
+			return err
+		}
+		if lost {
+			ledger.Wagons[wagon.ID] = wagon
+			continue
 		}
 		handled, err := s.completeOutpostCrossing(ctx, tx, &ledger, &wagon, region, at, arrived)
 		if err != nil {
@@ -703,9 +729,13 @@ func (s *store) completeTradeLeg(ctx context.Context, tx *sql.Tx, ledger *tradeL
 		if sale.State != caravan.InTransit || sale.Wagon != wagon.ID {
 			return caravan.ErrTerms
 		}
-		destination, err := settledAt(ctx, tx, world.Scope{WorldID: s.worldID, RulerID: sale.Buyer})
-		if err != nil {
-			return err
+		destination := sale.Town
+		if ledger.Neutral.stock(sale.Buyer) == nil {
+			var err error
+			destination, err = settledAt(ctx, tx, world.Scope{WorldID: s.worldID, RulerID: sale.Buyer})
+			if err != nil {
+				return err
+			}
 		}
 		controller, err := settlementController(ctx, tx, s.worldID, sale.Buyer)
 		if err != nil {
@@ -713,16 +743,20 @@ func (s *store) completeTradeLeg(ctx context.Context, tx *sql.Tx, ledger *tradeL
 		}
 		if destination != wagon.At || controller != sale.Buyer {
 			wagon.Stop(caravan.Stopped)
-			return s.tradeNotice(ctx, tx, sale.Seller, "trade:"+sale.ID+":halt", "Destination unavailable",
+			return s.tradeNotice(ctx, tx, wagon.Owner, "trade:"+sale.ID+":halt", "Destination unavailable",
 				"The cargo and purchase payment are still held. Recall the wagon to return them.", at)
 		}
-		if err := creditTown(ctx, tx, s.worldID, sale.Buyer, cargoGoods(wagon.Cargo)); err != nil {
+		if err := creditTradeStock(ctx, tx, ledger, s.worldID, sale.Buyer, cargoGoods(wagon.Cargo)); err != nil {
 			return err
 		}
-		if err := creditTown(ctx, tx, s.worldID, sale.Seller, town.Goods{Gold: sale.Escrow}); err != nil {
+		if err := creditTradeStock(ctx, tx, ledger, s.worldID, sale.Seller, town.Goods{Gold: sale.Escrow}); err != nil {
 			return err
 		}
-		if err := s.tradeNotice(ctx, tx, sale.Buyer, "trade:"+sale.ID+":delivered", "Trade cargo delivered",
+		recipient := sale.Buyer
+		if ledger.Neutral.stock(recipient) != nil {
+			recipient = sale.Seller
+		}
+		if err := s.tradeNotice(ctx, tx, recipient, "trade:"+sale.ID+":delivered", "Trade cargo delivered",
 			fmt.Sprintf("%s unloaded %d %s and settled %d gold.", wagon.ID, wagon.Cargo.Units, wagon.Cargo.Good, sale.Escrow), at); err != nil {
 			return err
 		}
@@ -731,10 +765,10 @@ func (s *store) completeTradeLeg(ctx context.Context, tx *sql.Tx, ledger *tradeL
 		wagon.Cargo, wagon.Sale = caravan.Cargo{}, ""
 	case caravan.Returning:
 		if sale, exists := ledger.Offers[wagon.Sale]; exists && sale.State == caravan.InTransit {
-			if err := creditTown(ctx, tx, s.worldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
+			if err := creditTradeStock(ctx, tx, ledger, s.worldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
 				return err
 			}
-			if err := creditTown(ctx, tx, s.worldID, sale.Seller, cargoGoods(wagon.Cargo)); err != nil {
+			if err := creditTradeStock(ctx, tx, ledger, s.worldID, sale.Seller, cargoGoods(wagon.Cargo)); err != nil {
 				return err
 			}
 			sale.State, sale.Escrow, sale.Changed = caravan.Refunded, 0, at
@@ -760,12 +794,12 @@ func (s *store) tradeRoutes(mux *http.ServeMux) {
 }
 
 func (s *store) registerTradeTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "inspect_routes", "See your discovered trading contacts, funded terms, escrow, caravans and current-hex sightings.", false,
+	doormcp.AddTool(server, "inspect_routes", "See your discovered neutral markets and stock, grain-road conditions, trading contacts, escrow, caravans and current-hex sightings.", false,
 		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (world.TradeView, error) {
 			view, err := s.tradeView(ctx, mcpScope(c, in.Session))
 			return view, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "route_order", "Give a physical wagon or purchase order: scout, wander, purchase, ship, return, cancel_purchase, intercept, unload, settle, seek_outpost, supply_outpost, stand_supply, stop_supply, guard_wagon, release_wagon or supply_siege.", true,
+	doormcp.AddTool(server, "route_order", "Give a physical wagon or purchase order: scout, wander, purchase, ship, return, cancel_purchase, intercept, unload, settle, seek_outpost, supply_outpost, stand_supply, stop_supply, guard_wagon, release_wagon, market_scout, market_buy, market_sell, repair_road or supply_siege.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			mcpSessionInput
 			ID    string             `json:"command_id"`

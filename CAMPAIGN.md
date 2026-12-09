@@ -112,6 +112,21 @@ Record addressed notices on the recipient’s private Realms Messages board. BBS
 | Someone else completes a mission | Only rulers explicitly pursuing it receive the named completion notice at board rollover. Grouping routine campaign reports must preserve this timing. |
 | A ruler returns after an agent’s session | Summarize committed moves, wounds, inventory, diplomatic commitments and town expenses for the selected ruler. Show that player’s remaining movement and rerolls after the agent’s actions. |
 
+## The valley’s neutral routes
+
+Old March Market is on the east road. Lantern Abbey provides temple rites
+on the south road. Visiting or surveying the market reveals its available
+stock and standing prices in Routes. Send an empty wagon to buy cargo or
+dispatch goods from home for a standing bid. The caravan reserves payment
+and physical stock, then settles at its destination.
+
+Grain wagons from Old March Market face a washed-out ford. An eligible
+company on watch at the crossing can escort a shipment. A lost load refunds
+its purchase gold, and the second loss opens an alternate grain supply at
+Lantern Abbey. A ruler at the ford can fund a repair with two timber and
+one stone from town stock. The repaired road remains part of the same
+regional map and records the companies that escorted or repaired it.
+
 ## Check the joins
 
 Play the same frontier seed with regions requested in opposite orders. Claim a site during a rival’s stale founding offer. Keep an exhausted invitee at the rendezvous during a caravan interception on a nearby hex. Capture the only allied guild while a specialist is traveling to it, then check the party’s next level option. Finally run the broken-supply siege while the world worker is down over one scheduled delivery. Each case should leave a concrete outcome in the map, town ledger or character sheet that is identical after reconnect.

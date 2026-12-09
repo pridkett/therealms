@@ -36,14 +36,16 @@ type ConvoyWatch struct {
 }
 
 type TradeView struct {
-	Home      travel.Hex       `json:"home"`
-	Watches   []ConvoyWatch    `json:"company_defense_orders"`
-	Contacts  []TradeContact   `json:"contacts"`
-	Wagons    []TradeWagon     `json:"wagons"`
-	Offers    []TradeOffer     `json:"offers"`
-	Outposts  []outpost.State  `json:"outposts"`
-	Sites     []frontier.Offer `json:"eligible_frontier"`
-	Sightings []TradeWagon     `json:"wagons_on_your_hex"`
+	Markets    []NeutralMarket  `json:"neutral_markets,omitempty"`
+	RoadCrisis *RoadCrisis      `json:"grain_road,omitempty"`
+	Home       travel.Hex       `json:"home"`
+	Watches    []ConvoyWatch    `json:"company_defense_orders"`
+	Contacts   []TradeContact   `json:"contacts"`
+	Wagons     []TradeWagon     `json:"wagons"`
+	Offers     []TradeOffer     `json:"offers"`
+	Outposts   []outpost.State  `json:"outposts"`
+	Sites      []frontier.Offer `json:"eligible_frontier"`
+	Sightings  []TradeWagon     `json:"wagons_on_your_hex"`
 }
 
 type TradeCommand struct {

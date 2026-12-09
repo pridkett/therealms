@@ -44,6 +44,7 @@ const (
 	Delivered   SaleStatus = "delivered"
 	Refunded    SaleStatus = "refunded"
 	Intercepted SaleStatus = "intercepted"
+	Lost        SaleStatus = "lost"
 )
 
 type Cargo struct {

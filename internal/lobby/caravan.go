@@ -76,6 +76,7 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 				return buyCargo(terminal, contact)
 			}})
 		}
+		entries = append(entries, marketRouteEntries(terminal, view)...)
 		for _, site := range view.Outposts {
 			detail := fmt.Sprintf("Outpost · %d of 7 supplied days", site.Days)
 			if !site.MaturedAt.IsZero() {

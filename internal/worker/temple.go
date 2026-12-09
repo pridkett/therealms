@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/temple"
 	"github.com/pridkett/therealms/world"
 )
@@ -26,6 +27,25 @@ type templeAdmission struct {
 func templeAt(ctx context.Context, tx *sql.Tx, scope world.Scope, target string) (templeAdmission, error) {
 	if target == "" {
 		target = scope.RulerID
+	}
+	if target == world.LanternAbbey {
+		at, err := loadLocation(ctx, tx, scope)
+		if err != nil {
+			return templeAdmission{}, err
+		}
+		if at.Interior != "" || at.Hex.At != frontier.Temple {
+			return templeAdmission{}, errNoTemple
+		}
+		visitor, err := founder.Load(ctx, tx, founderRuler(scope))
+		if err != nil {
+			return templeAdmission{}, err
+		}
+		if !visitor.Confirmed {
+			return templeAdmission{}, errNoTemple
+		}
+		name := "Lantern Abbey"
+		return templeAdmission{visitor: visitor, host: world.PublicRuler{ID: target, Name: name},
+			name: name, rites: []string{"temple"}}, nil
 	}
 	access, err := townAccess(ctx, tx, scope, target)
 	if err != nil {
