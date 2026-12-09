@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/pridkett/therealms/internal/content"
 	"github.com/pridkett/therealms/internal/founder"
 )
 
@@ -101,6 +102,7 @@ const (
 )
 
 type Actor struct {
+	Definition string       `json:"definition,omitempty"`
 	ID         string       `json:"id"`
 	Name       string       `json:"name"`
 	Kind       string       `json:"kind"`
@@ -186,6 +188,7 @@ type Result struct {
 }
 
 type State struct {
+	content       *content.Pack
 	ParleyClosed  bool          `json:"parley_closed,omitempty"`
 	PackNamespace string        `json:"pack_namespace,omitempty"`
 	PackVersion   string        `json:"pack_version,omitempty"`
@@ -257,6 +260,14 @@ func illegal(because string) error { return fmt.Errorf("%w: %s", ErrIllegal, bec
 type battle struct {
 	state  State
 	events []Event
+	err    error
+}
+
+func (b *battle) applied(before State) (State, []Event, error) {
+	if b.err != nil {
+		return before, nil, b.err
+	}
+	return b.state, b.events, nil
 }
 
 func (b *battle) actor(id string) *Actor {
@@ -283,15 +294,15 @@ func (b *battle) roll(sides int) int {
 	return int(value%uint64(sides)) + 1
 }
 
-func New(approach Approach, partySize int, seed uint64) (State, error) {
-	return newSample(approach, partySize, seed, false)
+func New(approach Approach, partySize int, seed uint64, override ...content.Pack) (State, error) {
+	return newSample(approach, partySize, seed, false, override...)
 }
 
-func Explore(approach Approach, partySize int, seed uint64) (State, error) {
-	return newSample(approach, partySize, seed, true)
+func Explore(approach Approach, partySize int, seed uint64, override ...content.Pack) (State, error) {
+	return newSample(approach, partySize, seed, true, override...)
 }
 
-func newSample(approach Approach, partySize int, seed uint64, exploring bool) (State, error) {
+func newSample(approach Approach, partySize int, seed uint64, exploring bool, override ...content.Pack) (State, error) {
 	heroes := []Actor{
 		{ID: "fighter", Name: "Ida", Kind: "fighter", Team: Party, HP: 12, MaxHP: 12, Defense: 16, MaxAP: 8},
 		{ID: "thief", Name: "Ilen", Kind: "thief", Team: Party, HP: 8, MaxHP: 8, Defense: 13, MaxAP: 8, Perception: 13},
@@ -302,14 +313,14 @@ func newSample(approach Approach, partySize int, seed uint64, exploring bool) (S
 	if partySize < 1 || partySize > len(heroes) {
 		return State{}, illegal("the starting expedition accepts one to four novices")
 	}
-	return newEncounterMode(approach, heroes[:partySize], seed, exploring)
+	return newEncounterMode(approach, heroes[:partySize], seed, exploring, override...)
 }
 
-func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error) {
-	return newEncounterMode(approach, heroes, seed, false)
+func newEncounter(approach Approach, heroes []Actor, seed uint64, override ...content.Pack) (State, error) {
+	return newEncounterMode(approach, heroes, seed, false, override...)
 }
 
-func newEncounterMode(approach Approach, heroes []Actor, seed uint64, exploring bool) (State, error) {
+func newEncounterMode(approach Approach, heroes []Actor, seed uint64, exploring bool, override ...content.Pack) (State, error) {
 	if approach != ApproachLoading && approach != ApproachGallery && approach != ApproachToll {
 		return State{}, illegal("choose the loading doors, gallery stairs or toll approach")
 	}
@@ -322,17 +333,29 @@ func newEncounterMode(approach Approach, heroes []Actor, seed uint64, exploring 
 		hero.At = positions[i]
 		deployed = append(deployed, hero)
 	}
-	return deployedEncounter(approach, deployed, nil, seed, exploring)
+	return deployedEncounter(approach, deployed, nil, seed, exploring, override...)
 }
 
-func deployedEncounter(approach Approach, heroes []Actor, participants []Participant, seed uint64, exploring bool) (State, error) {
-	pack, err := pumpHouse()
-	if err != nil {
-		return State{}, err
+func deployedEncounter(approach Approach, heroes []Actor, participants []Participant, seed uint64, exploring bool, override ...content.Pack) (State, error) {
+	var pack content.Pack
+	switch len(override) {
+	case 0:
+		var err error
+		pack, err = pumpHouse()
+		if err != nil {
+			return State{}, err
+		}
+	case 1:
+		pack = override[0]
+	default:
+		return State{}, fmt.Errorf("expected one content pack per encounter")
 	}
 	s := State{
 		Approach: approach, Seed: seed, Turn: -1, Round: 1, DrakeCanShove: true,
 		PackNamespace: pack.Namespace, PackVersion: pack.Version,
+	}
+	if !IsBuiltinContent(pack.Namespace, pack.Version) {
+		s.content = &pack
 	}
 	s.Actors = append(s.Actors, heroes...)
 	s.Participants = participants
@@ -347,7 +370,7 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 	if approach == ApproachToll {
 		collectorAt := Point{X: 10, Y: 3}
 		collector := wildActor(pack, "toll-collector", "toll-collector", "", "collector", Foes, collectorAt)
-		return tollEncounter(s, collector, rilla, bram), nil
+		return tollEncounter(s, collector, rilla, bram)
 	}
 	s.Actors = append(s.Actors, drake, slinger)
 	if support > 0 {
@@ -370,6 +393,9 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 	}
 	b.rollInitiative()
 	b.advance()
+	if b.err != nil {
+		return State{}, b.err
+	}
 	return b.state, nil
 }
 

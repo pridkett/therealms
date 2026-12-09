@@ -29,7 +29,7 @@ func TestDefaultDoorCanNegotiateForTheEngineers(t *testing.T) {
 	press("B", "Movement remaining: 96")
 	press("W", "Toll collector")
 	press("O", "The toll collector wants safe passage")
-	press("\x1b[D", "Toll collector conscious")
+	press("\x1b[D", "Alda the toll collector conscious")
 	press("\r", "Westgate actions")
 	press("2", "Engineers safe: 2 of 2")
 	press("B", "Westgate expedition report")

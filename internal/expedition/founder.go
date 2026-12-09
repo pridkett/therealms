@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/pridkett/therealms/internal/content"
 	"github.com/pridkett/therealms/internal/founder"
 )
 
@@ -25,20 +26,20 @@ type FounderLoadout struct {
 	WisdomSave       int                `json:"wisdom_save,omitempty"`
 }
 
-func NewWithCompany(approach Approach, heroes []founder.Hero, seed uint64) (State, error) {
+func NewWithCompany(approach Approach, heroes []founder.Hero, seed uint64, override ...content.Pack) (State, error) {
 	actors, err := companyActors(heroes)
 	if err != nil {
 		return State{}, err
 	}
-	return newEncounter(approach, actors, seed)
+	return newEncounter(approach, actors, seed, override...)
 }
 
-func ExploreWithCompany(approach Approach, heroes []founder.Hero, seed uint64) (State, error) {
+func ExploreWithCompany(approach Approach, heroes []founder.Hero, seed uint64, override ...content.Pack) (State, error) {
 	actors, err := companyActors(heroes)
 	if err != nil {
 		return State{}, err
 	}
-	return newEncounterMode(approach, actors, seed, true)
+	return newEncounterMode(approach, actors, seed, true, override...)
 }
 
 func companyActors(heroes []founder.Hero) ([]Actor, error) {

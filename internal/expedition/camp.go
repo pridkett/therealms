@@ -98,6 +98,7 @@ func ApplyCamp(s State, party []camp.Member) State {
 // activation precedes the adventurer whose turn was suspended by camp
 // when the party fails to spot it.
 func CampAmbush(s State, revision int64, text string) (State, []Event, error) {
+	before := s
 	if s.Exploration != nil {
 		b := battle{state: s}
 		b.state.Exploration, b.state.Round = nil, 1
@@ -128,7 +129,7 @@ func CampAmbush(s State, revision int64, text string) (State, []Event, error) {
 	if !ok {
 		return s, nil, illegal("a patrol cannot reach this campsite")
 	}
-	pack, err := pumpHouse()
+	pack, err := s.contentPack()
 	if err != nil {
 		return s, nil, err
 	}
@@ -154,7 +155,7 @@ func CampAmbush(s State, revision int64, text string) (State, []Event, error) {
 	if leader := b.actor(active.ID); leader.Condition() != Conscious {
 		b.advance()
 	}
-	return b.state, b.events, nil
+	return b.applied(before)
 }
 
 func patrolEntry(s State, a Actor) (Point, bool) {

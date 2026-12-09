@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"slices"
 
+	"github.com/pridkett/therealms/internal/content"
 	"github.com/pridkett/therealms/internal/founder"
 )
 
@@ -45,7 +46,7 @@ func (a Actor) SavedHeroID() string {
 
 // NewWithParties creates one initiative sequence for two companies. Their
 // battle IDs are scoped by ruler while their saved hero IDs stay intact.
-func NewWithParties(parties []PartyInput, seed uint64) (State, error) {
+func NewWithParties(parties []PartyInput, seed uint64, override ...content.Pack) (State, error) {
 	if len(parties) != 2 {
 		return State{}, illegal("a shared Westgate expedition requires two companies")
 	}
@@ -70,7 +71,7 @@ func NewWithParties(parties []PartyInput, seed uint64) (State, error) {
 		deployed = append(deployed, actors...)
 		participants = append(participants, Participant{RulerID: party.RulerID, Approach: party.Approach})
 	}
-	return deployedEncounter(parties[0].Approach, deployed, participants, seed, false)
+	return deployedEncounter(parties[0].Approach, deployed, participants, seed, false, override...)
 }
 
 func approachPositions(approach Approach) []Point {

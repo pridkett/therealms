@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -8,7 +9,67 @@ import (
 
 	"github.com/pridkett/therealms/internal/content"
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/world"
 )
+
+func runContent(ctx context.Context, args []string) error {
+	const usage = `Usage:
+  therealms content check [--manifest PATH]
+  therealms content install --manifest PATH --socket PATH --world-id ID
+  therealms content status|use-builtin --socket PATH --world-id ID`
+	if len(args) == 0 {
+		return errors.New(usage)
+	}
+	command := args[0]
+	if command == "check" {
+		return checkContent(args)
+	}
+	flags := flag.NewFlagSet("therealms content "+command, flag.ContinueOnError)
+	socket := flags.String("socket", "", "world worker Unix socket path")
+	worldID := flags.String("world-id", "", "stable installation world ID")
+	var manifest string
+	if command == "install" {
+		flags.StringVar(&manifest, "manifest", "", "path to a compatible Westgate content pack")
+	}
+	if err := flags.Parse(args[1:]); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 || *socket == "" || *worldID == "" {
+		return errors.New(usage)
+	}
+	client := world.NewClient(*socket)
+	defer client.Close()
+	var info world.ContentPackInfo
+	var err error
+	switch command {
+	case "install":
+		if manifest == "" {
+			return errors.New(usage)
+		}
+		data, err := os.ReadFile(manifest)
+		if err != nil {
+			return err
+		}
+		if _, err := expedition.ValidateContent(data); err != nil {
+			return err
+		}
+		installed, err := client.InstallContent(ctx, *worldID, data)
+		if err != nil {
+			return err
+		}
+		info = installed
+	case "status":
+		info, err = client.ContentStatus(ctx, *worldID)
+	case "use-builtin":
+		info, err = client.UseBuiltinContent(ctx, *worldID)
+	default:
+		return errors.New(usage)
+	}
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(info)
+}
 
 func checkContent(args []string) error {
 	const usage = "Usage: therealms content check [--manifest PATH]"

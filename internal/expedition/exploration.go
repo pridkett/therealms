@@ -146,5 +146,5 @@ func applyExploration(s State, command Command) (State, []Event, error) {
 	default:
 		return s, nil, illegal("choose a square to explore or withdraw at an entrance")
 	}
-	return b.state, b.events, nil
+	return b.applied(s)
 }

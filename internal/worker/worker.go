@@ -253,6 +253,7 @@ func (s *store) routes() http.Handler {
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.artRoutes(mux)
+	s.contentRoutes(mux)
 	s.campRoutes(mux)
 	mux.Handle("/mcp", s.playerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
@@ -347,6 +348,10 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "pact_changed", err.Error()
 		case errors.Is(err, errFoundingSurvey):
 			status, code, message = http.StatusConflict, "founding_survey_changed", err.Error()
+		case errors.Is(err, errContentInvalid):
+			status, code, message = http.StatusBadRequest, "content_invalid", err.Error()
+		case errors.Is(err, errContentVersion):
+			status, code, message = http.StatusConflict, "content_version_conflict", err.Error()
 		case errors.Is(err, errMissionUnavailable):
 			status, code, message = http.StatusConflict, "mission_offer_changed", err.Error()
 		case errors.Is(err, errTravelRevision):
