@@ -16,6 +16,8 @@ type FounderLoadout struct {
 	Appearance       founder.Appearance `json:"appearance"`
 	KitID            string             `json:"kit_id"`
 	Weapon           founder.Weapon     `json:"weapon"`
+	WeaponInstance   string             `json:"weapon_instance,omitempty"`
+	WeaponSeed       int64              `json:"weapon_seed,omitempty"`
 	Influence        int                `json:"influence,omitempty"`
 	Aim              int                `json:"aim"`
 	DamageBonus      int                `json:"damage_bonus"`
@@ -53,8 +55,9 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 	seen := make(map[string]bool, len(heroes))
 	conscious := false
 	for _, hero := range heroes {
+		weapon := hero.EquippedWeapon()
 		if hero.ID == "" || seen[hero.ID] || hero.MaxHP < 1 || hero.HP > hero.MaxHP ||
-			hero.Gear.Weapon.AP < 1 || hero.Gear.Weapon.Range < 1 || hero.Gear.Weapon.DamageSides < 1 {
+			weapon.AP < 1 || weapon.Range < 1 || weapon.DamageSides < 1 {
 			return nil, illegal("the selected company contains an invalid adventurer")
 		}
 		seen[hero.ID] = true
@@ -66,12 +69,15 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 			Perception: 10 + sheet.Skills[founder.Perception],
 			Founder: &FounderLoadout{
 				Ancestry: hero.Ancestry, Level: hero.Level, Appearance: hero.Appearance, KitID: hero.Gear.ID,
-				Weapon: hero.Gear.Weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
+				Weapon: weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
 				Influence: sheet.Modifiers.Charisma, InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
 				DexteritySave: sheet.Saves[founder.Dexterity], ConstitutionSave: sheet.Saves[founder.Constitution],
 				WisdomSave: sheet.Saves[founder.Wisdom], DecoyDefense: hero.DecoyDefense(), CurePenalty: hero.CurePenalty(),
 				TrapSkill: sheet.Skills[founder.Traps],
 			},
+		}
+		if hero.Readied != nil {
+			actor.Founder.WeaponInstance, actor.Founder.WeaponSeed = hero.Readied.Instance, hero.Readied.Seed
 		}
 		for _, spell := range hero.Prepared {
 			switch spell.Spell {
@@ -85,7 +91,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 				}
 			}
 		}
-		if ammunition := hero.Gear.Weapon.Ammunition; ammunition != "" {
+		if ammunition := weapon.Ammunition; ammunition != "" {
 			for _, item := range hero.Gear.Pack {
 				if item.ID == ammunition {
 					actor.Ammunition += item.Quantity
@@ -150,4 +156,8 @@ func WithCompanyPerception(s State, heroes []founder.Hero) State {
 		}
 	}
 	return s
+}
+
+func canGuard(actor Actor, w weapon) bool {
+	return w.reach == 1 || actor.Founder != nil && actor.Founder.Weapon.ID == founder.MillwrightHook
 }

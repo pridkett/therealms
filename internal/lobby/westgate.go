@@ -64,6 +64,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			{Key: 'H', Label: "Recruitment"},
 			{Key: 'N', Label: "Town governor"},
 			{Key: 'P', Label: partyLabel},
+			{Key: 'Q', Label: "Company equipment"},
 			{Key: 'B', Label: "Back to your rulers"},
 		}
 		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
@@ -74,6 +75,11 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			return err
 		}
 		switch items[selected].Key {
+		case 'Q':
+			if err := runEquipment(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'F':
 			if err := runDuels(ctx, terminal, client, scope, sound); err != nil {
 				return err

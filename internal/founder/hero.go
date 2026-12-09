@@ -129,6 +129,7 @@ type Hero struct {
 	AtWillSpells    []Spell       `json:"at_will_spells"`
 	Prepared        []PreparedUse `json:"prepared"`
 	Gear            Kit           `json:"gear"`
+	Readied         *ReadiedGear  `json:"readied,omitempty"`
 	Appearance      Appearance    `json:"appearance"`
 	Location        string        `json:"location"`
 }
@@ -166,13 +167,19 @@ func (h Hero) Sheet() Sheet {
 		defenseDex = min(h.Gear.Armor.DexLimit, defenseDex)
 	}
 	defense := h.Gear.Armor.Defense + defenseDex
-	if h.Gear.Shield {
+	if h.EquippedShield() {
 		defense += 2
 	}
-	ability := mods.forAbility(h.Gear.Weapon.Ability)
+	weapon := h.EquippedWeapon()
+	ability := mods.forAbility(weapon.Ability)
+	aim := ability + proficiency
 	damageBonus := 0
-	if h.Gear.Weapon.DamageAbility {
+	if weapon.DamageAbility {
 		damageBonus = ability
+	}
+	if h.Readied != nil {
+		aim += h.Readied.Aim
+		damageBonus += h.Readied.Damage
 	}
 	saves := make(map[Ability]int, len(abilities))
 	for _, save := range abilities {
@@ -189,7 +196,7 @@ func (h Hero) Sheet() Sheet {
 		}
 	}
 	if specialty := h.Specialty; specialty != nil {
-		if specialty.Discipline == Assassin && h.Gear.Weapon.Range == 1 {
+		if specialty.Discipline == Assassin && weapon.Range == 1 {
 			damageBonus += specialty.Rank
 		}
 		if specialty.Discipline == DarkCleric {
@@ -198,8 +205,8 @@ func (h Hero) Sheet() Sheet {
 	}
 	return Sheet{
 		Modifiers: mods, Proficiency: proficiency, HitPoints: h.MaxHP, HP: h.HP, Defense: defense,
-		ActionPoints: 8, Aim: ability + proficiency, DamageSides: h.Gear.Weapon.DamageSides, DamageBonus: damageBonus,
-		StrikeAP: h.Gear.Weapon.AP, AttackRange: h.Gear.Weapon.Range, Saves: saves, Skills: skills,
+		ActionPoints: 8, Aim: aim, DamageSides: weapon.DamageSides, DamageBonus: damageBonus,
+		StrikeAP: weapon.AP, AttackRange: weapon.Range, Saves: saves, Skills: skills,
 	}
 }
 

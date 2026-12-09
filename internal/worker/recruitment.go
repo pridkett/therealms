@@ -268,6 +268,12 @@ func applyRecruitOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, curre
 		if index < 0 {
 			return errRecruitOffer
 		}
+		// The ruler keeps recovered equipment. Issued gear remains with the recruit.
+		if _, err := tx.ExecContext(ctx, `UPDATE recovered_equipment SET holder_hero='',revision=revision+1
+			WHERE world_id=? AND holder_ruler=? AND holder_hero=? AND status='carried'`,
+			scope.WorldID, scope.RulerID, req.HeroID); err != nil {
+			return err
+		}
 		company.Heroes = slices.Delete(company.Heroes, index, index+1)
 		_, err := founder.Save(ctx, tx, founderRuler(scope), company)
 		return err

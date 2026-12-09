@@ -121,12 +121,10 @@ func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope,
 			changed = true
 		}
 		for _, item := range carried[actor.ID] {
-			index := slices.IndexFunc(hero.Gear.Pack, func(stack founder.Item) bool { return stack.ID == item.ID })
-			if index < 0 {
-				hero.Gear.Pack = append(hero.Gear.Pack, founder.Item{ID: item.ID, Name: item.Name, Quantity: 1})
-			} else {
-				hero.Gear.Pack[index].Quantity++
+			if item.ID == founder.LamplightersBow {
+				addFounderSupply(hero, founder.Item{ID: "arrow", Name: "Arrows", Quantity: 6})
 			}
+			addFounderSupply(hero, founder.Item{ID: item.ID, Name: item.Name, Quantity: 1})
 			changed = true
 		}
 	}
@@ -135,6 +133,15 @@ func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope,
 	}
 	_, err = founder.Save(ctx, tx, key, company)
 	return err
+}
+
+func addFounderSupply(hero *founder.Hero, item founder.Item) {
+	index := slices.IndexFunc(hero.Gear.Pack, func(stack founder.Item) bool { return stack.ID == item.ID })
+	if index < 0 {
+		hero.Gear.Pack = append(hero.Gear.Pack, item)
+	} else {
+		hero.Gear.Pack[index].Quantity += item.Quantity
+	}
 }
 
 func spendFounderAmmunition(hero *founder.Hero, ammunition string, quantity int) error {

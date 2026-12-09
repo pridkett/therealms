@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"io/fs"
 	"strconv"
+	"strings"
 
 	"github.com/pridkett/therealms/art"
 	"github.com/pridkett/therealms/internal/expedition"
@@ -244,7 +245,7 @@ func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Acto
 		return
 	}
 	if look := actor.Founder; look != nil {
-		sprite := founderSprite(a.pieces, a.actorSpecs, founder.Class(actor.Kind), look.KitID, look.Weapon.ID, look.Appearance)
+		sprite := founderSprite(a.pieces, a.actorSpecs, founder.Class(actor.Kind), look.KitID, look.Weapon.ID, look.Appearance, look.WeaponSeed)
 		drawFounderAt(dst, at, sprite, look.Ancestry)
 		return
 	}
@@ -252,7 +253,13 @@ func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Acto
 		frame = a.actorSpecs.frameFor(actor, threat)
 	}
 	for _, layer := range a.actorSpecs.Frames[frame].Layers {
+		if actor.Carried != nil && strings.Contains(layer, ".held-") {
+			continue
+		}
 		a.pieces.draw(dst, layer, at)
+	}
+	if actor.Carried != nil {
+		drawRecoveredWeapon(dst, at, actor.Carried.ID, actor.Carried.Seed)
 	}
 }
 

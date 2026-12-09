@@ -129,7 +129,7 @@ func chooseRecruitDismissal(terminal *door.Session, company []founder.Hero) (str
 	}
 	hero := company[selected]
 	yes, err := screen.Confirm(menuPort{terminal}, terminal.GetKey, "Dismiss "+terminalText(hero.Name)+"?",
-		"This adventurer will leave your company with their equipment.", false)
+		"This adventurer keeps their issued kit. Recovered weapons return to the company reserve.", false)
 	if err != nil || !yes {
 		return "", err
 	}

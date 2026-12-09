@@ -31,13 +31,15 @@ func (a Award) TotalExperience() founder.Experience {
 func (a *Award) ClearMissionExperience() { a.MissionXP, a.MissionShare = 0, nil }
 
 type CarriedItem struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Instance string `json:"instance,omitempty"`
+	Seed     int64  `json:"appearance_seed,omitempty"`
 }
 
 func (b *battle) awardCarriedItem(item *CarriedItem, actorID string) {
 	if item == nil {
 		return
 	}
-	b.state.BorneRewards = append(b.state.BorneRewards, Item{ID: item.ID, Name: item.Name, Holder: actorID})
+	b.state.BorneRewards = append(b.state.BorneRewards, Item{ID: item.ID, Name: item.Name, Holder: actorID, Instance: item.Instance, Seed: item.Seed})
 }

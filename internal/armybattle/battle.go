@@ -97,7 +97,7 @@ func Formation(owner string, side Side, u formation.Unit) Piece {
 
 func Adventurer(owner string, side Side, h founder.Hero) Piece {
 	sheet := h.Sheet()
-	hero := &Hero{Weapon: h.Gear.Weapon, Aim: sheet.Aim, Bonus: sheet.DamageBonus, Dex: sheet.Saves[founder.Dexterity]}
+	hero := &Hero{Weapon: h.EquippedWeapon(), Aim: sheet.Aim, Bonus: sheet.DamageBonus, Dex: sheet.Saves[founder.Dexterity]}
 	for _, ammo := range h.Gear.Pack {
 		if ammo.ID == hero.Weapon.Ammunition {
 			hero.Arrows += ammo.Quantity

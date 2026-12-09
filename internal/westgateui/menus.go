@@ -89,6 +89,26 @@ func actionLabel(order expedition.Command, scene world.WestgateScene) string {
 			}
 		}
 	}
+	if order.Kind == expedition.Attack || order.Kind == expedition.FlamingShot {
+		label := "Attack"
+		if order.Kind == expedition.FlamingShot {
+			label = "Kindled shot"
+		}
+		var who string
+		var ap int
+		for _, actor := range scene.Actors {
+			if actor.ID == order.Target {
+				who = terminalText(actor.Name)
+			}
+			if actor.ID == order.Actor && actor.Founder != nil {
+				ap = actor.Founder.Weapon.AP
+			}
+		}
+		if ap > 0 {
+			return fmt.Sprintf("%s %s (%d AP)", label, who, ap)
+		}
+		return label + " " + who
+	}
 	label := strings.ReplaceAll(string(order.Kind), "_", " ")
 	label = strings.ToUpper(label[:1]) + label[1:]
 	for _, actor := range scene.Actors {
@@ -126,8 +146,11 @@ func showRoster(session *door.Session, scene world.WestgateScene) error {
 		if hero.Team == expedition.Party {
 			line := fmt.Sprintf("%s  HP %d/%d  AP %d/%d  %s",
 				terminalText(hero.Name), hero.HP, hero.MaxHP, hero.AP, hero.MaxAP, hero.Condition())
-			if hero.Founder != nil && hero.Founder.Weapon.Ammunition != "" {
-				line += fmt.Sprintf("  Ammo %d", hero.Ammunition)
+			if look := hero.Founder; look != nil {
+				line += fmt.Sprintf("  %s", terminalText(look.Weapon.Name))
+				if look.Weapon.Ammunition != "" {
+					line += fmt.Sprintf("  Ammo %d", hero.Ammunition)
+				}
 			}
 			info = append(info, line)
 		}
