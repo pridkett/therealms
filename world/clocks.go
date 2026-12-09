@@ -11,9 +11,10 @@ import (
 
 // RulerRef identifies a ruler owned by the BBS account verified by an adapter.
 type RulerRef struct {
-	WorldID string `json:"world_id"`
-	OwnerID string `json:"owner_id"`
-	RulerID string `json:"ruler_id"`
+	WorldID         string `json:"world_id"`
+	OwnerID         string `json:"owner_id"`
+	RulerID         string `json:"ruler_id,omitempty"`
+	ControllerGrant string `json:"-"`
 }
 
 type Calendar struct {

@@ -15,11 +15,12 @@ import (
 // Scope identifies the session established for a verified BBS caller.
 // BoardDay is the local calendar date pinned by the world when play begins.
 type Scope struct {
-	WorldID   string `json:"world_id"`
-	OwnerID   string `json:"owner_id"`
-	RulerID   string `json:"ruler_id"`
-	BoardDay  string `json:"board_day,omitempty"`
-	SessionID string `json:"session_id,omitempty"`
+	WorldID         string `json:"world_id"`
+	OwnerID         string `json:"owner_id"`
+	RulerID         string `json:"ruler_id"`
+	BoardDay        string `json:"board_day,omitempty"`
+	SessionID       string `json:"session_id,omitempty"`
+	ControllerGrant string `json:"-"`
 }
 
 type Status struct {

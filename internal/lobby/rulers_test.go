@@ -1,0 +1,64 @@
+package lobby
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/pridkett/therealms/internal/worker"
+	"github.com/pridkett/therealms/world"
+)
+
+func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
+	tmp, err := os.MkdirTemp("/tmp", "rlm-roster-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(tmp) })
+	config := worker.Config{WorldID: "westgate", Socket: filepath.Join(tmp, "w.sock"), Database: filepath.Join(tmp, "world.db")}
+	ctx, cancel := context.WithCancel(t.Context())
+	workerDone := make(chan error, 1)
+	go func() { workerDone <- worker.Run(ctx, config) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-workerDone; err != nil {
+			t.Error(err)
+		}
+	})
+	client := world.NewClient(config.Socket)
+	t.Cleanup(client.Close)
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if _, err := client.Status(ctx, config.WorldID); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("worker did not start")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	term := openTerminal(t, client)
+	lobby := term.waitFor(t, 0, "\x1b_Ga=p,")
+	term.send(t, "P")
+	roster := term.waitFor(t, len(lobby), "Your rulers")
+	term.send(t, "C")
+	prompt := term.waitFor(t, len(roster), "Ruler name:")
+	term.send(t, "Mara\r")
+	opened := term.waitFor(t, len(prompt), "Movement remaining: 96")
+	page, err := client.ListRulers(ctx, world.RulerQuery{OwnerRef: world.OwnerRef{
+		WorldID: config.WorldID, OwnerID: world.BBSOwnerID("board", 42),
+	}})
+	if err != nil || len(page.Rulers) != 1 || page.Rulers[0].Name != "Mara" || !page.Rulers[0].Occupied {
+		t.Fatalf("selected ruler = %+v, %v", page, err)
+	}
+	term.send(t, "B")
+	reopened := term.waitFor(t, len(opened), "Your rulers")
+	term.send(t, "B")
+	term.waitFor(t, len(reopened), "\x1b_Ga=p,")
+	term.send(t, "q")
+	term.waitExit(t)
+}

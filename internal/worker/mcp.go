@@ -2,9 +2,7 @@ package worker
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/pridkett/doorgames-common/doormcp"
@@ -17,10 +15,29 @@ type mcpSessionInput struct {
 
 func (s *store) playerMCP() http.Handler {
 	server := doormcp.NewGameServer("therealms", "0.1.0",
-		"Start a session for your ruler. Read the ruler's allowance and use its revision to spend movement.")
-	doormcp.AddTool(server, "start_session", "Start a session for your ruler on the current board day.", true,
-		func(ctx context.Context, c doormcp.Caller, _ struct{}) (world.Scope, error) {
-			scope, err := s.startSession(ctx, mcpRuler(c))
+		"List or create a ruler, then start a session to control that ruler.")
+	doormcp.AddTool(server, "list_players", "List the rulers this account owns.", false,
+		func(ctx context.Context, c doormcp.Caller, in struct {
+			After string `json:"after,omitempty" jsonschema:"Continuation cursor from the previous page"`
+			Limit int    `json:"limit,omitempty" jsonschema:"Page size up to 100"`
+		}) (world.RulerPage, error) {
+			page, err := s.listRulers(ctx, world.RulerQuery{OwnerRef: mcpOwner(c), After: in.After, Limit: in.Limit})
+			return page, mcpGameError(err)
+		})
+	doormcp.AddTool(server, "create_player", "Create one ruler for your account.", true,
+		func(ctx context.Context, c doormcp.Caller, in struct {
+			RequestID string `json:"request_id" jsonschema:"A stable ID for this creation request"`
+			Name      string `json:"name" jsonschema:"Ruler display name"`
+		}) (world.Ruler, error) {
+			ruler, err := s.createRuler(ctx, world.CreateRuler{OwnerRef: mcpOwner(c), RequestID: in.RequestID, Name: in.Name})
+			return ruler, mcpGameError(err)
+		})
+	doormcp.AddTool(server, "start_session", "Take control of an owned ruler for the current day. If a session already controls that ruler, this request replaces it.", true,
+		func(ctx context.Context, c doormcp.Caller, in struct {
+			RulerID string `json:"ruler_id,omitempty" jsonschema:"Stable ID from list_players; optional only when exactly one ruler qualifies"`
+		}) (world.Scope, error) {
+			owner := mcpOwner(c)
+			scope, err := s.startSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: in.RulerID, ControllerGrant: c.Grant})
 			return scope, mcpGameError(err)
 		})
 	doormcp.AddTool(server, "end_session", "End your ruler's session.", true,
@@ -49,7 +66,8 @@ func (s *store) playerMCP() http.Handler {
 
 func mcpGameError(err error) error {
 	switch {
-	case errors.Is(err, errInput), errors.Is(err, errCommandID):
+	case errors.Is(err, errInput), errors.Is(err, errCommandID), errors.Is(err, errNoRuler),
+		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, errSession), errors.Is(err, errOwner):
 		return doormcp.Refuse("That ruler session is unavailable for this account.")
@@ -58,12 +76,11 @@ func mcpGameError(err error) error {
 	}
 }
 
-func mcpRuler(c doormcp.Caller) world.RulerRef {
-	owner := fmt.Sprintf("bbs:%x", sha256.Sum256([]byte(c.PlayerKey())))
-	return world.RulerRef{WorldID: c.World, OwnerID: owner, RulerID: "ruler:" + owner}
+func mcpOwner(c doormcp.Caller) world.OwnerRef {
+	return world.OwnerRef{WorldID: c.World, OwnerID: world.BBSOwnerID(c.BoardID, c.PlayerID)}
 }
 
 func mcpScope(c doormcp.Caller, session string) world.Scope {
-	r := mcpRuler(c)
-	return world.Scope{WorldID: r.WorldID, OwnerID: r.OwnerID, RulerID: r.RulerID, SessionID: session}
+	owner := mcpOwner(c)
+	return world.Scope{WorldID: owner.WorldID, OwnerID: owner.OwnerID, SessionID: session, ControllerGrant: c.Grant}
 }

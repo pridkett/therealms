@@ -16,7 +16,7 @@ func (s *store) startSession(ctx context.Context, ruler world.RulerRef) (world.S
 	if ruler.WorldID != s.worldID {
 		return world.Scope{}, errWorld
 	}
-	if !validID.MatchString(ruler.OwnerID) || !validID.MatchString(ruler.RulerID) {
+	if !validID.MatchString(ruler.OwnerID) || (ruler.RulerID != "" && !validID.MatchString(ruler.RulerID)) {
 		return world.Scope{}, errInput
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -28,31 +28,60 @@ func (s *store) startSession(ctx context.Context, ruler world.RulerRef) (world.S
 	if err != nil {
 		return world.Scope{}, err
 	}
+	if ruler.RulerID == "" {
+		ruler.RulerID, err = selectOnlyRuler(ctx, tx, ruler.WorldID, ruler.OwnerID)
+		if err != nil {
+			return world.Scope{}, err
+		}
+	} else {
+		var owner string
+		err := tx.QueryRowContext(ctx, "SELECT owner_id FROM rulers WHERE world_id = ? AND ruler_id = ?",
+			ruler.WorldID, ruler.RulerID).Scan(&owner)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && owner != ruler.OwnerID) {
+			return world.Scope{}, errOwner
+		}
+		if err != nil {
+			return world.Scope{}, err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO rulers (world_id, ruler_id, owner_id) VALUES (?, ?, ?)
-		ON CONFLICT(world_id, ruler_id) DO NOTHING`,
-		ruler.WorldID, ruler.RulerID, ruler.OwnerID); err != nil {
+		UPDATE sessions SET ended_ns = ? WHERE world_id = ? AND ruler_id = ? AND ended_ns IS NULL`,
+		calendar.CampaignTime.UnixNano(), ruler.WorldID, ruler.RulerID); err != nil {
 		return world.Scope{}, err
-	}
-	var owner string
-	if err := tx.QueryRowContext(ctx, "SELECT owner_id FROM rulers WHERE world_id = ? AND ruler_id = ?",
-		ruler.WorldID, ruler.RulerID).Scan(&owner); err != nil {
-		return world.Scope{}, err
-	}
-	if owner != ruler.OwnerID {
-		return world.Scope{}, errOwner
 	}
 	scope := world.Scope{
 		WorldID: ruler.WorldID, OwnerID: ruler.OwnerID, RulerID: ruler.RulerID,
 		SessionID: rand.Text(), BoardDay: calendar.BoardDay,
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO sessions (world_id, session_id, ruler_id, board_day, started_ns)
-		VALUES (?, ?, ?, ?, ?)`, scope.WorldID, scope.SessionID, scope.RulerID,
-		scope.BoardDay, calendar.CampaignTime.UnixNano()); err != nil {
+		INSERT INTO sessions (world_id, session_id, ruler_id, board_day, started_ns, controller_grant)
+		VALUES (?, ?, ?, ?, ?, ?)`, scope.WorldID, scope.SessionID, scope.RulerID,
+		scope.BoardDay, calendar.CampaignTime.UnixNano(), ruler.ControllerGrant); err != nil {
 		return world.Scope{}, err
 	}
 	return scope, tx.Commit()
+}
+
+func selectOnlyRuler(ctx context.Context, tx *sql.Tx, worldID, ownerID string) (string, error) {
+	rows, err := tx.QueryContext(ctx, "SELECT ruler_id FROM rulers WHERE world_id = ? AND owner_id = ? LIMIT 2", worldID, ownerID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return "", err
+		}
+		return "", errNoRuler
+	}
+	var id string
+	if err := rows.Scan(&id); err != nil {
+		return "", err
+	}
+	if rows.Next() {
+		return "", errSelectRuler
+	}
+	return id, rows.Err()
 }
 
 func (s *store) resolveSession(ctx context.Context, tx *sql.Tx, scope *world.Scope, requireActive bool) error {
@@ -62,13 +91,13 @@ func (s *store) resolveSession(ctx context.Context, tx *sql.Tx, scope *world.Sco
 	if scope.SessionID == "" {
 		return errSession
 	}
-	var owner, ruler, boardDay string
+	var owner, ruler, boardDay, grant string
 	var ended sql.NullInt64
 	err := tx.QueryRowContext(ctx, `
-		SELECT r.owner_id, s.ruler_id, s.board_day, s.ended_ns
+		SELECT r.owner_id, s.ruler_id, s.board_day, s.ended_ns, s.controller_grant
 		FROM sessions s JOIN rulers r ON (r.world_id, r.ruler_id) = (s.world_id, s.ruler_id)
 		WHERE s.world_id = ? AND s.session_id = ?`, scope.WorldID, scope.SessionID).
-		Scan(&owner, &ruler, &boardDay, &ended)
+		Scan(&owner, &ruler, &boardDay, &ended, &grant)
 	if errors.Is(err, sql.ErrNoRows) {
 		return errSession
 	}
@@ -78,10 +107,10 @@ func (s *store) resolveSession(ctx context.Context, tx *sql.Tx, scope *world.Sco
 	if owner != scope.OwnerID {
 		return errOwner
 	}
-	if ruler != scope.RulerID || (scope.BoardDay != "" && scope.BoardDay != boardDay) || (requireActive && ended.Valid) {
+	if (scope.RulerID != "" && ruler != scope.RulerID) || grant != scope.ControllerGrant || (scope.BoardDay != "" && scope.BoardDay != boardDay) || (requireActive && ended.Valid) {
 		return errSession
 	}
-	scope.BoardDay = boardDay
+	scope.RulerID, scope.BoardDay = ruler, boardDay
 	return nil
 }
 
