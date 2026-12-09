@@ -68,6 +68,7 @@ func Run(ctx context.Context, config Config) error {
 	}
 	defer socketLock.Close()
 	defer listener.Close()
+	slog.Info("Realms world worker ready", "world", config.WorldID, "database", dbPath, "socket", config.Socket)
 
 	server := &http.Server{
 		Handler:           s.routes(),
@@ -222,6 +223,7 @@ func listenLocked(path string) (*net.UnixListener, error) {
 
 func (s *store) routes() http.Handler {
 	mux := http.NewServeMux()
+	s.operatorRoutes(mux)
 	s.clockRoutes(mux)
 	if s.mail != nil {
 		s.mailRoutes(mux, s.mail)
