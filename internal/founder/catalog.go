@@ -191,15 +191,6 @@ func SkillChoices(class Class, background Background) []Skill {
 	return backgroundSkills(background, option)
 }
 
-type Appearance struct {
-	Face    string `json:"face"`
-	Palette string `json:"palette"`
-	Seed    uint64 `json:"seed"`
-}
-
-func Faces() []string    { return []string{"broad", "narrow", "round", "scarred"} }
-func Palettes() []string { return []string{"river", "ember", "forest", "slate"} }
-
 type Item struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`

@@ -135,18 +135,15 @@ func DetailedFounderPortrait(look founder.VisualIdentity) ([]byte, error) {
 	}
 	bounds := master.bust.Bounds()
 	scale := min(382*1000/bounds.Dy(), 374*1000/bounds.Dx())
-	xsize, ysize := bounds.Dx()*scale*faceWidth(look.Appearance.Face)/100000, bounds.Dy()*scale/1000
-	xsize = min(xsize, 382)
+	xsize, ysize := bounds.Dx()*scale/1000, bounds.Dy()*scale/1000
 	artBounds := image.Rect(0, 0, xsize, ysize).Add(image.Pt((width-xsize)/2, 8))
 	illustration := image.NewNRGBA(artBounds)
 	draw.BiLinear.Scale(illustration, artBounds, master.bust, bounds, draw.Src, nil)
 	head := master.head
 	face := image.Rect(head.Min.X*xsize/bounds.Dx(), head.Min.Y*ysize/bounds.Dy(),
 		head.Max.X*xsize/bounds.Dx(), head.Max.Y*ysize/bounds.Dy()).Add(artBounds.Min)
-	if look.Appearance.Face == "scarred" {
-		drawFounderScar(illustration, face)
-	}
 	dyeFounderClothing(illustration, face, accent)
+	applyPortraitFeatures(illustration, look)
 	fade := max(1, ysize/4)
 	for y := artBounds.Max.Y - fade; y < artBounds.Max.Y; y++ {
 		for x := artBounds.Min.X; x < artBounds.Max.X; x++ {
@@ -199,7 +196,7 @@ func founderIdentitySprite(atlas atlas, spec actorArt, look founder.VisualIdenti
 	// while retaining its class clothing, dyes, hands, and equipment.
 	draw.Draw(sprite, image.Rect(9, 0, 22, 13), image.Transparent, image.Point{}, draw.Src)
 	head := master.head
-	width := 13 * faceWidth(look.Appearance.Face) / 100
+	width := 13 * faceWidth(look.Appearance.FaceShape()) / 100
 	height := 12
 	switch look.Ancestry {
 	case founder.Dwarf, founder.HalfOrc:
@@ -211,7 +208,7 @@ func founderIdentitySprite(atlas atlas, spec actorArt, look founder.VisualIdenti
 		width--
 	}
 	target := image.Rect(0, 0, width, height).Add(image.Pt(15-width/2, 13-height))
-	if look.Appearance.Face == "scarred" {
+	if look.Appearance.HasScar() {
 		changed := image.NewNRGBA(head)
 		draw.Draw(changed, head, master.bust, head.Min, draw.Src)
 		drawFounderScar(changed, head)

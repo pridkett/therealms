@@ -62,3 +62,28 @@ func TestSavedFounderGenderAndLegacyUpdates(t *testing.T) {
 	bad := Gender("unknown")
 	rejected(t, changed, Command{Kind: ChangeAppearance, HeroID: want.ID, Gender: &bad}, ErrInvalid)
 }
+
+func TestIndependentAppearanceAndLegacyScar(t *testing.T) {
+	legacy := Appearance{Face: "scarred", Palette: "ember"}
+	if !validAppearance(legacy) || legacy.FaceShape() != "broad" || !legacy.HasScar() ||
+		legacy.EffectiveFacialHair() != "natural" || legacy.EffectiveHairColor() != "natural" {
+		t.Fatalf("legacy appearance was not recognized: %+v", legacy)
+	}
+	edited := legacy.Normalized()
+	if !validAppearance(edited) || edited.Face != "broad" || !edited.Scar {
+		t.Fatalf("normalizing changed the legacy scar: %+v", edited)
+	}
+	edited.Face, edited.Scar, edited.FacialHair, edited.HairColor = "narrow", false, "beard", "blue"
+	if !validAppearance(edited) || edited.HasScar() {
+		t.Fatalf("could not edit face shape and scar independently: %+v", edited)
+	}
+	for _, bad := range []Appearance{
+		{Face: "angular", Palette: "river"},
+		{Face: "broad", FacialHair: "unknown", Palette: "river"},
+		{Face: "broad", HairColor: "unknown", Palette: "river"},
+	} {
+		if validAppearance(bad) {
+			t.Errorf("invalid appearance was accepted: %+v", bad)
+		}
+	}
+}
