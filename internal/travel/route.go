@@ -1,10 +1,7 @@
-// Package travel defines the passable world hexes around the first expedition.
+// Package travel defines world coordinates and the authored Westgate landmarks.
 package travel
 
-import (
-	"errors"
-	"slices"
-)
+import "errors"
 
 type Hex struct {
 	Q int `json:"q"`
@@ -33,12 +30,6 @@ var nearby = [...]Landmark{
 	{Hex{Q: 2, R: -1}, "reedbank", "Reedbank", "wetland"},
 }
 
-var directions = [...]Hex{{Q: 1}, {Q: 1, R: -1}, {R: -1}, {Q: -1}, {Q: -1, R: 1}, {R: 1}}
-
-func Landmarks() []Landmark {
-	return slices.Clone(nearby[:])
-}
-
 func At(at Hex) (Landmark, bool) {
 	for _, landmark := range nearby {
 		if landmark.At == at {
@@ -46,41 +37,4 @@ func At(at Hex) (Landmark, bool) {
 		}
 	}
 	return Landmark{}, false
-}
-
-func Neighbors(at Hex) []Landmark {
-	var routes []Landmark
-	for _, dir := range directions {
-		if tile, ok := At(Hex{Q: at.Q + dir.Q, R: at.R + dir.R}); ok {
-			routes = append(routes, tile)
-		}
-	}
-	return routes
-}
-
-func CanMove(from, to Hex) bool {
-	return slices.ContainsFunc(Neighbors(from), func(near Landmark) bool { return near.At == to })
-}
-
-// Distance quotes the shortest passable path across the known starting region.
-func Distance(from, to Hex) (int, error) {
-	if _, ok := At(from); !ok {
-		return 0, ErrBlocked
-	}
-	queue := []Hex{from}
-	distance := map[Hex]int{from: 0}
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
-		if current == to {
-			return distance[current], nil
-		}
-		for _, near := range Neighbors(current) {
-			if _, seen := distance[near.At]; !seen {
-				distance[near.At] = distance[current] + 1
-				queue = append(queue, near.At)
-			}
-		}
-	}
-	return 0, ErrBlocked
 }

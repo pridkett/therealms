@@ -41,7 +41,15 @@ func (s *store) orderFounder(ctx context.Context, request world.FounderOrder) (w
 			if current.Revision != request.Revision {
 				return world.FounderReceipt{}, founder.ErrRevision
 			}
-			next, err := founder.Apply(current, request.Order)
+			var offers []founder.TownOffer
+			if request.Order.Kind == founder.ChooseTown && current.Town == nil {
+				town, err := surveyedTown(ctx, tx, scope, request.Order.TownID)
+				if err != nil {
+					return world.FounderReceipt{}, err
+				}
+				offers = []founder.TownOffer{town}
+			}
+			next, err := founder.ApplySurveyed(current, request.Order, offers)
 			if err != nil {
 				return world.FounderReceipt{}, err
 			}

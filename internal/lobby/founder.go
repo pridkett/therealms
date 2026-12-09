@@ -11,6 +11,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -56,7 +57,7 @@ func (e *founderEditor) order(command founder.Command) error {
 		return err
 	}
 	switch remote.Code {
-	case "founder_revision", "founding_complete":
+	case "founder_revision", "founding_complete", "founding_survey_changed":
 		current, err := e.client.Founder(e.ctx, e.scope)
 		if err != nil {
 			return err
@@ -82,15 +83,23 @@ func (e *founderEditor) choose(title, subtitle string, info []string, items []sc
 }
 
 func (e *founderEditor) chooseTown() (bool, error) {
-	offers := founder.TownOffers()
-	items := make([]screen.Item, 0, len(offers)+1)
-	for i, offer := range offers {
-		items = append(items, choice(byte('1'+i), offer.Name+" ("+offer.Output+")", offer.Landmark+". "+offer.Clue))
-	}
-	items = append(items, backChoice("Back to ruler menu"))
-	index, err := e.choose("Choose your town", "Both towns have a guild and temple.", nil, items, -1)
-	if err != nil || index < 0 || index == len(offers) {
+	survey, err := e.client.SurveyFrontier(e.ctx, e.scope)
+	if err != nil {
 		return false, err
+	}
+	offers := survey.Sites
+	items := make([]screen.Item, 0, len(offers)+2)
+	for i, offer := range offers {
+		detail := fmt.Sprintf("%s, %d hexes to a market. %s", offer.Terrain, offer.Market, offer.Lead)
+		items = append(items, choice(byte('1'+i), offer.Name+" ("+offer.Resource+")", detail))
+	}
+	items = append(items, choice('V', "View surveyed terrain", ""), backChoice("Back to ruler menu"))
+	index, err := e.choose("Choose your town", "Each site has a passable road to a market.", nil, items, -1)
+	if err != nil || index < 0 || index > len(offers) {
+		return false, err
+	}
+	if index == len(offers) {
+		return true, showSurvey(e.terminal, survey.Known, travel.Home, "Founding survey near Westgate")
 	}
 	return true, e.order(founder.Command{Kind: founder.ChooseTown, TownID: offers[index].ID})
 }

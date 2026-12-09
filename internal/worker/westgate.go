@@ -155,11 +155,12 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			travelView, err := travelProjection(from, player.RemainingMovement, rules)
+			region, err := loadRegion(ctx, tx, scope.WorldID)
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			if player.RemainingMovement < travelView.ThresholdCost {
+			travelView := travelProjection(region, from, player.RemainingMovement, rules)
+			if travelView.ThresholdCost == 0 || player.RemainingMovement < travelView.ThresholdCost {
 				return world.WestgateReceipt{}, errWestgateNoMovement
 			}
 			var seed [8]byte
@@ -231,7 +232,10 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 				}
 				dest := travel.PumpHouse
 				if next.Result.Reprieved != "" {
-					dest = travel.Home
+					dest, err = settledAt(ctx, tx, scope)
+					if err != nil {
+						return world.WestgateReceipt{}, err
+					}
 				}
 				if _, err := saveLocation(ctx, tx, scope, from, dest, ""); err != nil {
 					return world.WestgateReceipt{}, err

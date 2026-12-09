@@ -68,6 +68,7 @@ func (s *store) playerMCP() http.Handler {
 	s.registerExpeditionTools(server)
 	s.registerObservationTools(server)
 	s.registerTravelTools(server)
+	s.registerFounderTools(server)
 	if s.mail != nil {
 		s.registerMailTools(server, s.mail)
 	}

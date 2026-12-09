@@ -123,6 +123,10 @@ func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Cl
 	if company.Confirmed {
 		items = append([]screen.Item{{Key: 'F', Label: "Field your company", Detail: fmt.Sprintf("%d adventurers in saved marching order.", len(company.Heroes))}}, items...)
 	}
+	if view.ThresholdCost == 0 {
+		return world.WestgateScene{}, false, &world.RemoteError{Code: "travel_budget",
+			Message: "Travel closer to Westgate from the overland map before entering."}
+	}
 	choice, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 		Title: "Westgate Pump House", Subtitle: "Two engineers are trapped beyond the channel",
 		Info: []string{fmt.Sprintf("Travel and entry cost %d movement.", view.ThresholdCost)}, Theme: screen.Amber,
