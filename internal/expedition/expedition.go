@@ -119,6 +119,9 @@ type Actor struct {
 	Destroyed  bool       `json:"destroyed,omitempty"`
 	Stabilized bool       `json:"stabilized,omitempty"`
 	Crew       CrewStatus `json:"crew,omitempty"`
+
+	Founder    *FounderLoadout `json:"founder,omitempty"`
+	Ammunition int             `json:"ammunition,omitempty"`
 }
 
 func (a Actor) Condition() Condition {
@@ -305,7 +308,7 @@ func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error)
 	b := battle{state: s}
 	order := make([]initiativeRoll, 0, len(s.Actors))
 	for _, a := range s.Actors {
-		dex := dexterity(a.Kind)
+		dex := a.initiativeDexterity()
 		order = append(order, initiativeRoll{a.ID, b.roll(20) + dex, dex, b.roll(20)})
 	}
 	slices.SortStableFunc(order, func(a, b initiativeRoll) int {

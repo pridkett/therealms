@@ -229,7 +229,7 @@ func (b *board) paintStatus() error {
 	header := fmt.Sprintf("Westgate Pump House   Round %d", b.data.Round)
 	for _, actor := range b.data.Actors {
 		if actor.ID == b.data.Active {
-			header += fmt.Sprintf("   %s  HP %d/%d  AP %d/%d", actor.Name, actor.HP, actor.MaxHP, actor.AP, actor.MaxAP)
+			header += fmt.Sprintf("   %s  HP %d/%d  AP %d/%d", terminalText(actor.Name), actor.HP, actor.MaxHP, actor.AP, actor.MaxAP)
 			break
 		}
 	}
@@ -252,7 +252,7 @@ func (b *board) paintStatus() error {
 	}
 	paint(1, header)
 	paint(rows-2, b.focusText())
-	paint(rows-1, message)
+	paint(rows-1, terminalText(message))
 	paint(rows, strings.Join(bar, " "))
 	return b.port.Flush()
 }
@@ -266,7 +266,7 @@ func (b *board) focusText() string {
 	var parts []string
 	for _, actor := range b.data.Actors {
 		if actor.At == p && !actor.Escaped && !actor.Destroyed {
-			parts = append(parts, actor.Name+" "+string(actor.Condition()))
+			parts = append(parts, terminalText(actor.Name)+" "+string(actor.Condition()))
 		}
 	}
 	if len(parts) == 0 {

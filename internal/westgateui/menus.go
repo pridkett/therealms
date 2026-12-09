@@ -22,7 +22,7 @@ func (b *board) inspect() error {
 			if err != nil {
 				return err
 			}
-			splash := screen.Splash{PNG: bitmap, Caption: actor.Name, Theme: screen.Amber}
+			splash := screen.Splash{PNG: bitmap, Caption: terminalText(actor.Name), Theme: screen.Amber}
 			if err := splash.Show(menuPort{b.port}, b.port.GetKey); !errors.Is(err, screen.ErrUnavailable) {
 				return err
 			}
@@ -41,7 +41,7 @@ func actionLabel(order expedition.Command, scene world.WestgateScene) string {
 	label = strings.ToUpper(label[:1]) + label[1:]
 	for _, actor := range scene.Actors {
 		if actor.ID == order.Target {
-			return label + " " + actor.Name
+			return label + " " + terminalText(actor.Name)
 		}
 	}
 	return label
@@ -66,8 +66,12 @@ func showRoster(session *door.Session, scene world.WestgateScene) error {
 	var info []string
 	for _, hero := range scene.Actors {
 		if hero.Team == expedition.Party {
-			info = append(info, fmt.Sprintf("%s  HP %d/%d  AP %d/%d  %s",
-				hero.Name, hero.HP, hero.MaxHP, hero.AP, hero.MaxAP, hero.Condition()))
+			line := fmt.Sprintf("%s  HP %d/%d  AP %d/%d  %s",
+				terminalText(hero.Name), hero.HP, hero.MaxHP, hero.AP, hero.MaxAP, hero.Condition())
+			if hero.Founder != nil && hero.Founder.Weapon.Ammunition != "" {
+				line += fmt.Sprintf("  Ammo %d", hero.Ammunition)
+			}
+			info = append(info, line)
 		}
 	}
 	_, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{

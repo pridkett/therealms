@@ -8,7 +8,14 @@ import (
 
 	"github.com/pridkett/therealms/internal/founder"
 	"golang.org/x/image/draw"
+	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/charmap"
 )
+
+func terminalText(value string) string {
+	text, _ := encoding.ReplaceUnsupported(charmap.CodePage437.NewEncoder()).String(value)
+	return text
+}
 
 // FounderPortrait composes the same authored tactical layers the expedition
 // draws. Appearance and equipped weapon change the preview without changing
@@ -22,6 +29,20 @@ func FounderPortrait(class founder.Class, ancestry founder.Ancestry, kit string,
 	if err != nil {
 		return nil, err
 	}
+	sprite := founderSprite(atlas, art, class, kit, appearance)
+	width, height := founderSize(ancestry)
+	portrait := image.NewRGBA(image.Rect(0, 0, 120, 120))
+	draw.Draw(portrait, portrait.Bounds(), image.NewUniform(color.RGBA{R: 22, G: 27, B: 35, A: 255}), image.Point{}, draw.Src)
+	origin := image.Pt((portrait.Bounds().Dx()-width)/2, 109-height)
+	draw.NearestNeighbor.Scale(portrait, image.Rect(0, 0, width, height).Add(origin), sprite, sprite.Bounds(), draw.Over, nil)
+	var output bytes.Buffer
+	if err := png.Encode(&output, portrait); err != nil {
+		return nil, err
+	}
+	return output.Bytes(), nil
+}
+
+func founderSprite(atlas atlas, art actorArt, class founder.Class, kit string, appearance founder.Appearance) *image.RGBA {
 	frame := map[founder.Class]string{
 		founder.Fighter: "fighter-sword", founder.Thief: "thief-dagger", founder.Cleric: "cleric-mace",
 		founder.Wizard: "wizard-staff", founder.Ranger: "thief-bow",
@@ -36,25 +57,28 @@ func FounderPortrait(class founder.Class, ancestry founder.Ancestry, kit string,
 	}
 	applyFounderPalette(sprite, appearance)
 	drawFaceDetail(sprite, class, appearance.Face)
+	return sprite
+}
 
-	width, height := 96, 96
+func founderSize(ancestry founder.Ancestry) (width, height int) {
 	switch ancestry {
 	case founder.Dwarf:
-		width, height = 102, 84
+		return 102, 84
 	case founder.Elf:
-		width, height = 91, 101
+		return 91, 101
 	case founder.Halfling:
-		width, height = 80, 77
+		return 80, 77
+	default:
+		return 96, 96
 	}
-	portrait := image.NewRGBA(image.Rect(0, 0, 120, 120))
-	draw.Draw(portrait, portrait.Bounds(), image.NewUniform(color.RGBA{R: 22, G: 27, B: 35, A: 255}), image.Point{}, draw.Src)
-	origin := image.Pt((portrait.Bounds().Dx()-width)/2, 109-height)
-	draw.NearestNeighbor.Scale(portrait, image.Rect(0, 0, width, height).Add(origin), sprite, sprite.Bounds(), draw.Over, nil)
-	var output bytes.Buffer
-	if err := png.Encode(&output, portrait); err != nil {
-		return nil, err
-	}
-	return output.Bytes(), nil
+}
+
+func drawFounderAt(dst draw.Image, at image.Point, sprite image.Image, ancestry founder.Ancestry) {
+	width, height := founderSize(ancestry)
+	width, height = min(tileSize, width/3), min(tileSize, height/3)
+	origin := at.Add(image.Pt((tileSize-width)/2, tileSize-height))
+	rect := image.Rect(0, 0, width, height).Add(origin)
+	draw.NearestNeighbor.Scale(dst, rect, sprite, sprite.Bounds(), draw.Over, nil)
 }
 
 func drawFounderAxe(sprite *image.RGBA) {

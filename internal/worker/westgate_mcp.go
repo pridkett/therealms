@@ -15,16 +15,17 @@ type mcpSceneInput struct {
 }
 
 func (s *store) registerExpeditionTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "start_expedition", "Enter Westgate Pump House. The gallery takes one novice; loading accepts up to four. Entering costs 37 daily movement units.", true,
+	doormcp.AddTool(server, "start_expedition", "Enter Westgate Pump House with the saved company or a sample party. Entering costs 37 daily movement units.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
-			CommandID string              `json:"command_id" jsonschema:"Stable ID for this entry request"`
-			Approach  expedition.Approach `json:"approach" jsonschema:"loading or gallery"`
-			PartySize int                 `json:"party_size" jsonschema:"Number of novices, from 1 to 4"`
+			CommandID  string              `json:"command_id" jsonschema:"Stable ID for this entry request"`
+			Approach   expedition.Approach `json:"approach" jsonschema:"loading or gallery"`
+			PartySize  int                 `json:"party_size,omitempty" jsonschema:"Sample novices from 1 to 4; omit when fielding the saved company"`
+			UseCompany bool                `json:"use_company,omitempty" jsonschema:"Field the confirmed company in its saved marching order"`
 		}) (world.WestgateReceipt, error) {
 			receipt, err := s.startWestgate(ctx, world.WestgateStart{
 				Scope: mcpScope(caller, in.Session), CommandID: in.CommandID,
-				Approach: in.Approach, PartySize: in.PartySize,
+				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany,
 			})
 			return receipt, mcpExpeditionError(err)
 		})
@@ -58,7 +59,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 
 func mcpExpeditionError(err error) error {
 	switch {
-	case errors.Is(err, expedition.ErrIllegal), errors.Is(err, errWestgateNoMovement), errors.Is(err, errWestgateMissing):
+	case errors.Is(err, expedition.ErrIllegal), errors.Is(err, errWestgateNoMovement), errors.Is(err, errWestgateMissing), errors.Is(err, errUnfoundedCompany):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, errWestgateRevision):
 		return doormcp.Refuse("The encounter changed. Call get_scene for its current revision and legal orders.")

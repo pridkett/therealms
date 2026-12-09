@@ -123,7 +123,7 @@ func (b *battle) react(mover *Actor, from Point) {
 			guard.Condition() != Conscious || !opponents(*guard, *mover) {
 			continue
 		}
-		w := arm(guard.Kind)
+		w := equippedWeapon(*guard)
 		if w.reach != 1 || guard.GuardAP < w.cost || touch(b.state, guard.At, from) ||
 			!canStrike(b.state, guard.At, *mover, w) {
 			continue
@@ -148,13 +148,16 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 	target := b.actor(command.Target)
 	switch command.Kind {
 	case Attack:
-		w := arm(actor.Kind)
+		w := equippedWeapon(*actor)
+		if outOfAmmunition(*actor) {
+			return selected, illegal("the readied weapon has no ammunition")
+		}
 		if target == nil || !opponents(*actor, *target) || !canStrike(b.state, actor.At, *target, w) {
 			return selected, illegal("target is outside the weapon's reach or sight")
 		}
 		selected = intent{target, target.At, w.cost}
 	case Guard:
-		w := arm(actor.Kind)
+		w := equippedWeapon(*actor)
 		if w.reach != 1 {
 			return selected, illegal("Guard requires a melee weapon")
 		}
@@ -295,7 +298,10 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 	}
 	switch action {
 	case Attack:
-		b.strike(actor, selected.target, arm(actor.Kind))
+		if actor.Founder != nil && actor.Founder.Weapon.Ammunition != "" {
+			actor.Ammunition--
+		}
+		b.strike(actor, selected.target, equippedWeapon(*actor))
 	case Guard:
 		actor.GuardAP = actor.AP
 		b.emit("guard", actor.ID, "", actor.At, actor.AP, actor.Name+" guards the nearby squares.", "")
@@ -336,11 +342,7 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 	case Bind:
 		actor.Binds--
 		target := selected.target
-		modifier := 0
-		if target.Kind == "drake" || target.Kind == "fighter" {
-			modifier = 2
-		}
-		if b.roll(20)+modifier < 12 {
+		if b.roll(20)+bindingSave(*target) < 12 {
 			target.Bound = true
 			b.emit("binding", actor.ID, target.ID, target.At, 0, target.Name+" cannot move during the next activation.", "spell")
 		} else {

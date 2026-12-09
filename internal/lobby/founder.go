@@ -150,7 +150,16 @@ func (e *founderEditor) inspectHero(hero founder.Hero) error {
 		items = append(items, screen.Item{Key: 'E', Label: "Edit hero"}, screen.Item{Key: 'D', Label: "Remove from starting lineup"})
 	}
 	items = append(items, backChoice("Back to lineup"))
-	index, err := e.choose(terminalText(hero.Name), classLabel(hero.Class), sheetLines(hero.Sheet()), items, 0)
+	info := sheetLines(hero.Sheet())
+	if hero.Experience.Denominator > 1 {
+		info = append(info, fmt.Sprintf("Experience %d/%d XP.", hero.Experience.Numerator, hero.Experience.Denominator))
+	} else {
+		info = append(info, fmt.Sprintf("Experience %d XP.", hero.Experience.Numerator))
+	}
+	for _, use := range hero.Prepared {
+		info = append(info, fmt.Sprintf("%s %d/%d prepared uses.", titleWord(string(use.Spell)), use.Remaining, use.Prepared))
+	}
+	index, err := e.choose(terminalText(hero.Name), classLabel(hero.Class), info, items, 0)
 	if err != nil || index < 0 {
 		return err
 	}

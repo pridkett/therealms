@@ -74,7 +74,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		}
 		notice = ""
 		if scene.Revision == 0 {
-			result, entered, err := enterWestgate(ctx, terminal, client, scope)
+			result, entered, err := enterWestgate(ctx, terminal, client, scope, company)
 			if err != nil {
 				var remote *world.RemoteError
 				if !errors.As(err, &remote) {
@@ -97,26 +97,37 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 	}
 }
 
-func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) (world.WestgateScene, bool, error) {
+func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, company world.FounderState) (world.WestgateScene, bool, error) {
+	items := []screen.Item{
+		{Key: 'G', Label: "Gallery stairs", Detail: "One sample novice. Wedge the chain before turning the winch."},
+		{Key: 'L', Label: "Loading doors", Detail: "Four sample novices. Fight across the working bridge."},
+		{Key: 'B', Label: "Back"},
+	}
+	if company.Confirmed {
+		items = append([]screen.Item{{Key: 'F', Label: "Field your company", Detail: fmt.Sprintf("%d adventurers in saved marching order.", len(company.Heroes))}}, items...)
+	}
 	choice, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 		Title: "Westgate Pump House", Subtitle: "Two engineers are trapped beyond the channel",
 		Info: []string{"Travel and entry cost 37 movement."}, Theme: screen.Amber,
-		Items: []screen.Item{
-			{Key: 'G', Label: "Gallery stairs", Detail: "One novice. Wedge the chain before turning the winch."},
-			{Key: 'L', Label: "Loading doors", Detail: "Four novices. Fight across the working bridge."},
-			{Key: 'B', Label: "Back"},
-		},
+		Items:   items,
 		Default: 0,
 	})
-	if err != nil || choice < 0 || choice > 1 {
+	if err != nil || choice < 0 || items[choice].Key == 'B' {
 		return world.WestgateScene{}, false, err
 	}
-	approach, partySize := expedition.ApproachGallery, 1
-	if choice == 1 {
-		approach, partySize = expedition.ApproachLoading, 4
+	var request = world.WestgateStart{Scope: scope, CommandID: rand.Text()}
+	switch items[choice].Key {
+	case 'G':
+		request.Approach, request.PartySize = expedition.ApproachGallery, 1
+	case 'L':
+		request.Approach, request.PartySize = expedition.ApproachLoading, 4
+	case 'F':
+		approach, selected, err := chooseCompanyEntrance(terminal, len(company.Heroes))
+		if err != nil || !selected {
+			return world.WestgateScene{}, false, err
+		}
+		request.Approach, request.UseCompany = approach, true
 	}
-	receipt, err := client.StartWestgate(ctx, world.WestgateStart{
-		Scope: scope, CommandID: rand.Text(), Approach: approach, PartySize: partySize,
-	})
+	receipt, err := client.StartWestgate(ctx, request)
 	return receipt.Scene, err == nil, err
 }
