@@ -527,7 +527,7 @@ func (s *store) runCaravans(ctx context.Context, tx *sql.Tx, until time.Time) er
 		return err
 	}
 	if !pendingSite && (!next.Valid || next.Int64 > until.UnixNano()) {
-		return s.runTownProduction(ctx, tx, until)
+		return s.runArmies(ctx, tx, until)
 	}
 	ledger, err := loadTrade(ctx, tx, s.worldID)
 	if err != nil {
@@ -541,7 +541,7 @@ func (s *store) runCaravans(ctx context.Context, tx *sql.Tx, until time.Time) er
 		wagon, pending := ledger.next()
 		wagonDue := pending && !wagon.Next.After(until)
 		if pendingSite && (!wagonDue || !site.Next().After(wagon.Next)) {
-			if err := s.runTownProduction(ctx, tx, site.Next()); err != nil {
+			if err := s.runArmies(ctx, tx, site.Next()); err != nil {
 				return err
 			}
 			if err := s.advanceOutpost(ctx, tx, &ledger, region, site); err != nil {
@@ -557,10 +557,14 @@ func (s *store) runCaravans(ctx context.Context, tx *sql.Tx, until time.Time) er
 			break
 		}
 		at := wagon.Next
-		if err := s.runTownProduction(ctx, tx, at); err != nil {
+		if err := s.runArmies(ctx, tx, at); err != nil {
 			return err
 		}
+		from := wagon.At
 		arrived := wagon.Cross(at, region)
+		if err := s.moveEscorts(ctx, tx, wagon, from, at); err != nil {
+			return err
+		}
 		scope := world.Scope{WorldID: s.worldID, RulerID: wagon.Owner}
 		if err := recordExploration(ctx, tx, scope, wagon.At); err != nil {
 			return err
@@ -598,7 +602,7 @@ func (s *store) runCaravans(ctx context.Context, tx *sql.Tx, until time.Time) er
 	if err := saveTrade(ctx, tx, s.worldID, ledger); err != nil {
 		return err
 	}
-	return s.runTownProduction(ctx, tx, until)
+	return s.runArmies(ctx, tx, until)
 }
 
 func tradingRulerAt(ctx context.Context, tx *sql.Tx, worldID string, at travel.Hex) (string, error) {
