@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -61,7 +62,12 @@ func (s *store) listRulers(ctx context.Context, query world.RulerQuery) (world.R
 	if limit == 0 {
 		limit = 24
 	}
-	rows, err := s.db.QueryContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return world.RulerPage{}, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `
 		SELECT r.ruler_id, COALESCE(NULLIF(r.display_name, ''), 'Founding ruler'),
 		       EXISTS(SELECT 1 FROM sessions s WHERE s.world_id = r.world_id AND s.ruler_id = r.ruler_id AND s.ended_ns IS NULL)
 		FROM rulers r WHERE r.world_id = ? AND r.owner_id = ? AND r.ruler_id > ?
@@ -82,7 +88,50 @@ func (s *store) listRulers(ctx context.Context, query world.RulerQuery) (world.R
 		}
 		page.Rulers = append(page.Rulers, ruler)
 	}
-	return page, rows.Err()
+	if err := rows.Close(); err != nil {
+		return world.RulerPage{}, err
+	}
+	if err := rows.Err(); err != nil {
+		return world.RulerPage{}, err
+	}
+	if query.IncludePreview {
+		for i := range page.Rulers {
+			ruler := &page.Rulers[i]
+			key := founder.Key{WorldID: query.WorldID, RulerID: ruler.ID}
+			ruler.Preview, err = loadRulerPreview(ctx, tx, key)
+			if err != nil {
+				return world.RulerPage{}, err
+			}
+		}
+	}
+	return page, tx.Commit()
+}
+
+func loadRulerPreview(ctx context.Context, tx *sql.Tx, key founder.Key) (*world.RulerPreview, error) {
+	company, err := founder.Load(ctx, tx, key)
+	if err != nil {
+		return nil, err
+	}
+	court, err := loadCourt(ctx, tx, key)
+	if err != nil {
+		return nil, err
+	}
+	preview := &world.RulerPreview{HeroLevels: make([]int, 0, len(company.Heroes)), Exiled: court.Exile.Active()}
+	for _, hero := range company.Heroes {
+		preview.HeroLevels = append(preview.HeroLevels, max(1, hero.Level))
+	}
+	settlement := company.Town
+	if court.Primary != "" && court.Primary != key.RulerID {
+		charter, err := founder.Load(ctx, tx, founder.Key{WorldID: key.WorldID, RulerID: court.Primary})
+		if err != nil {
+			return nil, err
+		}
+		settlement = charter.Town
+	}
+	if settlement != nil {
+		preview.Settlement = &world.RulerSettlement{ID: settlement.ID, Name: settlement.Name, Output: settlement.Output}
+	}
+	return preview, nil
 }
 
 func (s *store) createRuler(ctx context.Context, request world.CreateRuler) (world.Ruler, error) {

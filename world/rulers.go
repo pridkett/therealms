@@ -21,15 +21,30 @@ type OwnerRef struct {
 }
 
 type Ruler struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Occupied bool   `json:"occupied"`
+	ID       string        `json:"id"`
+	Name     string        `json:"name"`
+	Occupied bool          `json:"occupied"`
+	Preview  *RulerPreview `json:"preview,omitempty"`
+}
+
+// RulerPreview summarizes a saved field company for its account's picker.
+type RulerPreview struct {
+	Settlement *RulerSettlement `json:"settlement,omitempty"`
+	HeroLevels []int            `json:"hero_levels"`
+	Exiled     bool             `json:"exiled,omitempty"`
+}
+
+type RulerSettlement struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Output string `json:"output"`
 }
 
 type RulerQuery struct {
 	OwnerRef
-	After string `json:"after,omitempty"`
-	Limit int    `json:"limit,omitempty"`
+	After          string `json:"after,omitempty"`
+	Limit          int    `json:"limit,omitempty"`
+	IncludePreview bool   `json:"include_preview,omitempty"`
 }
 
 type RulerPage struct {
