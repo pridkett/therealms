@@ -48,11 +48,15 @@ therealms admin backup --world-id westgate --db ./westgate/world.sqlite --backup
 therealms admin restore --world-id westgate --backup ./backups/westgate.sqlite --db ./rehearsal/world.sqlite
 ```
 
-Use `admin status --json` for automation. Status shows the saved board timezone
-and rollover, daily movement, ruler creation limit, active controllers, pending
-campaign effects, content pack versions, and current mail diagnostics. To
-refresh the sender binding immediately after a board configuration change, use
-`mail check`.
+Renegade board operators can open **Administration** directly from The Realms
+connection screen. **World status** shows the saved rollover, active and
+scheduled movement policy, ruler limits, controllers, pending campaign effects,
+and content versions. Movement changes take effect on the displayed board day.
+The **Mail** screen checks the sender binding, retries pending copies, and sends
+a test to the signed-in operator's mailbox.
+
+Use `admin status --json` for headless inspection. After a board configuration
+change, use `mail check` to refresh the sender binding immediately.
 
 Take a backup while the worker is running. SQLite captures committed state in a
 single private file, including recent writes still in its write-ahead log. The

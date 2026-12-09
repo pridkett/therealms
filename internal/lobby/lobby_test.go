@@ -94,7 +94,7 @@ func TestUnsupportedHostedDoorNeverContactsWorld(t *testing.T) {
 	}
 }
 
-func testWorld(t *testing.T) (*world.Client, *atomic.Int32) {
+func testWorld(t *testing.T, routes ...func(*http.ServeMux)) (*world.Client, *atomic.Int32) {
 	t.Helper()
 	dir, err := os.MkdirTemp("/tmp", "rlmd-")
 	if err != nil {
@@ -115,6 +115,9 @@ func testWorld(t *testing.T) (*world.Client, *atomic.Int32) {
 		}
 		_ = json.NewEncoder(w).Encode(world.Status{WorldID: "westgate", SchemaVersion: 1})
 	})
+	for _, add := range routes {
+		add(mux)
+	}
 	server := &http.Server{Handler: mux}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })

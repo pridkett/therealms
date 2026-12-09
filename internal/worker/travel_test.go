@@ -20,6 +20,10 @@ func TestLastMovementStartsWestgateAndLeavesPartyAtTheGrounds(t *testing.T) {
 	if err != nil || rules.EffectiveOn != "2026-12-10" {
 		t.Fatalf("scheduled policy = %+v, %v", rules, err)
 	}
+	status, err := client.OperatorStatus(ctx, config.WorldID)
+	if err != nil || status.NextMovementRules == nil || *status.NextMovementRules != rules || status.MovementRules.UnitsPerHex != 12 {
+		t.Fatalf("operator did not see separate current and queued rules: %+v, %v", status, err)
+	}
 	view, err := client.Travel(ctx, scope)
 	if err != nil || view.Remaining != 96 || view.ThresholdCost != 37 || view.Rules.UnitsPerHex != 12 {
 		t.Fatalf("current day changed immediately: %+v, %v", view, err)
@@ -99,6 +103,10 @@ func TestLastMovementStartsWestgateAndLeavesPartyAtTheGrounds(t *testing.T) {
 	clock.Store(instant("2026-12-10T09:00:00Z").UnixNano())
 	reopened, _, resumed := runTimedWorld(t, config)
 	scope = testSession(t, resumed, reopened, config.WorldID)
+	status, err = reopened.OperatorStatus(resumed, config.WorldID)
+	if err != nil || status.NextMovementRules != nil || status.MovementRules != rules {
+		t.Fatalf("queued policy did not become current: %+v, %v", status, err)
+	}
 	tomorrow, err := reopened.Travel(resumed, scope)
 	if err != nil || tomorrow.Remaining != 64 || tomorrow.Location != rested.Location || tomorrow.Rules.UnitsPerHex != 8 {
 		t.Fatalf("rollover restarted travel or missed the new movement rule: %+v, %v", tomorrow, err)
