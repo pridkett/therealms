@@ -147,6 +147,16 @@ func TestOperatorFormTextFallbackSaveAndCancel(t *testing.T) {
 	h.waitExit(t)
 }
 
+func TestOperatorThreeFieldFormFitsWideTerminal(t *testing.T) {
+	view := screen.CanvasViewport{Cells: image.Pt(100, 25), Pixels: image.Pt(800, 400)}
+	form := testOperatorMovementForm()
+	form.Fields = append(form.Fields, operatorField{Label: "Treasury gold", Value: "36", Limit: 10})
+	frame := paintOperatorForm(view, operatorFormBackdrop(view.Pixels, nil), newOperatorFormInput(form), true)
+	if frame.box.Empty() || len(frame.fields) != 3 {
+		t.Fatalf("the form should show all three Kitty fields at %v", view.Cells)
+	}
+}
+
 func TestOperatorFormCompactKittyFallbackRetainsDraftWhenResized(t *testing.T) {
 	start := make(chan struct{})
 	h := openLobbyTerminal(t, func(ctx context.Context, session *door.Session) error {

@@ -31,10 +31,11 @@ func (s *store) operatorStatus(ctx context.Context) (world.OperatorStatus, error
 	status := world.OperatorStatus{
 		Status: world.Status{WorldID: s.worldID, SchemaVersion: len(migrations)},
 	}
-	status.Calendar, err = s.loadCalendar(ctx, tx)
+	calendar, offset, err := s.loadCalendarState(ctx, tx)
 	if err != nil {
 		return world.OperatorStatus{}, err
 	}
+	status.Calendar = calendar
 	status.MovementRules, err = rulesOn(ctx, tx, s.worldID, status.Calendar.BoardDay)
 	if err != nil {
 		return world.OperatorStatus{}, err
@@ -56,7 +57,7 @@ func (s *store) operatorStatus(ctx context.Context) (world.OperatorStatus, error
 		return world.OperatorStatus{}, err
 	}
 	var next sql.NullInt64
-	now := s.now().UTC()
+	now := s.clock.logicalTime(s.now(), offset)
 	if now.Before(status.Calendar.CampaignTime) {
 		now = status.Calendar.CampaignTime
 	}

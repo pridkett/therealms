@@ -27,6 +27,9 @@ type Calendar struct {
 	LastRollover time.Time `json:"last_rollover"`
 	NextRollover time.Time `json:"next_rollover"`
 	CampaignTime time.Time `json:"campaign_time"`
+	// NextWallRollover is the real-world time of the next configured reset.
+	// NextRollover is the same boundary on the campaign clock.
+	NextWallRollover time.Time `json:"next_wall_rollover,omitzero"`
 }
 
 // CampaignEffect is a future world transition produced by a trusted game rule.

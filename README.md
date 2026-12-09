@@ -59,6 +59,18 @@ Escape closes either settings dialog and returns to the dashboard.
 **Mail administration** checks the sender binding, retries pending copies, and
 sends a test to the signed-in operator's mailbox.
 
+**Reset current day** tops up every ruler's movement allowance for the active
+board day. Campaign time, sieges, and claims keep their current state.
+**Advance current day** starts the next logical board day and runs the normal
+rollover, including siege progression and scheduled effects. The next
+automatic rollover still follows the board's local reset schedule. Both
+actions ask for confirmation and apply to the selected realm.
+
+**Edit players** finds a ruler by name or ID in the selected realm. You can set
+their remaining movement for the current board day, change company gold or the
+controlled town's treasury, and rename their characters. The editor checks
+whether the relevant state changed while you were editing.
+
 Use `admin status --json` for headless inspection. After a board configuration
 change, use `mail check` to refresh the sender binding immediately.
 

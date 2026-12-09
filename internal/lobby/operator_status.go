@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"strconv"
+	"time"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
@@ -43,7 +44,7 @@ func worldStatusDetails(status world.OperatorStatus) []string {
 	lines := []string{
 		fmt.Sprintf("Board day %s. Reset %s (%s).", calendar.BoardDay, calendar.BoardReset, calendar.BoardZone),
 		"Last rollover " + adminTime(calendar.LastRollover),
-		"Next rollover " + adminTime(calendar.NextRollover),
+		"Next board reset " + adminTime(nextOperatorReset(calendar)),
 		"Campaign clock " + adminTime(calendar.CampaignTime),
 		"Current movement " + describeMovement(status.MovementRules),
 	}
@@ -83,7 +84,7 @@ func paintWorldStatus(size image.Point, focus door.Key, status world.OperatorSta
 	players := operatorCard(p, image.Rect(x+gap/2, y+gap/2, main.Max.X, main.Max.Y), "Players and rulers", founderGold)
 
 	p.write(operatorLine(p, calendar, 0, 30), status.Calendar.BoardDay, 27, true, founderPaper, false)
-	p.write(operatorLine(p, calendar, 32, 21), "Next rollover "+adminTime(status.Calendar.NextRollover), 15, false, founderMuted, false)
+	p.write(operatorLine(p, calendar, 32, 21), "Next board reset "+adminTime(nextOperatorReset(status.Calendar)), 15, false, founderMuted, false)
 	if day := status.Calendar.NextRollover.Sub(status.Calendar.LastRollover); day > 0 {
 		elapsed := status.Calendar.CampaignTime.Sub(status.Calendar.LastRollover)
 		fraction := float64(elapsed) / float64(day)
@@ -118,6 +119,13 @@ func paintWorldStatus(size image.Point, focus door.Key, status world.OperatorSta
 		{Key: 'D', Label: "View details"}, {Key: 'B', Label: "Back to Administration"},
 	})
 	return frame
+}
+
+func nextOperatorReset(calendar world.Calendar) time.Time {
+	if !calendar.NextWallRollover.IsZero() {
+		return calendar.NextWallRollover
+	}
+	return calendar.NextRollover
 }
 
 func newOperatorDashboard(size image.Point, title, subtitle string) (*founderPainter, image.Rectangle, image.Rectangle) {
