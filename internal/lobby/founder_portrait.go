@@ -8,12 +8,16 @@ import (
 	"github.com/pridkett/therealms/internal/westgateui"
 )
 
-func (e *founderEditor) portrait(name string, class founder.Class, ancestry founder.Ancestry, kit string, appearance founder.Appearance) error {
-	picture, err := westgateui.FounderPortrait(class, ancestry, kit, appearance)
+func (e *founderEditor) portrait(name string, identity founder.VisualIdentity, battle bool) error {
+	format, draw := "Portrait", westgateui.DetailedFounderPortrait
+	if battle {
+		format, draw = "Battle icon", westgateui.FounderSpritePortrait
+	}
+	picture, err := draw(identity)
 	if err != nil {
 		return err
 	}
-	caption := terminalText(name) + " / " + ancestry.Label() + " " + classLabel(class)
+	caption := format + " / " + terminalText(name) + " / " + identity.Ancestry.Label() + " " + classLabel(identity.Class)
 	err = (screen.Splash{PNG: picture, Caption: caption, Theme: screen.Amber}).Show(menuPort{e.terminal}, e.terminal.GetKey)
 	if errors.Is(err, screen.ErrUnavailable) {
 		e.message = "Enlarge the terminal to 42 columns and 15 rows to see the preview."

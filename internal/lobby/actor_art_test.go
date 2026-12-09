@@ -21,7 +21,7 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
-func TestHostedThiefKeepsTheSamePortraitWithEitherWeapon(t *testing.T) {
+func TestHostedThiefKeepsTheSameBattleIconIdentityWithEitherWeapon(t *testing.T) {
 	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
 	client, ctx := founderTestWorker(t)
 	scope := actorTestRuler(t, ctx, client)
@@ -38,16 +38,16 @@ func TestHostedThiefKeepsTheSamePortraitWithEitherWeapon(t *testing.T) {
 	press("2", "Edit hero")
 	press("N", "Hero name:")
 	press("\x15Ilen\r", "Ilen / Thief")
-	dagger := actorTestPortrait(t, term, &output)
+	dagger := actorTestBattleIcon(t, term, &output)
 	press("\r", "Edit hero")
 	press("K", "Shortbow and lock tools")
 	press("2", "Ilen / Thief")
-	bow := actorTestPortrait(t, term, &output)
+	bow := actorTestBattleIcon(t, term, &output)
 
 	if reflect.DeepEqual(dagger, bow) {
 		t.Fatal("selecting the shortbow did not change the visible weapon")
 	}
-	// The same 32-pixel hood lies at the same location in both 3x portraits.
+	// The same 32-pixel hood lies at the same location in both 3x battle icons.
 	for y := 34; y < 52; y++ {
 		for x := 36; x < 63; x++ {
 			if dagger.At(x, y) != bow.At(x, y) {
@@ -221,10 +221,10 @@ func actorTestPress(t *testing.T, term *terminalHarness, output *string) func(st
 	}
 }
 
-func actorTestPortrait(t *testing.T, term *terminalHarness, output *string) image.Image {
+func actorTestBattleIcon(t *testing.T, term *terminalHarness, output *string) image.Image {
 	t.Helper()
 	start := len(*output)
-	term.send(t, "V")
+	term.send(t, "I")
 	const continueLabel = "Enter / Click to continue"
 	caption := term.waitFor(t, start, continueLabel)
 	start += strings.Index(caption[start:], continueLabel) + len(continueLabel)

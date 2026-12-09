@@ -1,0 +1,240 @@
+package lobby
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"slices"
+	"strings"
+
+	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/westgateui"
+	imagescale "golang.org/x/image/draw"
+)
+
+type identityImages struct {
+	portrait, battle image.Image
+}
+
+func renderIdentityImages(visual founder.VisualIdentity) (identityImages, error) {
+	portrait, err := westgateui.DetailedFounderPortrait(visual)
+	if err != nil {
+		return identityImages{}, err
+	}
+	art, err := png.Decode(bytes.NewReader(portrait))
+	if err != nil {
+		return identityImages{}, err
+	}
+	battle, err := westgateui.FounderSpritePortrait(visual)
+	if err != nil {
+		return identityImages{}, err
+	}
+	icon, err := png.Decode(bytes.NewReader(battle))
+	if err != nil {
+		return identityImages{}, err
+	}
+	return identityImages{portrait: art, battle: cropBattleIcon(icon)}, nil
+}
+
+type identityChoice struct {
+	value, label string
+	detail       string
+	look         founder.VisualIdentity
+}
+
+type identityRow struct {
+	key        door.Key
+	label      string
+	detail     string
+	isSelected bool
+}
+
+func (e *founderEditor) pickAncestry(visual founder.VisualIdentity) (founder.Ancestry, bool, error) {
+	var options []identityChoice
+	for _, ancestry := range founder.Ancestries() {
+		preview := visual
+		preview.Ancestry = ancestry.ID
+		options = append(options, identityChoice{string(ancestry.ID), ancestry.ID.Label(), strings.Join(ancestry.RuleTraits, ", "), preview})
+	}
+	choice, err := e.chooseIdentity("Ancestry", "Choose an ancestry", "Hover or use arrows to preview with the selected gender.", options, string(visual.Ancestry))
+	return founder.Ancestry(choice), choice != "" && founder.Ancestry(choice) != visual.Ancestry, err
+}
+
+func (e *founderEditor) pickGender(visual founder.VisualIdentity) (founder.Gender, bool, error) {
+	var options []identityChoice
+	for _, gender := range []founder.Gender{founder.Female, founder.Male} {
+		preview := visual
+		preview.Gender = gender
+		options = append(options, identityChoice{string(gender), gender.Label(), visual.Ancestry.Label(), preview})
+	}
+	choice, err := e.chooseIdentity("Gender", "Choose a gender", "This selection follows the adventurer into ancestry previews.", options, string(visual.Gender.Effective()))
+	return founder.Gender(choice), choice != "", err
+}
+
+func (e *founderEditor) chooseIdentity(title, heading, guidance string, options []identityChoice, previous string) (string, error) {
+	selected := max(0, slices.IndexFunc(options, func(choice identityChoice) bool { return choice.value == previous }))
+	shown := selected
+	preview := make(map[int]identityImages)
+	rows := make([]identityRow, 0, len(options)+1)
+	for i, choice := range options {
+		rows = append(rows, identityRow{key: door.Key('1' + i), label: choice.label, isSelected: i == selected})
+	}
+	rows = append(rows, identityRow{key: 'B', label: "Back"})
+	key, _, err := chooseFounderCanvas(e.terminal, door.Key('1'+selected), image.Pt(20, 8), func(size image.Point, focus door.Key) (founderFrame, error) {
+		if focus >= '1' && focus < door.Key('1'+len(options)) {
+			shown = int(focus - '1')
+		}
+		look, loaded := preview[shown]
+		if !loaded {
+			var err error
+			look, err = renderIdentityImages(options[shown].look)
+			if err != nil {
+				return founderFrame{}, err
+			}
+			preview[shown] = look
+		}
+		item := options[shown]
+		return paintIdentityPicker(size, rows, title, heading, guidance, item.detail, item.look, look, focus), nil
+	}, nil, nil)
+	if errors.Is(err, screen.ErrUnavailable) {
+		e.message = "Enlarge the terminal to see the character preview."
+		return "", nil
+	}
+	if err != nil || key < '1' || key >= door.Key('1'+len(options)) {
+		return "", err
+	}
+	return options[key-'1'].value, nil
+}
+
+func (e *founderEditor) pickAppearance(visual founder.VisualIdentity) (founder.Appearance, bool, error) {
+	original := visual.Appearance
+	for {
+		images, err := renderIdentityImages(visual)
+		if err != nil {
+			return original, false, err
+		}
+		rows := []identityRow{
+			{key: 'F', label: "Face", detail: titleWord(visual.Appearance.Face)},
+			{key: 'P', label: "Palette", detail: titleWord(visual.Appearance.Palette)},
+			{key: 'B', label: "Apply changes"}, {key: 'Z', label: "Cancel"},
+		}
+		key, _, err := chooseFounderCanvas(e.terminal, 'F', image.Pt(20, 8), func(size image.Point, focus door.Key) (founderFrame, error) {
+			return paintIdentityPicker(size, rows, "Appearance", "Customize appearance", "Face and clothing colors update both previews.", "", visual, images, focus), nil
+		}, func(key, _ door.Key) door.Key {
+			if key == door.KeyEsc || key == 'Q' {
+				return 'Z'
+			}
+			return 0
+		}, nil)
+		if errors.Is(err, screen.ErrUnavailable) {
+			e.message = "Enlarge the terminal to customize appearance."
+			return original, false, nil
+		}
+		if err != nil || key == 'Z' || key == 0 {
+			return original, false, err
+		}
+		if key == 'B' {
+			return visual.Appearance, visual.Appearance != original, nil
+		}
+		isFace := key == 'F'
+		choices, current, title := founder.Palettes(), visual.Appearance.Palette, "Palette"
+		if isFace {
+			choices, current, title = founder.Faces(), visual.Appearance.Face, "Face"
+		}
+		var options []identityChoice
+		for _, choice := range choices {
+			look := visual
+			if isFace {
+				look.Appearance.Face = choice
+			} else {
+				look.Appearance.Palette = choice
+			}
+			options = append(options, identityChoice{value: choice, label: titleWord(choice), look: look})
+		}
+		choice, err := e.chooseIdentity(title, "Choose a "+strings.ToLower(title), "Hover or use arrows to preview before choosing.", options, current)
+		if err != nil {
+			return original, false, err
+		}
+		if choice == "" {
+			continue
+		}
+		if isFace {
+			visual.Appearance.Face = choice
+		} else {
+			visual.Appearance.Palette = choice
+		}
+	}
+}
+
+func paintIdentityPicker(size image.Point, rows []identityRow, title, heading, guidance, detail string, visual founder.VisualIdentity, images identityImages, focus door.Key) founderFrame {
+	p := newFounderPainter(size)
+	defer p.close()
+	pad := p.u(22)
+	work := image.Rect(pad, p.u(69), size.X-pad, size.Y-p.u(32))
+	list := image.Rect(work.Min.X, work.Min.Y, work.Min.X+work.Dx()*32/100, work.Max.Y)
+	preview := image.Rect(list.Max.X+p.u(13), work.Min.Y, work.Max.X, work.Max.Y)
+	p.write(image.Rect(pad, p.u(10), work.Max.X, work.Min.Y-p.u(9)), heading, 33, true, founderPaper, false)
+	p.fill(image.Rect(pad, work.Min.Y-p.u(5), work.Max.X, work.Min.Y-p.u(4)), founderLine)
+
+	f := founderFrame{Image: p.NRGBA, text: []string{title, heading, guidance}}
+	step := min(p.u(53), list.Dy()/len(rows))
+	for i, row := range rows {
+		box := image.Rect(list.Min.X, list.Min.Y+i*step, list.Max.X, list.Min.Y+(i+1)*step-p.u(4))
+		bg, edge := founderPanel, founderLine
+		if focus == row.key {
+			bg, edge = founderFocus, founderGold
+		} else if row.isSelected {
+			edge = founderMuted
+		}
+		p.panel(box, bg, edge)
+		key := image.Rect(box.Min.X+p.u(5), box.Min.Y+p.u(4), box.Min.X+p.u(30), box.Max.Y-p.u(4))
+		p.panel(key, founderWell, edge)
+		p.write(key, string(rune(row.key)), 15, true, founderGold, true)
+		textBox := image.Rect(key.Max.X+p.u(7), box.Min.Y, box.Max.X-p.u(4), box.Max.Y)
+		if row.detail == "" {
+			p.write(textBox, row.label, 17, true, founderPaper, false)
+		} else {
+			middle := textBox.Min.Y + textBox.Dy()/2
+			p.write(image.Rect(textBox.Min.X, textBox.Min.Y, textBox.Max.X, middle), row.label, 14, false, founderMuted, false)
+			p.write(image.Rect(textBox.Min.X, middle-p.u(2), textBox.Max.X, textBox.Max.Y), row.detail, 17, true, founderGold, false)
+		}
+		f.controls = append(f.controls, founderControl{box, row.key, row.key})
+		f.order = append(f.order, row.key)
+		f.text = append(f.text, fmt.Sprintf("[%c] %s  %s", row.key, row.label, row.detail))
+	}
+
+	p.panel(preview, founderPanel, founderLine)
+	in := preview.Inset(p.u(9))
+	caption := visual.Gender.Label() + " " + visual.Ancestry.Label() + " " + classLabel(visual.Class)
+	p.write(image.Rect(in.Min.X, in.Min.Y, in.Max.X, in.Min.Y+p.u(33)), caption, 22, true, founderGold, false)
+	f.text = append(f.text, caption, "Portrait", "Battle icon")
+	artBottom := in.Max.Y
+	if detail != "" {
+		artBottom -= p.u(24)
+		p.write(image.Rect(in.Min.X, artBottom, in.Max.X, in.Max.Y), detail, 13, false, founderMuted, false)
+		f.text = append(f.text, detail)
+	}
+	artRow := image.Rect(in.Min.X, in.Min.Y+p.u(38), in.Max.X, artBottom)
+	portraitBox := image.Rect(artRow.Min.X, artRow.Min.Y, artRow.Min.X+artRow.Dx()*61/100, artRow.Max.Y)
+	battleBox := image.Rect(portraitBox.Max.X+p.u(8), artRow.Min.Y, artRow.Max.X, artRow.Max.Y)
+	for i, box := range [2]image.Rectangle{portraitBox, battleBox} {
+		p.panel(box, founderWell, founderLine)
+		label := []string{"PORTRAIT", "BATTLE ICON"}[i]
+		p.write(image.Rect(box.Min.X, box.Max.Y-p.u(24), box.Max.X, box.Max.Y), label, 12, true, founderMuted, true)
+	}
+	p.illustration(image.Rect(portraitBox.Min.X+p.u(8), portraitBox.Min.Y+p.u(5), portraitBox.Max.X-p.u(8), portraitBox.Max.Y-p.u(25)), images.portrait, imagescale.ApproxBiLinear)
+	iconCanvas := image.Rect(battleBox.Min.X+p.u(17), battleBox.Min.Y+p.u(12), battleBox.Max.X-p.u(17), battleBox.Max.Y-p.u(34))
+	if !iconCanvas.Empty() {
+		span := min(iconCanvas.Dx(), iconCanvas.Dy(), p.u(104))
+		standingTile := image.Rect(0, 0, span, span).Add(iconCanvas.Min.Add(iconCanvas.Size().Sub(image.Pt(span, span)).Div(2)))
+		p.panel(standingTile, color.NRGBA{41, 57, 59, 255}, founderLine)
+		p.illustration(standingTile.Inset(p.u(6)), images.battle, imagescale.NearestNeighbor)
+	}
+	p.write(image.Rect(pad, size.Y-p.u(27), size.X-pad, size.Y-p.u(4)), guidance, 13, false, founderMuted, false)
+	return f
+}

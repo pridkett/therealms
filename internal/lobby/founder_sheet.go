@@ -66,15 +66,11 @@ func (e *founderEditor) chooseDraft(draft founder.Draft, details founder.Sheet, 
 	}
 	key, focused, err := founderGraphicChoice(e.terminal, focus, func(size image.Point, focus door.Key) (founderFrame, error) {
 		if portrait == nil {
-			data, err := westgateui.FounderPortrait(draft.Class, draft.Ancestry, draft.KitID, draft.Appearance)
+			var err error
+			portrait, err = sheetPortrait(draft)
 			if err != nil {
 				return founderFrame{}, err
 			}
-			portrait, err = png.Decode(bytes.NewReader(data))
-			if err != nil {
-				return founderFrame{}, err
-			}
-			portrait = cropSheetPortrait(portrait)
 		}
 		current := *e.state.Pending
 		preview, err := current.Preview()
@@ -118,9 +114,20 @@ func (e *founderEditor) chooseDraft(draft founder.Draft, details founder.Sheet, 
 	return key, err
 }
 
-// The staging portrait has a solid border so the complete tactical figure can
-// also stand on its own inside the character sheet's parchment layout.
-func cropSheetPortrait(portrait image.Image) image.Image {
+func sheetPortrait(draft founder.Draft) (image.Image, error) {
+	data, err := westgateui.DetailedFounderPortrait(draft.VisualIdentity())
+	if err != nil {
+		return nil, err
+	}
+	portrait, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	return portrait, nil
+}
+
+// The battle preview includes a uniform staging border around the sprite.
+func cropBattleIcon(portrait image.Image) image.Image {
 	cropper, ok := portrait.(interface {
 		SubImage(image.Rectangle) image.Image
 	})
@@ -192,7 +199,7 @@ func paintCharacterSheet(size image.Point, draft founder.Draft, details founder.
 func (p *founderPainter) paintSheetIdentity(f *founderFrame, box image.Rectangle, draft founder.Draft, sheet founder.Sheet, portrait image.Image, focus door.Key) {
 	p.panel(box, founderPanel, founderLine)
 	in := box.Inset(p.u(7))
-	upper := image.Rect(in.Min.X, in.Min.Y, in.Max.X, in.Min.Y+in.Dy()*49/100)
+	upper := image.Rect(in.Min.X, in.Min.Y, in.Max.X, in.Min.Y+in.Dy()*42/100)
 	figure := image.Rect(upper.Min.X, upper.Min.Y, upper.Min.X+upper.Dx()*48/100, upper.Max.Y)
 	edge := founderLine
 	if focus == 'V' {
@@ -200,7 +207,7 @@ func (p *founderPainter) paintSheetIdentity(f *founderFrame, box image.Rectangle
 	}
 	p.panel(figure, color.NRGBA{22, 27, 35, 255}, edge)
 	art := image.Rect(figure.Min.X+p.u(7), figure.Min.Y+p.u(4), figure.Max.X-p.u(7), figure.Max.Y-p.u(17))
-	p.illustration(art, portrait, imagescale.NearestNeighbor)
+	p.illustration(art, portrait, imagescale.ApproxBiLinear)
 	p.write(image.Rect(figure.Min.X, figure.Max.Y-p.u(16), figure.Max.X, figure.Max.Y-p.u(2)), "V   PORTRAIT", 10, true, founderMuted, true)
 	f.controls = append(f.controls, founderControl{figure, 'V', 'V'})
 	f.order = append(f.order, 'V')
@@ -240,14 +247,15 @@ func (p *founderPainter) paintSheetIdentity(f *founderFrame, box image.Rectangle
 		label, value string
 		active       bool
 	}{
-		{'C', "CLASS", classLabel(draft.Class), true}, {'X', "ANCESTRY", draft.Ancestry.Label(), true},
-		{'G', "BACKGROUND", titleWord(string(draft.Background)) + " / " + titleWord(string(draft.BackgroundSkill)), true}, {'K', "STARTING KIT", kitLabel, true},
-		{'H', "APPEARANCE", titleWord(draft.Appearance.Face) + " / " + titleWord(draft.Appearance.Palette), true}, {'M', "SPELLS", spells, hasPreparation(draft.Class)},
+		{'C', "CLASS", classLabel(draft.Class), true}, {'Y', "GENDER", draft.Gender.Label(), true},
+		{'X', "ANCESTRY", draft.Ancestry.Label(), true}, {'G', "BACKGROUND", titleWord(string(draft.Background)) + " / " + titleWord(string(draft.BackgroundSkill)), true},
+		{'K', "STARTING KIT", kitLabel, true}, {'M', "SPELLS", spells, hasPreparation(draft.Class)},
+		{'H', "APPEARANCE", titleWord(draft.Appearance.Face) + " / " + titleWord(draft.Appearance.Palette), true}, {'I', "BATTLE ICON", "Preview in combat", true},
 	}
 	gridTop := upper.Max.Y + p.u(7)
 	for i, item := range cards {
 		x, y := i%2, i/2
-		w, h := (in.Dx()-p.u(4))/2, (in.Max.Y-gridTop)/3
+		w, h := (in.Dx()-p.u(4))/2, (in.Max.Y-gridTop)/((len(cards)+1)/2)
 		card := image.Rect(in.Min.X+x*(w+p.u(4)), gridTop+y*h, in.Min.X+x*(w+p.u(4))+w, gridTop+(y+1)*h-p.u(4))
 		bg, edge, valueInk := founderWell, founderLine, founderPaper
 		if item.key == focus {
