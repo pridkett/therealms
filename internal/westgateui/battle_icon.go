@@ -93,6 +93,12 @@ type battleFigure struct {
 // registered to the same sole line and weapon grips before ancestry scaling.
 func newBattleFigure(look founder.VisualIdentity) battleFigure {
 	f := battleFigure{look: look, kit: founderKit(look.Class, look.KitID)}
+	if look.ArmorID != "" {
+		f.kit.Armor.ID = look.ArmorID
+	}
+	if look.Shield != nil {
+		f.kit.Shield = *look.Shield
+	}
 	if look.WeaponID == "" {
 		f.look.WeaponID = f.kit.Weapon.ID
 	}

@@ -262,6 +262,7 @@ func (s *store) routes() http.Handler {
 	s.operatorRoutes(mux)
 	s.operatorDayRoutes(mux)
 	s.operatorPlayerRoutes(mux)
+	s.operatorCharacterRoutes(mux)
 	s.clockRoutes(mux)
 	if s.mail != nil {
 		s.mailRoutes(mux, s.mail)

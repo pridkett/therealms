@@ -38,6 +38,7 @@ func run(ctx context.Context, args []string) error {
   therealms art install|status|use-builtin --socket PATH --world-id ID
   therealms door --socket PATH --world-id ID
   therealms mcp --dir WORLD --mcp-socket PATH --mcp-world ID
+  therealms operator-mcp --socket PATH --world-id ID
   therealms ruler-limit --socket PATH --world-id ID --limit LIMIT`
 	if len(args) == 0 {
 		return errors.New(usage)
@@ -67,6 +68,8 @@ func run(ctx context.Context, args []string) error {
 		return worker.Run(ctx, config)
 	case "ruler-limit":
 		return setRulerLimit(ctx, args[1:])
+	case "operator-mcp":
+		return runOperatorMCP(ctx, args[1:])
 	case "mcp":
 		flags := flag.NewFlagSet("therealms mcp", flag.ContinueOnError)
 		var mcp doormcp.WorkerFlags

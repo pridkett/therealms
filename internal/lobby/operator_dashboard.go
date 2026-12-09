@@ -104,7 +104,7 @@ func paintOperatorOverview(p *founderPainter, body image.Rectangle, status world
 	if next := status.NextMovementRules; next != nil {
 		scheduled := overviewTile{
 			"Scheduled movement", fmt.Sprintf("%d units per day · %d max", next.Allowance(), next.UnitsPerHex),
-			"Applies on board day " + next.EffectiveOn, founderGold,
+			"Starts on board day " + next.EffectiveOn, founderGold,
 		}
 		tiles = slices.Insert(tiles, 1, scheduled)
 	}

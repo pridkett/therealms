@@ -16,8 +16,9 @@ func TestOperatorSettingsSaveAndCancelAgainstWorker(t *testing.T) {
 
 	prefill := press("P", "Daily allowance 96 movement units")
 	if !strings.Contains(prefill, "Daily steps at maximum cost  8") ||
-		!strings.Contains(prefill, "Maximum cost per overland step  12") {
-		t.Fatal("movement dialog did not display both current values")
+		!strings.Contains(prefill, "Maximum cost per overland step  12") ||
+		!strings.Contains(prefill, "until replaced.") {
+		t.Fatal("movement dialog did not explain when the displayed policy applies")
 	}
 	press("0\t11\r", "Enter a whole number from 1 to 1000 in each field.")
 	press("\x1b[Z6\r", "Movement policy saved for board day")
@@ -63,6 +64,18 @@ func TestOperatorSettingsSaveAndCancelAgainstWorker(t *testing.T) {
 	}
 	if status.DefaultRulerLimit == nil || *status.DefaultRulerLimit != 2 {
 		t.Fatalf("ruler limit was not saved: %+v", status.DefaultRulerLimit)
+	}
+	prompt := press("L", "Maximum rulers per BBS user  2")
+	if !strings.Contains(prompt, "Type Unlimited to remove the default cap") {
+		t.Fatal("ruler limit dialog did not explain how to restore Unlimited")
+	}
+	press("Unlimited\r", "Maximum rulers per BBS user saved.")
+	status, err = client.OperatorStatus(ctx, "westgate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.DefaultRulerLimit != nil {
+		t.Fatalf("Unlimited saved a numeric limit: %d", *status.DefaultRulerLimit)
 	}
 	press("B", firstLandingFrame)
 	press("P", "[Q] Return to BBS")

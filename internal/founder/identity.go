@@ -37,6 +37,8 @@ type VisualIdentity struct {
 	Ancestry   Ancestry
 	Gender     Gender
 	KitID      string
+	ArmorID    string
+	Shield     *bool
 	WeaponID   string
 	WeaponSeed int64
 	Appearance Appearance
@@ -55,8 +57,10 @@ func (d Draft) VisualIdentity() VisualIdentity {
 }
 
 func (h Hero) VisualIdentity() VisualIdentity {
+	shield := h.Gear.Shield
 	look := VisualIdentity{Class: h.Class, Ancestry: h.Ancestry, Gender: h.Gender.Effective(),
-		KitID: h.Gear.ID, WeaponID: h.EquippedWeapon().ID, Appearance: h.Appearance}
+		KitID: h.Gear.ID, ArmorID: h.Gear.Armor.ID, Shield: &shield,
+		WeaponID: h.EquippedWeapon().ID, Appearance: h.Appearance}
 	if h.Readied != nil {
 		look.WeaponSeed = h.Readied.Seed
 	}

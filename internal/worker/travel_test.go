@@ -130,6 +130,13 @@ func TestLastMovementStartsWestgateAndLeavesPartyAtTheGrounds(t *testing.T) {
 		t.Fatalf("next-day road travel = %+v, %v", moved, err)
 	}
 	assertTravelQuote(t, moved.View, travel.PumpHouse, 3)
+
+	clock.Store(instant("2026-12-12T09:00:00Z").UnixNano())
+	scope = testSession(t, resumed, reopened, config.WorldID)
+	later, err := reopened.Travel(resumed, scope)
+	if err != nil || scope.BoardDay != "2026-12-12" || later.Remaining != 64 || later.Rules != rules {
+		t.Fatalf("movement policy stopped applying after its effective day: day %s, view %+v, error %v", scope.BoardDay, later, err)
+	}
 }
 
 func assertTravelQuote(t *testing.T, view world.TravelView, to travel.Hex, cost int) {

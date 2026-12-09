@@ -241,7 +241,8 @@ func battleIdentity(actor expedition.Actor) (founder.VisualIdentity, bool) {
 	class := founder.Class(actor.Kind)
 	if look := actor.Founder; look != nil {
 		return founder.VisualIdentity{Class: class, Ancestry: look.Ancestry, Gender: look.Gender,
-			KitID: look.KitID, WeaponID: look.Weapon.ID, WeaponSeed: look.WeaponSeed, Appearance: look.Appearance}, true
+			KitID: look.KitID, ArmorID: look.ArmorID, Shield: look.Shield,
+			WeaponID: look.Weapon.ID, WeaponSeed: look.WeaponSeed, Appearance: look.Appearance}, true
 	}
 	if actor.Team != expedition.Party {
 		return founder.VisualIdentity{}, false

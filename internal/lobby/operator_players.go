@@ -4,11 +4,12 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image/draw"
 	"strconv"
-	"unicode/utf8"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -122,7 +123,7 @@ func editOperatorPlayer(ctx context.Context, session *door.Session, client *worl
 		case 'M':
 			changed, err = editOperatorBalances(session, operatorMenuBackdrop(menu, index), player, &request)
 		case 'H':
-			changed, err = editOperatorHero(session, realmName, player, &request)
+			err = chooseOperatorCharacter(ctx, session, client, player, realmName)
 		}
 		if err != nil {
 			return err
@@ -188,45 +189,69 @@ func operatorBalanceChange(text string, current int) *int {
 	return &value
 }
 
-func editOperatorHero(session *door.Session, realmName string,
-	player world.OperatorPlayer, request *world.OperatorPlayerEdit,
-) (bool, error) {
-	menu := screen.Menu{Title: "Edit character", Subtitle: player.Name + " · " + realmName, Theme: screen.Amber}
-	for i, hero := range player.Heroes {
-		item := screen.Item{
-			Label: hero.Name, Detail: fmt.Sprintf("Level %d %s · %d/%d HP", hero.Level, hero.Class, hero.HP, hero.MaxHP),
+func chooseOperatorCharacter(ctx context.Context, session *door.Session, client *world.Client,
+	player world.OperatorPlayer, realmName string,
+) error {
+	focused := 0
+	for ctx.Err() == nil {
+		menu := screen.Menu{Title: "Edit character", Subtitle: player.Name + " · " + realmName, Default: focused, Theme: screen.Amber}
+		if len(player.Heroes) == 0 {
+			menu.Info = []string{"This ruler has no characters."}
 		}
-		if i < 9 {
-			item.Key = byte('1' + i)
-		}
-		if hero.Destroyed {
-			item.Detail += " · Deceased"
-			item.Disabled = true
-		}
-		menu.Items = append(menu.Items, item)
-	}
-	menu.Items = append(menu.Items, screen.Item{Key: 'B', Label: "Back to player"})
-	index, err := chooseAdventure(session, session.GetKey, menu)
-	if err != nil || index < 0 || index >= len(player.Heroes) {
-		return false, err
-	}
-	hero := player.Heroes[index]
-	values, saved, err := editOperatorForm(session, operatorMenuBackdrop(menu, index), operatorForm{
-		Title: "Rename character", Help: []string{player.Name + " · " + realmName},
-		Fields: []operatorField{{Label: "Character name", Value: hero.Name, Limit: world.MaxOperatorHeroName, CP437: true}},
-		Validate: func(values []string) string {
-			n := utf8.RuneCountInString(values[0])
-			if n == 0 || n > world.MaxOperatorHeroName {
-				return fmt.Sprintf("Enter a name of 1 to %d characters.", world.MaxOperatorHeroName)
+		for i, hero := range player.Heroes {
+			detail := fmt.Sprintf("Level %d %s · %d/%d HP", hero.Level, titleWord(hero.Class), hero.HP, hero.MaxHP)
+			if hero.Condition != "" && hero.Condition != founder.Conscious {
+				detail += " · " + titleWord(string(hero.Condition))
 			}
-			return ""
-		},
-	})
-	if err != nil || !saved || values[0] == hero.Name {
-		return false, err
+			if hero.Reserve {
+				detail += " · Court reserve"
+			}
+			item := screen.Item{Label: hero.Name, Detail: detail}
+			if i < 9 {
+				item.Key = byte('1' + i)
+			}
+			menu.Items = append(menu.Items, item)
+		}
+		menu.Items = append(menu.Items, screen.Item{Key: 'B', Label: "Back to player"})
+		portraits := map[byte]image.Image{}
+		index, err := chooseAdventureArt(session, session.GetKey, menu, func(item screen.Item) image.Image {
+			i := int(item.Key) - '1'
+			if i < 0 || i >= len(player.Heroes) || player.Heroes[i].Visual == nil {
+				return nil
+			}
+			if art, ok := portraits[item.Key]; ok {
+				return art
+			}
+			images, err := renderIdentityImages(*player.Heroes[i].Visual)
+			if err != nil {
+				return nil
+			}
+			portrait := fitOperatorPortrait(images.portrait)
+			portraits[item.Key] = portrait
+			return portrait
+		})
+		if err != nil || index < 0 || index >= len(player.Heroes) {
+			return err
+		}
+		focused = index
+		if err := editOperatorCharacter(ctx, session, client, player, player.Heroes[index].ID, realmName); err != nil {
+			return err
+		}
+		player, err = client.OperatorPlayer(ctx, player.WorldID, player.ID)
+		if err != nil {
+			return err
+		}
+		focused = min(focused, len(player.Heroes))
 	}
-	request.Hero = &world.OperatorHeroEdit{ID: hero.ID, Name: values[0]}
-	return true, nil
+	return nil
+}
+
+func fitOperatorPortrait(portrait image.Image) image.Image {
+	// A transparent margin selects the menu's contained illustration layout.
+	size := portrait.Bounds().Size().Add(image.Pt(2, 2))
+	fitted := image.NewNRGBA(image.Rectangle{Max: size})
+	draw.Draw(fitted, fitted.Bounds().Inset(1), portrait, portrait.Bounds().Min, draw.Src)
+	return fitted
 }
 
 func operatorMenuBackdrop(menu screen.Menu, index int) func(image.Point) image.Image {
