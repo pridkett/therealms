@@ -1,0 +1,70 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/pridkett/therealms/internal/worker"
+	"github.com/pridkett/therealms/world"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string) error {
+	const usage = `Usage:
+  therealms serve --db PATH --socket PATH --world-id ID
+  therealms status --socket PATH --world-id ID`
+	if len(args) == 0 {
+		return errors.New(usage)
+	}
+	switch args[0] {
+	case "-h", "--help", "help":
+		fmt.Println(usage)
+		return nil
+	case "serve":
+		flags := flag.NewFlagSet("therealms serve", flag.ContinueOnError)
+		var config worker.Config
+		flags.StringVar(&config.Database, "db", "", "world SQLite database path")
+		flags.StringVar(&config.Socket, "socket", "", "world worker Unix socket path")
+		flags.StringVar(&config.WorldID, "world-id", "", "stable installation world ID")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 {
+			return errors.New(usage)
+		}
+		return worker.Run(ctx, config)
+	case "status":
+		flags := flag.NewFlagSet("therealms status", flag.ContinueOnError)
+		socketPath := flags.String("socket", "", "world worker Unix socket path")
+		worldID := flags.String("world-id", "", "stable installation world ID")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 || *socketPath == "" || *worldID == "" {
+			return errors.New(usage)
+		}
+		client := world.NewClient(*socketPath)
+		defer client.Close()
+		status, err := client.Status(ctx, *worldID)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(status)
+	default:
+		return errors.New(usage)
+	}
+}
