@@ -157,9 +157,9 @@ func (e *founderEditor) roster() (bool, error) {
 }
 
 func (e *founderEditor) inspectHero(hero founder.Hero) error {
-	items := []screen.Item{{Key: 'V', Label: "View portrait"}}
+	items := []screen.Item{{Key: 'V', Label: "View portrait"}, {Key: 'I', Label: "View battle icon"}}
 	if e.state.Confirmed {
-		items = append(items, screen.Item{Key: 'H', Label: "Change appearance"})
+		items = append(items, screen.Item{Key: 'H', Label: "Change appearance"}, screen.Item{Key: 'Y', Label: "Gender", Detail: hero.Gender.Label()})
 	} else {
 		items = append(items, screen.Item{Key: 'E', Label: "Edit hero"}, screen.Item{Key: 'D', Label: "Remove from starting lineup"})
 	}
@@ -188,13 +188,21 @@ func (e *founderEditor) inspectHero(hero founder.Hero) error {
 	}
 	switch items[index].Key {
 	case 'V':
-		return e.portrait(hero.Name, hero.Class, hero.Ancestry, hero.Gear.ID, hero.Appearance)
+		return e.portrait(hero.Name, hero.VisualIdentity(), false)
+	case 'I':
+		return e.portrait(hero.Name, hero.VisualIdentity(), true)
 	case 'H':
-		appearance, changed, err := e.pickAppearance(hero.Appearance)
+		appearance, changed, err := e.pickAppearance(hero.VisualIdentity())
 		if err != nil || !changed {
 			return err
 		}
 		return e.order(founder.Command{Kind: founder.ChangeAppearance, HeroID: hero.ID, Appearance: &appearance})
+	case 'Y':
+		gender, selected, err := e.pickGender(hero.VisualIdentity())
+		if err != nil || !selected || gender == hero.Gender {
+			return err
+		}
+		return e.order(founder.Command{Kind: founder.ChangeAppearance, HeroID: hero.ID, Gender: &gender})
 	case 'E':
 		return e.order(founder.Command{Kind: founder.BeginHero, HeroID: hero.ID})
 	case 'D':

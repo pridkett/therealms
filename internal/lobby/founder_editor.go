@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
@@ -22,12 +21,14 @@ func (e *founderEditor) editDraft() (bool, error) {
 		{Key: 'N', Label: "Name", Detail: terminalText(draft.Name)},
 		{Key: 'C', Label: "Class", Detail: classLabel(draft.Class)},
 		{Key: 'X', Label: "Ancestry", Detail: draft.Ancestry.Label()},
+		{Key: 'Y', Label: "Gender", Detail: draft.Gender.Label()},
 		{Key: 'G', Label: "Background and skill", Detail: titleWord(string(draft.Background)) + " / " + titleWord(string(draft.BackgroundSkill))},
 		{Key: 'A', Label: "Ability scores", Detail: fmt.Sprintf("%d of %d points allocated.", draft.Scores.Total(), founder.ScoreBudget)},
 		{Key: 'K', Label: "Starting kit"},
 		{Key: 'M', Label: "Prepared spells", Disabled: !hasPreparation(draft.Class)},
 		{Key: 'H', Label: "Appearance", Detail: titleWord(draft.Appearance.Face) + " / " + titleWord(draft.Appearance.Palette)},
 		{Key: 'V', Label: "View portrait"},
+		{Key: 'I', Label: "View battle icon"},
 		{Key: 'S', Label: "Save hero"},
 		{Key: 'D', Label: "Discard draft"},
 		backChoice("Back to ruler menu (keep draft)"),
@@ -45,7 +46,7 @@ func (e *founderEditor) editDraft() (bool, error) {
 	changed := false
 	switch key {
 	case 'N':
-		draft.Name, changed, err = editHeroName(e.terminal, draft.Name)
+		draft.Name, changed, err = e.editHeroName(draft)
 	case 'C':
 		var class founder.Class
 		class, changed, err = e.pickClass(draft.Class)
@@ -63,7 +64,17 @@ func (e *founderEditor) editDraft() (bool, error) {
 			}
 		}
 	case 'X':
-		draft.Ancestry, changed, err = e.pickAncestry(draft.Ancestry)
+		var ancestry founder.Ancestry
+		ancestry, changed, err = e.pickAncestry(draft.VisualIdentity())
+		if changed {
+			draft.Ancestry = ancestry
+		}
+	case 'Y':
+		var gender founder.Gender
+		gender, changed, err = e.pickGender(draft.VisualIdentity())
+		if changed {
+			draft.Gender = gender
+		}
 	case 'G':
 		draft.Background, draft.BackgroundSkill, changed, err = e.pickBackground(draft)
 	case 'A':
@@ -73,9 +84,11 @@ func (e *founderEditor) editDraft() (bool, error) {
 	case 'M':
 		draft.Prepared, changed, err = e.pickSpells(draft)
 	case 'H':
-		draft.Appearance, changed, err = e.pickAppearance(draft.Appearance)
+		draft.Appearance, changed, err = e.pickAppearance(draft.VisualIdentity())
 	case 'V':
-		return true, e.portrait(draft.Name, draft.Class, draft.Ancestry, draft.KitID, draft.Appearance)
+		return true, e.portrait(draft.Name, draft.VisualIdentity(), false)
+	case 'I':
+		return true, e.portrait(draft.Name, draft.VisualIdentity(), true)
 	case 'S':
 		e.draftFocus = 0
 		return true, e.order(founder.Command{Kind: founder.SaveHero})
@@ -169,20 +182,6 @@ func (e *founderEditor) editScores() error {
 	return nil
 }
 
-func (e *founderEditor) pickAncestry(prior founder.Ancestry) (founder.Ancestry, bool, error) {
-	options := founder.Ancestries()
-	items := make([]screen.Item, 0, len(options)+1)
-	for i, option := range options {
-		items = append(items, choice(byte('1'+i), option.ID.Label(), strings.Join(option.RuleTraits, ", ")))
-	}
-	items = append(items, backChoice("Back"))
-	index, err := e.choose("Ancestry", "", nil, items, slices.IndexFunc(options, func(o founder.AncestryOption) bool { return o.ID == prior }))
-	if err != nil || index < 0 || items[index].Key == 'B' {
-		return prior, false, err
-	}
-	return options[index].ID, options[index].ID != prior, nil
-}
-
 func (e *founderEditor) pickBackground(draft founder.Draft) (founder.Background, founder.Skill, bool, error) {
 	options := founder.Backgrounds()
 	items := make([]screen.Item, 0, len(options)+1)
@@ -263,89 +262,4 @@ func (e *founderEditor) pickSpells(draft founder.Draft) ([]founder.Preparation, 
 		return nil, true, nil
 	}
 	return []founder.Preparation{{Spell: spell, Uses: index}}, true, nil
-}
-
-func (e *founderEditor) pickAppearance(original founder.Appearance) (founder.Appearance, bool, error) {
-	appearance := original
-	for {
-		items := []screen.Item{
-			choice('F', "Face", titleWord(appearance.Face)),
-			choice('P', "Palette", titleWord(appearance.Palette)),
-			backChoice("Done"),
-		}
-		index, err := e.choose("Appearance", "", nil, items, 0)
-		if err != nil || index < 0 || items[index].Key == 'B' {
-			return appearance, appearance != original, err
-		}
-		choices, active, label := founder.Faces(), appearance.Face, "Face"
-		if items[index].Key == 'P' {
-			choices, active, label = founder.Palettes(), appearance.Palette, "Palette"
-		}
-		options := make([]screen.Item, 0, len(choices)+1)
-		for i, item := range choices {
-			options = append(options, choice(byte('1'+i), titleWord(item), ""))
-		}
-		options = append(options, backChoice("Back"))
-		chosen, err := e.choose(label, "", nil, options, slices.Index(choices, active))
-		if err != nil {
-			return original, false, err
-		}
-		if chosen < 0 || options[chosen].Key == 'B' {
-			continue
-		}
-		if index == 0 {
-			appearance.Face = choices[chosen]
-		} else {
-			appearance.Palette = choices[chosen]
-		}
-	}
-}
-
-func editHeroName(terminal *door.Session, starting string) (string, bool, error) {
-	name := []byte(terminalText(starting))
-	accepted := false
-	err := screen.WithKitty(terminal, func(*screen.KittyScreen) error {
-		for {
-			profile := terminal.TerminalProfile()
-			terminal.Print("\x1b[2J\x1b[H" + clip("Hero name: "+string(name), profile.Cols-1) +
-				"\r\n\r\n[ Save ]  [ Cancel ]\r\nCtrl-U clears the name.")
-			key, err := terminal.GetKey()
-			if err != nil {
-				return err
-			}
-			switch key {
-			case door.KeyEsc:
-				return nil
-			case door.KeyEnter:
-				accepted = true
-				return nil
-			case door.KeyBackspace:
-				if len(name) > 0 {
-					name = name[:len(name)-1]
-				}
-			case 21:
-				name = name[:0]
-			default:
-				if key.IsByte() && key >= 32 && key < 127 && len(name) < 32 {
-					name = append(name, byte(key))
-				}
-				x, y, wheel, clicked := key.Mouse()
-				if clicked && wheel == 0 && y == 3 && terminal.TerminalProfile() == profile {
-					switch {
-					case x >= 1 && x <= 8:
-						accepted = true
-						return nil
-					case x >= 11 && x <= 20:
-						return nil
-					}
-				}
-			}
-		}
-	})
-	// Founder names typed here are ASCII. Preserve a saved non-ASCII name
-	// when reopening and accepting the same field.
-	if string(name) == terminalText(starting) {
-		return starting, false, err
-	}
-	return strings.TrimSpace(string(name)), accepted, err
 }

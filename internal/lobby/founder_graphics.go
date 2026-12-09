@@ -54,6 +54,11 @@ func (f founderFrame) hit(point image.Point) (founderControl, bool) {
 }
 
 func founderGraphicChoice(terminal *door.Session, start door.Key, frame func(image.Point, door.Key) (founderFrame, error),
+	shortcut func(key, focus door.Key) door.Key, retain func(action, focus door.Key) (door.Key, bool, error)) (door.Key, door.Key, error) {
+	return chooseFounderCanvas(terminal, start, image.Pt(48, 16), frame, shortcut, retain)
+}
+
+func chooseFounderCanvas(terminal *door.Session, start door.Key, minimum image.Point, frame func(image.Point, door.Key) (founderFrame, error),
 	shortcut func(key, focus door.Key) door.Key, retain func(action, focus door.Key) (door.Key, bool, error)) (chosen, lastFocus door.Key, err error) {
 	lastFocus = start
 	err = screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
@@ -61,19 +66,14 @@ func founderGraphicChoice(terminal *door.Session, start door.Key, frame func(ima
 		defer func() { err = errors.Join(err, canvas.Close()) }()
 		for {
 			viewport := canvas.Viewport()
-			if viewport.Cells.X < 48 || viewport.Cells.Y < 16 {
+			if viewport.Cells.X < minimum.X || viewport.Cells.Y < minimum.Y {
 				return screen.ErrUnavailable
 			}
 			view, err := frame(viewport.Pixels, lastFocus)
 			if err != nil {
 				return err
 			}
-			// Render the text backing first. Line erases can clear placements in
-			// browser terminals, so the opaque Kitty frame must land afterwards.
-			if err := founderTextProjection(terminal, viewport, view.text); err != nil {
-				return err
-			}
-			if err := canvas.Paint(viewport, view.Image); errors.Is(err, screen.ErrRedraw) {
+			if err := paintFounderFrame(terminal, canvas, viewport, view); errors.Is(err, screen.ErrRedraw) {
 				continue
 			} else if err != nil {
 				return err
@@ -155,6 +155,14 @@ func readFounderFrame(terminal *door.Session, canvas *screen.KittyCanvas, viewpo
 			}
 		}
 	}
+}
+
+func paintFounderFrame(terminal *door.Session, canvas *screen.KittyCanvas, viewport screen.CanvasViewport, frame founderFrame) error {
+	// Render the text backing first so its line erases leave the Kitty frame intact.
+	if err := founderTextProjection(terminal, viewport, frame.text); err != nil {
+		return err
+	}
+	return canvas.Paint(viewport, frame.Image)
 }
 
 // Give text-mode capture and terminal assistive tools the same current content
