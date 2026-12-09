@@ -250,7 +250,7 @@ func (p *founderPainter) paintSheetIdentity(f *founderFrame, box image.Rectangle
 		{'C', "CLASS", classLabel(draft.Class), true}, {'Y', "GENDER", draft.Gender.Label(), true},
 		{'X', "ANCESTRY", draft.Ancestry.Label(), true}, {'G', "BACKGROUND", titleWord(string(draft.Background)) + " / " + titleWord(string(draft.BackgroundSkill)), true},
 		{'K', "STARTING KIT", kitLabel, true}, {'M', "SPELLS", spells, hasPreparation(draft.Class)},
-		{'H', "APPEARANCE", titleWord(draft.Appearance.Face) + " / " + titleWord(draft.Appearance.Palette), true}, {'I', "BATTLE ICON", "Preview in combat", true},
+		{'H', "APPEARANCE", appearanceSummary(draft.Appearance), true}, {'I', "BATTLE ICON", "Preview in combat", true},
 	}
 	gridTop := upper.Max.Y + p.u(7)
 	for i, item := range cards {
