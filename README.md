@@ -48,12 +48,16 @@ therealms admin backup --world-id westgate --db ./westgate/world.sqlite --backup
 therealms admin restore --world-id westgate --backup ./backups/westgate.sqlite --db ./rehearsal/world.sqlite
 ```
 
-Renegade board operators can open **Administration** directly from The Realms
-connection screen. **World status** shows the saved rollover, active and
-scheduled movement policy, ruler limits, controllers, pending campaign effects,
-and content versions. Movement changes take effect on the displayed board day.
-The **Mail** screen checks the sender binding, retries pending copies, and sends
-a test to the signed-in operator's mailbox.
+Renegade board operators can open **Administration** from The Realms title
+screen. Choose the realm to administer when prompted. The dashboard displays
+the selected realm and its active settings. **Set movement policy** opens with
+the saved daily steps at maximum cost and maximum cost per overland step.
+Saving schedules the new allowance and step costs for the next board reset.
+The dashboard and **World status** show both the active and scheduled values.
+**Set maximum number of rulers per BBS user** sets the realm's default limit.
+Escape closes either settings dialog and returns to the dashboard.
+**Mail administration** checks the sender binding, retries pending copies, and
+sends a test to the signed-in operator's mailbox.
 
 Use `admin status --json` for headless inspection. After a board configuration
 change, use `mail check` to refresh the sender binding immediately.
@@ -93,7 +97,9 @@ directory. Keep the `the-realms` entry as the target of the default Games
 menu. When the caller can access several realms, that entry opens the Kitty
 **Choose a realm** screen. A caller with access to one realm goes directly to
 its rulers. From **Your rulers**, the **Choose another realm** action switches
-campaigns when more than one is available.
+campaigns when more than one is available. Operators can use the same action
+from **Administration** to choose a different realm to manage. Add new realms
+in the Renegade door catalog (`doors.json`).
 
 For example, this Renegade catalog runs the regular campaign and a private
 testing realm with a smaller ancestry selection. Replace the executable and
@@ -271,6 +277,10 @@ the relief engineers and test the gate's inspection lever. Both rescues grant
 shows your ruler's claims and identifies the first freight opening.
 
 Renegade provisions the sender under **SysOp Menu → Doors → The Realms**.
+**Mail administration → Connection details** shows the Renegade board ID and
+the door installation ID. Realms on the same board share its board ID. The
+stored Renegade database keeps this identifier across restarts, and a fresh
+Renegade database gets a new one.
 The world worker reports the current binding and sends pending messages
 while callers are offline. The host operator can check it on the worker's
 private Unix socket. Use the socket path from the worker's `--socket`

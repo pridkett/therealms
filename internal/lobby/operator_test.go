@@ -91,8 +91,8 @@ func TestOperatorCanSendTestOnlyToTheirLaunchAccount(t *testing.T) {
 	term.send(t, "A")
 	admin := term.waitFor(t, len(first), "The Realms Administration")
 	term.send(t, "P")
-	prompt := term.waitFor(t, len(admin), "Separate the two numbers with a space.")
-	term.send(t, "6 11\r")
+	prompt := term.waitFor(t, len(admin), "Maximum cost per overland step")
+	term.send(t, "6\t11\r")
 	policy := term.waitFor(t, len(prompt), "Movement policy saved for board day 2026-12-10.")
 	if movementRequests.Load() != 1 {
 		t.Fatalf("operator scheduled movement %d times", movementRequests.Load())
