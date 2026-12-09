@@ -1,0 +1,46 @@
+{
+  "atlas_columns": 6,
+  "atlas_tiles": [
+    "tannery-floor",
+    "tannery-wall",
+    "tannery-cover",
+    "archive-floor",
+    "archive-wall",
+    "archive-cover",
+    "ferry-floor",
+    "ferry-wall",
+    "ferry-cover",
+    "castle-floor",
+    "castle-wall",
+    "castle-cover",
+    "vat-troll",
+    "troll-fallen",
+    "troll-rising",
+    "apparition",
+    "bellwater-watch",
+    "apparition-fallen",
+    "watch-fallen",
+    "sunbreak-dragon",
+    "dragon-tell",
+    "rolling-bookcase",
+    "tide-ledger",
+    "portcullis-lever",
+    "lowered-portcullis",
+    "window-recess"
+  ],
+  "animations": {
+    "troll-rise": {
+      "still": "vat-troll",
+      "frames": [
+        {
+          "id": "troll-rising",
+          "duration_ms": 190
+        },
+        {
+          "id": "vat-troll",
+          "duration_ms": 150
+        }
+      ]
+    }
+  }
+}

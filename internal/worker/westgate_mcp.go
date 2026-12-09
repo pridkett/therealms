@@ -16,11 +16,18 @@ type mcpSceneInput struct {
 
 type mcpSiteInput struct {
 	mcpSessionInput
-	Site string `json:"site,omitempty" jsonschema:"drowned-orchard or westgate-pump-house; defaults to Westgate"`
+	Site string `json:"site,omitempty" jsonschema:"westgate-pump-house, drowned-orchard, cinder-tannery, lantern-archive, bellwater-fort or sunbreak-hall; defaults to Westgate"`
 }
 
 func supportedEncounterSite(site string) bool {
-	return site == "" || site == world.WestgateSite || site == world.OrchardSite
+	return site == "" || site == world.WestgateSite || site == world.OrchardSite || signatureRequestSite(site) != ""
+}
+
+func signatureRequestSite(site string) string {
+	if _, ok := expedition.SignatureSiteByID(site); ok {
+		return site
+	}
+	return ""
 }
 
 func (s *store) readEncounterSite(ctx context.Context, scope world.Scope, site string) (world.WestgateScene, error) {
@@ -29,6 +36,9 @@ func (s *store) readEncounterSite(ctx context.Context, scope world.Scope, site s
 	}
 	if site == world.OrchardSite {
 		return s.orchard(ctx, scope)
+	}
+	if signatureRequestSite(site) != "" {
+		return s.signature(ctx, world.SiteScope{Scope: scope, Site: site})
 	}
 	return s.westgate(ctx, scope)
 }
@@ -53,11 +63,11 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			}
 			return info, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "start_expedition", "Enter Westgate or the Drowned Orchard with the saved company or a sample party. Set explore to walk before contact at Westgate. See get_overland for the Westgate entry cost.", true,
+	doormcp.AddTool(server, "start_expedition", "Enter a site with the saved company or a sample party. Set explore to walk before contact at Westgate. See get_overland for the Westgate entry cost.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSiteInput
 			CommandID      string              `json:"command_id" jsonschema:"Stable ID for this entry request"`
-			Approach       expedition.Approach `json:"approach" jsonschema:"loading, gallery, or toll for Westgate; orchard-upper or orchard-lower for the Orchard"`
+			Approach       expedition.Approach `json:"approach" jsonschema:"loading, gallery or toll for Westgate; orchard-upper or orchard-lower for the Orchard; north or south for other sites"`
 			PartySize      int                 `json:"party_size,omitempty" jsonschema:"Sample novices from 1 to 4; omit when fielding the saved company"`
 			TravelRevision *int64              `json:"expected_travel_revision,omitempty" jsonschema:"Quoted location revision from get_overland"`
 			UseCompany     bool                `json:"use_company,omitempty" jsonschema:"Field the confirmed company in its saved marching order"`
@@ -69,9 +79,11 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			start := s.startWestgate
 			if in.Site == world.OrchardSite {
 				start = s.startOrchard
+			} else if signatureRequestSite(in.Site) != "" {
+				start = s.startSignature
 			}
 			receipt, err := start(ctx, world.WestgateStart{
-				Scope: mcpScope(caller, in.Session), CommandID: in.CommandID,
+				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), CommandID: in.CommandID,
 				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany, TravelRevision: in.TravelRevision, Explore: in.Explore,
 			})
 			return receipt, mcpExpeditionError(err)
@@ -92,9 +104,11 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			previewMove := s.previewWestgate
 			if in.Site == world.OrchardSite {
 				previewMove = s.previewOrchard
+			} else if signatureRequestSite(in.Site) != "" {
+				previewMove = s.previewSignature
 			}
 			path, err := previewMove(ctx, world.WestgatePreview{
-				Scope: mcpScope(caller, in.Session), Revision: in.Revision, At: in.At,
+				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), Revision: in.Revision, At: in.At,
 			})
 			return path, mcpExpeditionError(err)
 		})
@@ -109,9 +123,11 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			previewSpell := s.previewWestgateSpell
 			if in.Site == world.OrchardSite {
 				previewSpell = s.previewOrchardSpell
+			} else if signatureRequestSite(in.Site) != "" {
+				previewSpell = s.previewSignatureSpell
 			}
 			preview, err := previewSpell(ctx, world.WestgatePreview{
-				Scope: mcpScope(caller, in.Session), Revision: in.Revision, At: in.At,
+				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), Revision: in.Revision, At: in.At,
 			})
 			return preview, mcpExpeditionError(err)
 		})
@@ -128,9 +144,11 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			order := s.orderWestgate
 			if in.Site == world.OrchardSite {
 				order = s.orderOrchard
+			} else if signatureRequestSite(in.Site) != "" {
+				order = s.orderSignature
 			}
 			receipt, err := order(ctx, world.WestgateOrder{
-				Scope: mcpScope(caller, in.Session), CommandID: in.CommandID, Revision: in.Revision, SiteRevision: in.SiteRevision, Order: in.Order,
+				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), CommandID: in.CommandID, Revision: in.Revision, SiteRevision: in.SiteRevision, Order: in.Order,
 			})
 			return receipt, mcpExpeditionError(err)
 		})
@@ -138,7 +156,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 
 func mcpExpeditionError(err error) error {
 	switch {
-	case errors.Is(err, expedition.ErrIllegal), errors.Is(err, errWestgateNoMovement), errors.Is(err, errWestgateMissing), errors.Is(err, errOrchardMissing), errors.Is(err, errUnfoundedCompany),
+	case errors.Is(err, expedition.ErrIllegal), errors.Is(err, errWestgateNoMovement), errors.Is(err, errWestgateMissing), errors.Is(err, errOrchardMissing), errors.Is(err, errSignatureMissing), errors.Is(err, errUnfoundedCompany),
 		errors.Is(err, errSharedCompany), errors.Is(err, errRosterLocked):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, errSiteRevision), errors.Is(err, errWestgateRevision):

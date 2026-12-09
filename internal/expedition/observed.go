@@ -7,7 +7,8 @@ func (s State) VisibleInitiative() []string {
 	var visible []string
 	for _, id := range s.Initiative {
 		if actor, ok := s.Actor(id); ok && !actor.Concealed && !actor.Escaped &&
-			!actor.Destroyed && actor.Condition() == Conscious && actor.Team != Crew {
+			!actor.Destroyed && actor.Condition() == Conscious && actor.Team != Crew &&
+			(s.Signature == nil || actor.Team == Party || s.signatureSight(actor.At)) {
 			visible = append(visible, id)
 		}
 	}

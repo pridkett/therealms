@@ -153,8 +153,10 @@ func (a Actor) Condition() Condition {
 }
 
 type Threat struct {
-	Actor string `json:"actor"`
-	At    Point  `json:"at"`
+	Kind  string  `json:"kind,omitempty"`
+	Cells []Point `json:"cells,omitempty"`
+	Actor string  `json:"actor"`
+	At    Point   `json:"at"`
 }
 
 type Outcome string
@@ -219,6 +221,7 @@ type State struct {
 	LeverTested   bool            `json:"lever_tested,omitempty"`
 	Exploration   *Exploration    `json:"exploration,omitempty"`
 	Inspection    *InspectionRoom `json:"inspection_room,omitempty"`
+	Signature     *SignatureState `json:"signature,omitempty"`
 	Orchard       *OrchardState   `json:"orchard,omitempty"`
 
 	InitiativeRolls []InitiativeRoll `json:"initiative_rolls,omitempty"`
@@ -248,7 +251,8 @@ func (s State) Actor(id string) (Actor, bool) {
 func (s State) VisibleActors() []Actor {
 	result := make([]Actor, 0, len(s.Actors))
 	for _, actor := range s.Actors {
-		if !actor.Concealed && (s.Exploration == nil || actor.Team == Party || s.explorationSight(actor.At)) {
+		if !actor.Concealed && (s.Exploration == nil || actor.Team == Party || s.explorationSight(actor.At)) &&
+			(s.Signature == nil || actor.Team == Party || s.signatureSight(actor.At)) {
 			if actor.Control != nil {
 				effect := *actor.Control
 				actor.Control = &effect
@@ -278,6 +282,7 @@ func (b *battle) applied(before State) (State, []Event, error) {
 	if b.err != nil {
 		return before, nil, b.err
 	}
+	b.rememberSignatureTerrain()
 	return b.state, b.events, nil
 }
 

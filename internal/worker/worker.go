@@ -256,6 +256,7 @@ func (s *store) routes() http.Handler {
 	s.rulerRoutes(mux)
 	s.westgateRoutes(mux)
 	s.orchardRoutes(mux)
+	s.signatureRoutes(mux)
 	s.duelRoutes(mux)
 	s.missionRoutes(mux)
 	s.travelRoutes(mux)
@@ -422,6 +423,8 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "battle_relief", err.Error()
 		case errors.Is(err, errWestgateMissing):
 			status, code, message = http.StatusConflict, "westgate_missing", err.Error()
+		case errors.Is(err, errSignatureMissing):
+			status, code, message = http.StatusConflict, "signature_missing", err.Error()
 		case errors.Is(err, errOrchardMissing):
 			status, code, message = http.StatusConflict, "orchard_missing", err.Error()
 		case errors.Is(err, errSharedCompany):

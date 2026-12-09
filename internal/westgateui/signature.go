@@ -1,0 +1,83 @@
+package westgateui
+
+import (
+	"encoding/json"
+	"image"
+	"image/draw"
+
+	"github.com/pridkett/therealms/art"
+	"github.com/pridkett/therealms/internal/expedition"
+)
+
+func signaturePalette(site string) string {
+	switch site {
+	case expedition.TannerySite:
+		return "tannery"
+	case expedition.LibrarySite:
+		return "archive"
+	case expedition.FerrySite:
+		return "ferry"
+	case expedition.CastleSite:
+		return "castle"
+	default:
+		return ""
+	}
+}
+
+func loadSignatureArt(assets artwork) (artwork, error) {
+	const directory = "tiles/signature-encounters/"
+	raw, err := art.SignatureAssets.ReadFile(directory + "tiles.json")
+	if err != nil {
+		return artwork{}, err
+	}
+	var manifest actorArt
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		return artwork{}, err
+	}
+	assets.signature, err = loadAtlasFrom(art.SignatureAssets, directory+"tiles.png", manifest.atlasLayout)
+	assets.actorSpecs.Animations["troll-rise"] = manifest.Animations["troll-rise"]
+	assets.decals = nil
+	return assets, err
+}
+
+func (a artwork) drawSignatureTerrain(dst draw.Image, at image.Point, palette string, tile expedition.Tile) {
+	floor := palette + "-floor"
+	if tile.Kind == expedition.Wall && tile.Object != "lowered-portcullis" {
+		floor = palette + "-wall"
+	}
+	a.signature.draw(dst, floor, at)
+	if tile.Object != "" {
+		a.signature.draw(dst, tile.Object, at)
+	} else if tile.Cover {
+		a.signature.draw(dst, palette+"-cover", at)
+	}
+}
+
+func signatureActorFrame(actor expedition.Actor, threat *expedition.Threat, frame string) string {
+	switch actor.Kind {
+	case "vat-troll":
+		if actor.Condition() != expedition.Conscious {
+			return "troll-fallen"
+		}
+		if frame == "troll-rising" {
+			return frame
+		}
+		return actor.Kind
+	case "apparition":
+		if actor.Condition() != expedition.Conscious {
+			return "apparition-fallen"
+		}
+		return actor.Kind
+	case "bellwater-watch":
+		if actor.Condition() != expedition.Conscious {
+			return "watch-fallen"
+		}
+		return actor.Kind
+	case "sunbreak-dragon":
+		if threat != nil && threat.Actor == actor.ID {
+			return "dragon-tell"
+		}
+		return actor.Kind
+	}
+	return ""
+}

@@ -116,6 +116,12 @@ layout, interaction definitions, and art revision. MCP callers can set
 
 See the [Westgate release playtest](PLAYTEST.md) for the launch harness, terminal measurements, and replay checks.
 
+Open **Encounter sites** from the ruler menu for Cinder Tannery, Lantern
+Archive, Bellwater Ferry Fort, and Sunbreak Audience Hall. Each site has two
+approaches and saves its scene independently. Board MCP uses
+`start_expedition`, `get_scene`, `act`, `inspect_map`, and `read_events`
+with the site ID. See [Signature encounters](SIGNATURE-ENCOUNTERS.md).
+
 ## Worker client API
 
 The [world client package](world/client.go) connects trusted adapters under the

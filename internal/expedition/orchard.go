@@ -66,6 +66,9 @@ func NewOrchard(pack OrchardPack, approach Approach, company []founder.Hero, see
 }
 
 func (s State) SiteID() string {
+	if s.Signature != nil {
+		return s.Signature.Site
+	}
 	if s.Orchard != nil {
 		return OrchardSite
 	}
@@ -175,6 +178,10 @@ func (p OrchardPack) validateRoutes() error {
 }
 
 func (s State) rescueComplete() bool {
+	if s.Signature != nil {
+		layout, _ := signatureLayoutFor(s.Signature.Site)
+		return s.savedCrew() == len(layout.crew) && (layout.ID != LibrarySite || s.Signature.Ledger)
+	}
 	if s.Orchard != nil {
 		return s.CrossingOpen && s.savedCrew() == 2 && (!s.ReliefCrew || s.LeverTested)
 	}

@@ -54,6 +54,9 @@ func (b *battle) takeTurn(actor *Actor) (playerTurn bool) {
 	}()
 	b.spellOpportunity(actor.ID)
 	b.advanceAreas(actor.ID)
+	if b.signatureRise(actor) {
+		return false
+	}
 	if actor.Escaped || actor.Concealed {
 		return false
 	}
@@ -113,7 +116,10 @@ func (b *battle) guideEngineer(actor *Actor) {
 		return
 	}
 	exits, destination := loadingExits, "the loading doors"
-	if b.state.Orchard != nil {
+	if b.state.Signature != nil {
+		layout, _ := signatureLayoutFor(b.state.Signature.Site)
+		exits, destination = layout.exits[:], "the western exits"
+	} else if b.state.Orchard != nil {
 		exits, destination = []Point{point(b.state.Orchard.Pack.Layout.Shelter)}, "the orchard shelter"
 	}
 	if path, ok := bestExitPath(b.state, *actor, exits); ok {
@@ -141,6 +147,10 @@ func bestExitPath(s State, actor Actor, exits []Point) (MovePreview, bool) {
 func (b *battle) enemyTurn(actor *Actor) {
 	if actor.Kind == "collector" && !b.state.ParleyClosed && b.state.Round == 1 {
 		b.emit("parley_offered", actor.ID, "", actor.At, 0, "The toll collector waits to hear terms.", "")
+		return
+	}
+	if actor.Kind == "sunbreak-dragon" && actor.Control == nil {
+		b.dragonBreath(actor)
 		return
 	}
 	if b.scriptedEscape(actor) {

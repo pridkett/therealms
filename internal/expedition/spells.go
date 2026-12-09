@@ -184,7 +184,7 @@ func (b *battle) interruptSpell(actor *Actor) {
 }
 
 func PreviewSpell(s State, center Point) (SpellPreview, error) {
-	if len(s.Participants) == 0 {
+	if len(s.Participants) == 0 && s.Signature == nil {
 		return previewSpell(s, center)
 	}
 	return PreviewSpellFor(s, "", center)
@@ -194,7 +194,16 @@ func PreviewSpellFor(s State, rulerID string, center Point) (SpellPreview, error
 	if !s.ControlsActive(rulerID) {
 		return SpellPreview{}, illegal("only the ruler controlling the active figure can preview a spell")
 	}
-	return previewSpell(s, center)
+	preview, err := previewSpell(s, center)
+	if err != nil || s.Signature == nil {
+		return preview, err
+	}
+	preview.Cells = slices.DeleteFunc(preview.Cells, func(at Point) bool { return !s.signatureSight(at) })
+	preview.Actors = slices.DeleteFunc(preview.Actors, func(id string) bool {
+		actor, _ := s.Actor(id)
+		return actor.Team != Party && !s.signatureSight(actor.At)
+	})
+	return preview, nil
 }
 
 func previewSpell(s State, center Point) (SpellPreview, error) {

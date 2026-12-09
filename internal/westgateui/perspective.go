@@ -254,7 +254,7 @@ func (p *perspective) mark(dst *image.RGBA, focus expedition.Point, path, area [
 			edge := p.hits[i-1] != point || p.hits[i+1] != point || p.hits[i-viewWidth] != point || p.hits[i+viewWidth] != point
 			if edge && point == focus {
 				dst.SetRGBA(x, y, selected)
-			} else if edge && (slices.Contains(area, point) || threat != nil && threat.At == point) {
+			} else if edge && (slices.Contains(area, point) || threat != nil && (slices.Contains(threat.Cells, point) || len(threat.Cells) == 0 && threat.At == point)) {
 				dst.SetRGBA(x, y, warning)
 			} else if point != focus && x%5 == 0 && y%5 == 0 && slices.Contains(path, point) {
 				dst.SetRGBA(x, y, selected)
