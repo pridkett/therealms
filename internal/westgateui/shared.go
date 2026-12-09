@@ -20,7 +20,7 @@ func (b *board) refreshShared() error {
 		return nil
 	}
 	b.nextSharedPoll = time.Now().Add(sharedPollInterval)
-	scene, err := b.client.Westgate(b.ctx, b.scope)
+	scene, err := b.refreshScene()
 	if err != nil {
 		return err
 	}
@@ -34,7 +34,9 @@ func (b *board) refreshShared() error {
 		return nil
 	}
 	var observed []expedition.Event
-	if scene.Revision > b.data.Revision {
+	if scene.Revision > b.data.Revision && b.duel.ID != "" {
+		observed = newDuelEvents(b.data.Recent, scene.Recent)
+	} else if scene.Revision > b.data.Revision {
 		journal, err := b.client.WestgateEvents(b.ctx, world.WestgateEventRequest{
 			Scope: b.scope, Cursor: b.data.Revision, Limit: 100,
 		})
@@ -74,6 +76,9 @@ func (b *board) deadlineMessage() string {
 		return fmt.Sprintf("Choose an action in %d seconds.", deadlines.DecisionSeconds)
 	}
 	for _, reconnect := range deadlines.Reconnect {
+		if b.duel.ID != "" && reconnect.Seconds > 0 {
+			return fmt.Sprintf("Opponent can reconnect for %d seconds.", reconnect.Seconds)
+		}
 		if reconnect.RulerID == b.data.ActiveController && reconnect.Seconds > 0 {
 			return fmt.Sprintf("Waiting %d seconds for your ally to reconnect.", reconnect.Seconds)
 		}

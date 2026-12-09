@@ -172,17 +172,21 @@ func battleMemberScopes(members []battleMemberClock) []world.Scope {
 }
 
 func exhaustDecisionGrace(ctx context.Context, tx *sql.Tx, scene savedWestgate, scope world.Scope, due time.Time) error {
-	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET ended_ns = ? WHERE world_id = ? AND ruler_id = ? AND ended_ns IS NULL",
-		due.UnixNano(), scope.WorldID, scope.RulerID); err != nil {
-		return err
-	}
-	if err := clearRendezvousOnLogout(ctx, tx, scope); err != nil {
+	if err := endBattleSession(ctx, tx, scope, due); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `
 		UPDATE westgate_battle_members SET lost_ns = ?, grace_ns = 0 WHERE world_id = ? AND leader = ? AND cycle = ? AND member = ?`,
 		due.UnixNano(), scope.WorldID, scene.leader, scene.cycle, scope.RulerID)
 	return err
+}
+
+func endBattleSession(ctx context.Context, tx *sql.Tx, scope world.Scope, due time.Time) error {
+	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET ended_ns = ? WHERE world_id = ? AND ruler_id = ? AND ended_ns IS NULL",
+		due.UnixNano(), scope.WorldID, scope.RulerID); err != nil {
+		return err
+	}
+	return clearRendezvousOnLogout(ctx, tx, scope)
 }
 
 func (s *store) retreatExpiredController(ctx context.Context, tx *sql.Tx, scene savedWestgate, members []battleMemberClock, rulerID string) error {

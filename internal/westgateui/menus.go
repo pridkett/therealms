@@ -89,6 +89,8 @@ func chooseAction(session *door.Session, scene world.WestgateScene, orders []exp
 	title := "Westgate actions"
 	if scene.Site == world.OrchardSite {
 		title = terminalText(scene.Title) + " actions"
+	} else if scene.Site == world.DuelSite {
+		title = "Duel actions"
 	}
 	index, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
 		Title: title, Items: items, Default: 0, Theme: screen.Amber,

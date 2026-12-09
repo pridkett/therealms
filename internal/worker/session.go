@@ -167,6 +167,9 @@ func (s *store) endSession(ctx context.Context, scope world.Scope) error {
 		if err := s.advanceBattleDeadlines(ctx, tx, calendar); err != nil {
 			return err
 		}
+		if err := s.advanceDuelClocks(ctx, tx, calendar.CampaignTime); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

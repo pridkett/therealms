@@ -50,7 +50,7 @@ func (b *board) aimText() string {
 				continue
 			}
 			label := terminalText(actor.Name)
-			if actor.Team != expedition.Foes {
+			if b.friendlyInSpell(actor) {
 				friendly++
 				label += " (friendly)"
 			}

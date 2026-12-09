@@ -83,18 +83,22 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 	if from.revision == 0 || from.cycle != from.site.cycle {
 		return world.WestgateScene{Remaining: remaining}
 	}
-	s := from.state
-	scene := projectEncounter(s, from.revision, remaining, from.recent)
+	scene := projectEncounterFor(from.state, from.viewer, from.revision, remaining, from.recent)
 	scene.SiteRevision = from.site.revision
+	return scene
+}
+
+func projectEncounterFor(s expedition.State, viewer string, revision int64, remaining int, recent []expedition.Event) world.WestgateScene {
+	scene := projectEncounter(s, revision, remaining, recent)
 	if len(s.Participants) > 0 {
 		scene.Participants = s.Participants
 		scene.ActiveController, _ = s.ActiveController()
-		scene.Actors = s.VisibleActorsFor(from.viewer)
-		scene.Initiative = s.VisibleInitiativeFor(from.viewer)
-		scene.Actions = expedition.ActionsFor(s, from.viewer)
-		scene.Threat = s.VisibleThreatFor(from.viewer)
-		scene.Areas = s.VisibleAreasFor(from.viewer)
-		scene.Result = westgateResultFor(s, from.viewer)
+		scene.Actors = s.VisibleActorsFor(viewer)
+		scene.Initiative = s.VisibleInitiativeFor(viewer)
+		scene.Actions = expedition.ActionsFor(s, viewer)
+		scene.Threat = s.VisibleThreatFor(viewer)
+		scene.Areas = s.VisibleAreasFor(viewer)
+		scene.Result = westgateResultFor(s, viewer)
 		if !slices.ContainsFunc(scene.Actors, func(actor expedition.Actor) bool { return actor.ID == scene.Active }) {
 			scene.Active = ""
 		}

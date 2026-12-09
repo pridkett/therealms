@@ -132,6 +132,7 @@ type Actor struct {
 
 	Founder    *FounderLoadout `json:"founder,omitempty"`
 	Ammunition int             `json:"ammunition,omitempty"`
+	DuelSide   Team            `json:"duel_side,omitempty"`
 	RulerID    string          `json:"ruler_id,omitempty"`
 	HeroID     string          `json:"hero_id,omitempty"`
 
@@ -176,19 +177,21 @@ type Item struct {
 }
 
 type Result struct {
-	Outcome       Outcome `json:"outcome"`
-	CrewSaved     int     `json:"crew_saved"`
-	CrewLost      int     `json:"crew_lost"`
-	CrossingOpen  bool    `json:"crossing_open"`
-	DrakeDefeated bool    `json:"drake_defeated"`
-	FreightReady  bool    `json:"freight_ready"`
-	HarvestReady  bool    `json:"harvest_ready,omitempty"`
-	Reprieved     string  `json:"reprieved,omitempty"`
-	Awards        []Award `json:"awards"`
-	Items         []Item  `json:"items"`
+	Outcome       Outcome     `json:"outcome"`
+	Duel          *DuelResult `json:"duel,omitempty"`
+	CrewSaved     int         `json:"crew_saved"`
+	CrewLost      int         `json:"crew_lost"`
+	CrossingOpen  bool        `json:"crossing_open"`
+	DrakeDefeated bool        `json:"drake_defeated"`
+	FreightReady  bool        `json:"freight_ready"`
+	HarvestReady  bool        `json:"harvest_ready,omitempty"`
+	Reprieved     string      `json:"reprieved,omitempty"`
+	Awards        []Award     `json:"awards"`
+	Items         []Item      `json:"items"`
 }
 
 type State struct {
+	Duel          bool `json:"duel,omitempty"`
 	content       *content.Pack
 	ParleyClosed  bool          `json:"parley_closed,omitempty"`
 	PackNamespace string        `json:"pack_namespace,omitempty"`

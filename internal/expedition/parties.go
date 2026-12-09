@@ -96,8 +96,12 @@ func placeCompany(actors []Actor, rulerID string, approach Approach, occupied ma
 		a := &actors[i]
 		a.At = squares[slot]
 		occupied[a.At] = true
-		a.HeroID, a.RulerID = a.ID, rulerID
-		a.ID = "party/" + url.PathEscape(rulerID) + "/" + url.PathEscape(a.HeroID)
+		assignActorOwner(a, rulerID)
 	}
 	return nil
+}
+
+func assignActorOwner(a *Actor, rulerID string) {
+	a.HeroID, a.RulerID = a.ID, rulerID
+	a.ID = "party/" + url.PathEscape(rulerID) + "/" + url.PathEscape(a.HeroID)
 }
