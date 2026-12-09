@@ -237,6 +237,9 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err := moveFollowers(ctx, tx, scope, from.Hex.At, req.To); err != nil {
 				return world.TravelReceipt{}, err
 			}
+			if err := s.discoverTradeOnArrival(ctx, tx, scope, req.To); err != nil {
+				return world.TravelReceipt{}, err
+			}
 			view := travelProjection(region, next, player.RemainingMovement, rules)
 			return world.TravelReceipt{CommandID: req.CommandID, Cost: rules.UnitsPerHex, View: view}, nil
 		})

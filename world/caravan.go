@@ -1,0 +1,70 @@
+package world
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/travel"
+)
+
+type TradeContact struct {
+	Ruler PublicRuler `json:"ruler"`
+	Town  string      `json:"town"`
+	At    travel.Hex  `json:"at"`
+	By    string      `json:"discovered_by"`
+	Seen  time.Time   `json:"observed_at"`
+}
+
+type TradeWagon struct {
+	caravan.Wagon
+	ETA time.Time `json:"estimated_arrival,omitempty"`
+}
+
+type TradeOffer struct {
+	caravan.Sale
+	Needs []string `json:"needs,omitempty"`
+}
+
+type TradeView struct {
+	Home      travel.Hex     `json:"home"`
+	Contacts  []TradeContact `json:"contacts"`
+	Wagons    []TradeWagon   `json:"wagons"`
+	Offers    []TradeOffer   `json:"offers"`
+	Sightings []TradeWagon   `json:"wagons_on_your_hex"`
+}
+
+type TradeCommand struct {
+	Directive  string        `json:"directive"`
+	Target     string        `json:"target_ruler_id,omitempty"`
+	Wagon      string        `json:"wagon_id,omitempty"`
+	Sale       string        `json:"sale_id,omitempty"`
+	Cargo      caravan.Cargo `json:"cargo,omitempty"`
+	Price      int           `json:"gold_per_unit,omitempty"`
+	Path       []travel.Hex  `json:"route,omitempty"`
+	AutoReturn bool          `json:"return_after_delivery,omitempty"`
+}
+
+type TradeOrder struct {
+	Scope
+	CommandID string       `json:"command_id"`
+	Order     TradeCommand `json:"order"`
+}
+
+type TradeReceipt struct {
+	CommandID string    `json:"command_id"`
+	View      TradeView `json:"view"`
+}
+
+func (c *Client) Trade(ctx context.Context, scope Scope) (TradeView, error) {
+	var view TradeView
+	err := c.call(ctx, http.MethodPost, "/v1/trade", scope, &view)
+	return view, err
+}
+
+func (c *Client) OrderTrade(ctx context.Context, order TradeOrder) (TradeReceipt, error) {
+	var out TradeReceipt
+	err := c.call(ctx, http.MethodPost, "/v1/trade/order", order, &out)
+	return out, err
+}

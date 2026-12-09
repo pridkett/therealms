@@ -88,6 +88,11 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("N", "Party purse  24 gold")
 	pressed("F", "Temple infirmary")
 	pressed("1", "The governor has entered your order.")
+	pressed("V", "Routes and caravans")
+	pressed("1", "Scout and return")
+	pressed("S", "Plot the wagon route")
+	pressed("1,0\r", "Your route order was recorded.")
+	pressed("B", "Party purse  24 gold")
 	pressed("B", "Resume Westgate Pump House")
 	pressed("B", "Your rulers")
 	pressed("B", "\x1b_Ga=p,")
@@ -108,6 +113,10 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	ledger, err := client.Town(ctx, scope)
 	if err != nil || len(ledger.State.Queue) != 1 || ledger.State.Queue[0].Project.ID != "infirmary" || ledger.Purse != 24 {
 		t.Fatalf("town order from the hosted dungeon = %+v, %v", ledger, err)
+	}
+	routes, err := client.Trade(ctx, scope)
+	if err != nil || len(routes.Wagons) != 1 || len(routes.Wagons[0].Path) != 2 || !routes.Wagons[0].AutoReturn {
+		t.Fatalf("plotted route from the hosted dungeon = %+v, %v", routes, err)
 	}
 }
 

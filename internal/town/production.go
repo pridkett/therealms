@@ -240,3 +240,19 @@ func (s *State) govern(at time.Time) {
 		s.Waiting = ""
 	}
 }
+
+// Debit spends surplus civic goods while preserving the governor's reserves.
+// Purchases and wagon dispatches share this ledger with construction.
+func (s *State) Debit(cost Goods) error {
+	if (s.Shortage && (cost.Grain > 0 || cost.Timber > 0 || cost.Stone > 0)) || !s.Stores.funds(cost, s.Reserves) {
+		return ErrStock
+	}
+	s.Stores = s.Stores.subtract(cost)
+	s.Revision++
+	return nil
+}
+
+func (s *State) Credit(delivery Goods) {
+	s.Stores = s.Stores.add(delivery)
+	s.Revision++
+}

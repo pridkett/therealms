@@ -1,0 +1,661 @@
+package worker
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/pridkett/doorgames-common/doormail"
+	"github.com/pridkett/doorgames-common/doormcp"
+	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/realmsmail"
+	"github.com/pridkett/therealms/internal/town"
+	"github.com/pridkett/therealms/internal/travel"
+	"github.com/pridkett/therealms/world"
+)
+
+const caravanMigration = `
+	CREATE TABLE caravan_ledger (
+		world_id TEXT PRIMARY KEY REFERENCES world(id),
+		next_ns INTEGER,
+		document BLOB NOT NULL
+	) STRICT;`
+
+type tradeLedger struct {
+	NextID   int64                                    `json:"next_id"`
+	Issued   map[string]bool                          `json:"issued"`
+	Contacts map[string]map[string]world.TradeContact `json:"contacts"`
+	Wagons   map[string]caravan.Wagon                 `json:"wagons"`
+	Offers   map[string]caravan.Sale                  `json:"offers"`
+}
+
+func loadTrade(ctx context.Context, tx *sql.Tx, worldID string) (tradeLedger, error) {
+	var data []byte
+	ledger := tradeLedger{Issued: map[string]bool{}, Contacts: map[string]map[string]world.TradeContact{},
+		Wagons: map[string]caravan.Wagon{}, Offers: map[string]caravan.Sale{}}
+	err := tx.QueryRowContext(ctx, "SELECT document FROM caravan_ledger WHERE world_id = ?", worldID).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ledger, nil
+	}
+	if err != nil {
+		return ledger, err
+	}
+	err = json.Unmarshal(data, &ledger)
+	return ledger, err
+}
+
+func (l *tradeLedger) id(prefix string) string {
+	l.NextID++
+	return fmt.Sprintf("%s-%06d", prefix, l.NextID)
+}
+
+func (l *tradeLedger) provision(ruler string, home travel.Hex) bool {
+	if l.Issued[ruler] {
+		return false
+	}
+	id := l.id("wagon")
+	l.Issued[ruler] = true
+	l.Wagons[id] = caravan.Wagon{ID: id, Owner: ruler, At: home, Home: home, Phase: caravan.Available}
+	return true
+}
+
+func (l tradeLedger) next() (caravan.Wagon, bool) {
+	var next caravan.Wagon
+	for _, w := range l.Wagons {
+		if !w.Next.IsZero() && (next.ID == "" || w.Next.Before(next.Next) || (w.Next.Equal(next.Next) && w.ID < next.ID)) {
+			next = w
+		}
+	}
+	return next, next.ID != ""
+}
+
+func saveTrade(ctx context.Context, tx *sql.Tx, worldID string, ledger tradeLedger) error {
+	data, err := json.Marshal(ledger)
+	if err != nil {
+		return err
+	}
+	var due any
+	if next, found := ledger.next(); found {
+		due = next.Next.UnixNano()
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO caravan_ledger(world_id, next_ns, document) VALUES (?, ?, ?)
+		ON CONFLICT(world_id) DO UPDATE SET next_ns = excluded.next_ns, document = excluded.document`, worldID, due, data)
+	return err
+}
+
+func cargoGoods(cargo caravan.Cargo) town.Goods {
+	grain, timber, stone := cargo.Goods()
+	return town.Goods{Grain: grain, Timber: timber, Stone: stone}
+}
+
+func (l tradeLedger) view(ruler string, home travel.Hex, at world.Location, region frontier.Region, stores town.State) world.TradeView {
+	view := world.TradeView{Home: home, Contacts: []world.TradeContact{}, Wagons: []world.TradeWagon{},
+		Offers: []world.TradeOffer{}, Sightings: []world.TradeWagon{}}
+	for _, c := range l.Contacts[ruler] {
+		view.Contacts = append(view.Contacts, c)
+	}
+	hasWagon := false
+	for _, w := range l.Wagons {
+		switch {
+		case w.Owner == ruler:
+			view.Wagons = append(view.Wagons, world.TradeWagon{Wagon: w, ETA: w.ETA(region)})
+			hasWagon = hasWagon || w.Ready(home)
+		case at.Interior == "" && w.At == at.Hex.At && !w.Next.IsZero() && w.Step > 0:
+			// Passers-by can identify a wagon. The manifest and route are private.
+			view.Sightings = append(view.Sightings, world.TradeWagon{Wagon: caravan.Wagon{
+				ID: w.ID, At: w.At, Owner: w.Owner, Phase: w.Phase,
+			}})
+		}
+	}
+	for _, sale := range l.Offers {
+		if sale.Buyer != ruler && sale.Seller != ruler {
+			continue
+		}
+		offer := world.TradeOffer{Sale: sale}
+		if sale.Seller == ruler && sale.State == caravan.Funded {
+			if !hasWagon {
+				offer.Needs = append(offer.Needs, "empty wagon at the shipping town")
+			}
+			probe := stores
+			if probe.Debit(cargoGoods(sale.Cargo)) != nil {
+				offer.Needs = append(offer.Needs, "goods above the town reserve")
+			}
+		}
+		view.Offers = append(view.Offers, offer)
+	}
+	slices.SortFunc(view.Contacts, func(a, b world.TradeContact) int { return strings.Compare(a.Ruler.ID, b.Ruler.ID) })
+	slices.SortFunc(view.Wagons, func(a, b world.TradeWagon) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(view.Sightings, func(a, b world.TradeWagon) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(view.Offers, func(a, b world.TradeOffer) int { return strings.Compare(a.ID, b.ID) })
+	return view
+}
+
+type tradeCommandState struct {
+	ledger *tradeLedger
+	scope  world.Scope
+	town   town.State
+	home   travel.Hex
+	loc    world.Location
+	region frontier.Region
+	now    time.Time
+}
+
+func (s *store) tradeState(ctx context.Context, tx *sql.Tx, scope world.Scope) (tradeCommandState, error) {
+	state := tradeCommandState{scope: scope}
+	var err error
+	if state.town, err = loadTown(ctx, tx, founderRuler(scope)); err != nil {
+		return state, err
+	}
+	if state.home, err = settledAt(ctx, tx, scope); err != nil {
+		return state, err
+	}
+	if state.loc, err = loadLocation(ctx, tx, scope); err != nil {
+		return state, err
+	}
+	if state.region, err = loadRegion(ctx, tx, scope.WorldID); err != nil {
+		return state, err
+	}
+	var ledger tradeLedger
+	if ledger, err = loadTrade(ctx, tx, scope.WorldID); err != nil {
+		return state, err
+	}
+	state.ledger = &ledger
+	calendar, err := s.loadCalendar(ctx, tx)
+	state.now = calendar.CampaignTime
+	return state, err
+}
+
+func (s *store) tradeView(ctx context.Context, scope world.Scope) (world.TradeView, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return world.TradeView{}, err
+	}
+	defer tx.Rollback()
+	if _, err := s.catchUp(ctx, tx); err != nil {
+		return world.TradeView{}, err
+	}
+	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
+		return world.TradeView{}, err
+	}
+	state, err := s.tradeState(ctx, tx, scope)
+	if err != nil {
+		return world.TradeView{}, err
+	}
+	if state.ledger.provision(scope.RulerID, state.home) {
+		if err := saveTrade(ctx, tx, scope.WorldID, *state.ledger); err != nil {
+			return world.TradeView{}, err
+		}
+	}
+	return state.ledger.view(scope.RulerID, state.home, state.loc, state.region, state.town), tx.Commit()
+}
+
+func (s *store) orderTrade(ctx context.Context, req world.TradeOrder) (world.TradeReceipt, error) {
+	payload := struct {
+		world.TradeOrder
+		Family string `json:"family"`
+	}{req, "trade"}
+	return commitGameCommand(ctx, s, req.Scope, req.CommandID, payload,
+		func(tx *sql.Tx, scope world.Scope) (world.TradeReceipt, error) {
+			state, err := s.tradeState(ctx, tx, scope)
+			if err != nil {
+				return world.TradeReceipt{}, err
+			}
+			state.ledger.provision(scope.RulerID, state.home)
+			oldRevision := state.town.Revision
+			if err := s.applyTrade(ctx, tx, &state, req.Order); err != nil {
+				return world.TradeReceipt{}, err
+			}
+			if state.town.Revision != oldRevision {
+				if err := saveTown(ctx, tx, founderRuler(scope), state.town); err != nil {
+					return world.TradeReceipt{}, err
+				}
+			}
+			if err := saveTrade(ctx, tx, scope.WorldID, *state.ledger); err != nil {
+				return world.TradeReceipt{}, err
+			}
+			return world.TradeReceipt{CommandID: req.CommandID,
+				View: state.ledger.view(scope.RulerID, state.home, state.loc, state.region, state.town)}, nil
+		})
+}
+
+func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandState, in world.TradeCommand) error {
+	ledger, ruler := state.ledger, state.scope.RulerID
+	wagon, owned := ledger.Wagons[in.Wagon]
+	sale, open := ledger.Offers[in.Sale]
+	switch in.Directive {
+	case "purchase":
+		partner := ledger.Contacts[ruler][in.Target]
+		if partner.Ruler.ID == "" || in.Price < 1 || in.Price > 10000 {
+			return caravan.ErrTerms
+		}
+		if !in.Cargo.Valid() {
+			return caravan.ErrCargo
+		}
+		path, err := knownTradeRoute(ctx, tx, state.scope, state.region, state.home, partner.At, in.Path)
+		if err != nil {
+			return err
+		}
+		slices.Reverse(path)
+		price := in.Price * in.Cargo.Units
+		if err := state.town.Debit(town.Goods{Gold: price}); err != nil {
+			return err
+		}
+		id := ledger.id("purchase")
+		ledger.Offers[id] = caravan.Sale{ID: id, Buyer: ruler, Seller: in.Target, Town: state.home, Cargo: in.Cargo, Route: path,
+			Price: in.Price, Escrow: price, State: caravan.Funded, Changed: state.now}
+		return s.tradeNotice(ctx, tx, in.Target, "trade:"+id+":funded", "A buyer has funded a trade order",
+			fmt.Sprintf("%d units of %s are requested. Your Routes ledger shows the destination and funded price.",
+				in.Cargo.Units, in.Cargo.Good), state.now)
+	case "ship":
+		if !open || sale.Seller != ruler || sale.State != caravan.Funded {
+			return caravan.ErrTerms
+		}
+		if !owned || wagon.Owner != ruler || !wagon.Ready(state.home) {
+			return caravan.ErrVehicle
+		}
+		path := sale.Route
+		if len(in.Path) > 0 {
+			var err error
+			path, err = knownTradeRoute(ctx, tx, state.scope, state.region, wagon.At, sale.Town, in.Path)
+			if err != nil {
+				return err
+			}
+		}
+		if len(path) < 2 || path[len(path)-1] != sale.Town {
+			return caravan.ErrRoute
+		}
+		if err := wagon.Dispatch(caravan.Hauling, path, state.now, state.region); err != nil {
+			return err
+		}
+		if err := state.town.Debit(cargoGoods(sale.Cargo)); err != nil {
+			return err
+		}
+		wagon.Cargo, wagon.Sale, wagon.AutoReturn = sale.Cargo, sale.ID, in.AutoReturn
+		sale.State, sale.Wagon, sale.Changed = caravan.InTransit, wagon.ID, state.now
+		ledger.Offers[sale.ID], ledger.Wagons[wagon.ID] = sale, wagon
+	case "scout", "wander":
+		if !owned || wagon.Owner != ruler || !wagon.Ready(wagon.At) {
+			return caravan.ErrVehicle
+		}
+		phase := caravan.Surveying
+		if in.Directive == "wander" {
+			phase = caravan.Wandering
+		}
+		if err := wagon.Dispatch(phase, in.Path, state.now, state.region); err != nil {
+			return err
+		}
+		wagon.AutoReturn = in.AutoReturn
+		ledger.Wagons[wagon.ID] = wagon
+	case "return":
+		if !owned || wagon.Owner != ruler {
+			return caravan.ErrVehicle
+		}
+		path := caravanPath(state.region, wagon.At, wagon.Home)
+		if wagon.Phase == caravan.Hauling {
+			path = caravan.ReturnRoute(wagon.Path, wagon.Step)
+			if len(path) == 1 {
+				return s.resolveRetreat(ctx, tx, state, wagon, state.now)
+			}
+		}
+		switch wagon.Phase {
+		case caravan.Available, caravan.Hauling, caravan.Stopped, caravan.Captured:
+			if err := wagon.Dispatch(caravan.Returning, path, state.now, state.region); err != nil {
+				return err
+			}
+			ledger.Wagons[wagon.ID] = wagon
+		default:
+			return caravan.ErrVehicle
+		}
+	case "cancel_purchase":
+		if !open || sale.Buyer != ruler || sale.State != caravan.Funded {
+			return caravan.ErrTerms
+		}
+		state.town.Credit(town.Goods{Gold: sale.Escrow})
+		sale.State, sale.Escrow, sale.Changed = caravan.Refunded, 0, state.now
+		ledger.Offers[sale.ID] = sale
+	case "intercept":
+		if !owned || wagon.Owner == ruler || wagon.Step == 0 || state.loc.Interior != "" ||
+			wagon.At != state.loc.Hex.At || wagon.Next.IsZero() {
+			return caravan.ErrCapture
+		}
+		return s.captureTrade(ctx, tx, state, wagon)
+	case "unload":
+		if !owned || wagon.Owner != ruler || wagon.At != state.home || !wagon.Next.IsZero() || wagon.Sale != "" {
+			return caravan.ErrVehicle
+		}
+		if wagon.Cargo.Units > 0 {
+			state.town.Credit(cargoGoods(wagon.Cargo))
+		}
+		wagon.Cargo = caravan.Cargo{}
+		wagon.Stop(caravan.Available)
+		ledger.Wagons[wagon.ID] = wagon
+	default:
+		return errInput
+	}
+	return nil
+}
+
+func caravanPath(region frontier.Region, from, to travel.Hex) []travel.Hex {
+	return caravanPathWithin(region, from, to, nil)
+}
+
+func knownTradeRoute(ctx context.Context, tx *sql.Tx, scope world.Scope, region frontier.Region, from, to travel.Hex,
+	requested []travel.Hex) ([]travel.Hex, error) {
+	rows, err := tx.QueryContext(ctx, "SELECT q,r FROM frontier_known WHERE world_id = ? AND ruler_id = ?", scope.WorldID, scope.RulerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	known := map[travel.Hex]bool{from: true}
+	for rows.Next() {
+		var at travel.Hex
+		if err := rows.Scan(&at.Q, &at.R); err != nil {
+			return nil, err
+		}
+		known[at] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(requested) == 0 {
+		requested = caravanPathWithin(region, from, to, known)
+	}
+	if len(requested) < 2 || len(requested) > 33 || requested[0] != from || requested[len(requested)-1] != to {
+		return nil, caravan.ErrRoute
+	}
+	for i := 1; i < len(requested); i++ {
+		if !known[requested[i]] || !region.Adjacent(requested[i-1], requested[i]) {
+			return nil, caravan.ErrRoute
+		}
+	}
+	return slices.Clone(requested), nil
+}
+
+func caravanPathWithin(region frontier.Region, from, to travel.Hex, known map[travel.Hex]bool) []travel.Hex {
+	back := map[travel.Hex]travel.Hex{from: from}
+	var stack []travel.Hex
+	layer := []travel.Hex{from}
+	for range 32 {
+		for _, at := range layer {
+			for _, next := range frontier.Neighborhood(at) {
+				if _, seen := back[next]; seen || (known != nil && !known[next]) || !region.At(next).Passable {
+					continue
+				}
+				back[next] = at
+				if next == to {
+					path := []travel.Hex{to}
+					for next != from {
+						next = back[next]
+						path = append(path, next)
+					}
+					slices.Reverse(path)
+					return path
+				}
+				stack = append(stack, next)
+			}
+		}
+		layer, stack = stack, layer[:0]
+	}
+	return nil
+}
+
+func (s *store) tradeNotice(ctx context.Context, tx *sql.Tx, ruler, key, subject, body string, at time.Time) error {
+	if s.mail == nil {
+		return nil
+	}
+	_, err := s.mail.PublishTx(ctx, tx, realmsmail.NoticeInput{RulerID: ruler, EventKey: key, Kind: "campaign",
+		Sender: "March Trade Office", Subject: subject, Body: body, Format: doormail.Plain, ReceivedAt: at, AllowBBSCopy: true})
+	return err
+}
+
+func creditTown(ctx context.Context, tx *sql.Tx, worldID, ruler string, goods town.Goods) error {
+	key := founder.Key{WorldID: worldID, RulerID: ruler}
+	state, err := loadTown(ctx, tx, key)
+	if err != nil {
+		return err
+	}
+	state.Credit(goods)
+	return saveTown(ctx, tx, key, state)
+}
+
+func (s *store) captureTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandState, wagon caravan.Wagon) error {
+	ledger := state.ledger
+	victim := wagon.Owner
+	if sale, exists := ledger.Offers[wagon.Sale]; exists && sale.State == caravan.InTransit {
+		if err := creditTown(ctx, tx, state.scope.WorldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
+			return err
+		}
+		if err := s.tradeNotice(ctx, tx, sale.Buyer, "trade:"+sale.ID+":refund", "Caravan intercepted",
+			fmt.Sprintf("%s was seized at %d,%d. Your reserved %d gold has been returned.",
+				wagon.ID, wagon.At.Q, wagon.At.R, sale.Escrow), state.now); err != nil {
+			return err
+		}
+		sale.State, sale.Escrow, sale.Changed = caravan.Intercepted, 0, state.now
+		ledger.Offers[sale.ID] = sale
+	}
+	if err := s.tradeNotice(ctx, tx, victim, "trade:"+ledger.id("capture"), "Wagon and cargo seized",
+		fmt.Sprintf("%s was intercepted at %d,%d. The wagon and its %d units of %s are lost.",
+			wagon.ID, wagon.At.Q, wagon.At.R, wagon.Cargo.Units, wagon.Cargo.Good), state.now); err != nil {
+		return err
+	}
+	wagon.Owner, wagon.Home, wagon.Sale = state.scope.RulerID, state.home, ""
+	wagon.Stop(caravan.Captured)
+	ledger.Wagons[wagon.ID] = wagon
+	return nil
+}
+
+func (s *store) resolveRetreat(ctx context.Context, tx *sql.Tx, state *tradeCommandState, wagon caravan.Wagon, at time.Time) error {
+	if sale, exists := state.ledger.Offers[wagon.Sale]; exists && sale.State == caravan.InTransit {
+		if err := creditTown(ctx, tx, state.scope.WorldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
+			return err
+		}
+		sale.State, sale.Escrow, sale.Changed = caravan.Refunded, 0, at
+		state.ledger.Offers[sale.ID] = sale
+		state.town.Credit(cargoGoods(wagon.Cargo))
+		wagon.Cargo, wagon.Sale = caravan.Cargo{}, ""
+	}
+	wagon.Stop(caravan.Available)
+	state.ledger.Wagons[wagon.ID] = wagon
+	return nil
+}
+
+func (s *store) runCaravans(ctx context.Context, tx *sql.Tx, until time.Time) error {
+	var next sql.NullInt64
+	err := tx.QueryRowContext(ctx, "SELECT next_ns FROM caravan_ledger WHERE world_id = ?", s.worldID).Scan(&next)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && (!next.Valid || next.Int64 > until.UnixNano())) {
+		return s.runTownProduction(ctx, tx, until)
+	}
+	if err != nil {
+		return err
+	}
+	ledger, err := loadTrade(ctx, tx, s.worldID)
+	if err != nil {
+		return err
+	}
+	region, err := loadRegion(ctx, tx, s.worldID)
+	if err != nil {
+		return err
+	}
+	for {
+		wagon, pending := ledger.next()
+		if !pending || wagon.Next.After(until) {
+			break
+		}
+		at := wagon.Next
+		if err := s.runTownProduction(ctx, tx, at); err != nil {
+			return err
+		}
+		arrived := wagon.Cross(at, region)
+		scope := world.Scope{WorldID: s.worldID, RulerID: wagon.Owner}
+		if err := recordExploration(ctx, tx, scope, wagon.At); err != nil {
+			return err
+		}
+		other, err := tradingRulerAt(ctx, tx, scope.WorldID, wagon.At)
+		if err != nil {
+			return err
+		}
+		if _, err := s.learnTradeContact(ctx, tx, &ledger, scope, other, wagon.At, at, "caravan"); err != nil {
+			return err
+		}
+		if arrived {
+			if err := s.completeTradeLeg(ctx, tx, &ledger, &wagon, region, at); err != nil {
+				return err
+			}
+		}
+		ledger.Wagons[wagon.ID] = wagon
+	}
+	if err := saveTrade(ctx, tx, s.worldID, ledger); err != nil {
+		return err
+	}
+	return s.runTownProduction(ctx, tx, until)
+}
+
+func tradingRulerAt(ctx context.Context, tx *sql.Tx, worldID string, at travel.Hex) (string, error) {
+	var other string
+	err := tx.QueryRowContext(ctx, `SELECT f.ruler_id FROM frontier_settlements f
+		JOIN town_economies t ON f.world_id = t.world_id AND f.ruler_id = t.ruler_id
+		WHERE f.world_id = ? AND f.q = ? AND f.r = ? ORDER BY f.ruler_id LIMIT 1`, worldID, at.Q, at.R).Scan(&other)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return other, err
+}
+
+func (s *store) learnTradeContact(ctx context.Context, tx *sql.Tx, ledger *tradeLedger, scope world.Scope,
+	other string, at travel.Hex, seen time.Time, by string) (bool, error) {
+	if other == "" || other == scope.RulerID || ledger.Contacts[scope.RulerID][other].Ruler.ID != "" {
+		return false, nil
+	}
+	ruler, err := contact(ctx, tx, scope.WorldID, other)
+	if err != nil {
+		return false, err
+	}
+	settlement, err := loadTown(ctx, tx, founder.Key{WorldID: scope.WorldID, RulerID: other})
+	if err != nil {
+		return false, err
+	}
+	if ledger.Contacts[scope.RulerID] == nil {
+		ledger.Contacts[scope.RulerID] = make(map[string]world.TradeContact)
+	}
+	ledger.Contacts[scope.RulerID][other] = world.TradeContact{Ruler: ruler, Town: settlement.Name, At: at, By: by, Seen: seen}
+	return true, s.tradeNotice(ctx, tx, scope.RulerID, "trade:contact:"+other, "Trade contact in "+settlement.Name,
+		fmt.Sprintf("Your %s learned of %s at %d,%d. Its ruler %s is now a trading contact.", by,
+			settlement.Name, at.Q, at.R, ruler.Name), seen)
+}
+
+func (s *store) discoverTradeOnArrival(ctx context.Context, tx *sql.Tx, scope world.Scope, at travel.Hex) error {
+	other, err := tradingRulerAt(ctx, tx, scope.WorldID, at)
+	if err != nil || other == "" {
+		return err
+	}
+	ledger, err := loadTrade(ctx, tx, scope.WorldID)
+	if err != nil {
+		return err
+	}
+	cal, err := s.loadCalendar(ctx, tx)
+	if err != nil {
+		return err
+	}
+	followers, err := travelFollowers(ctx, tx, scope.WorldID, scope.RulerID)
+	if err != nil {
+		return err
+	}
+	changed := false
+	for _, member := range append(followers, world.PublicRuler{ID: scope.RulerID}) {
+		visitor := world.Scope{WorldID: scope.WorldID, RulerID: member.ID}
+		learned, err := s.learnTradeContact(ctx, tx, &ledger, visitor, other, at, cal.CampaignTime, "company")
+		if err != nil {
+			return err
+		}
+		changed = changed || learned
+	}
+	if !changed {
+		return nil
+	}
+	return saveTrade(ctx, tx, scope.WorldID, ledger)
+}
+
+func (s *store) completeTradeLeg(ctx context.Context, tx *sql.Tx, ledger *tradeLedger, wagon *caravan.Wagon,
+	region frontier.Region, at time.Time) error {
+	switch wagon.Phase {
+	case caravan.Hauling:
+		sale := ledger.Offers[wagon.Sale]
+		if sale.State != caravan.InTransit || sale.Wagon != wagon.ID {
+			return caravan.ErrTerms
+		}
+		destination, err := settledAt(ctx, tx, world.Scope{WorldID: s.worldID, RulerID: sale.Buyer})
+		if err != nil {
+			return err
+		}
+		if destination != wagon.At {
+			wagon.Stop(caravan.Stopped)
+			return s.tradeNotice(ctx, tx, sale.Seller, "trade:"+sale.ID+":halt", "Destination unavailable",
+				"The cargo and purchase payment are still held. Recall the wagon to return them.", at)
+		}
+		if err := creditTown(ctx, tx, s.worldID, sale.Buyer, cargoGoods(wagon.Cargo)); err != nil {
+			return err
+		}
+		if err := creditTown(ctx, tx, s.worldID, sale.Seller, town.Goods{Gold: sale.Escrow}); err != nil {
+			return err
+		}
+		if err := s.tradeNotice(ctx, tx, sale.Buyer, "trade:"+sale.ID+":delivered", "Trade cargo delivered",
+			fmt.Sprintf("%s unloaded %d %s and settled %d gold.", wagon.ID, wagon.Cargo.Units, wagon.Cargo.Good, sale.Escrow), at); err != nil {
+			return err
+		}
+		sale.State, sale.Escrow, sale.Changed = caravan.Delivered, 0, at
+		ledger.Offers[sale.ID] = sale
+		wagon.Cargo, wagon.Sale = caravan.Cargo{}, ""
+	case caravan.Returning:
+		if sale, exists := ledger.Offers[wagon.Sale]; exists && sale.State == caravan.InTransit {
+			if err := creditTown(ctx, tx, s.worldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
+				return err
+			}
+			if err := creditTown(ctx, tx, s.worldID, sale.Seller, cargoGoods(wagon.Cargo)); err != nil {
+				return err
+			}
+			sale.State, sale.Escrow, sale.Changed = caravan.Refunded, 0, at
+			ledger.Offers[sale.ID] = sale
+			wagon.Cargo, wagon.Sale = caravan.Cargo{}, ""
+		}
+	}
+	if wagon.AutoReturn && wagon.At != wagon.Home && wagon.Phase != caravan.Returning {
+		returnPath := caravan.ReturnRoute(wagon.Path, wagon.Step)
+		if returnPath[len(returnPath)-1] != wagon.Home {
+			returnPath = caravanPath(region, wagon.At, wagon.Home)
+		}
+		wagon.AutoReturn = false
+		return wagon.Dispatch(caravan.Returning, returnPath, at, region)
+	}
+	wagon.Stop(caravan.Available)
+	return nil
+}
+
+func (s *store) tradeRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/trade", westgateHandler(s.tradeView))
+	mux.HandleFunc("POST /v1/trade/order", westgateHandler(s.orderTrade))
+}
+
+func (s *store) registerTradeTools(server *doormcp.Server) {
+	doormcp.AddTool(server, "inspect_routes", "See your discovered trading contacts, funded terms, escrow, caravans and current-hex sightings.", false,
+		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (world.TradeView, error) {
+			view, err := s.tradeView(ctx, mcpScope(c, in.Session))
+			return view, mcpGameError(err)
+		})
+	doormcp.AddTool(server, "route_order", "Give a physical wagon or purchase order: scout, wander, purchase, ship, return, cancel_purchase, intercept or unload.", true,
+		func(ctx context.Context, c doormcp.Caller, in struct {
+			mcpSessionInput
+			ID    string             `json:"command_id"`
+			Order world.TradeCommand `json:"order"`
+		}) (world.TradeReceipt, error) {
+			result, err := s.orderTrade(ctx, world.TradeOrder{Scope: mcpScope(c, in.Session), CommandID: in.ID, Order: in.Order})
+			return result, mcpGameError(err)
+		})
+}
