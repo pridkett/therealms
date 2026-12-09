@@ -47,7 +47,11 @@ func templeAt(ctx context.Context, tx *sql.Tx, scope world.Scope, target string)
 		return templeAdmission{visitor: visitor, host: world.PublicRuler{ID: target, Name: name},
 			name: name, rites: []string{"temple"}}, nil
 	}
-	access, err := townAccess(ctx, tx, scope, target)
+	origin, err := homeOrigin(ctx, tx, scope.WorldID, target)
+	if err != nil {
+		return templeAdmission{}, err
+	}
+	access, err := townAccess(ctx, tx, scope, origin)
 	if err != nil {
 		return templeAdmission{}, err
 	}
@@ -58,12 +62,9 @@ func templeAt(ctx context.Context, tx *sql.Tx, scope world.Scope, target string)
 	if err != nil {
 		return templeAdmission{}, err
 	}
-	host := visitor
-	if target != scope.RulerID {
-		host, err = founder.Load(ctx, tx, founder.Key{WorldID: scope.WorldID, RulerID: target})
-		if err != nil {
-			return templeAdmission{}, err
-		}
+	host, err := founder.Load(ctx, tx, founder.Key{WorldID: scope.WorldID, RulerID: origin})
+	if err != nil {
+		return templeAdmission{}, err
 	}
 	if !visitor.Confirmed || host.Town == nil {
 		return templeAdmission{}, errNoTemple

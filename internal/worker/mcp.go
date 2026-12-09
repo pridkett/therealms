@@ -9,6 +9,7 @@ import (
 	"github.com/pridkett/therealms/internal/armybattle"
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/civic"
+	"github.com/pridkett/therealms/internal/court"
 	"github.com/pridkett/therealms/internal/formation"
 	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/internal/siege"
@@ -92,6 +93,7 @@ func (s *store) playerMCP() http.Handler {
 	s.registerFieldBattleTools(server)
 	s.registerSiegeTools(server)
 	s.registerCivicTools(server)
+	s.registerCourtTools(server)
 	if s.mail != nil {
 		s.registerMailTools(server, s.mail)
 	}
@@ -109,6 +111,8 @@ func mcpGameError(err error) error {
 		errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded), errors.Is(err, errTownOccupied):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, civic.ErrControl), errors.Is(err, civic.ErrDemolition), errors.Is(err, civic.ErrRefugees):
+		return doormcp.Refuse(err.Error())
+	case errors.Is(err, court.ErrExile), errors.Is(err, court.ErrHolding), errors.Is(err, court.ErrReserve), errors.Is(err, court.ErrGrant), errors.Is(err, court.ErrDays):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, siege.ErrSite), errors.Is(err, siege.ErrClock), errors.Is(err, siege.ErrEnded), errors.Is(err, siege.ErrWagon), errors.Is(err, siege.ErrDuration):
 		return doormcp.Refuse(err.Error())

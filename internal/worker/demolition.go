@@ -36,7 +36,10 @@ func (s *store) captureOccupation(ctx context.Context, tx *sql.Tx, st siege.Stat
 	if err := saveTown(ctx, tx, key, settlement); err != nil {
 		return err
 	}
-	return saveOccupation(ctx, tx, s.worldID, record)
+	if err := saveOccupation(ctx, tx, s.worldID, record); err != nil {
+		return err
+	}
+	return s.observeCourtCapture(ctx, tx, st, at)
 }
 
 func (s *store) expireDemolition(ctx context.Context, tx *sql.Tx, id string, at time.Time) error {

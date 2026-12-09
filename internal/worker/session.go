@@ -45,6 +45,9 @@ func (s *store) startSession(ctx context.Context, ruler world.RulerRef) (world.S
 			return world.Scope{}, err
 		}
 	}
+	if isCourtSeat(ruler.RulerID) {
+		return world.Scope{}, errOwner
+	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE sessions SET ended_ns = ? WHERE world_id = ? AND ruler_id = ? AND ended_ns IS NULL`,
 		calendar.CampaignTime.UnixNano(), ruler.WorldID, ruler.RulerID); err != nil {

@@ -75,10 +75,11 @@ func saveArmy(ctx context.Context, tx *sql.Tx, key founder.Key, state formation.
 type armyPlanning struct {
 	ControlsTown bool
 	formation.State
-	Town   town.State
-	Home   travel.Hex
-	Now    time.Time
-	Region frontier.Region
+	townKey founder.Key
+	Town    town.State
+	Home    travel.Hex
+	Now     time.Time
+	Region  frontier.Region
 }
 
 func (s *store) armyPlan(ctx context.Context, tx *sql.Tx, scope world.Scope) (armyPlanning, error) {
@@ -88,16 +89,19 @@ func (s *store) armyPlan(ctx context.Context, tx *sql.Tx, scope world.Scope) (ar
 	if plan.State, err = loadArmy(ctx, tx, key); err != nil {
 		return plan, err
 	}
-	if plan.Town, err = loadTown(ctx, tx, key); err != nil {
+	if plan.townKey, err = courtTownKey(ctx, tx, scope); err != nil {
 		return plan, err
 	}
-	if plan.Home, err = settledAt(ctx, tx, scope); err != nil {
+	if plan.Town, err = loadTown(ctx, tx, plan.townKey); err != nil {
+		return plan, err
+	}
+	if plan.Home, err = settlementAtOrigin(ctx, tx, scope.WorldID, plan.townKey.RulerID); err != nil {
 		return plan, err
 	}
 	if plan.Region, err = loadRegion(ctx, tx, scope.WorldID); err != nil {
 		return plan, err
 	}
-	controller, err := settlementController(ctx, tx, scope.WorldID, scope.RulerID)
+	controller, err := settlementController(ctx, tx, scope.WorldID, plan.townKey.RulerID)
 	if err != nil {
 		return plan, err
 	}
@@ -171,7 +175,7 @@ func (s *store) orderArmy(ctx context.Context, in world.ArmyOrder) (world.ArmyRe
 		}
 		p.Revision++
 		if townRev != p.Town.Revision {
-			if err := saveTown(ctx, tx, founderRuler(scope), p.Town); err != nil {
+			if err := saveTown(ctx, tx, p.townKey, p.Town); err != nil {
 				return world.ArmyReceipt{}, err
 			}
 		}
@@ -185,7 +189,7 @@ func (s *store) orderArmy(ctx context.Context, in world.ArmyOrder) (world.ArmyRe
 func applyArmyOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, p *armyPlanning, order world.ArmyCommand) error {
 	switch order.Directive {
 	case "muster":
-		return p.muster(order)
+		return p.muster(scope.RulerID, order)
 	case "assemble":
 		p.Sequence++
 		_, err := p.Company(fmt.Sprintf("army-%06d", p.Sequence), order.Units)
@@ -243,7 +247,7 @@ func applyArmyOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, p *armyP
 	return nil
 }
 
-func (p *armyPlanning) muster(order world.ArmyCommand) error {
+func (p *armyPlanning) muster(ruler string, order world.ArmyCommand) error {
 	if !p.ControlsTown || !slices.Contains(p.Town.Completed, "barracks") {
 		return formation.ErrBarracks
 	}
@@ -263,7 +267,11 @@ func (p *armyPlanning) muster(order world.ArmyCommand) error {
 	}
 	p.Sequence++
 	id := fmt.Sprintf("formation-%06d", p.Sequence)
-	job := town.Project{ID: "muster:" + id, Name: "Muster " + name, Cost: def.Muster, WorkDays: def.Days}
+	jobID := "muster:" + id
+	if ruler != p.townKey.RulerID {
+		jobID = "muster:" + ruler + ":" + id
+	}
+	job := town.Project{ID: jobID, Name: "Muster " + name, Cost: def.Muster, WorkDays: def.Days}
 	if err := p.Town.FundWork(job, p.Now); err != nil {
 		return err
 	}
@@ -330,6 +338,9 @@ func detachEscort(ctx context.Context, tx *sql.Tx, scope world.Scope, group stri
 }
 
 func (s *store) completeMuster(ctx context.Context, tx *sql.Tx, key founder.Key, id string, at time.Time) error {
+	if separator := strings.LastIndexByte(id, ':'); separator >= 0 {
+		key.RulerID, id = id[:separator], id[separator+1:]
+	}
 	state, err := loadArmy(ctx, tx, key)
 	if err != nil {
 		return err
@@ -382,7 +393,11 @@ func (s *store) advanceArmy(ctx context.Context, tx *sql.Tx, ruler string, at ti
 	if err != nil {
 		return err
 	}
-	stores, err := loadTown(ctx, tx, key)
+	townKey, err := courtTownKey(ctx, tx, world.Scope{WorldID: s.worldID, RulerID: ruler})
+	if err != nil {
+		return err
+	}
+	stores, err := loadTown(ctx, tx, townKey)
 	if err != nil {
 		return err
 	}
@@ -390,7 +405,7 @@ func (s *store) advanceArmy(ctx context.Context, tx *sql.Tx, ruler string, at ti
 	if err != nil {
 		return err
 	}
-	controller, err := settlementController(ctx, tx, s.worldID, ruler)
+	controller, err := settlementController(ctx, tx, s.worldID, townKey.RulerID)
 	if err != nil {
 		return err
 	}
@@ -437,7 +452,7 @@ func (s *store) advanceArmy(ctx context.Context, tx *sql.Tx, ruler string, at ti
 		}
 	}
 	if stores.Revision != townAtStart {
-		if err := saveTown(ctx, tx, key, stores); err != nil {
+		if err := saveTown(ctx, tx, townKey, stores); err != nil {
 			return err
 		}
 	}
