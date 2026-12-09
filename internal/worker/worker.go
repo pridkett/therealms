@@ -1,0 +1,252 @@
+package worker
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/pridkett/therealms/world"
+	"golang.org/x/sys/unix"
+)
+
+type Config struct {
+	Database string
+	Socket   string
+	WorldID  string
+}
+
+// Run serves one board's world until the supervisor cancels ctx.
+func Run(ctx context.Context, config Config) error {
+	if !validID.MatchString(config.WorldID) || config.Database == "" || config.Socket == "" {
+		return errors.New("serve requires a valid world ID, database path and socket path")
+	}
+	dbPath, err := storagePath(config.Database)
+	if err != nil {
+		return fmt.Errorf("prepare database path: %w", err)
+	}
+	lock, err := acquireLock(dbPath + ".lock")
+	if err != nil {
+		return fmt.Errorf("acquire world writer: %w", err)
+	}
+	defer lock.Close()
+
+	s, err := openStore(ctx, dbPath, config.WorldID)
+	if err != nil {
+		return fmt.Errorf("open world database: %w", err)
+	}
+	defer s.db.Close()
+
+	listener, socketLock, err := listen(config.Socket)
+	if err != nil {
+		return fmt.Errorf("open world socket: %w", err)
+	}
+	defer socketLock.Close()
+	defer listener.Close()
+
+	server := &http.Server{
+		Handler:           s.routes(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       30 * time.Second,
+	}
+	defer server.Close()
+	done := make(chan error, 1)
+	go func() {
+		done <- server.Serve(listener)
+	}()
+
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return server.Shutdown(shutdownCtx)
+	}
+}
+
+func storagePath(path string) (string, error) {
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	dir, err = filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", err
+	}
+	path = filepath.Join(dir, filepath.Base(path))
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return path, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		path, err = filepath.EvalSymlinks(path)
+		if err != nil {
+			return "", err
+		}
+		info, err = os.Stat(path)
+		if err != nil {
+			return "", err
+		}
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file", path)
+	}
+	return path, nil
+}
+
+func acquireLock(path string) (*os.File, error) {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		file.Close()
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return nil, fmt.Errorf("another worker holds %s", path)
+		}
+		return nil, err
+	}
+	return file, nil
+}
+
+func listen(path string) (*net.UnixListener, *os.File, error) {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, nil, err
+	}
+	var info unix.Stat_t
+	if err := unix.Stat(dir, &info); err != nil {
+		return nil, nil, err
+	}
+	if int(info.Uid) != os.Geteuid() || info.Mode&0o077 != 0 {
+		return nil, nil, fmt.Errorf("socket directory %s must be private to the service account (mode 0700)", dir)
+	}
+
+	lock, err := acquireLock(path + ".lock")
+	if err != nil {
+		return nil, nil, err
+	}
+	listener, err := listenLocked(path)
+	if err != nil {
+		lock.Close()
+		return nil, nil, err
+	}
+	return listener, lock, nil
+}
+
+func listenLocked(path string) (*net.UnixListener, error) {
+	info, err := os.Lstat(path)
+	switch {
+	case err == nil:
+		if info.Mode()&os.ModeSocket == 0 {
+			return nil, fmt.Errorf("%s already exists and is not a socket", path)
+		}
+		conn, err := net.DialTimeout("unix", path, time.Second)
+		if err == nil {
+			conn.Close()
+			return nil, fmt.Errorf("socket %s is already in use", path)
+		}
+		if !errors.Is(err, unix.ECONNREFUSED) {
+			return nil, err
+		}
+		if err := os.Remove(path); err != nil {
+			return nil, err
+		}
+	case !errors.Is(err, os.ErrNotExist):
+		return nil, err
+	}
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		listener.Close()
+		return nil, err
+	}
+	return listener, nil
+}
+
+func (s *store) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("world_id") != s.worldID {
+			writeResponse(w, nil, errWorld)
+			return
+		}
+		err := s.db.PingContext(r.Context())
+		writeResponse(w, world.Status{WorldID: s.worldID, SchemaVersion: len(migrations)}, err)
+	})
+	mux.HandleFunc("POST /v1/snapshot", func(w http.ResponseWriter, r *http.Request) {
+		var scope world.Scope
+		if err := decode(w, r, &scope); err != nil {
+			writeResponse(w, nil, err)
+			return
+		}
+		snapshot, err := s.snapshot(r.Context(), scope)
+		writeResponse(w, snapshot, err)
+	})
+	mux.HandleFunc("POST /v1/commands/spend-movement", func(w http.ResponseWriter, r *http.Request) {
+		var command world.SpendMovement
+		if err := decode(w, r, &command); err != nil {
+			writeResponse(w, nil, err)
+			return
+		}
+		receipt, err := s.spendMovement(r.Context(), command)
+		writeResponse(w, receipt, err)
+	})
+	return mux
+}
+
+func decode(w http.ResponseWriter, r *http.Request, dst any) error {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dst); err != nil {
+		return errInput
+	}
+	var extra any
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		return errInput
+	}
+	return nil
+}
+
+func writeResponse(w http.ResponseWriter, reply any, err error) {
+	w.Header().Set("Content-Type", "application/json")
+	if err != nil {
+		status, code, message := http.StatusInternalServerError, "worker_error", "world worker failed to process the request"
+		switch {
+		case errors.Is(err, errWorld):
+			status, code, message = http.StatusNotFound, "wrong_world", err.Error()
+		case errors.Is(err, errOwner):
+			status, code, message = http.StatusForbidden, "wrong_owner", err.Error()
+		case errors.Is(err, errCommandID):
+			status, code, message = http.StatusConflict, "command_id_conflict", err.Error()
+		case errors.Is(err, errInput):
+			status, code, message = http.StatusBadRequest, "invalid_request", err.Error()
+		default:
+			slog.Error("world worker request failed", "error", err)
+		}
+		w.WriteHeader(status)
+		reply = world.RemoteError{Code: code, Message: message}
+	}
+	if err := json.NewEncoder(w).Encode(reply); err != nil {
+		slog.Debug("world worker could not send reply", "error", err)
+	}
+}
