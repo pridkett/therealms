@@ -24,6 +24,7 @@ type Config struct {
 	Database          string
 	Socket            string
 	WorldID           string
+	Seed              string
 	BoardZone         string
 	BoardReset        string
 	BoardZoneFallback string
@@ -58,6 +59,9 @@ func Run(ctx context.Context, config Config) error {
 	defer closeMail()
 	if err := s.initializeCalendar(ctx, config.BoardZone, config.BoardReset, config.BoardZoneFallback); err != nil {
 		return fmt.Errorf("initialize world calendar: %w", err)
+	}
+	if err := s.initializeRegion(ctx, config.Seed); err != nil {
+		return fmt.Errorf("initialize world region: %w", err)
 	}
 	if _, err := s.tick(ctx); err != nil {
 		return fmt.Errorf("catch up world calendar: %w", err)
@@ -232,6 +236,7 @@ func (s *store) routes() http.Handler {
 	s.rulerRoutes(mux)
 	s.westgateRoutes(mux)
 	s.travelRoutes(mux)
+	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	mux.Handle("/mcp", s.playerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
@@ -301,6 +306,8 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "campaign_effect_conflict", err.Error()
 		case errors.Is(err, errPastEffect):
 			status, code, message = http.StatusConflict, "past_campaign_effect", err.Error()
+		case errors.Is(err, errFoundingSurvey):
+			status, code, message = http.StatusConflict, "founding_survey_changed", err.Error()
 		case errors.Is(err, errTravelRevision):
 			status, code, message = http.StatusConflict, "travel_revision", err.Error()
 		case errors.Is(err, errTravelBudget):

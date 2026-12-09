@@ -51,6 +51,7 @@ func run(ctx context.Context, args []string) error {
 		flags.StringVar(&config.Socket, "socket", "", "world worker Unix socket path")
 		flags.StringVar(&config.WorldID, "world-id", "", "stable installation world ID")
 		flags.StringVar(&config.BoardZone, "board-zone", "", "IANA timezone for a new world (defaults to the Renegade board zone or UTC)")
+		flags.StringVar(&config.Seed, "world-seed", "", "specific uint64 terrain seed for a new world")
 		flags.StringVar(&config.BoardReset, "board-reset", "", "HH:MM local rollover for a new world (default 00:00)")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err

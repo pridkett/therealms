@@ -10,6 +10,12 @@ import (
 )
 
 func (s *store) registerTravelTools(server *doormcp.Server) {
+	doormcp.AddTool(server, "survey_frontier", "Read viable settlement offers and this ruler’s surveyed hexes.", false,
+		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.FrontierSurvey, error) {
+			survey, err := s.frontierSurvey(ctx, mcpScope(caller, in.Session))
+			return survey, mcpGameError(err)
+		})
+
 	doormcp.AddTool(server, "get_overland", "Read the party location, nearby passable hexes, remaining movement and the cost to enter Westgate.", false,
 		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.TravelView, error) {
 			view, err := s.travelView(ctx, mcpScope(caller, in.Session))

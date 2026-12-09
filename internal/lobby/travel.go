@@ -32,13 +32,23 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		for i, near := range view.Neighbors {
 			items = append(items, screen.Item{Key: byte('1' + i), Label: near.Name, Detail: near.Terrain})
 		}
-		items = append(items, screen.Item{Key: 'B', Label: "Back to your ruler"})
+		items = append(items, screen.Item{Key: 'V', Label: "View surveyed terrain"}, screen.Item{Key: 'B', Label: "Back to your ruler"})
 		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 			Title: "Westgate overland map", Subtitle: view.Location.Hex.Name,
 			Info: info, Items: items, Theme: screen.Amber,
 		})
-		if err != nil || selected < 0 || selected == len(view.Neighbors) {
+		if err != nil || selected < 0 || selected > len(view.Neighbors) {
 			return err
+		}
+		if selected == len(view.Neighbors) {
+			survey, err := client.SurveyFrontier(ctx, scope)
+			if err != nil {
+				return err
+			}
+			if err := showSurvey(terminal, survey.Known, view.Location.Hex.At, view.Location.Hex.Name); err != nil {
+				return err
+			}
+			continue
 		}
 		_, err = client.MoveOverland(ctx, world.TravelMove{
 			Scope: scope, CommandID: rand.Text(), Revision: view.Location.Revision, To: view.Neighbors[selected].At,

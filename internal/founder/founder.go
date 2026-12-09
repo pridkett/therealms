@@ -67,6 +67,11 @@ type Command struct {
 }
 
 func Apply(state State, command Command) (State, error) {
+	return ApplySurveyed(state, command, TownOffers())
+}
+
+// ApplySurveyed applies a founder command using the worker's current town survey.
+func ApplySurveyed(state State, command Command, offers []TownOffer) (State, error) {
 	if state.Confirmed && command.Kind != Reorder && command.Kind != ChangeAppearance {
 		return state, ErrFoundingComplete
 	}
@@ -77,7 +82,7 @@ func Apply(state State, command Command) (State, error) {
 	var err error
 	switch command.Kind {
 	case ChooseTown:
-		next, err = chooseTown(state, command.TownID)
+		next, err = chooseTown(state, command.TownID, offers)
 	case BeginHero:
 		next, err = beginHero(state, command.Class, command.HeroID)
 	case UpdateDraft:
@@ -112,14 +117,14 @@ func Apply(state State, command Command) (State, error) {
 
 func invalid(message string) error { return fmt.Errorf("%w: %s", ErrInvalid, message) }
 
-func chooseTown(state State, id string) (State, error) {
+func chooseTown(state State, id string, offers []TownOffer) (State, error) {
 	if state.Town != nil {
 		if state.Town.ID == id {
 			return state, nil
 		}
 		return state, invalid("this ruler already established a town")
 	}
-	for _, offer := range TownOffers() {
+	for _, offer := range offers {
 		if offer.ID == id {
 			state.Town = &Town{TownOffer: offer, Services: []string{"guild", "temple"}}
 			switch offer.ID {
@@ -127,6 +132,8 @@ func chooseTown(state State, id string) (State, error) {
 				state.Town.Stores = []Stock{{"stone", 8}}
 			case "stoneford-rise":
 				state.Town.Stores = []Stock{{"grain", 10}, {"stone", 4}}
+			default:
+				state.Town.Stores = []Stock{{"grain", 8}}
 			}
 			state.Purse = FoundingPurse
 			return state, nil

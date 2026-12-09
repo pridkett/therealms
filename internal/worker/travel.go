@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
+	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
@@ -89,28 +91,34 @@ func (s *store) setMovementRules(ctx context.Context, input world.TravelSettings
 
 func loadLocation(ctx context.Context, tx *sql.Tx, scope world.Scope) (world.Location, error) {
 	var location world.Location
-	hex := travel.Home
-	err := tx.QueryRowContext(ctx, `
+	hex, err := settledAt(ctx, tx, scope)
+	if err != nil {
+		return world.Location{}, err
+	}
+	err = tx.QueryRowContext(ctx, `
 		SELECT q, r, interior, revision FROM travel_locations WHERE world_id = ? AND ruler_id = ?`,
 		scope.WorldID, scope.RulerID).Scan(&hex.Q, &hex.R, &location.Interior, &location.Revision)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return world.Location{}, err
 	}
-	place, ok := travel.At(hex)
-	if !ok {
-		return world.Location{}, travel.ErrBlocked
+	region, err := loadRegion(ctx, tx, scope.WorldID)
+	if err != nil {
+		return world.Location{}, err
 	}
-	location.Hex = place
+	location.Hex = regionalLandmark(region, hex)
 	return location, nil
 }
 
 func saveLocation(ctx context.Context, tx *sql.Tx, scope world.Scope, from world.Location, to travel.Hex, interior string) (world.Location, error) {
-	place, ok := travel.At(to)
-	if !ok {
-		return world.Location{}, travel.ErrBlocked
+	region, err := loadRegion(ctx, tx, scope.WorldID)
+	if err != nil {
+		return world.Location{}, err
 	}
-	next := world.Location{Hex: place, Interior: interior, Revision: from.Revision + 1}
-	_, err := tx.ExecContext(ctx, `
+	next := world.Location{Hex: regionalLandmark(region, to), Interior: interior, Revision: from.Revision + 1}
+	if err := recordExploration(ctx, tx, scope, to); err != nil {
+		return world.Location{}, err
+	}
+	_, err = tx.ExecContext(ctx, `
 		INSERT INTO travel_locations(world_id, ruler_id, q, r, interior, revision) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(world_id, ruler_id) DO UPDATE SET q = excluded.q, r = excluded.r,
 		interior = excluded.interior, revision = excluded.revision`,
@@ -118,18 +126,36 @@ func saveLocation(ctx context.Context, tx *sql.Tx, scope world.Scope, from world
 	return next, err
 }
 
-func travelProjection(location world.Location, remaining int, rules world.MovementRules) (world.TravelView, error) {
+func regionalLandmark(region frontier.Region, at travel.Hex) travel.Landmark {
+	if existing, ok := travel.At(at); ok {
+		return existing
+	}
+	tile := region.At(at)
+	name := tile.Landmark
+	if name == "" {
+		name = fmt.Sprintf("Hex %d,%d", at.Q, at.R)
+	}
+	terrain := tile.Terrain
+	if tile.Road {
+		terrain += ", road"
+	}
+	return travel.Landmark{At: at, ID: fmt.Sprintf("hex-%d-%d", at.Q, at.R), Name: name, Terrain: terrain}
+}
+
+func travelProjection(region frontier.Region, location world.Location, remaining int, rules world.MovementRules) world.TravelView {
 	view := world.TravelView{Location: location, Remaining: remaining, Rules: rules}
 	if location.Interior == "" {
 		from := location.Hex.At
-		distance, err := travel.Distance(from, travel.PumpHouse)
-		if err != nil {
-			return world.TravelView{}, err
+		if distance, found := region.Distances(travel.PumpHouse, 16)[from]; found {
+			view.ThresholdCost = distance*rules.UnitsPerHex + 1
 		}
-		view.Neighbors = travel.Neighbors(from)
-		view.ThresholdCost = distance*rules.UnitsPerHex + 1
+		for _, near := range frontier.Neighborhood(from) {
+			if region.At(near).Passable {
+				view.Neighbors = append(view.Neighbors, regionalLandmark(region, near))
+			}
+		}
 	}
-	return view, nil
+	return view
 }
 
 func (s *store) travelView(ctx context.Context, scope world.Scope) (world.TravelView, error) {
@@ -153,11 +179,11 @@ func (s *store) travelView(ctx context.Context, scope world.Scope) (world.Travel
 	if err != nil {
 		return world.TravelView{}, err
 	}
-	view, err := travelProjection(loc, player.RemainingMovement, rules)
+	region, err := loadRegion(ctx, tx, scope.WorldID)
 	if err != nil {
 		return world.TravelView{}, err
 	}
-	return view, tx.Commit()
+	return travelProjection(region, loc, player.RemainingMovement, rules), tx.Commit()
 }
 
 func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.TravelReceipt, error) {
@@ -167,12 +193,16 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err != nil {
 				return world.TravelReceipt{}, err
 			}
+			region, err := loadRegion(ctx, tx, scope.WorldID)
+			if err != nil {
+				return world.TravelReceipt{}, err
+			}
 			switch {
 			case from.Revision != req.Revision:
 				return world.TravelReceipt{}, errTravelRevision
 			case from.Interior != "":
 				return world.TravelReceipt{}, errTravelInterior
-			case !travel.CanMove(from.Hex.At, req.To):
+			case !region.Adjacent(from.Hex.At, req.To):
 				return world.TravelReceipt{}, travel.ErrBlocked
 			}
 			rules, err := rulesOn(ctx, tx, scope.WorldID, scope.BoardDay)
@@ -193,8 +223,8 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err != nil {
 				return world.TravelReceipt{}, err
 			}
-			view, err := travelProjection(next, player.RemainingMovement, rules)
-			return world.TravelReceipt{CommandID: req.CommandID, Cost: rules.UnitsPerHex, View: view}, err
+			view := travelProjection(region, next, player.RemainingMovement, rules)
+			return world.TravelReceipt{CommandID: req.CommandID, Cost: rules.UnitsPerHex, View: view}, nil
 		})
 }
 
