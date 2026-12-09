@@ -101,6 +101,8 @@ For items, start from a recognizable object. The millwright's hook has a broad c
 
 Commission separate event images for level gained, death, recruitment, outpost founded, outpost grown, city under siege, city razed and quest completed. Use a seized bell rope for a siege and a fallen bell in the ashes for its aftermath. A death plate should stay distinct from the unconscious combat marker. Draw the caption and localized event details over the finished plate at runtime.
 
+The [stock and campaign art library](art/stock-event-library.md) records the item masters, millwright's hook shop view, eight campaign plates and caption-safe rectangles.
+
 ## From a concept to a layer that fits
 
 1. **Commission the reference.** Select one catalog subject, use a stable job ID, name the intended use and attach the approved references by ID and revision. Write what must stay recognizable and what the artist may vary. Request a single subject per PNG with generous margin. Use real alpha for isolated objects and a complete painted background for scenes.

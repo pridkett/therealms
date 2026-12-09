@@ -1,0 +1,748 @@
+{
+  "format": "realms.stock-event-art.v1",
+  "revision": 1,
+  "items": [
+    {
+      "id": "item.stock.ale",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original independent stock reference for The Realms, a 1990s tactical fantasy CRPG. Large full subject centered with clear padding all sides, true transparent background, clean alpha, no cast-ground shadow, person, hand, environment, UI, frame or label. Crisp hand-placed pixel clusters with broad value planes, warm upper-left light and cool outline shadows. Read the shape first at inventory size, with a little construction detail for a full-resolution reference. Use the attached original art only for medium and materials.\nOne Westgate ale tankard, broad stout vertical dark oak staves, two dull iron hoops and a prominent curved pewter handle framed by visible negative space. Show a thick small layer of pale ale foam just under the rim. Three-quarter eye-level view shows the round lip and handle. Tavern wear at the bottom, no picture, actor, table, spill or label.",
+      "master": {
+        "file": "art/references/stock-event/items/ale-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Stout cylinder, visible curved handle and a pale foaming rim.",
+      "materials": "Dark oak staves, iron hoops and pewter handle.",
+      "game_item_ids": []
+    },
+    {
+      "id": "item.stock.bow",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/halfling-thief-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original equipment stock master for The Realms, a colorful 1990s tactical fantasy CRPG. Match the supplied reference's chunky hand-placed pixel art and broad material planes, crisp dark outlines, warm upper-left light. Transparent RGBA background and generous fully empty margin around the whole object. Draw a single practical item at a clear three-quarter angle with no actor, stand, ground plane, cast shadow, lettering, decorative border, watermarks or game interface. Full resolution with clean separation around the silhouette.\nOne recurved wooden shortbow for a woodland ranger. Two rounded honey-ash limbs, dark two-band leather grip and a taut pale string connecting both nocks. Keep the open space between the bow and string visible. Show near elevation, the whole bow diagonal and no arrow, quiver, runes or extra tools.",
+      "master": {
+        "file": "art/references/stock-event/items/bow-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Two recurved limbs and a visible opening inside the taut string.",
+      "materials": "Honey ash, dark leather grip and pale bowstring.",
+      "game_item_ids": [
+        "shortbow"
+      ]
+    },
+    {
+      "id": "item.stock.dagger",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/halfling-thief-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original equipment stock master for The Realms, a colorful 1990s tactical fantasy CRPG. Match the supplied reference's chunky hand-placed pixel art and broad material planes, crisp dark outlines, warm upper-left light. Transparent RGBA background and generous fully empty margin around the whole object. Draw a single practical item at a clear three-quarter angle with no actor, stand, ground plane, cast shadow, lettering, decorative border, watermarks or game interface. Full resolution with clean separation around the silhouette.\nA short broad steel dagger with a sharply triangular clipped blade, single stepped bright bevel on one edge, a stubby brass crossguard and a dark mulberry leather grip. Use the exact practical silhouette of the supplied original halfling's dagger, as an independent object. Keep short proportions and a clear asymmetric snapping point. Entire item angled from grip at lower left to point upper right.",
+      "master": {
+        "file": "art/references/stock-event/items/dagger-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Short broad triangular blade, clear clipped tip and stubby guard.",
+      "materials": "Steel blade, brass guard, mulberry leather grip.",
+      "game_item_ids": [
+        "dagger"
+      ]
+    },
+    {
+      "id": "item.stock.leather-armor",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/halfling-thief-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original equipment stock master for The Realms, a colorful 1990s tactical fantasy CRPG. Match the supplied reference's chunky hand-placed pixel art and broad material planes, crisp dark outlines, warm upper-left light. Transparent RGBA background and generous fully empty margin around the whole object. Draw a single practical item at a clear three-quarter angle with no actor, stand, ground plane, cast shadow, lettering, decorative border, watermarks or game interface. Full resolution with clean separation around the silhouette.\nOne wearable Westgate leather vest laid open enough to show its construction, medium torso shape at three-quarter angle with full neck and two arm holes. Worn dark teal hide, separate matte umber side panels, ochre stitches, two small brass buckles. No wearer or display support, worn practical starter armor with soft silhouette and relief from seams.",
+      "master": {
+        "file": "art/references/stock-event/items/leather-armor-v1.png",
+        "dimensions": [
+          1312,
+          1199
+        ]
+      },
+      "shape": "Open vest, soft overlapping seams and separate side panels.",
+      "materials": "Dark teal hide, ochre thread and brass buckles.",
+      "game_item_ids": [
+        "leather"
+      ]
+    },
+    {
+      "id": "item.stock.mail",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original equipment stock master for The Realms, a colorful 1990s tactical fantasy CRPG. Match the supplied reference's chunky hand-placed pixel art and broad material planes, crisp dark outlines, warm upper-left light. Transparent RGBA background and generous fully empty margin around the whole object. Draw a single practical item at a clear three-quarter angle with no actor, stand, ground plane, cast shadow, lettering, decorative border, watermarks or game interface. Full resolution with clean separation around the silhouette.\nOne empty short chain-mail shirt for a starter fighter, near-frontal three-quarter torso view. Short wide steel sleeves, square hip-length hem and a narrow pale brown leather tie at the neck. Pixel art shows bands of linked metal in broad planes so the medium silver mail silhouette reads well when reduced. No cloak, shoulder plate, badge or wearer.",
+      "master": {
+        "file": "art/references/stock-event/items/mail-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Hip-length square hem and short sleeves, with small repeating rings.",
+      "materials": "Blue-gray linked steel and a pale leather neck tie.",
+      "game_item_ids": [
+        "chain-shirt"
+      ]
+    },
+    {
+      "id": "item.stock.millwright-hook",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original independent stock reference for The Realms, a 1990s tactical fantasy CRPG. Large full subject centered with clear padding all sides, true transparent background, clean alpha, no cast-ground shadow, person, hand, environment, UI, frame or label. Crisp hand-placed pixel clusters with broad value planes, warm upper-left light and cool outline shadows. Read the shape first at inventory size, with a little construction detail for a full-resolution reference. Use the attached original art only for medium and materials.\nA practical Westgate millwright's retrieval hook, one original tool. Silhouette: a wide open squared C-crook in dark blued steel with a blunt flattened inner tip, attached to a short stout straight honey-oak grip. The crook arches well beyond the shaft, with clear empty space inside it. Two separate narrow brass collars brace the wood where it joins the forged steel, and one small iron hanging loop ends the grip. Angle the whole tool diagonally from lower left to upper right; broad forged crook at the right. Show an old cool-silver edge where it grips ropes and a little dark flood stain on wood. One tool only with its full outline separated from empty background.",
+      "master": {
+        "file": "art/references/stock-event/items/millwright-hook-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Open squared C-crook with a blunt tip, two visible collars and an end ring.",
+      "materials": "Blued forged steel, honey-oak grip, two narrow brass collars and iron end ring.",
+      "game_item_ids": [
+        "millwright-hook"
+      ]
+    },
+    {
+      "id": "item.stock.pike",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original equipment stock master for The Realms, a colorful 1990s tactical fantasy CRPG. Match the supplied reference's chunky hand-placed pixel art and broad material planes, crisp dark outlines, warm upper-left light. Transparent RGBA background and generous fully empty margin around the whole object. Draw a single practical item at a clear three-quarter angle with no actor, stand, ground plane, cast shadow, lettering, decorative border, watermarks or game interface. Full resolution with clean separation around the silhouette.\nOne original long spear-like soldier's pike, shown diagonally within a wide landscape canvas, very long ash shaft over three quarters of the total length, compact leaf-shaped darkened steel head with a cool edge and plain narrow brass collar. Wide margin beyond both tip and wood butt, one shaft only. Read as a long pole first with a spear point.",
+      "master": {
+        "file": "art/references/stock-event/items/pike-v1.png",
+        "dimensions": [
+          1774,
+          887
+        ]
+      },
+      "shape": "Long staff-led outline with a compact leaf-shaped head.",
+      "materials": "Ash shaft and forged dark steel with a plain brass collar.",
+      "game_item_ids": []
+    },
+    {
+      "id": "item.stock.plate-armor",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original equipment stock master for The Realms, a colorful 1990s tactical fantasy CRPG. Match the supplied reference's chunky hand-placed pixel art and broad material planes, crisp dark outlines, warm upper-left light. Transparent RGBA background and generous fully empty margin around the whole object. Draw a single practical item at a clear three-quarter angle with no actor, stand, ground plane, cast shadow, lettering, decorative border, watermarks or game interface. Full resolution with clean separation around the silhouette.\nOne unoccupied Westgate steel cuirass stock master, with a broad angular chest plate, two compact solid overlapping articulated shoulder caps and linked short tasset plates along its bottom. Cool slate-gray hard metal, tiny brass rivets and visible muted leather side straps. Two attachment seams identify how an arm plates fit without showing any limbs. No wearer, mannequin, weapons or shield.",
+      "master": {
+        "file": "art/references/stock-event/items/plate-armor-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Angular chest shell, stepped shoulders and short tasset plates.",
+      "materials": "Slate steel, brass rivets and matte leather side straps.",
+      "game_item_ids": []
+    },
+    {
+      "id": "item.stock.potion",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original independent stock reference for The Realms, a 1990s tactical fantasy CRPG. Large full subject centered with clear padding all sides, true transparent background, clean alpha, no cast-ground shadow, person, hand, environment, UI, frame or label. Crisp hand-placed pixel clusters with broad value planes, warm upper-left light and cool outline shadows. Read the shape first at inventory size, with a little construction detail for a full-resolution reference. Use the attached original art only for medium and materials.\nOne small round-bottomed Westgate potion bottle of thick bottle-green glass with a narrow shoulder and a visible single plain cork sealed with a cord loop. Make a matte pale cream rim highlight and a translucent green medicine level inside. Keep rounded flask outline and a flat foot, about one hand tall. No other objects, markings, glowing letters or vessel stand.",
+      "master": {
+        "file": "art/references/stock-event/items/potion-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Round glass vessel, narrow neck and cord loop by the cork.",
+      "materials": "Bottle-green glass, muted green liquid, cord and natural cork.",
+      "game_item_ids": []
+    },
+    {
+      "id": "item.stock.shield",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original equipment stock master for The Realms, a colorful 1990s tactical fantasy CRPG. Match the supplied reference's chunky hand-placed pixel art and broad material planes, crisp dark outlines, warm upper-left light. Transparent RGBA background and generous fully empty margin around the whole object. Draw a single practical item at a clear three-quarter angle with no actor, stand, ground plane, cast shadow, lettering, decorative border, watermarks or game interface. Full resolution with clean separation around the silhouette.\nOne round plank shield in a near-frontal three-quarter view. Stepped iron rim and one visibly raised central blue-gray iron boss, medium orange-brown oak planks individually separated and no heraldry. Slightly angled to show the rim thickness and a tiny portion of side behind, full round border intact.",
+      "master": {
+        "file": "art/references/stock-event/items/shield-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Round disk, one raised central boss and a thick rim.",
+      "materials": "Oak planks and blue-gray iron.",
+      "game_item_ids": []
+    },
+    {
+      "id": "item.stock.staff",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original independent stock reference for The Realms, a 1990s tactical fantasy CRPG. Large full subject centered with clear padding all sides, true transparent background, clean alpha, no cast-ground shadow, person, hand, environment, UI, frame or label. Crisp hand-placed pixel clusters with broad value planes, warm upper-left light and cool outline shadows. Read the shape first at inventory size, with a little construction detail for a full-resolution reference. Use the attached original art only for medium and materials.\nOne long Westgate wizard's focus staff, diagonal in frame with both ends visible. Tapered russet-brown ash wood, a simple dark worn leather grip near the middle, and a small angular pale aquamarine crystal in a forked wooden socket at the top. Brass seam rings at the socket. The staff stays plain and direct, with no glow, floating particles, forked secondary weapon or dramatic distortion.",
+      "master": {
+        "file": "art/references/stock-event/items/staff-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Narrow wooden shaft, one grip and small crystal at one end.",
+      "materials": "Ash, worn leather, brass socket details and aqua crystal.",
+      "game_item_ids": [
+        "focus"
+      ]
+    },
+    {
+      "id": "item.stock.sword",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/halfling-thief-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original equipment stock master for The Realms, a colorful 1990s tactical fantasy CRPG. Match the supplied reference's chunky hand-placed pixel art and broad material planes, crisp dark outlines, warm upper-left light. Transparent RGBA background and generous fully empty margin around the whole object. Draw a single practical item at a clear three-quarter angle with no actor, stand, ground plane, cast shadow, lettering, decorative border, watermarks or game interface. Full resolution with clean separation around the silhouette.\nOne Westgate fighter straight steel sword with full center ridge, broad plain brass crossguard, dark navy leather grip and round flat iron pommel. Middle blade long compared to dagger, straight symmetrical edges and broad silhouette with one sharp highlight. Diagonal composition with entire object and no scabbard or extra weapon.",
+      "master": {
+        "file": "art/references/stock-event/items/sword-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Long straight symmetrical blade, flat crossguard and round pommel.",
+      "materials": "Cool steel, brass crossguard and dark leather.",
+      "game_item_ids": [
+        "sword"
+      ]
+    },
+    {
+      "id": "item.stock.treasure-chest",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One original independent stock reference for The Realms, a 1990s tactical fantasy CRPG. Large full subject centered with clear padding all sides, true transparent background, clean alpha, no cast-ground shadow, person, hand, environment, UI, frame or label. Crisp hand-placed pixel clusters with broad value planes, warm upper-left light and cool outline shadows. Read the shape first at inventory size, with a little construction detail for a full-resolution reference. Use the attached original art only for medium and materials.\nOne modest original Westgate treasure chest, opened about thirty degrees. Squat rectangular dark oak box, warm honey-oak arc lid, broad battered blue-gray iron straps with rivets and one brass central latch. Use a side-on three-quarter angle to show lid thickness, end boards and stocky weight. A close nest of old gold coins inside, no loose items outside the footprint and no magical glow. The open-lid triangle and clasp must read in silhouette.",
+      "master": {
+        "file": "art/references/stock-event/items/treasure-chest-v1.png",
+        "dimensions": [
+          1536,
+          1024
+        ]
+      },
+      "shape": "Squat chest with arched lid open a little and one large latch.",
+      "materials": "Honey oak, battered iron, brass latch and gold inside.",
+      "game_item_ids": []
+    }
+  ],
+  "plates": [
+    {
+      "id": "event.plate.city-razed",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/stock-event/events/city-under-siege-v1.png",
+          "revision": 1,
+          "id": "event.plate.city-under-siege"
+        }
+      ],
+      "prompt": "Use case: illustration-story. One full-resolution landscape campaign-event plate for The Realms, an original 1990s tactical fantasy CRPG. Compose for an 8:5 landscape, 320×200 logical display. Hard-edged grouped pixel clusters, selective dark outlines, broad shapes, rich material colors, no smooth blur or glossy 3D. Compose one visual beat in the middle and right. In the lower-left, leave a quiet low-contrast area from approximately 5 to 42 percent of width and 68 to 94 percent of height as natural foreground shadow. This area is for later caption overlay; render no lettering, signs, game UI, vignette card, border or watermark. Paint the entire background.\nThe same fortified Westgate civic gate from the supplied siege plate, viewed from the same side after razing. Keep the street, blue-gray weather, river-ward pale stone and exact bronze bell recognizable. The arch is breached with its roof dropped into the street, the bell frame is gone and the fallen green-bronze bell lies tilted among cold ash in clear foreground on the right. A section of its old thick ochre rope trails on the ground. Burned dark timber, broken roof tiles and collapsed pier masonry. Empty city, no active defender, no people, wounds or bodies, just aftermath and light ash haze. Lower-left remains quiet and dark for captions.",
+      "master": {
+        "file": "art/references/stock-event/events/city-razed-v1.png",
+        "dimensions": [
+          1586,
+          992
+        ]
+      },
+      "compact": {
+        "file": "art/references/stock-event/compact/city-razed-v1.png",
+        "dimensions": [
+          320,
+          200
+        ]
+      },
+      "beat": "The same bell lies askew beside ash heaps below a broken gate roof.",
+      "materials": "Cold ash, fractured limestone, charred oak, fallen bronze and loose rope.",
+      "caption_rect": [
+        14,
+        153,
+        105,
+        37
+      ]
+    },
+    {
+      "id": "event.plate.city-under-siege",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        },
+        {
+          "file": "art/references/river-ward-fishers-cottage-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: illustration-story. One full-resolution landscape campaign-event plate for The Realms, an original 1990s tactical fantasy CRPG. Compose for an 8:5 landscape, 320×200 logical display. Hard-edged grouped pixel clusters, selective dark outlines, broad shapes, rich material colors, no smooth blur or glossy 3D. Compose one visual beat in the middle and right. In the lower-left, leave a quiet low-contrast area from approximately 5 to 42 percent of width and 68 to 94 percent of height as natural foreground shadow. This area is for later caption overlay; render no lettering, signs, game UI, vignette card, border or watermark. Paint the entire background.\nView a fortified Westgate town street below a standing civic gate, with pale limestone pier blocks, red clay roof, raised timber, and a hanging green-bronze city bell in an intact square timber frame at mid-right. An armored city watch volunteer reaches from below and firmly seizes its thick ochre bell rope. Beyond the gate, distant thin camp smoke and silhouettes of siege barricades signal an ongoing siege. The bell, gate roof and defensive wall remain visibly upright and undamaged in the foreground. Use the attached architectural references for Westgate construction. Keep a shaded empty foreground area lower left for captions. Mood urgent blue-gray dusk, selective warm lamp light around rope and bell.",
+      "master": {
+        "file": "art/references/stock-event/events/city-under-siege-v1.png",
+        "dimensions": [
+          1586,
+          992
+        ]
+      },
+      "compact": {
+        "file": "art/references/stock-event/compact/city-under-siege-v1.png",
+        "dimensions": [
+          320,
+          200
+        ]
+      },
+      "beat": "An upright bell hangs over a seized rope in the standing gate frame.",
+      "materials": "Green bronze, hemp rope, pale limestone, red tiling and timber rails.",
+      "caption_rect": [
+        14,
+        151,
+        109,
+        38
+      ]
+    },
+    {
+      "id": "event.plate.hero-died",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        },
+        {
+          "file": "art/references/halfling-thief-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: illustration-story. One full-resolution landscape campaign-event plate for The Realms, an original 1990s tactical fantasy CRPG. Compose for an 8:5 landscape, 320×200 logical display. Hard-edged grouped pixel clusters, selective dark outlines, broad shapes, rich material colors, no smooth blur or glossy 3D. Compose one visual beat in the middle and right. In the lower-left, leave a quiet low-contrast area from approximately 5 to 42 percent of width and 68 to 94 percent of height as natural foreground shadow. This area is for later caption overlay; render no lettering, signs, game UI, vignette card, border or watermark. Paint the entire background.\nA quiet Westgate memorial for a fallen adventurer. At the right, a folded mulberry travel cloak and one sheathed steel dagger rest on a pale limestone memorial slab, lit by three little candle flames with warm pools. No body and no wound. The room is still after a vigil, with dark arched wood and an empty stool beside the slab. The focus is an unmistakable absence through a folded garment, laid-down equipment and candles. Deep cool shadow fills the lower left for caption text. Use the supplied references for Westgate stone, clothing materials and natural pixel clusters.",
+      "master": {
+        "file": "art/references/stock-event/events/hero-died-v1.png",
+        "dimensions": [
+          1586,
+          992
+        ]
+      },
+      "compact": {
+        "file": "art/references/stock-event/compact/hero-died-v1.png",
+        "dimensions": [
+          320,
+          200
+        ]
+      },
+      "beat": "Folded cloak and rested belongings isolated on a memorial slab under still candles.",
+      "materials": "Pale limestone, mulberry wool, sheathed steel and warm candle wax.",
+      "caption_rect": [
+        12,
+        155,
+        112,
+        33
+      ]
+    },
+    {
+      "id": "event.plate.hero-recruited",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        },
+        {
+          "file": "art/references/river-ward-fishers-cottage-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: illustration-story. One full-resolution landscape campaign-event plate for The Realms, an original 1990s tactical fantasy CRPG. Compose for an 8:5 landscape, 320×200 logical display. Hard-edged grouped pixel clusters, selective dark outlines, broad shapes, rich material colors, no smooth blur or glossy 3D. Compose one visual beat in the middle and right. In the lower-left, leave a quiet low-contrast area from approximately 5 to 42 percent of width and 68 to 94 percent of height as natural foreground shadow. This area is for later caption overlay; render no lettering, signs, game UI, vignette card, border or watermark. Paint the entire background.\nA plain-clothed adult recruit meets a party steward and they shake hands at the open threshold of a Westgate guildhall. A packed green travel satchel and bedroll rest beside the new recruit's boots where angled daylight crosses the timber entrance. Make the handshake and open doorway the mid-right focus. Pale pier stone, brown oak and visible red roof texture match Westgate. No medals, rank clasp or trophy. Lower-left exterior approach remains naturally dark and quiet for captions.",
+      "master": {
+        "file": "art/references/stock-event/events/hero-recruited-v1.png",
+        "dimensions": [
+          1586,
+          992
+        ]
+      },
+      "compact": {
+        "file": "art/references/stock-event/compact/hero-recruited-v1.png",
+        "dimensions": [
+          320,
+          200
+        ]
+      },
+      "beat": "Hands meet on the sunlit guild threshold with a packed travel satchel nearby.",
+      "materials": "Russet roof, dark oak braces, pale limewash and brown travel canvas.",
+      "caption_rect": [
+        12,
+        149,
+        106,
+        38
+      ]
+    },
+    {
+      "id": "event.plate.level-up",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/halfling-thief-v1.png",
+          "revision": 1
+        },
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: illustration-story. One full-resolution landscape campaign-event plate for The Realms, an original 1990s tactical fantasy CRPG. Compose for an 8:5 landscape, 320×200 logical display. Hard-edged grouped pixel clusters, selective dark outlines, broad shapes, rich material colors, no smooth blur or glossy 3D. Compose one visual beat in the middle and right. In the lower-left, leave a quiet low-contrast area from approximately 5 to 42 percent of width and 68 to 94 percent of height as natural foreground shadow. This area is for later caption overlay; render no lettering, signs, game UI, vignette card, border or watermark. Paint the entire background.\nAn earned promotion in a Westgate training guild. At mid-right in a practiced, formal gesture a senior instructor pins a newly earned brass rank clasp above the shoulder of an already familiar teal-jacketed halfling adventurer in a mulberry hood. The adventurer keeps her own worn equipment and stands steady. A row of used practice shields and the quiet late-afternoon timber room indicate repeated training. Focus on the hand pinning the small gold clasp against the upper garment. Do not portray a handshake, doorway welcome, sparkles or award text. Leave the lower-left floor and wall in quiet shadow. Match the attached original thief and timber-and-stone materials.",
+      "master": {
+        "file": "art/references/stock-event/events/level-up-v1.png",
+        "dimensions": [
+          1586,
+          992
+        ]
+      },
+      "compact": {
+        "file": "art/references/stock-event/compact/level-up-v1.png",
+        "dimensions": [
+          320,
+          200
+        ]
+      },
+      "beat": "Rank clasp held at an experienced hero's shoulder, clear of training gear.",
+      "materials": "Worked oak, muted weapon rack, brass clasp, dark wool and leather.",
+      "caption_rect": [
+        12,
+        154,
+        112,
+        35
+      ]
+    },
+    {
+      "id": "event.plate.outpost-founded",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        },
+        {
+          "file": "art/references/river-ward-fishers-cottage-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: illustration-story. One full-resolution landscape campaign-event plate for The Realms, an original 1990s tactical fantasy CRPG. Compose for an 8:5 landscape, 320×200 logical display. Hard-edged grouped pixel clusters, selective dark outlines, broad shapes, rich material colors, no smooth blur or glossy 3D. Compose one visual beat in the middle and right. In the lower-left, leave a quiet low-contrast area from approximately 5 to 42 percent of width and 68 to 94 percent of height as natural foreground shadow. This area is for later caption overlay; render no lettering, signs, game UI, vignette card, border or watermark. Paint the entire background.\nFoundation day at a Westgate river outpost. Look across an unbuilt river clearing toward a single pair of settlers on the right hammering a vertical oak stake into fresh ochre earth beside a straight survey cord and two other low stakes. Beyond are distant reeds, pale limestone outcrops and a low wooded bank. A timber bundle lies beside a small handcart, but no standing buildings, walls or raised gate yet. Morning light, a quiet slate shadow at lower left, large obvious bare-earth and stake silhouette. Use the attached Westgate architecture for material palette and regional context only.",
+      "master": {
+        "file": "art/references/stock-event/events/outpost-founded-v1.png",
+        "dimensions": [
+          1586,
+          992
+        ]
+      },
+      "compact": {
+        "file": "art/references/stock-event/compact/outpost-founded-v1.png",
+        "dimensions": [
+          320,
+          200
+        ]
+      },
+      "beat": "Two figures and first stake read against open riverbank and low survey line.",
+      "materials": "Unworked ochre earth, oak stakes, hemp cord and distant pale limestone.",
+      "caption_rect": [
+        12,
+        150,
+        110,
+        37
+      ]
+    },
+    {
+      "id": "event.plate.outpost-grown",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/stock-event/events/outpost-founded-v1.png",
+          "revision": 1,
+          "id": "event.plate.outpost-founded"
+        },
+        {
+          "file": "art/references/river-ward-fishers-cottage-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: illustration-story. One full-resolution landscape campaign-event plate for The Realms, an original 1990s tactical fantasy CRPG. Compose for an 8:5 landscape, 320×200 logical display. Hard-edged grouped pixel clusters, selective dark outlines, broad shapes, rich material colors, no smooth blur or glossy 3D. Compose one visual beat in the middle and right. In the lower-left, leave a quiet low-contrast area from approximately 5 to 42 percent of width and 68 to 94 percent of height as natural foreground shadow. This area is for later caption overlay; render no lettering, signs, game UI, vignette card, border or watermark. Paint the entire background.\nShow the exact river clearing from the supplied founding plate after the Westgate outpost has grown. Retain the river, left framing tree, pale cliffs in the distance and bright right-side working area. At mid-right, workers lift a clearly recognizable timber gate beam into an established gate frame flanked by finished raised storehouse and two already roofed cottages. Show their oval pale flood piers, braced brown timber and red clay tiles from the cottage reference. Established gate, roofs and shelves are the dominant forms now; deny empty bare site foreground on the right. Keep a quiet shaded lower-left stretch of grass or path for captions. No lettering.",
+      "master": {
+        "file": "art/references/stock-event/events/outpost-grown-v1.png",
+        "dimensions": [
+          1586,
+          992
+        ]
+      },
+      "compact": {
+        "file": "art/references/stock-event/compact/outpost-grown-v1.png",
+        "dimensions": [
+          320,
+          200
+        ]
+      },
+      "beat": "Raised storehouse and gate frame dominate the same tree and river clearing.",
+      "materials": "Limestone piers, dark braced timber, whitewashed infill and red clay roofs.",
+      "caption_rect": [
+        12,
+        155,
+        109,
+        34
+      ]
+    },
+    {
+      "id": "event.plate.quest-completed",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        },
+        {
+          "file": "art/references/river-ward-fishers-cottage-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: illustration-story. One full-resolution landscape campaign-event plate for The Realms, an original 1990s tactical fantasy CRPG. Compose for an 8:5 landscape, 320×200 logical display. Hard-edged grouped pixel clusters, selective dark outlines, broad shapes, rich material colors, no smooth blur or glossy 3D. Compose one visual beat in the middle and right. In the lower-left, leave a quiet low-contrast area from approximately 5 to 42 percent of width and 68 to 94 percent of height as natural foreground shadow. This area is for later caption overlay; render no lettering, signs, game UI, vignette card, border or watermark. Paint the entire background.\nWestgate's pump-house rescue is complete. On the right, two relieved engineers have just stepped out together through the open loading doors onto dry planks. One carries a simple bundled tool roll and the other raises the freed bent locking pin to the waiting sawyer. A cleared timber-loading route, smooth water and an open sluice are visible behind. Mark a concrete completed rescue with the two clearly safe workers, open passage and exchanged pin. Red roof is a small accent, limestone, wet timber and blue water follow the supplied buildings. Keep calm empty shadow lower left for overlay titles. No victory text or heraldic signs.",
+      "master": {
+        "file": "art/references/stock-event/events/quest-completed-v1.png",
+        "dimensions": [
+          1586,
+          992
+        ]
+      },
+      "compact": {
+        "file": "art/references/stock-event/compact/quest-completed-v1.png",
+        "dimensions": [
+          320,
+          200
+        ]
+      },
+      "beat": "Safe engineers have reached the loading doors and the route is open.",
+      "materials": "Wet oak, pale limestone, stored timber, iron pin and cool sluice water.",
+      "caption_rect": [
+        12,
+        153,
+        105,
+        36
+      ]
+    }
+  ],
+  "shop_views": [
+    {
+      "id": "shop.view.millwright-hook",
+      "revision": 1,
+      "origin": "Original art direction for The Realms",
+      "usage_basis": "Original reference artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "file": "art/references/stock-event/items/millwright-hook-v1.png",
+          "revision": 1,
+          "id": "item.stock.millwright-hook"
+        },
+        {
+          "file": "art/references/river-ward-pump-house-v1.png",
+          "revision": 1
+        }
+      ],
+      "prompt": "Use case: illustration-story. Derive an original close-up shop view for The Realms, a colorful 1990s tactical CRPG, composed at landscape 8:5 for a 320×200 display. Show the exact supplied item and construction. It is a single millwright's retrieval hook resting diagonally across a dark oak shop counter, with a blunt squared C-crook forged in dark blued steel, twin narrow brass collars on a short honey-oak grip, and the same small iron hanging ring. Make the wide negative space inside the crook visible. Rest the whole tool on the right half of the counter with its angled silhouette, materials and all terminals clear at compact inventory size. Quiet matte shaded counter area on the left for UI later, with no UI, words, prices or decorative frames painted into the picture. Background from Westgate's limestone and woodwork, warm spot from upper left. Hard-edged grouped pixel painting. No other stock, hands or figures.",
+      "master": {
+        "file": "art/references/stock-event/shop/millwright-hook-shop-v1.png",
+        "dimensions": [
+          1586,
+          992
+        ]
+      },
+      "compact": {
+        "file": "art/references/stock-event/compact/millwright-hook-shop-v1.png",
+        "dimensions": [
+          320,
+          200
+        ]
+      },
+      "derived_from": "item.stock.millwright-hook",
+      "game_item_ids": [
+        "millwright-hook"
+      ],
+      "caption_rect": [
+        12,
+        120,
+        100,
+        45
+      ],
+      "review": "The shop rendering repeats the open squared steel crook, two brass collars, honey-oak grip and iron end ring."
+    }
+  ],
+  "comparison_assets": [
+    {
+      "id": "effect.cue.unconscious",
+      "revision": 1,
+      "origin": "Original native pixel drawing for The Realms",
+      "source": "art/references/stock-event/draw-unconscious.py",
+      "inputs": [
+        {
+          "file": "art/references/halfling-thief-v1.png",
+          "revision": 1
+        }
+      ],
+      "file": "art/references/stock-event/unconscious-marker-v1.png",
+      "dimensions": [
+        32,
+        32
+      ],
+      "cue": "Recognizable hero lying on the combat square with a distinct outlined marker."
+    }
+  ],
+  "review_pairs": [
+    {
+      "show": [
+        "event.plate.outpost-founded",
+        "event.plate.outpost-grown"
+      ],
+      "compare": "Bare soil and first stakes versus completed roof lines and a gate beam in the same clearing."
+    },
+    {
+      "show": [
+        "event.plate.hero-died",
+        "effect.cue.unconscious"
+      ],
+      "compare": "Empty memorial with lighted candles versus the visible figure lying in the tactical square."
+    },
+    {
+      "show": [
+        "event.plate.city-under-siege",
+        "event.plate.city-razed"
+      ],
+      "compare": "Upright bell with defender holding its rope versus fallen bell and damaged gate."
+    },
+    {
+      "show": [
+        "item.stock.millwright-hook",
+        "shop.view.millwright-hook"
+      ],
+      "compare": "Same open square steel crook, two brass collars, oak handle and end ring."
+    }
+  ]
+}
