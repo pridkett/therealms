@@ -137,12 +137,39 @@ locker at 30, and relief at 31 after a 119.985-second observed wait. Both
 journals reached cursor 31. The browser resumed the same activation after the ally’s
 move.
 
+## Campaign rollover and first-week advancement
+
+The [campaign recovery rehearsal](internal/worker/campaign_week_test.go) backs
+up a live world just before the board reset, with a timber wagon in transit
+and two companies pursuing the same Westgate occurrence. The restored
+worker keeps the earlier company's assigned December 9 day while a new
+caller receives December 11. Six timber reaches its buyer and twelve gold
+moves from escrow to the seller. Two companies keep their mission claims,
+one opens freight, and only the waiting pursuer receives the rollover
+notice. A second restart resets the idle site from cycle 1 to 2. Replayed
+dispatch and completion commands retain their original receipts.
+
+The same rehearsal runs seven one-day Westgate occurrences. It stages
+each rescue at its final decision with 150 combat XP and 120 mission XP
+per eligible company, then commits the exit through the normal worker.
+All companies return overland to their guilds on day seven. The tested
+treasuries start that visit with 168 gold each.
+
+| Companies | Day-seven XP per hero | First eligible day | Guild quote per company | Gold paid per company |
+| --- | ---: | ---: | ---: | ---: |
+| Four adventurers | 472½ | 5 | 80 | 80 |
+| Six adventurers | 315 | 7 | 120 | 120 |
+| Two allied companies of six | 227½ | After the first week | 120 | 0 |
+
+The two allies share combat XP across all twelve active adventurers. Each
+company still receives the full mission award. The four- and six-hero
+companies attain level two and spend exactly 80 and 120 gold despite retrying
+every training order. Both allied companies remain at level one.
+
 ## Playtest decisions still open
 
 - Establish an acceptable cursor-update budget over a slow serial connection.
   The measured updates each send the visible rectangle again.
 - Run a recognition session with independent players using a compact terminal.
   The current review exercises explicit pose and palette cues on known actors.
-- Finish the campaign rehearsals for rollover and supply-route war.
-  [Rollover](https://github.com/pridkett/therealms/issues/48) ·
-  [Supply-route war](https://github.com/pridkett/therealms/issues/58)
+- Finish the campaign rehearsal for [supply-route war](https://github.com/pridkett/therealms/issues/58).
