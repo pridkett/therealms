@@ -85,6 +85,13 @@ installed world's connection status alongside the Westgate pump-house
 illustration. An unsupported terminal returns to the BBS before connecting to
 the world.
 
+Choose **Westgate Pump House → Explore Westgate** to enter in first person.
+Use `[` and `]` to turn, `V` to change views, and the arrows or mouse to select
+a square. Enter or click to move the company one square. Contact starts
+initiative on the tactical grid with the company where it was standing.
+The Gallery stairs and Loading doors practice routes and **Field your company**
+open directly on the tactical grid.
+
 Use [Westgate art packs](art/westgate-skins.md) to install artwork for future encounters while saved scenes retain their original revision.
 
 ## Worker client API

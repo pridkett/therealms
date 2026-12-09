@@ -30,23 +30,26 @@ type board struct {
 	data   world.WestgateScene
 	assets artwork
 
-	focus      expedition.Point
-	path       expedition.MovePreview
-	spell      expedition.SpellPreview
-	layout     viewport
-	placedView viewport
-	base       screen.ImageID
-	background *image.RGBA
-	repaint    bool
-	focusDirty bool
-	status     string
-	sound      effects
-	cues       []expedition.Event
-	reduced    bool
-	animation  *animation
-	lastFrame  string
-	menu       []expedition.Command
-	menuKind   string
+	focus       expedition.Point
+	path        expedition.MovePreview
+	spell       expedition.SpellPreview
+	layout      viewport
+	placedView  viewport
+	base        screen.ImageID
+	background  *image.RGBA
+	repaint     bool
+	focusDirty  bool
+	status      string
+	sound       effects
+	cues        []expedition.Event
+	reduced     bool
+	animation   *animation
+	lastFrame   string
+	menu        []expedition.Command
+	menuKind    string
+	firstPerson bool
+	facing      int
+	projection  *perspective
 }
 
 type animation struct {
@@ -64,6 +67,17 @@ func Play(ctx context.Context, session *door.Session, client *world.Client, scop
 	b := &board{
 		ctx: ctx, port: session, client: client, scope: scope, data: scene, assets: assets,
 		focus: sceneFocus(scene), sound: effects{player: sound, revision: scene.Revision},
+	}
+	b.firstPerson = scene.Exploring
+	if scene.Approach == expedition.ApproachLoading {
+		b.facing = 1
+	} else {
+		b.facing = 2
+	}
+	if b.firstPerson {
+		if err := b.point(b.stepInView(b.focus, door.KeyUp)); err != nil {
+			return err
+		}
 	}
 	for ctx.Err() == nil {
 		if b.data.Result != nil {
@@ -117,14 +131,16 @@ func sceneFocus(scene world.WestgateScene) expedition.Point {
 
 func (b *board) run(terminal *screen.KittyScreen) error {
 	b.port.Print("\x1b[0m\x1b[2J")
+	discardPointer := false
 	for b.ctx.Err() == nil {
 		g := b.port.Geometry()
 		if g.Cells.X < 20 || g.Cells.Y < 9 {
 			return ErrSmall
 		}
-		b.layout = arrange(g, b.layout.camera, b.focus)
+		b.layout = arrangeView(g, b.layout.camera, b.focus, b.firstPerson)
 		if b.layout != b.placedView {
 			b.repaint, b.focusDirty = true, true
+			discardPointer = b.placedView.geometry.Cells.X != 0
 		}
 		if err := b.paint(terminal); err != nil {
 			return err
@@ -141,13 +157,22 @@ func (b *board) run(terminal *screen.KittyScreen) error {
 			return err
 		}
 		if !ready {
+			discardPointer = false
 			if b.animationFrame() != b.lastFrame {
 				b.repaint, b.focusDirty = true, true
 			}
 			continue
 		}
 		if key == door.KeyResize || b.port.Geometry() != g {
+			discardPointer = true
 			continue
+		}
+		if discardPointer {
+			_, _, _, click := key.Mouse()
+			_, _, hover := key.MouseHover()
+			if click || hover {
+				continue
+			}
 		}
 		if stop, err := b.key(key); stop || err != nil {
 			return err
@@ -165,7 +190,11 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 		if frame != "" {
 			overrides = map[string]string{b.animation.actor: frame}
 		}
-		b.background = b.assets.scene(b.data, b.layout.camera, overrides)
+		if b.firstPerson {
+			b.projection = b.assets.firstPerson(b.data, sceneFocus(b.data), b.facing, overrides)
+		} else {
+			b.background = b.assets.scene(b.data, b.layout.camera, overrides)
+		}
 		if b.layout != b.placedView {
 			b.port.Print("\x1b[0m\x1b[2J")
 		}
@@ -192,6 +221,17 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 		return err
 	}
 	b.base = 0
+	if b.spell.Spell == "" {
+		if _, err := b.previewSpell(b.focus); err != nil {
+			return err
+		}
+	}
+	if b.firstPerson {
+		frame := image.NewRGBA(b.projection.Bounds())
+		draw.Draw(frame, frame.Bounds(), b.projection.RGBA, image.Point{}, draw.Src)
+		b.projection.mark(frame, b.focus, b.path.Steps, b.spell.Cells, b.data.Threat)
+		return b.drawMap(terminal, frame)
+	}
 	camera := b.layout.camera
 	frame := image.NewRGBA(b.background.Bounds())
 	draw.Draw(frame, frame.Bounds(), b.background, image.Point{}, draw.Src)
@@ -201,13 +241,12 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 			drawRouteDot(frame, at.Add(image.Pt(16, 16)))
 		}
 	}
-	if b.spell.Spell == "" {
-		if _, err := b.previewSpell(b.focus); err != nil {
-			return err
-		}
-	}
 	outlineAim(frame, camera, b.spell.Cells)
 	b.assets.room.draw(frame, "focus", tileOffset(camera, b.focus))
+	return b.drawMap(terminal, frame)
+}
+
+func (b *board) drawMap(terminal *screen.KittyScreen, frame image.Image) error {
 	encoded, err := pngBytes(frame)
 	if err != nil {
 		return err
@@ -221,12 +260,24 @@ type button struct {
 	label string
 }
 
-func buttons(g door.Geometry) []button {
+func (b *board) buttons() []button {
+	g := b.layout.geometry
+	if b.data.Exploring {
+		result := []button{{'A', "A Actions"}, {'R', "R Roster"}, {'Q', "Q Return"}, {'V', "V View"}}
+		if b.firstPerson {
+			result = append(result, button{'[', "[ Left"}, button{']', "] Right"})
+		}
+		return result
+	}
+	if b.firstPerson {
+		return []button{{'A', "A Actions"}, {'[', "[ Left"}, {']', "] Right"}, {'V', "V Map"}, {'R', "R Roster"}, {'E', "E End turn"}, {'Q', "Q Return"}}
+	}
 	result := []button{{'A', "A Actions"}, {'E', "E End turn"}, {'R', "R Roster"}, {'Q', "Q Return"}}
 	if g.Cells.X >= 60 {
 		result = append(result, button{'S', "S Sound"}, button{'M', "M Motion"})
 	}
-	if g.Cells.X >= 72 {
+	result = append(result, button{'V', "V View"})
+	if g.Cells.X >= 86 {
 		result = append(result, button{'I', "I Inspect"})
 	}
 	return result
@@ -241,8 +292,14 @@ func (b *board) paintStatus() error {
 			break
 		}
 	}
+	if b.data.Exploring {
+		header = fmt.Sprintf("Westgate Pump House   Explore   %d movement left", b.data.Remaining)
+	}
 	if casting := castStatus(b.data.Actors, b.data.Active); casting != "" {
 		header += "  /  " + terminalText(casting)
+	}
+	if b.firstPerson {
+		header += "  /  Facing " + headingNames[b.facing]
 	}
 	message := b.status
 	if message == "" && len(b.data.Recent) > 0 {
@@ -254,11 +311,16 @@ func (b *board) paintStatus() error {
 			message = "Free the locking pin, drain the channel and bring both engineers out."
 		}
 	}
+	if b.data.Exploring && b.data.Remaining == 0 {
+		message = "No movement left. Your company stays here."
+	} else if b.data.Exploring && b.status == "" && len(b.data.Recent) == 0 {
+		message = "Arrows or mouse select a square. Enter or click to move."
+	}
 	if b.data.Threat != nil {
 		message = fmt.Sprintf("Drake shove aimed at %d,%d. %s", b.data.Threat.At.X, b.data.Threat.At.Y, message)
 	}
 	var bar []string
-	for _, action := range buttons(b.layout.geometry) {
+	for _, action := range b.buttons() {
 		bar = append(bar, "["+action.label+"]")
 	}
 	paint := func(row int, value string) {
@@ -268,7 +330,27 @@ func (b *board) paintStatus() error {
 	paint(rows-2, b.focusText())
 	paint(rows-1, terminalText(message))
 	paint(rows, strings.Join(bar, " "))
+	if col := b.layout.initiative; col > 0 {
+		b.paintInitiative(col, rows-3, cols-col+1)
+	} else if b.layout.turnStrip {
+		paint(2, b.initiativeStrip())
+	}
 	return b.port.Flush()
+}
+
+func (b *board) hit(col, row int) (expedition.Point, bool) {
+	if b.placedView.geometry != b.port.Geometry() {
+		return expedition.Point{}, false
+	}
+	if !b.firstPerson || b.projection == nil {
+		return b.placedView.hit(col, row)
+	}
+	p, ok := b.placedView.logicalCell(col, row, viewWidth, viewHeight)
+	if !ok {
+		return expedition.Point{}, false
+	}
+	at := b.projection.hits[p.Y*viewWidth+p.X]
+	return at, inRoom(at)
 }
 
 func fit(text string, width int) string {
@@ -278,7 +360,7 @@ func fit(text string, width int) string {
 func (b *board) focusText() string {
 	p := b.focus
 	if b.spell.Spell != "" {
-		return b.aimText()
+		return fmt.Sprintf("%d,%d  %s", p.X, p.Y, b.aimText())
 	}
 	var parts []string
 	for _, actor := range b.data.Actors {
@@ -289,13 +371,20 @@ func (b *board) focusText() string {
 	if len(parts) == 0 {
 		tile := b.data.Tiles[p.Y-1][p.X-1]
 		name := string(tile.Kind)
+		if name == "" {
+			name = "unexplored"
+		}
 		if tile.Object != "" {
 			name = strings.ReplaceAll(tile.Object, "-", " ")
 		}
 		parts = append(parts, name)
 	}
 	if b.path.Cost > 0 {
-		parts = append(parts, fmt.Sprintf("Move %d AP", b.path.Cost))
+		unit := "AP"
+		if b.data.Exploring {
+			unit = "movement"
+		}
+		parts = append(parts, fmt.Sprintf("Move %d %s", b.path.Cost, unit))
 	}
 	for _, option := range b.data.Actions {
 		if option.At == p && option.Kind != expedition.Move {
@@ -307,7 +396,7 @@ func (b *board) focusText() string {
 
 func (b *board) key(key door.Key) (bool, error) {
 	if col, row, wheel, click := key.Mouse(); click && wheel == 0 {
-		if point, ok := b.layout.hit(col, row); ok {
+		if point, ok := b.hit(col, row); ok {
 			alreadyAimed := b.spell.Spell != "" && b.spell.Center == point
 			if err := b.point(point); err != nil {
 				return false, err
@@ -319,7 +408,7 @@ func (b *board) key(key door.Key) (bool, error) {
 		}
 		if row == b.layout.geometry.Cells.Y {
 			start := 1
-			for _, action := range buttons(b.layout.geometry) {
+			for _, action := range b.buttons() {
 				end := start + len(action.label) + 2
 				if col >= start && col < end {
 					return b.key(action.key)
@@ -330,7 +419,7 @@ func (b *board) key(key door.Key) (bool, error) {
 		return false, nil
 	}
 	if col, row, hover := key.MouseHover(); hover {
-		if point, ok := b.layout.hit(col, row); ok {
+		if point, ok := b.hit(col, row); ok {
 			return false, b.point(point)
 		}
 		return false, nil
@@ -369,6 +458,22 @@ func (b *board) key(key door.Key) (bool, error) {
 			b.status = "Reduced motion off."
 		}
 		b.repaint, b.focusDirty = true, true
+	case 'V':
+		b.firstPerson = !b.firstPerson
+		b.repaint, b.focusDirty = true, true
+		if b.firstPerson {
+			return false, b.point(b.stepInView(sceneFocus(b.data), door.KeyUp))
+		}
+	case '[', ']':
+		if b.firstPerson {
+			turn := 1
+			if key == '[' {
+				turn = -1
+			}
+			b.facing = (b.facing + turn + len(headings)) % len(headings)
+			b.repaint, b.focusDirty = true, true
+			return false, b.point(b.stepInView(sceneFocus(b.data), door.KeyUp))
+		}
 	case door.KeyEnter:
 		return b.commitFocus()
 	case door.KeyTab:
@@ -377,14 +482,8 @@ func (b *board) key(key door.Key) (bool, error) {
 				return false, b.point(action.At)
 			}
 		}
-	case door.KeyLeft:
-		p.X = max(1, p.X-1)
-	case door.KeyRight:
-		p.X = min(expedition.Width, p.X+1)
-	case door.KeyUp:
-		p.Y = max(1, p.Y-1)
-	case door.KeyDown:
-		p.Y = min(expedition.Height, p.Y+1)
+	case door.KeyLeft, door.KeyRight, door.KeyUp, door.KeyDown:
+		p = b.stepInView(p, key)
 	}
 	return false, b.point(p)
 }
@@ -460,14 +559,24 @@ func (b *board) order(order expedition.Command) error {
 		b.repaint, b.focusDirty, b.status = true, true, remote.Message
 		return nil
 	}
-	oldActive := b.data.Active
+	oldActive, wasExploring := b.data.Active, b.data.Exploring
 	b.data, b.cues = receipt.Scene, receipt.Events
 	if oldActive != b.data.Active {
 		b.focus = sceneFocus(b.data)
 	}
+	if order.Kind == expedition.StartSpell {
+		b.firstPerson = false
+	}
 	b.startAnimation(receipt.Events)
 	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""
 	b.repaint, b.focusDirty = true, true
+	if wasExploring && !b.data.Exploring {
+		b.firstPerson = false
+		b.focus = sceneFocus(b.data)
+		b.status = "Contact in the pump house. Roll initiative."
+	} else if wasExploring && b.firstPerson {
+		return b.point(b.stepInView(sceneFocus(b.data), door.KeyUp))
+	}
 	return nil
 }
 

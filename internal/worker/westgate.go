@@ -77,15 +77,19 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 	for y := range tiles {
 		tiles[y] = make([]expedition.Tile, expedition.Width)
 		for x := range tiles[y] {
-			tiles[y][x] = expedition.TileAt(s, expedition.Point{X: x + 1, Y: y + 1})
+			tiles[y][x] = s.ObservedTile(expedition.Point{X: x + 1, Y: y + 1})
 		}
+	}
+	actions := expedition.Actions(s)
+	if s.Exploration != nil && remaining <= 0 {
+		actions = slices.DeleteFunc(actions, func(a expedition.Command) bool { return a.Kind == expedition.Move })
 	}
 	return world.WestgateScene{
 		Site: world.WestgateSite, SiteRevision: from.site.revision, Initiative: s.VisibleInitiative(),
 		ReliefCrew: s.ReliefCrew, LeverTested: s.LeverTested,
 		ArtRevision: artRevision,
 		Revision:    from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
-		Approach: s.Approach, Actors: s.VisibleActors(), Tiles: tiles, Actions: expedition.Actions(s),
+		Approach: s.Approach, Exploring: s.Exploration != nil && s.Result == nil, Actors: s.VisibleActors(), Tiles: tiles, Actions: actions,
 		Threat: s.Threat, PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
 		Areas:  s.VisibleAreas(),
 		Recent: from.recent, Result: s.Result,
@@ -248,7 +252,7 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			if current.revision != req.Revision {
 				return world.WestgateReceipt{}, errWestgateRevision
 			}
-			next, events, err := expedition.Apply(current.state, req.Order)
+			next, events, err := applyWestgateOrder(ctx, tx, scope, current.state, req.Order)
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
@@ -327,6 +331,11 @@ func (s *store) previewWestgate(ctx context.Context, req world.WestgatePreview) 
 	path, err := expedition.PreviewMove(current.state, req.At)
 	if err != nil {
 		return expedition.MovePreview{}, err
+	}
+	if current.state.Exploration != nil {
+		if _, err := dungeonMovement(ctx, tx, req.Scope, path.Cost); err != nil {
+			return expedition.MovePreview{}, err
+		}
 	}
 	return path, tx.Commit()
 }

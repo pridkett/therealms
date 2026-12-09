@@ -14,6 +14,7 @@ type WestgateStart struct {
 	PartySize      int                 `json:"party_size"`
 	TravelRevision *int64              `json:"expected_travel_revision,omitempty"`
 	UseCompany     bool                `json:"use_company,omitempty"`
+	Explore        bool                `json:"explore,omitempty"`
 }
 
 type WestgateOrder struct {
@@ -44,6 +45,7 @@ type WestgateScene struct {
 	Active       string                 `json:"active"`
 	Round        int                    `json:"round"`
 	Approach     expedition.Approach    `json:"approach,omitempty"`
+	Exploring    bool                   `json:"exploring,omitempty"`
 	Actors       []expedition.Actor     `json:"actors"`
 	Tiles        [][]expedition.Tile    `json:"tiles"`
 	Actions      []expedition.Command   `json:"actions"`

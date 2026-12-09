@@ -20,13 +20,14 @@ const (
 )
 
 type Tile struct {
-	Kind     TileKind `json:"kind"`
-	Cost     int      `json:"cost"`
-	Passable bool     `json:"passable"`
-	Opaque   bool     `json:"opaque"`
-	Cover    bool     `json:"cover"`
-	Exit     bool     `json:"exit"`
-	Object   string   `json:"object,omitempty"`
+	Kind       TileKind `json:"kind"`
+	Cost       int      `json:"cost"`
+	Passable   bool     `json:"passable"`
+	Opaque     bool     `json:"opaque"`
+	Cover      bool     `json:"cover"`
+	Exit       bool     `json:"exit"`
+	Object     string   `json:"object,omitempty"`
+	Remembered bool     `json:"remembered,omitempty"`
 }
 
 var (
@@ -143,6 +144,10 @@ func touch(s State, from, to Point) bool {
 
 // sightline follows tile centers and reports one non-stacking cover bonus.
 func sightline(s State, from, to Point) (clear, cover bool) {
+	return traceSight(s, from, to, false)
+}
+
+func traceSight(s State, from, to Point, seeSurface bool) (clear, cover bool) {
 	dx, dy := abs(to.X-from.X), -abs(to.Y-from.Y)
 	sx, sy := sign(to.X-from.X), sign(to.Y-from.Y)
 	err := dx + dy
@@ -159,7 +164,7 @@ func sightline(s State, from, to Point) (clear, cover bool) {
 			from.Y += sy
 		}
 		tile := TileAt(s, from)
-		if tile.Opaque || closedCorner(s, prev, from, true) {
+		if (tile.Opaque && (!seeSurface || from != to)) || closedCorner(s, prev, from, true) {
 			return false, false
 		}
 		cover = cover || tile.Cover
@@ -233,6 +238,9 @@ func PreviewMoveFor(s State, rulerID string, at Point) (MovePreview, error) {
 }
 
 func previewMove(s State, at Point) (MovePreview, error) {
+	if s.Exploration != nil {
+		return previewExploration(s, at)
+	}
 	actor, ok := s.Actor(s.Active)
 	if s.Result != nil || !ok || actor.Condition() != Conscious || actor.Still || actor.Casting != nil || actor.AP <= 0 || at == actor.At {
 		return MovePreview{}, illegal("the active adventurer cannot move")
