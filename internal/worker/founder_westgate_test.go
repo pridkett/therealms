@@ -63,7 +63,7 @@ func TestWestgateFieldsSixSavedFoundersAcrossRestart(t *testing.T) {
 	}
 	party = edited.State
 	first, err := client.StartWestgate(ctx, req)
-	if err != nil || first.Scene.Revision != 1 || first.Scene.Remaining != 59 {
+	if err != nil || first.Scene.Revision != 1 || first.Scene.Remaining != 87 {
 		t.Fatalf("start Westgate = %+v, %v", first, err)
 	}
 	var lineup []string

@@ -80,7 +80,7 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 	order["expected_revision"] = scene.Revision
 	var advanced world.WestgateReceipt
 	callRulerMCP(t, ctx, agent, "act", order, &advanced, false)
-	if advanced.Scene.Round <= original.Round || advanced.Scene.Remaining != 59 {
+	if advanced.Scene.Round <= original.Round || advanced.Scene.Remaining != 87 {
 		t.Fatalf("agent did not finish the existing turn: %+v", advanced.Scene)
 	}
 
@@ -89,7 +89,7 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 		"session_id": separate.SessionID, "command_id": "agent-wedge",
 		"approach": "loading", "party_size": 4,
 	}, &otherEntry, false)
-	if otherEntry.Scene.Approach != expedition.ApproachLoading || otherEntry.Scene.Revision != 1 || otherEntry.Scene.Remaining != 59 {
+	if otherEntry.Scene.Approach != expedition.ApproachLoading || otherEntry.Scene.Revision != 1 || otherEntry.Scene.Remaining != 87 {
 		t.Fatalf("independent agent entry = %+v", otherEntry.Scene)
 	}
 	callRulerMCP(t, ctx, agent, "end_session", session, nil, false)

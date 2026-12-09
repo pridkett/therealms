@@ -1,6 +1,8 @@
 package worker
 
 import (
+	"context"
+	"database/sql"
 	"reflect"
 	"slices"
 	"testing"
@@ -25,28 +27,38 @@ func TestLastMovementStartsWestgateAndLeavesPartyAtTheGrounds(t *testing.T) {
 		t.Fatalf("operator did not see separate current and queued rules: %+v, %v", status, err)
 	}
 	view, err := client.Travel(ctx, scope)
-	if err != nil || view.Remaining != 96 || view.ThresholdCost != 37 || view.Rules.UnitsPerHex != 12 {
+	if err != nil || view.Remaining != 96 || view.ThresholdCost != 9 || view.Rules.UnitsPerHex != 12 {
 		t.Fatalf("current day changed immediately: %+v, %v", view, err)
 	}
-	if receipt, err := client.SpendMovement(ctx, world.SpendMovement{Scope: scope, CommandID: "previous-walk", Amount: 59}); err != nil ||
-		receipt.Snapshot.RemainingMovement != 37 {
+	if receipt, err := client.SpendMovement(ctx, world.SpendMovement{Scope: scope, CommandID: "previous-walk", Amount: 87}); err != nil ||
+		receipt.Snapshot.RemainingMovement != 9 {
 		t.Fatalf("prior travel = %+v, %v", receipt, err)
 	}
 	_, err = client.MoveOverland(ctx, world.TravelMove{Scope: scope, CommandID: "skip", To: travel.PumpHouse})
 	checkRemoteError(t, err, "travel_blocked")
 
-	for i, id := range []string{"causeway", "bend", "grounds"} {
-		req := world.TravelMove{Scope: scope, CommandID: id, Revision: view.Location.Revision, To: travel.Hex{Q: i + 1}}
+	for i, step := range []struct {
+		id   string
+		cost int
+		left int
+	}{{"causeway", 2, 7}, {"bend", 2, 5}, {"grounds", 4, 1}} {
+		req := world.TravelMove{Scope: scope, CommandID: step.id, Revision: view.Location.Revision, To: travel.Hex{Q: i + 1}}
+		assertTravelQuote(t, view, req.To, step.cost)
 		moved, err := client.MoveOverland(ctx, req)
-		if err != nil || moved.Cost != 12 || moved.View.Remaining != 37-12*(i+1) ||
+		if err != nil || moved.Cost != step.cost || moved.View.Remaining != step.left ||
 			moved.View.Location.Hex.At != req.To || moved.View.Location.Revision != req.Revision+1 {
-			t.Fatalf("walked to %s: %+v, %v", id, moved, err)
+			t.Fatalf("walked to %s: %+v, %v", step.id, moved, err)
 		}
 		if again, err := client.MoveOverland(ctx, req); err != nil || !reflect.DeepEqual(moved, again) {
-			t.Fatalf("repeat walk to %s: %+v, %v", id, again, err)
+			t.Fatalf("repeat walk to %s: %+v, %v", step.id, again, err)
 		}
 		view = moved.View
 	}
+	assertTravelQuote(t, view, travel.Hex{Q: 2}, 2)
+	_, err = client.MoveOverland(ctx, world.TravelMove{
+		Scope: scope, CommandID: "one-unit-short", Revision: view.Location.Revision, To: travel.Hex{Q: 2},
+	})
+	checkRemoteError(t, err, "travel_budget")
 	wrong := view.Location.Revision - 1
 	start := world.WestgateStart{Scope: scope, CommandID: "enter", Approach: expedition.ApproachGallery, PartySize: 1, TravelRevision: &wrong}
 	_, err = client.StartWestgate(ctx, start)
@@ -111,4 +123,73 @@ func TestLastMovementStartsWestgateAndLeavesPartyAtTheGrounds(t *testing.T) {
 	if err != nil || tomorrow.Remaining != 64 || tomorrow.Location != rested.Location || tomorrow.Rules.UnitsPerHex != 8 {
 		t.Fatalf("rollover restarted travel or missed the new movement rule: %+v, %v", tomorrow, err)
 	}
+	moved, err := reopened.MoveOverland(resumed, world.TravelMove{
+		Scope: scope, CommandID: "leave-grounds", Revision: tomorrow.Location.Revision, To: travel.Hex{Q: 2},
+	})
+	if err != nil || moved.Cost != 2 || moved.View.Remaining != 62 {
+		t.Fatalf("next-day road travel = %+v, %v", moved, err)
+	}
+	assertTravelQuote(t, moved.View, travel.PumpHouse, 3)
+}
+
+func assertTravelQuote(t *testing.T, view world.TravelView, to travel.Hex, cost int) {
+	t.Helper()
+	for _, neighbor := range view.Neighbors {
+		if neighbor.At == to {
+			if neighbor.Cost != cost {
+				t.Fatalf("quoted step to %+v costs %d, want %d", to, neighbor.Cost, cost)
+			}
+			return
+		}
+	}
+	t.Fatalf("missing quote for adjacent hex %+v", to)
+}
+
+func TestOverlandKeepsLegacyLocationAndTravelReceipt(t *testing.T) {
+	config, _ := timedConfig(t, instant("2026-12-09T09:00:00Z"))
+	client, stop, ctx := runTimedWorld(t, config)
+	scope := testSession(t, ctx, client, config.WorldID)
+	stop()
+
+	river := travel.Hex{Q: 2}
+	request := world.TravelMove{Scope: scope, CommandID: "old-road-step", To: travel.Hex{Q: 1}}
+	var old world.TravelReceipt
+	editCampFixture(t, config, func(ctx context.Context, tx *sql.Tx) error {
+		location, err := loadLocation(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		request.Revision = location.Revision
+		player, err := readSnapshot(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		const originalCost = 12
+		if err := spendTravel(ctx, tx, &player, originalCost); err != nil {
+			return err
+		}
+		next, err := saveLocation(ctx, tx, scope, location, request.To, "")
+		if err != nil {
+			return err
+		}
+		landmark, _ := travel.At(river)
+		old = world.TravelReceipt{CommandID: request.CommandID, Cost: originalCost, View: world.TravelView{
+			Location: next, Remaining: player.RemainingMovement, Rules: world.MovementRules{UnitsPerHex: 12, DailyHexes: 8},
+			ThresholdCost: 25, Neighbors: []travel.Landmark{landmark},
+		}}
+		_, err = tx.ExecContext(ctx, "INSERT INTO command_receipts VALUES (?, ?, ?, ?, ?)",
+			scope.WorldID, scope.RulerID, request.CommandID, encodeFixture(t, request), encodeFixture(t, old))
+		return err
+	})
+
+	resumed, _, ctx := runTimedWorld(t, config)
+	request.Scope = reconnectSiteRuler(t, ctx, resumed, scope)
+	if replay, err := resumed.MoveOverland(ctx, request); err != nil || !reflect.DeepEqual(replay, old) {
+		t.Fatalf("old travel receipt changed: %+v, %v", replay, err)
+	}
+	view, err := resumed.Travel(ctx, request.Scope)
+	if err != nil || view.Location != old.View.Location || view.Remaining != 84 {
+		t.Fatalf("restored travel state changed: %+v, %v", view, err)
+	}
+	assertTravelQuote(t, view, river, 2)
 }

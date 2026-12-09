@@ -121,9 +121,9 @@ func TestJointCampUsesOneAmbushAndPreservesBothCures(t *testing.T) {
 		t.Fatalf("interrupted group received a complete stretch: %+v", attacked)
 	}
 	for _, scope := range []world.Scope{lead, ally} {
-		movement := 59
+		movement := 87
 		if scope.RulerID == ally.RulerID {
-			movement = 72
+			movement = 92
 		}
 		assertCampClocks(t, ctx, client, scope, instant("2026-12-09T12:00:00Z"), movement, camp.StretchSeconds/2)
 		view := readCampView(t, ctx, client, scope)

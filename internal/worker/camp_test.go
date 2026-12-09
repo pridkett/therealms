@@ -225,7 +225,7 @@ func TestPassageAmbushPersistsPatrolAndSkipsStretchRecovery(t *testing.T) {
 		slices.IndexFunc(durable.Actors, func(a expedition.Actor) bool { return strings.HasPrefix(a.ID, "camp-patrol-") }) < 0 {
 		t.Fatalf("patrol did not survive restart: %+v, %v", durable, err)
 	}
-	assertCampClocks(t, ctx, client, scope, now, 59, camp.StretchSeconds/2)
+	assertCampClocks(t, ctx, client, scope, now, 87, camp.StretchSeconds/2)
 }
 
 func editCampFixture(t *testing.T, config Config, apply func(context.Context, *sql.Tx) error) {

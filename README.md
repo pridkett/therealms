@@ -147,6 +147,14 @@ saved scenes keep the art revision they began with.
 
 ### Start adventuring
 
+Open **Overland map** to inspect adjacent steps and the cheapest surveyed route.
+The board grants 96 movement by default, with a maximum step cost of 12.
+An open plain costs 6, a connected plains road costs 2, and a passable swamp
+or mountain costs 12. Travel commits one hex at a time. Open **Survey** to
+inspect more terrain without spending movement. Operators can change the
+maximum and daily allowance from **Administration → Set movement policy**
+or with `therealms admin movement --ratio N --hexes N`.
+
 Choose **Westgate Pump House → Explore Westgate** to enter in first person.
 Use `[` and `]` to turn, `V` to change views, and the arrows or mouse to select
 a square. Enter or click to move the company one square. Contact starts
@@ -225,8 +233,10 @@ gives a SysOp-run agent its own roster.
 The worker assigns the board day. Use `get_ruler` with the returned session
 ID, then call `spend_movement` with that session ID, the reported revision,
 a unique command ID and a positive amount. Retry a command with the same
-ID, revision and amount to retrieve its saved result. End a session with
-`end_session`.
+ID, revision and amount to retrieve its saved result. For overland travel,
+`get_overland` reports the worker's price for each adjacent hex. Pass the
+location revision and destination to `move_overland` to commit one step.
+End a session with `end_session`.
 
 To set an installation-wide ruler creation limit, run this as the local
 operator on the worker socket.

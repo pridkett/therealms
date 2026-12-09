@@ -71,7 +71,7 @@ func startSharedWestgateFixture(t *testing.T, configure ...func(context.Context,
 	entry, err := client.StartWestgate(ctx, world.WestgateStart{Scope: leader, CommandID: "joint-entry",
 		Approach: expedition.ApproachLoading, UseCompany: true,
 	})
-	if err != nil || len(entry.Scene.Participants) != 2 || entry.Scene.Remaining != 59 {
+	if err != nil || len(entry.Scene.Participants) != 2 || entry.Scene.Remaining != 87 {
 		t.Fatalf("joint entry = %+v, %v", entry, err)
 	}
 	stop()

@@ -16,7 +16,7 @@ func (s *store) registerTravelTools(server *doormcp.Server) {
 			return survey, mcpGameError(err)
 		})
 
-	doormcp.AddTool(server, "get_overland", "Read the party location, nearby passable hexes, remaining movement and the cost to enter Westgate.", false,
+	doormcp.AddTool(server, "get_overland", "Read the party location, remaining movement, the cost of each adjacent passable hex, and the cost to enter Westgate.", false,
 		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.TravelView, error) {
 			view, err := s.travelView(ctx, mcpScope(caller, in.Session))
 			return view, mcpGameError(err)

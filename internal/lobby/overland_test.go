@@ -20,7 +20,7 @@ func TestOverlandChartRoutesAndHitTargets(t *testing.T) {
 	river := travel.Hex{Q: 2}
 	view := world.TravelView{
 		Location:  world.Location{Hex: travel.Landmark{At: origin, Name: "Home town"}},
-		Neighbors: []travel.Landmark{{At: causeway, Name: "Old causeway"}, {At: meadow, Name: "Upper meadow"}},
+		Neighbors: []travel.Landmark{{At: causeway, Name: "Old causeway", Cost: 2}, {At: meadow, Name: "Upper meadow", Cost: 6}},
 		Rules:     world.MovementRules{UnitsPerHex: 12, DailyHexes: 8}, Remaining: 96,
 	}
 	menu := screen.Menu{Title: "Westgate overland map", Items: []screen.Item{
@@ -33,11 +33,13 @@ func TestOverlandChartRoutesAndHitTargets(t *testing.T) {
 		{At: wall, Terrain: "mountain"},
 		{At: river, Terrain: "plains", Road: true, Passable: true},
 	}, "")
-	if route := chart.route(river, 2); !slices.Equal(route, []travel.Hex{causeway, river}) {
-		t.Fatalf("route to the river = %v", route)
+	if route, cost := chart.route(river); !slices.Equal(route, []travel.Hex{causeway, river}) || cost != 4 {
+		t.Fatalf("route to the river = %v for %d movement", route, cost)
 	}
-	if chart.route(wall, 2) != nil || chart.route(travel.Hex{R: 2}, 2) != nil {
-		t.Fatal("route crossed blocked or unknown terrain")
+	for _, goal := range []travel.Hex{wall, {R: 2}} {
+		if route, _ := chart.route(goal); route != nil {
+			t.Fatal("route crossed blocked or unknown terrain")
+		}
 	}
 	atlas, err := loadRegionalAtlas()
 	if err != nil {
@@ -77,9 +79,50 @@ func TestOverlandChartRoutesAndHitTargets(t *testing.T) {
 	if frame := paintOverland(image.Pt(640, 400), atlas, chart, cursor); len(frame.cells) != 91 {
 		t.Fatalf("wider chart drew %d cells", len(frame.cells))
 	}
-	chart.view.Remaining = 11
+	chart.view.Remaining = 1
 	if key, redraw := chart.activate(&cursor, '1'); key != 0 || !redraw || cursor.hex != causeway {
 		t.Fatal("an unaffordable move did not remain as a preview")
+	}
+}
+
+func TestOverlandCheapestDetourPricesTheRouteAndDirectStep(t *testing.T) {
+	origin, road, marsh := travel.Home, travel.Hex{Q: 1}, travel.Hex{Q: 1, R: -1}
+	view := world.TravelView{
+		Location: world.Location{Hex: travel.Landmark{At: origin}},
+		Neighbors: []travel.Landmark{
+			{At: road, Cost: 6}, {At: marsh, Cost: 12},
+		},
+		Rules: world.MovementRules{UnitsPerHex: 12, DailyHexes: 8}, Remaining: 6,
+	}
+	menu := screen.Menu{Title: "Westgate overland map", Items: []screen.Item{{Key: '1'}, {Key: '2'}}}
+	chart := newOverlandMap(view, menu, []frontier.Tile{
+		{At: origin, Terrain: "plains", Passable: true},
+		{At: road, Terrain: "plains", Road: true, Passable: true},
+		{At: marsh, Terrain: "wetland", Road: true, Passable: true},
+	}, "")
+	if route, cost := chart.route(marsh); !slices.Equal(route, []travel.Hex{road, marsh}) || cost != 10 {
+		t.Fatalf("route to the marsh = %v for %d movement, want the 10-point road detour", route, cost)
+	}
+	atlas, err := loadRegionalAtlas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor := overlandCursor{hex: marsh, focused: true}
+	frame := paintOverland(image.Pt(640, 400), atlas, chart, cursor)
+	for _, label := range []string{"Cheapest route 10", "Next hex 6 · Direct 12", "Need 4 more for whole route"} {
+		if !strings.Contains(strings.Join(frame.text, "\n"), label) {
+			t.Errorf("map did not show %q", label)
+		}
+	}
+	if key, _ := chart.activate(&cursor, '2'); key != 0 {
+		t.Fatal("the direct step exceeded the movement budget")
+	}
+	if key, _ := chart.activate(&cursor, 'G'); key != '1' {
+		t.Fatal("the cheaper first step was not available")
+	}
+	chart.view.Remaining = 12
+	if key, _ := chart.activate(&cursor, '2'); key != '2' {
+		t.Fatal("choosing a neighbor directly took the detour")
 	}
 }
 
@@ -142,10 +185,10 @@ func TestHostedOverlandChartRetainsSelectionOnResizeAndTravelsByMouse(t *testing
 	}
 	press(fmt.Sprintf("\x1b[<35;%d;%dM", mouse.X, mouse.Y), "Selected: Old causeway", expanded)
 	press(fmt.Sprintf("\x1b[<0;%d;%dM", mouse.X, mouse.Y), "Selected: Old causeway", expanded)
-	if !strings.Contains(term.output.String()[start:], "84 movement left") {
+	if !strings.Contains(term.output.String()[start:], "94 movement left") {
 		t.Fatal("click did not spend exactly one overland step")
 	}
-	pressSharedDoor(t, term, "B", "Movement remaining: 84")
+	pressSharedDoor(t, term, "B", "Movement remaining: 94")
 	pressSharedDoor(t, term, "B", "Your rulers")
 	term.send(t, "Q")
 	term.waitExit(t)
@@ -155,7 +198,7 @@ func TestHostedOverlandChartRetainsSelectionOnResizeAndTravelsByMouse(t *testing
 		t.Fatal(err)
 	}
 	view, err = client.Travel(ctx, scope)
-	if err != nil || view.Location.Hex.At != target || view.Remaining != 84 {
+	if err != nil || view.Location.Hex.At != target || view.Remaining != 94 {
 		t.Fatalf("reopening the chart did not retain the paid move: %+v, %v", view, err)
 	}
 }

@@ -88,9 +88,8 @@ func (s *store) startSignature(ctx context.Context, req world.WestgateStart) (wo
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
-		distance, reachable := region.Distances(site, 16)[from.Hex.At]
-		cost := distance*rules.UnitsPerHex + 1
-		if !reachable || player.RemainingMovement < cost {
+		cost := expeditionEntryCost(region, from.Hex.At, site, rules.UnitsPerHex)
+		if cost == 0 || player.RemainingMovement < cost {
 			return world.WestgateReceipt{}, errTravelBudget
 		}
 		var heroes []founder.Hero

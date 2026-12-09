@@ -42,7 +42,7 @@ func runAdministration(ctx context.Context, session *door.Session, client *world
 			"Current movement " + describeMovement(status.MovementRules), fmt.Sprintf("Default ruler limit %s", limit),
 			terminalText(status.Mail.Message)}
 		if next := status.NextMovementRules; next != nil {
-			info = append(info, "Movement from board day "+next.EffectiveOn+" will allow "+describeMovement(*next))
+			info = append(info, "Movement from board day "+next.EffectiveOn+" will grant "+describeMovement(*next))
 		}
 		if feedback != "" {
 			info = append(info, feedback)
@@ -97,19 +97,19 @@ func runAdministration(ctx context.Context, session *door.Session, client *world
 }
 
 func describeMovement(rules world.MovementRules) string {
-	return fmt.Sprintf("%d daily hexes at %d units per hex", rules.DailyHexes, rules.UnitsPerHex)
+	return fmt.Sprintf("%d units per day, with a maximum of %d per overland step", rules.Allowance(), rules.UnitsPerHex)
 }
 
 func changeMovementPolicy(ctx context.Context, session *door.Session, client *world.Client, worldID string, current world.MovementRules) (string, error) {
 	value, saved, err := askOperatorValue(session, "Set movement policy", []string{
-		"Current movement " + describeMovement(current), "Enter daily hexes, then units per hex.",
+		"Current movement " + describeMovement(current), "Enter daily steps at maximum cost, then the maximum cost per step.",
 		"Separate the two numbers with a space.",
 	})
 	if err != nil || !saved {
 		return "", err
 	}
 	fields := strings.Fields(value)
-	const invalid = "Enter two numbers from 1 to 1000, daily hexes first."
+	const invalid = "Enter two numbers from 1 to 1000, daily steps first."
 	if len(fields) != 2 {
 		return invalid, nil
 	}
@@ -140,7 +140,7 @@ func showWorldStatus(session *door.Session, status world.OperatorStatus, limit s
 		fmt.Sprintf("Active controllers %d", len(status.Controllers)),
 	}
 	if next := status.NextMovementRules; next != nil {
-		lines = append(lines, "Movement from board day "+next.EffectiveOn+" will allow "+describeMovement(*next))
+		lines = append(lines, "Movement from board day "+next.EffectiveOn+" will grant "+describeMovement(*next))
 	}
 	if status.NextCampaign != nil {
 		lines = append(lines, "Next campaign effect "+adminTime(*status.NextCampaign))

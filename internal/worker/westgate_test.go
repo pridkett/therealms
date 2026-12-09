@@ -16,7 +16,7 @@ func TestWestgateTravelAndWinchSurviveWorkerRestart(t *testing.T) {
 	scope := testSession(t, ctx, client, config.WorldID)
 	start := world.WestgateStart{Scope: scope, CommandID: "enter-westgate", Approach: expedition.ApproachGallery, PartySize: 1}
 	first, err := client.StartWestgate(ctx, start)
-	if err != nil || first.Scene.Revision != 1 || first.Scene.Remaining != 59 {
+	if err != nil || first.Scene.Revision != 1 || first.Scene.Remaining != 87 {
 		t.Fatalf("entry receipt = %+v, %v", first, err)
 	}
 	if retry, err := client.StartWestgate(ctx, start); err != nil || !reflect.DeepEqual(first, retry) {
