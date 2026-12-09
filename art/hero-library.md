@@ -1,10 +1,10 @@
 # The Realms hero reference library
 
-The [hero catalog](hero-library.json) records the full-resolution masters, their stable IDs, input revisions and exact generation briefs. Every master shows one adult hero and visible equipment. The proportions describe the body from crown to sole, excluding horns and headwear. Use the notes on visible construction to carry that hero into another view.
+The [hero catalog](hero-library.json) records the full-resolution masters, their stable IDs, input revisions and exact generation briefs. Every master shows one adult hero and the details of their clothing or kit. The proportions describe the body from crown to sole, excluding horns and headwear. Use the notes on visible construction to carry that hero into another view.
 
 ## Ancestry and working kit
 
-Each row pairs female and male presentations in the same working kit. The pairing gives artists a costume fit comparison. Choose a hero's class and ancestry independently in the rules pack.
+Each row pairs female and male presentations with matching clothing or a working kit. The pairing gives artists a costume fit comparison. Choose a hero's class and ancestry independently in the rules pack.
 
 | Ancestry | Body landmarks | Matched base kit |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ Each row pairs female and male presentations in the same working kit. The pairin
 | Tiefling | Lean adult trunk and long limbs, swept-back brow horns and a slim pointed tail. | Wizard. Open plum robe, cobalt facing, brass seam and an aquamarine-tipped staff. Leave room at the neck and hem for the horns and tail. |
 | Half-elf | Balanced long limbs and gently pointed ears that sit close to the head. | Bard. Cropped plum performance jacket, narrow silver piping, plain breeches and pear-shaped lute. |
 | Half-orc | Broad shoulders and jaw with short lower tusks. | Paladin. Off-white mantle and wine-red edge over steel plate, pale heater shield and lowered straight sword. |
+| Gnome | Compact adult proportions, shallow pointed ears, a long nose and short wiry limbs. | Fitted slate-teal vest, plum scarf, ochre buckles and walnut work trousers. |
 | Halfling | Low adult proportions with a broad face, short heavy legs and a visible gap between the dagger and body. | Thief. Mulberry hood, worn turquoise work jacket, umber trousers and a broad steel dagger. |
 
 ## Specialist treatments
@@ -39,4 +40,4 @@ The [human fighter's rear-view trial](references/heroes/human-fighter-rear-view-
 
 The [female elf master](references/heroes/elf-female-v1.png) has a tight top margin at the hair knot. Give its knot additional clearance in new poses.
 
-The library covers both presentations for seven ancestries and seven base kits, plus all eight named school kits. Remaining commissions include the alternate school presentations, broader ancestry-and-gear fittings, and the movement, combat and recovery poses that inherit these references.
+The library covers both presentations for eight ancestries and seven base kits, plus all eight named school kits. Remaining commissions include the alternate school presentations, broader ancestry-and-gear fittings, and the movement, combat and recovery poses that inherit these references.

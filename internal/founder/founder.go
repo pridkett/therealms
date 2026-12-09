@@ -64,6 +64,7 @@ type Command struct {
 	Seed       uint64      `json:"seed,omitempty"`
 	Order      []string    `json:"order,omitempty"`
 	Appearance *Appearance `json:"appearance,omitempty"`
+	Gender     *Gender     `json:"gender,omitempty"`
 }
 
 func Apply(state State, command Command) (State, error) {
@@ -99,7 +100,7 @@ func ApplySurveyed(state State, command Command, offers []TownOffer) (State, err
 	case Reorder:
 		next, err = reorder(state, command.Order)
 	case ChangeAppearance:
-		next, err = changeAppearance(state, command.HeroID, command.Appearance)
+		next, err = changeAppearance(state, command.HeroID, command.Appearance, command.Gender)
 	case Confirm:
 		if len(state.Heroes) == 0 || state.Pending != nil {
 			return state, invalid("save at least one hero and finish editing before confirming")
@@ -178,6 +179,9 @@ func updateDraft(state State, draft *Draft) (State, error) {
 	}
 	updated := *draft
 	updated.HeroID = state.Pending.HeroID
+	if updated.Gender == "" {
+		updated.Gender = state.Pending.Gender
+	}
 	updated.Prepared = slices.Clone(draft.Prepared)
 	state.Pending = &updated
 	return state, nil
@@ -254,16 +258,24 @@ func reorder(state State, order []string) (State, error) {
 	return state, nil
 }
 
-func changeAppearance(state State, id string, appearance *Appearance) (State, error) {
+func changeAppearance(state State, id string, appearance *Appearance, gender *Gender) (State, error) {
 	index := heroIndex(state, id)
-	if index < 0 || appearance == nil {
-		return state, invalid("choose a hero and appearance")
+	if index < 0 || (appearance == nil && gender == nil) {
+		return state, invalid("choose a hero and appearance or gender")
 	}
-	if !validAppearance(*appearance) {
+	if appearance != nil && !validAppearance(*appearance) {
 		return state, invalid("choose an available face and palette")
 	}
+	if gender != nil && *gender != Female && *gender != Male {
+		return state, invalid("choose an available gender")
+	}
 	state.Heroes = slices.Clone(state.Heroes)
-	state.Heroes[index].Appearance = *appearance
+	if appearance != nil {
+		state.Heroes[index].Appearance = *appearance
+	}
+	if gender != nil {
+		state.Heroes[index].Gender = *gender
+	}
 	return state, nil
 }
 

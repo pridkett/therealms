@@ -1,6 +1,6 @@
 {
   "format": "realms.hero-reference-library.v1",
-  "revision": 1,
+  "revision": 2,
   "ancestries": [
     {
       "id": "hero.ancestry.human",
@@ -49,6 +49,13 @@
       "presentations": {
         "female": "ref.halfling-thief",
         "male": "ref.hero.halfling.male"
+      }
+    },
+    {
+      "id": "hero.ancestry.gnome",
+      "presentations": {
+        "female": "ref.hero.gnome.female",
+        "male": "ref.hero.gnome.male"
       }
     }
   ],
@@ -697,6 +704,42 @@
       "proportions": "Adult human, approximately six and a half head lengths tall, ordinary ear shape, shoulders wider than hips and even leg-to-torso proportions.",
       "costume_materials": "Russet wool folds over the back with the shoulder clasp visible, above a square blue-gray mail hem.",
       "identity": "Retain the swept braids, round shield, lowered straight sword and boot cuffs. The back view groups the cape across the shoulder blades."
+    },
+    {
+      "id": "ref.hero.gnome.female",
+      "revision": 1,
+      "role": "ancestry",
+      "file": "art/references/heroes/gnome-female-v1.png",
+      "dimensions": [
+        1086,
+        1448
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [],
+      "prompt": "Use case: stylized-concept. One original full-body ancestry reference for The Realms, a colorful 1990s tactical fantasy roleplaying BBS game. Show one mature adult Gnome adventurer in right-facing three-quarter standing posture on a true transparent background. A Gnome has a compact three-and-three-quarter-head body with an adult face, an expressive unusually broad long nose, two clearly pointed but shallow ears, narrow shoulders, good sized hands and short, wiry limbs. The silhouette is distinct from a bearded dwarf, a tall elf or a child. Tan ochre face, walnut brown work trousers and boots, a slate teal fitted vest jacket, soft plum scarf and ochre buckles. Proportions, fabric and dye blocks should remain comparable across the paired ancestry. One unarmed hand near the belt, the other hangs loosely clear of torso. No weapon, floor, shadow puddle, effects, extra figures, UI, text, border or watermark. Feet and entire silhouette fit with modest transparent margin. Deliberate contiguous hard-edged chunky pixel clusters and long crisp stair-step accents, selective dark outlines, 24-bit rich warm upper-left light with cool violet shadows, broader light planes, finely colored old PC CRPG illustration, roughly 256-pixel authored character height before nearest-neighbor enlargement. Worldly and respectful, with realistic adult expression and costume. Depict an adult woman with two short swept copper braids, a side part, a fine square chin and bright attentive eyes. Show her face in three-quarter profile, with both scarf and face readable.",
+      "proportions": "A compact three-and-three-quarter-head adult with an expressive broad nose, shallow pointed ears, narrow shoulders, and short wiry limbs.",
+      "costume_materials": "Slate teal fitted vest jacket, plum scarf, walnut work trousers and boots, and ochre buckles. Hands are unarmed.",
+      "identity": "Tan ochre face, two short swept copper braids, a side part, a fine square chin and bright attentive eyes."
+    },
+    {
+      "id": "ref.hero.gnome.male",
+      "revision": 1,
+      "role": "ancestry",
+      "file": "art/references/heroes/gnome-male-v1.png",
+      "dimensions": [
+        1086,
+        1448
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [],
+      "prompt": "Use case: stylized-concept. One original full-body ancestry reference for The Realms, a colorful 1990s tactical fantasy roleplaying BBS game. Show one mature adult Gnome adventurer in right-facing three-quarter standing posture on a true transparent background. A Gnome has a compact three-and-three-quarter-head body with an adult face, an expressive unusually broad long nose, two clearly pointed but shallow ears, narrow shoulders, good sized hands and short, wiry limbs. The silhouette is distinct from a bearded dwarf, a tall elf or a child. Tan ochre face, walnut brown work trousers and boots, a slate teal fitted vest jacket, soft plum scarf and ochre buckles. Proportions, fabric and dye blocks should remain comparable across the paired ancestry. One unarmed hand near the belt, the other hangs loosely clear of torso. No weapon, floor, shadow puddle, effects, extra figures, UI, text, border or watermark. Feet and entire silhouette fit with modest transparent margin. Deliberate contiguous hard-edged chunky pixel clusters and long crisp stair-step accents, selective dark outlines, 24-bit rich warm upper-left light with cool violet shadows, broader light planes, finely colored old PC CRPG illustration, roughly 256-pixel authored character height before nearest-neighbor enlargement. Worldly and respectful, with realistic adult expression and costume. Depict an adult man with short swept dark chestnut hair, strong cheekbones and a neatly clipped tapered moustache, with both scarf and face readable. He has a thoughtful weathered expression.",
+      "proportions": "A compact three-and-three-quarter-head adult with an expressive broad nose, shallow pointed ears, narrow shoulders, and short wiry limbs.",
+      "costume_materials": "Slate teal fitted vest jacket, plum scarf, walnut work trousers and boots, and ochre buckles. Hands are unarmed.",
+      "identity": "Tan ochre face, short swept dark chestnut hair, strong cheekbones and a neatly clipped tapered moustache."
     }
   ],
   "remaining_commissions": [

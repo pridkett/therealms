@@ -12,6 +12,7 @@ import (
 // appearance stay pinned even when the company is inspected between turns.
 type FounderLoadout struct {
 	Ancestry         founder.Ancestry   `json:"ancestry"`
+	Gender           founder.Gender     `json:"gender,omitempty"`
 	Level            int                `json:"level,omitempty"`
 	Appearance       founder.Appearance `json:"appearance"`
 	KitID            string             `json:"kit_id"`
@@ -68,7 +69,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 			Stabilized: hero.Stabilized, Destroyed: hero.Destroyed,
 			Perception: 10 + sheet.Skills[founder.Perception],
 			Founder: &FounderLoadout{
-				Ancestry: hero.Ancestry, Level: hero.Level, Appearance: hero.Appearance, KitID: hero.Gear.ID,
+				Ancestry: hero.Ancestry, Gender: hero.Gender.Effective(), Level: hero.Level, Appearance: hero.Appearance, KitID: hero.Gear.ID,
 				Weapon: weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
 				Influence: sheet.Modifiers.Charisma, InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
 				DexteritySave: sheet.Saves[founder.Dexterity], ConstitutionSave: sheet.Saves[founder.Constitution],
