@@ -1,0 +1,50 @@
+{
+  "format": "realms.audio-cues.v1",
+  "origin": "Original procedural sound design for The Realms",
+  "source": "render.py",
+  "sample_rate": 48000,
+  "channels": 1,
+  "master_extension": ".wav",
+  "delivery_extensions": {
+    "ogg/opus": ".opus",
+    "raw/s16le": ".s16le"
+  },
+  "cues": [
+    {
+      "id": "chain-strain",
+      "duration_ms": 440,
+      "trigger": "Visible pump-house chain pulls taut",
+      "sound": "Irregular ringing links over a rising scrape"
+    },
+    {
+      "id": "locking-pin",
+      "duration_ms": 170,
+      "trigger": "Visible locking pin comes free",
+      "sound": "Brief brass tick and a hollow oak clack"
+    },
+    {
+      "id": "gate-rush",
+      "duration_ms": 1100,
+      "trigger": "Visible sluice opens and the crossing drains",
+      "sound": "Swelling water with splashes and a tapered tail"
+    },
+    {
+      "id": "hit",
+      "duration_ms": 180,
+      "trigger": "Visible physical hit resolves",
+      "sound": "One low impact with a short scrape"
+    },
+    {
+      "id": "spell",
+      "duration_ms": 565,
+      "trigger": "Visible spell is released",
+      "sound": "Ascending shimmer with four soft chimes"
+    },
+    {
+      "id": "notification",
+      "duration_ms": 385,
+      "trigger": "New notification becomes visible",
+      "sound": "Two descending warm chimes"
+    }
+  ]
+}
