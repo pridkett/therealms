@@ -1,0 +1,707 @@
+{
+  "format": "realms.hero-reference-library.v1",
+  "revision": 1,
+  "ancestries": [
+    {
+      "id": "hero.ancestry.human",
+      "presentations": {
+        "female": "ref.hero.human.female",
+        "male": "ref.hero.human.male"
+      }
+    },
+    {
+      "id": "hero.ancestry.elf",
+      "presentations": {
+        "female": "ref.hero.elf.female",
+        "male": "ref.hero.elf.male"
+      }
+    },
+    {
+      "id": "hero.ancestry.dwarf",
+      "presentations": {
+        "female": "ref.hero.dwarf.female",
+        "male": "ref.hero.dwarf.male"
+      }
+    },
+    {
+      "id": "hero.ancestry.tiefling",
+      "presentations": {
+        "female": "ref.hero.tiefling.female",
+        "male": "ref.hero.tiefling.male"
+      }
+    },
+    {
+      "id": "hero.ancestry.half-elf",
+      "presentations": {
+        "female": "ref.hero.half-elf.female",
+        "male": "ref.hero.half-elf.male"
+      }
+    },
+    {
+      "id": "hero.ancestry.half-orc",
+      "presentations": {
+        "female": "ref.hero.half-orc.female",
+        "male": "ref.hero.half-orc.male"
+      }
+    },
+    {
+      "id": "hero.ancestry.halfling",
+      "presentations": {
+        "female": "ref.halfling-thief",
+        "male": "ref.hero.halfling.male"
+      }
+    }
+  ],
+  "base_kits": [
+    {
+      "id": "hero.base-kit.fighter",
+      "presentations": {
+        "female": "ref.hero.human.female",
+        "male": "ref.hero.human.male"
+      }
+    },
+    {
+      "id": "hero.base-kit.ranger",
+      "presentations": {
+        "female": "ref.hero.elf.female",
+        "male": "ref.hero.elf.male"
+      }
+    },
+    {
+      "id": "hero.base-kit.cleric",
+      "presentations": {
+        "female": "ref.hero.dwarf.female",
+        "male": "ref.hero.dwarf.male"
+      }
+    },
+    {
+      "id": "hero.base-kit.wizard",
+      "presentations": {
+        "female": "ref.hero.tiefling.female",
+        "male": "ref.hero.tiefling.male"
+      }
+    },
+    {
+      "id": "hero.base-kit.bard",
+      "presentations": {
+        "female": "ref.hero.half-elf.female",
+        "male": "ref.hero.half-elf.male"
+      }
+    },
+    {
+      "id": "hero.base-kit.paladin",
+      "presentations": {
+        "female": "ref.hero.half-orc.female",
+        "male": "ref.hero.half-orc.male"
+      }
+    },
+    {
+      "id": "hero.base-kit.thief",
+      "presentations": {
+        "female": "ref.halfling-thief",
+        "male": "ref.hero.halfling.male"
+      }
+    }
+  ],
+  "school_kits": [
+    {
+      "id": "hero.school-kit.illusionist",
+      "master": "ref.hero.school.illusionist",
+      "base": "ref.hero.tiefling.female"
+    },
+    {
+      "id": "hero.school-kit.abjurer",
+      "master": "ref.hero.school.abjurer",
+      "base": "ref.hero.tiefling.female"
+    },
+    {
+      "id": "hero.school-kit.conjurer",
+      "master": "ref.hero.school.conjurer",
+      "base": "ref.hero.tiefling.female"
+    },
+    {
+      "id": "hero.school-kit.necromancer",
+      "master": "ref.hero.school.necromancer",
+      "base": "ref.hero.tiefling.female"
+    },
+    {
+      "id": "hero.school-kit.assassin",
+      "master": "ref.hero.school.assassin",
+      "base": "ref.halfling-thief"
+    },
+    {
+      "id": "hero.school-kit.trap-specialist",
+      "master": "ref.hero.school.trap-specialist",
+      "base": "ref.hero.halfling.male"
+    },
+    {
+      "id": "hero.school-kit.brawler",
+      "master": "ref.hero.school.brawler",
+      "base": "ref.hero.human.female"
+    },
+    {
+      "id": "hero.school-kit.dark-cleric",
+      "master": "ref.hero.school.dark-cleric",
+      "base": "ref.hero.dwarf.female"
+    }
+  ],
+  "redraw_trials": [
+    {
+      "master": "ref.hero.human.female.rear-view",
+      "written_from": "ref.hero.human.female"
+    }
+  ],
+  "masters": [
+    {
+      "id": "ref.halfling-thief",
+      "revision": 1,
+      "role": "generation reference",
+      "file": "art/references/halfling-thief-v1.png",
+      "dimensions": [
+        1199,
+        1312
+      ],
+      "source": "Original brief for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [],
+      "prompt": "One independent art-direction reference for The Realms, an original colorful 1990s tactical CRPG. Entire subject isolated on true transparent background, no ground or shadow puddle, no labels, no typography, no border, no UI. A veteran female halfling thief in side-on three-quarter elevation facing right, steady watchful standing posture, heavy short legs, lively expressive adult face, dark curls, cropped mulberry hood pushed back, faded turquoise work jacket, rich umber trousers. In her near hand a single gleaming broad steel dagger held out away from her torso, visible negative space. Tiny ochre stitch details, compact readable silhouette. Hand placed feeling chunky pixel clusters, deliberate stair-step edges, selective deep outlines, broad two to four value color planes per material. As if authored at around 110 pixels tall then enlarged nearest-neighbor. Whole body including feet, margin all sides. Strong warm upper left light, cool colored shadows, no blur, no smooth painted gradients, no photo, no chibi, no collage. This is an anatomy/costume exemplar, not an assembled tactical tile.",
+      "usage_basis": "Original artwork for The Realms",
+      "proportions": "Compact adult figure about four head lengths tall, with heavy short legs and broad hands.",
+      "costume_materials": "Cropped mulberry cloth hood, turquoise leather work jacket, ochre repairs, umber trousers and a broad steel dagger.",
+      "identity": "Dark curls and a cropped hood define the head. Carry the broad dagger clear of the right side of the jacket."
+    },
+    {
+      "id": "ref.hero.human.female",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/human-female-v1.png",
+      "dimensions": [
+        1102,
+        1427
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.halfling-thief",
+          "revision": 1,
+          "file": "art/references/halfling-thief-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for The Realms, an original 1990s tactical fantasy RPG. Match the attached reference's rich, hand-placed pixel clusters, hard stair-step edges, broad light and shadow planes, and selective dark outlines. Warm upper-left light, cool colored shadows. Whole adult hero in neutral standing stance facing right, side-on three-quarter elevation, no action pose. Hands separated enough to show measured equipment grips and clothing construction. True transparent background with empty margin around the whole body and all gear, no cast shadow or ground. No text, UI, frame, watermark, duplicate person, glossy 3D or smooth blur.\nAdult female human in the fighter reference kit. Adult human, approximately six and a half head lengths tall, ordinary ear shape, shoulders wider than hips and even leg-to-torso proportions. Deep brown skin, close black braids pulled above the neck, broad nose, stocky shoulders and a calm expression. Blue-gray short mail shirt with a squared hem over muted brown sleeves, short russet wool cape clasped at the left shoulder, broad brown leather belt and boots. Simple straight steel sword held low with a brass crossguard and a round plank shield with one iron boss in the other hand, both visible. Leave the head open so face and hair show. The attached halfling is the visual medium reference, with separate proportions and costume for this hero.",
+      "proportions": "Adult human, approximately six and a half head lengths tall, ordinary ear shape, shoulders wider than hips and even leg-to-torso proportions.",
+      "costume_materials": "Blue-gray short mail shirt with a squared hem over muted brown sleeves, short russet wool cape clasped at the left shoulder, broad brown leather belt and boots. Simple straight steel sword held low with a brass crossguard and a round plank shield with one iron boss in the other hand, both visible. Leave the head open so face and hair show.",
+      "identity": "Deep brown skin, close black braids pulled above the neck, broad nose, stocky shoulders and a calm expression."
+    },
+    {
+      "id": "ref.hero.human.male",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/human-male-v1.png",
+      "dimensions": [
+        1102,
+        1427
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.human.female",
+          "revision": 1,
+          "file": "art/references/heroes/human-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One full-resolution full-body reference for the original 1990s fantasy tactical CRPG The Realms. Show one adult character standing in right-facing side-on three-quarter elevation, head, boots and every piece of kit inside the canvas with generous margins. Use contiguous clean pixel clusters and crisp stair-step edges, colored shadows and warm upper-left light. True transparent background with alpha 0 clear margins. No floor, shadows on the ground, lettering, frames, UI or extra people.\nNew adult male human fighter. Follow the reference working kit exactly in its blue-gray squared chain-mail shirt, two leather belts, muted brown trousers and short russet wool cape with one brass disc clasp. Hold the same lowered straight steel sword and one round plank shield with an iron boss. Give the new figure light olive-brown skin, dark curls, a neat short beard and a fit medium build, approximately six and a half head lengths tall. Show the same construction of cloak and armor around the shoulders.",
+      "proportions": "Adult human, approximately six and a half head lengths tall, ordinary ear shape, shoulders wider than hips and even leg-to-torso proportions.",
+      "costume_materials": "Blue-gray short mail shirt with a squared hem over muted brown sleeves, short russet wool cape clasped at the left shoulder, broad brown leather belt and boots. Simple straight steel sword held low with a brass crossguard and a round plank shield with one iron boss in the other hand, both visible. Leave the head open so face and hair show.",
+      "identity": "Light olive-brown skin, short dark curls and a close beard, a strong nose, fit medium build."
+    },
+    {
+      "id": "ref.hero.elf.female",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/elf-female-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.halfling-thief",
+          "revision": 1,
+          "file": "art/references/halfling-thief-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for The Realms, an original 1990s tactical fantasy RPG. Match the attached reference's rich, hand-placed pixel clusters, hard stair-step edges, broad light and shadow planes, and selective dark outlines. Warm upper-left light, cool colored shadows. Whole adult hero in neutral standing stance facing right, side-on three-quarter elevation, no action pose. Hands separated enough to show measured equipment grips and clothing construction. True transparent background with empty margin around the whole body and all gear, no cast shadow or ground. No text, UI, frame, watermark, duplicate person, glossy 3D or smooth blur.\nAdult female elf in the ranger reference kit. Adult elf, exceptionally long and lithe, roughly seven head lengths tall with long legs and narrow tapered ears clearly angled back. Medium amber skin, black hair bound high with one short lock forward, fine narrow cheekbones and a quiet gaze. Split forest-green trail cloak ending above the calves, pinned at the shoulder by a pale brass clasp, pine-colored fitted leather vest over dull linen, narrow earth-brown boots. Visible curved wooden shortbow held loosely at rest with separate string and clearly visible forehand grip, small quiver slung close to the back. No sword or drawn arrow. The attached halfling is the visual medium reference, with separate proportions and costume for this hero.",
+      "proportions": "Adult elf, exceptionally long and lithe, roughly seven head lengths tall with long legs and narrow tapered ears clearly angled back.",
+      "costume_materials": "Split forest-green trail cloak ending above the calves, pinned at the shoulder by a pale brass clasp, pine-colored fitted leather vest over dull linen, narrow earth-brown boots. Visible curved wooden shortbow held loosely at rest with separate string and clearly visible forehand grip, small quiver slung close to the back. No sword or drawn arrow.",
+      "identity": "Medium amber skin, black hair bound high with one short lock forward, fine narrow cheekbones and a quiet gaze."
+    },
+    {
+      "id": "ref.hero.elf.male",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/elf-male-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.elf.female",
+          "revision": 1,
+          "file": "art/references/heroes/elf-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One full-resolution full-body reference for the original 1990s fantasy tactical CRPG The Realms. Show one adult character standing in right-facing side-on three-quarter elevation, head, boots and every piece of kit inside the canvas with generous margins. Use contiguous clean pixel clusters and crisp stair-step edges, colored shadows and warm upper-left light. True transparent background with alpha 0 clear margins. No floor, shadows on the ground, lettering, frames, UI or extra people.\nNew adult male elf ranger. Match the reference's forest-green split cloak clasped with one round pale brooch, pine-colored leather vest over dull linen, narrow earth-brown boots, shortbow at rest and a compact back quiver. Keep the cloak tails visibly split and the wooden bowstring and grip distinct. Give the figure pale freckles, auburn shoulder-length hair with a side braid, slender limbs and long tapered ears angled back. Approximately seven head lengths tall. Keep feet and bow fully visible.",
+      "proportions": "Adult elf, exceptionally long and lithe, roughly seven head lengths tall with long legs and narrow tapered ears clearly angled back.",
+      "costume_materials": "Split forest-green trail cloak ending above the calves, pinned at the shoulder by a pale brass clasp, pine-colored fitted leather vest over dull linen, narrow earth-brown boots. Visible curved wooden shortbow held loosely at rest with separate string and clearly visible forehand grip, small quiver slung close to the back. No sword or drawn arrow.",
+      "identity": "Pale freckled skin, auburn shoulder-length hair with a short side braid, quietly watchful."
+    },
+    {
+      "id": "ref.hero.dwarf.female",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/dwarf-female-v1.png",
+      "dimensions": [
+        1179,
+        1334
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.halfling-thief",
+          "revision": 1,
+          "file": "art/references/halfling-thief-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for The Realms, an original 1990s tactical fantasy RPG. Match the attached reference's rich, hand-placed pixel clusters, hard stair-step edges, broad light and shadow planes, and selective dark outlines. Warm upper-left light, cool colored shadows. Whole adult hero in neutral standing stance facing right, side-on three-quarter elevation, no action pose. Hands separated enough to show measured equipment grips and clothing construction. True transparent background with empty margin around the whole body and all gear, no cast shadow or ground. No text, UI, frame, watermark, duplicate person, glossy 3D or smooth blur.\nAdult female dwarf in the cleric reference kit. Adult dwarf, stout and broad through shoulders and trunk, approximately four and a half head lengths tall, strong short legs, broad palms and square nose. Copper-brown skin, pale ash-blond hair tied in two short braids, broad cheeks, compact strong build. Knee-length unbleached linen vestments worn over visible steel chain at the shoulders and short cuffs. Two rust-red wool stole panels meet a brass square belt clasp. Low splayed brown work boots. Hold a stout flanged steel mace low in one hand and a plain compact iron-rimmed shield in the other, both clear of the face and gown. Bare head with hair visible. The attached halfling is the visual medium reference, with separate proportions and costume for this hero.",
+      "proportions": "Adult dwarf, stout and broad through shoulders and trunk, approximately four and a half head lengths tall, strong short legs, broad palms and square nose.",
+      "costume_materials": "Knee-length unbleached linen vestments worn over visible steel chain at the shoulders and short cuffs. Two rust-red wool stole panels meet a brass square belt clasp. Low splayed brown work boots. Hold a stout flanged steel mace low in one hand and a plain compact iron-rimmed shield in the other, both clear of the face and gown. Bare head with hair visible.",
+      "identity": "Copper-brown skin, pale ash-blond hair tied in two short braids, broad cheeks, compact strong build."
+    },
+    {
+      "id": "ref.hero.dwarf.male",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/dwarf-male-v1.png",
+      "dimensions": [
+        1179,
+        1334
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.dwarf.female",
+          "revision": 1,
+          "file": "art/references/heroes/dwarf-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One full-resolution full-body reference for the original 1990s fantasy tactical CRPG The Realms. Show one adult character standing in right-facing side-on three-quarter elevation, head, boots and every piece of kit inside the canvas with generous margins. Use contiguous clean pixel clusters and crisp stair-step edges, colored shadows and warm upper-left light. True transparent background with alpha 0 clear margins. No floor, shadows on the ground, lettering, frames, UI or extra people.\nNew adult male dwarf cleric wearing the same pale linen vestments over short chain sleeves, long twin rust-red stole panels, square brass clasp and low brown boots. Give the new hero deep copper-brown skin, chestnut hair and a broad beard gathered into two short bands. Strong short legs and wide square shoulders on a four and a half head tall body. Hold the same compact iron-rimmed shield and lowered flanged mace. Preserve both original grips and keep hands clear.",
+      "proportions": "Adult dwarf, stout and broad through shoulders and trunk, approximately four and a half head lengths tall, strong short legs, broad palms and square nose.",
+      "costume_materials": "Knee-length unbleached linen vestments worn over visible steel chain at the shoulders and short cuffs. Two rust-red wool stole panels meet a brass square belt clasp. Low splayed brown work boots. Hold a stout flanged steel mace low in one hand and a plain compact iron-rimmed shield in the other, both clear of the face and gown. Bare head with hair visible.",
+      "identity": "Deep bronze skin, dark chestnut hair and beard in two close bands, broad hands and a steady expression."
+    },
+    {
+      "id": "ref.hero.tiefling.female",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/tiefling-female-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.halfling-thief",
+          "revision": 1,
+          "file": "art/references/halfling-thief-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for The Realms, an original 1990s tactical fantasy RPG. Match the attached reference's rich, hand-placed pixel clusters, hard stair-step edges, broad light and shadow planes, and selective dark outlines. Warm upper-left light, cool colored shadows. Whole adult hero in neutral standing stance facing right, side-on three-quarter elevation, no action pose. Hands separated enough to show measured equipment grips and clothing construction. True transparent background with empty margin around the whole body and all gear, no cast shadow or ground. No text, UI, frame, watermark, duplicate person, glossy 3D or smooth blur.\nAdult female tiefling in the wizard reference kit. Adult tiefling, lean, about seven head lengths excluding horns. Horns curve back from the brow, a narrow pointed tail curls clearly behind one boot. Keep authentic adult hands and facial expression. Warm mahogany skin, short dark coiled hair, smooth swept-back ivory-gray horns and a narrow angular face. An open plum wool robe with cobalt facing along two front panels, muted brass seam and belt clasp, soot-brown boots. A simple dark wood focus staff has a small aquamarine faceted tip and a leather grip. Keep the shoulders soft, head uncovered and tail clear of the hem. No wings or wings-shaped cloak, magic effects or extra staff. The attached halfling is the visual medium reference, with separate proportions and costume for this hero.",
+      "proportions": "Adult tiefling, lean, about seven head lengths excluding horns. Horns curve back from the brow, a narrow pointed tail curls clearly behind one boot. Keep authentic adult hands and facial expression.",
+      "costume_materials": "An open plum wool robe with cobalt facing along two front panels, muted brass seam and belt clasp, soot-brown boots. A simple dark wood focus staff has a small aquamarine faceted tip and a leather grip. Keep the shoulders soft, head uncovered and tail clear of the hem. No wings or wings-shaped cloak, magic effects or extra staff.",
+      "identity": "Warm mahogany skin, short dark coiled hair, smooth swept-back ivory-gray horns and a narrow angular face."
+    },
+    {
+      "id": "ref.hero.tiefling.male",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/tiefling-male-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.tiefling.female",
+          "revision": 1,
+          "file": "art/references/heroes/tiefling-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for the original The Realms tactical CRPG. Render the entire adult hero with hands, boots, tail and gear inside the canvas. Right-facing three-quarter standing stance, hard-edged chunky pixel clusters, broad light planes, cool colored shadows, warm upper-left key and no blurry texture. True transparent background with clear alpha-0 margins. No base, typography, UI or extra subjects.\nDraw a new adult male tiefling wizard wearing the exact reference kit. Plum open wool robe with narrow brass binding and two cobalt front facings, soot-brown boots, plain wooden focus staff with a small aquamarine crystal and fitted leather grip. Narrow pointed tail curled behind one boot. Make the new hero lanky with warm terracotta skin, loose charcoal nape-length hair, darker ridged horns swept back and longer angular jaw. About seven head lengths without horns. Head uncovered. Hands and tail fully visible.",
+      "proportions": "Adult tiefling, lean, about seven head lengths excluding horns. Horns curve back from the brow, a narrow pointed tail curls clearly behind one boot. Keep authentic adult hands and facial expression.",
+      "costume_materials": "An open plum wool robe with cobalt facing along two front panels, muted brass seam and belt clasp, soot-brown boots. A simple dark wood focus staff has a small aquamarine faceted tip and a leather grip. Keep the shoulders soft, head uncovered and tail clear of the hem. No wings or wings-shaped cloak, magic effects or extra staff.",
+      "identity": "Muted warm terracotta skin, loose charcoal hair to the nape, darker ridged horns and a longer angular jaw."
+    },
+    {
+      "id": "ref.hero.half-elf.female",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/half-elf-female-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.halfling-thief",
+          "revision": 1,
+          "file": "art/references/halfling-thief-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for The Realms, an original 1990s tactical fantasy RPG. Match the attached reference's rich, hand-placed pixel clusters, hard stair-step edges, broad light and shadow planes, and selective dark outlines. Warm upper-left light, cool colored shadows. Whole adult hero in neutral standing stance facing right, side-on three-quarter elevation, no action pose. Hands separated enough to show measured equipment grips and clothing construction. True transparent background with empty margin around the whole body and all gear, no cast shadow or ground. No text, UI, frame, watermark, duplicate person, glossy 3D or smooth blur.\nAdult female half-elf in the bard reference kit. Adult half-elf, about six and a half head lengths tall, balanced and long-limbed with small gently pointed ears shorter than an elf’s. Light tan skin, cropped chestnut side-swept curls, rounded cheekbones and an open expression. Cut plum wool performance jacket ending at the hips, narrow pale-silver piping at the lapels, undecorated hazel breeches, tan leather boots, off-white shirt visible at the front. A plain honey-brown wooden lute with a pear-shaped body at rest, one hand on its neck and one supporting its weight, clear of the jacket collar. No visible sword and no writing on the lute. The attached halfling is the visual medium reference, with separate proportions and costume for this hero.",
+      "proportions": "Adult half-elf, about six and a half head lengths tall, balanced and long-limbed with small gently pointed ears shorter than an elf’s.",
+      "costume_materials": "Cut plum wool performance jacket ending at the hips, narrow pale-silver piping at the lapels, undecorated hazel breeches, tan leather boots, off-white shirt visible at the front. A plain honey-brown wooden lute with a pear-shaped body at rest, one hand on its neck and one supporting its weight, clear of the jacket collar. No visible sword and no writing on the lute.",
+      "identity": "Light tan skin, cropped chestnut side-swept curls, rounded cheekbones and an open expression."
+    },
+    {
+      "id": "ref.hero.half-elf.male",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/half-elf-male-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.half-elf.female",
+          "revision": 1,
+          "file": "art/references/heroes/half-elf-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One full-resolution full-body reference for the original 1990s fantasy tactical CRPG The Realms. Show one adult character standing in right-facing side-on three-quarter elevation, head, boots and every piece of kit inside the canvas with generous margins. Use contiguous clean pixel clusters and crisp stair-step edges, colored shadows and warm upper-left light. True transparent background with alpha 0 clear margins. No floor, shadows on the ground, lettering, frames, UI or extra people.\nNew adult male half-elf bard. Retain the reference cropped plum performance jacket, narrow silver piping, plain pale shirt, hazel breeches, tall tan boots and pear-shaped honey-brown lute held at rest. Give the new hero dark umber skin, close dark hair twists and a longer lower face. Make ears gently pointed but much shorter than the elf reference would be, with a balanced build and long legs. Approximate six and a half head lengths. Both hands support the same lute positions.",
+      "proportions": "Adult half-elf, about six and a half head lengths tall, balanced and long-limbed with small gently pointed ears shorter than an elf’s.",
+      "costume_materials": "Cut plum wool performance jacket ending at the hips, narrow pale-silver piping at the lapels, undecorated hazel breeches, tan leather boots, off-white shirt visible at the front. A plain honey-brown wooden lute with a pear-shaped body at rest, one hand on its neck and one supporting its weight, clear of the jacket collar. No visible sword and no writing on the lute.",
+      "identity": "Dark umber skin, medium-short close dark twists and a long narrow jaw, attentive expression."
+    },
+    {
+      "id": "ref.hero.half-orc.female",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/half-orc-female-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.halfling-thief",
+          "revision": 1,
+          "file": "art/references/halfling-thief-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for The Realms, an original 1990s tactical fantasy RPG. Match the attached reference's rich, hand-placed pixel clusters, hard stair-step edges, broad light and shadow planes, and selective dark outlines. Warm upper-left light, cool colored shadows. Whole adult hero in neutral standing stance facing right, side-on three-quarter elevation, no action pose. Hands separated enough to show measured equipment grips and clothing construction. True transparent background with empty margin around the whole body and all gear, no cast shadow or ground. No text, UI, frame, watermark, duplicate person, glossy 3D or smooth blur.\nAdult female half-orc in the paladin reference kit. Adult half-orc, about six and a half head lengths tall with strong broad shoulders, a heavy chin and two short blunt lower tusks. Steady rested posture. Olive-brown skin, dark curly hair bound close at the back, strong jaw and calm face. Off-white linen mantle falling straight over cool gray steel plate with a single narrow wine-red edge and a brass collar clasp. Plain iron-rimmed white heater shield with a narrow dark border and a simple straight sword lowered in the opposite hand. Leather boots, face visible, no heraldic letters or ornate gold filigree. The attached halfling is the visual medium reference, with separate proportions and costume for this hero.",
+      "proportions": "Adult half-orc, about six and a half head lengths tall with strong broad shoulders, a heavy chin and two short blunt lower tusks. Steady rested posture.",
+      "costume_materials": "Off-white linen mantle falling straight over cool gray steel plate with a single narrow wine-red edge and a brass collar clasp. Plain iron-rimmed white heater shield with a narrow dark border and a simple straight sword lowered in the opposite hand. Leather boots, face visible, no heraldic letters or ornate gold filigree.",
+      "identity": "Olive-brown skin, dark curly hair bound close at the back, strong jaw and calm face."
+    },
+    {
+      "id": "ref.hero.half-orc.male",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/half-orc-male-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.half-orc.female",
+          "revision": 1,
+          "file": "art/references/heroes/half-orc-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for the original The Realms tactical CRPG. Render the entire adult hero with hands, boots, tail and gear inside the canvas. Right-facing three-quarter standing stance, hard-edged chunky pixel clusters, broad light planes, cool colored shadows, warm upper-left key and no blurry texture. True transparent background with clear alpha-0 margins. No base, typography, UI or extra subjects.\nDraw a new adult male half-orc paladin in the exact supplied kit. Off-white mantle with narrow wine-red edge and one brass clasp, cool gray steel plates, pale heater shield edged in iron and one lowered straight sword. Show olive-gray skin, tall broad shoulders, heavy chin and two short rounded tusks clearly at the mouth, swept dark hair and a worn hairline scar. About six and a half head lengths. Strong rooted posture and simple unmarked shield.",
+      "proportions": "Adult half-orc, about six and a half head lengths tall with strong broad shoulders, a heavy chin and two short blunt lower tusks. Steady rested posture.",
+      "costume_materials": "Off-white linen mantle falling straight over cool gray steel plate with a single narrow wine-red edge and a brass collar clasp. Plain iron-rimmed white heater shield with a narrow dark border and a simple straight sword lowered in the opposite hand. Leather boots, face visible, no heraldic letters or ornate gold filigree.",
+      "identity": "Gray-olive skin, short dark swept hair, broad stocky build and a worn hairline scar."
+    },
+    {
+      "id": "ref.hero.halfling.male",
+      "revision": 1,
+      "role": "ancestry and working kit",
+      "file": "art/references/heroes/halfling-male-v1.png",
+      "dimensions": [
+        1199,
+        1312
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.halfling-thief",
+          "revision": 1,
+          "file": "art/references/halfling-thief-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for The Realms, an original 1990s tactical fantasy RPG. Match the attached reference's rich, hand-placed pixel clusters, hard stair-step edges, broad light and shadow planes, and selective dark outlines. Warm upper-left light, cool colored shadows. Whole adult hero in neutral standing stance facing right, side-on three-quarter elevation, no action pose. Hands separated enough to show measured equipment grips and clothing construction. True transparent background with empty margin around the whole body and all gear, no cast shadow or ground. No text, UI, frame, watermark, duplicate person, glossy 3D or smooth blur.\nAdult male halfling in the thief reference kit. Adult halfling, around four head lengths tall, compact heavy short legs, broad hands and a lively mature face. Carry over the original trait silhouettes from the attached working kit. Warm cinnamon skin, thick dark loose curls and a square chin with faint stubble, compact legs and broad hands. Cropped mulberry cloth hood pushed back, faded turquoise leather work jacket with small worn ochre stitch repairs, rich umber trousers and dark boots. A single broad short steel dagger angled out from the near hand with clearance from the torso. No other weapon. The attached halfling is the visual medium reference and the exact working costume reference.",
+      "proportions": "Adult halfling, around four head lengths tall, compact heavy short legs, broad hands and a lively mature face. Carry over the original trait silhouettes from the attached working kit.",
+      "costume_materials": "Cropped mulberry cloth hood pushed back, faded turquoise leather work jacket with small worn ochre stitch repairs, rich umber trousers and dark boots. A single broad short steel dagger angled out from the near hand with clearance from the torso. No other weapon.",
+      "identity": "Warm cinnamon skin, thick dark loose curls and a square chin with faint stubble, compact legs and broad hands."
+    },
+    {
+      "id": "ref.hero.school.illusionist",
+      "revision": 1,
+      "role": "specialist treatment",
+      "file": "art/references/heroes/school-illusionist-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.tiefling.female",
+          "revision": 1,
+          "file": "art/references/heroes/tiefling-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for the original The Realms tactical CRPG. Render the entire adult hero with hands, boots, tail and gear inside the canvas. Right-facing three-quarter standing stance, hard-edged chunky pixel clusters, broad light planes, cool colored shadows, warm upper-left key and no blurry texture. True transparent background with clear alpha-0 margins. No base, typography, UI or extra subjects.\nRedraw the attached original adult female tiefling wizard in an alternative master-school kit. Preserve her face, copper-mahogany skin, dark curls, two swept ivory-gray horns, lean tall body, curled tail, boots and the aquamarine-tipped wood staff in the same hand and grip. Keep the core plum open robe with two cobalt facings visible. Change only the school garment details and posture to let the new seam lines read. No magic effects or symbols floating off the figure. An illusionist wears two long offset plum cloth panels draped separately behind the near shoulder, with a pale violet lining and a small pin below the horns. Make the two cloth tails distinct and softly staggered without turning them into wings. Keep staff, horns, tail and face untouched in design.",
+      "proportions": "Adult tiefling, lean, about seven head lengths excluding horns. Horns curve back from the brow, a narrow pointed tail curls clearly behind one boot. Keep authentic adult hands and facial expression.",
+      "costume_materials": "Two staggered plum mantle panels with pale violet lining and a small brass pin over the open robe. Keep the aqua-tipped staff and cobalt facings.",
+      "identity": "Same copper-mahogany face, swept ivory horns and curled tail. The divided mantle gives the back edge two layers."
+    },
+    {
+      "id": "ref.hero.school.abjurer",
+      "revision": 1,
+      "role": "specialist treatment",
+      "file": "art/references/heroes/school-abjurer-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.tiefling.female",
+          "revision": 1,
+          "file": "art/references/heroes/tiefling-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for the original The Realms tactical CRPG. Render the entire adult hero with hands, boots, tail and gear inside the canvas. Right-facing three-quarter standing stance, hard-edged chunky pixel clusters, broad light planes, cool colored shadows, warm upper-left key and no blurry texture. True transparent background with clear alpha-0 margins. No base, typography, UI or extra subjects.\nRedraw the attached original adult female tiefling wizard in an alternative master-school kit. Preserve her face, copper-mahogany skin, dark curls, two swept ivory-gray horns, lean tall body, curled tail, boots and the aquamarine-tipped wood staff in the same hand and grip. Keep the core plum open robe with two cobalt facings visible. Change only the school garment details and posture to let the new seam lines read. No magic effects or symbols floating off the figure. An abjurer armors her robe with broad cobalt padded cuffs and segmented padded sleeves, trimmed using a narrow repeated rectangular brass border. Make a single pair of blocky ward sleeves the silhouette landmark and leave the hands and grip clear. No armor breastplate, shield or extra weapons.",
+      "proportions": "Adult tiefling, lean, about seven head lengths excluding horns. Horns curve back from the brow, a narrow pointed tail curls clearly behind one boot. Keep authentic adult hands and facial expression.",
+      "costume_materials": "Segmented cobalt padded sleeves and broad cuffs edged with brass. Keep the original plum wool torso, cobalt facing and leather staff grip.",
+      "identity": "Same horns, dark curls, face and tail. Broad tiered cuffs make the arm construction readable from the side."
+    },
+    {
+      "id": "ref.hero.school.conjurer",
+      "revision": 1,
+      "role": "specialist treatment",
+      "file": "art/references/heroes/school-conjurer-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.tiefling.female",
+          "revision": 1,
+          "file": "art/references/heroes/tiefling-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for the original The Realms tactical CRPG. Render the entire adult hero with hands, boots, tail and gear inside the canvas. Right-facing three-quarter standing stance, hard-edged chunky pixel clusters, broad light planes, cool colored shadows, warm upper-left key and no blurry texture. True transparent background with clear alpha-0 margins. No base, typography, UI or extra subjects.\nRedraw the attached original adult female tiefling wizard in an alternative master-school kit. Preserve her face, copper-mahogany skin, dark curls, two swept ivory-gray horns, lean tall body, curled tail, boots and the aquamarine-tipped wood staff in the same hand and grip. Keep the core plum open robe with two cobalt facings visible. Change only the school garment details and posture to let the new seam lines read. No magic effects or symbols floating off the figure. A conjurer wears a fitted work apron in dark-plum canvas over the robe, with three boxy clasped pockets across the waist and folded pale ochre tabs along the hem. A simple belt keeper and two seam darts reveal construction. Keep the apron translucent in impression only through the cloth lighting; use solid opaque clothing. No summons, bottles, flames, letters or extra characters.",
+      "proportions": "Adult tiefling, lean, about seven head lengths excluding horns. Horns curve back from the brow, a narrow pointed tail curls clearly behind one boot. Keep authentic adult hands and facial expression.",
+      "costume_materials": "Dark plum canvas apron with clasped waist pockets, folded ochre tabs and simple belt keeper over the open wizard robe. Keep the staff and boots.",
+      "identity": "Same copper-toned hero with pale horns and narrow tail. The square pockets sit above the robe's two long blue edges."
+    },
+    {
+      "id": "ref.hero.school.necromancer",
+      "revision": 1,
+      "role": "specialist treatment",
+      "file": "art/references/heroes/school-necromancer-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.tiefling.female",
+          "revision": 1,
+          "file": "art/references/heroes/tiefling-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One independent full-body reference for the original The Realms tactical CRPG. Render the entire adult hero with hands, boots, tail and gear inside the canvas. Right-facing three-quarter standing stance, hard-edged chunky pixel clusters, broad light planes, cool colored shadows, warm upper-left key and no blurry texture. True transparent background with clear alpha-0 margins. No base, typography, UI or extra subjects.\nRedraw the attached original adult female tiefling wizard in an alternative master-school kit. Preserve her face, copper-mahogany skin, dark curls, two swept ivory-gray horns, lean tall body, curled tail, boots and the aquamarine-tipped wood staff in the same hand and grip. Keep the core plum open robe with two cobalt facings visible. Change only the school garment details and posture to let the new seam lines read. No magic effects or symbols floating off the figure. A necromancer wears charcoal matte quilted shoulder cloth over the existing purple robe. The short squared shoulder cloth ends above the arms. Pale bone-colored seams and a plain fastener trace the diamond quilting, with the blue robe set off below. No bones, hood, skeletons, glow or extra people.",
+      "proportions": "Adult tiefling, lean, about seven head lengths excluding horns. Horns curve back from the brow, a narrow pointed tail curls clearly behind one boot. Keep authentic adult hands and facial expression.",
+      "costume_materials": "Matte charcoal quilted shoulder cloth with pale seam binding and plain fastener. Keep the plum robe, front cobalt edges and aquamarine-tipped staff.",
+      "identity": "Same swept-back horns, skin tone, curls and tail. Geometric stitching across the upper garment identifies this treatment."
+    },
+    {
+      "id": "ref.hero.school.assassin",
+      "revision": 1,
+      "role": "specialist treatment",
+      "file": "art/references/heroes/school-assassin-v1.png",
+      "dimensions": [
+        1199,
+        1312
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.halfling-thief",
+          "revision": 1,
+          "file": "art/references/halfling-thief-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One full-resolution full-body reference for the original 1990s fantasy tactical CRPG The Realms. Show one adult character standing in right-facing side-on three-quarter elevation, head, boots and every piece of kit inside the canvas with generous margins. Use contiguous clean pixel clusters and crisp stair-step edges, colored shadows and warm upper-left light. True transparent background with alpha 0 clear margins. No floor, shadows on the ground, lettering, frames, UI or extra people.\nRedraw the same adult female halfling thief as an assassin school costume reference. Preserve her adult face, dark curls visible below the temples, compact broad hands and short legs, ochre stitching, worn turquoise work jacket, umber trousers, broad dagger and its exact right-hand grip. Pull the familiar cropped mulberry hood forward and add one short dark-wool shoulder wrap with a practical front catch. The airy gap around the dagger stays clear. Keep both feet, one dagger and no mask over her face, extra blades, action or sparks.",
+      "proportions": "Compact adult figure about four head lengths tall, with heavy short legs and broad hands.",
+      "costume_materials": "Cropped mulberry hood pulled forward, short dark wool shoulder wrap with a front catch, teal leather jacket, ochre mends and the broad steel dagger.",
+      "identity": "The original woman keeps the curls around her cheek and short heavy legs. Preserve the reach and gap around the dagger."
+    },
+    {
+      "id": "ref.hero.school.trap-specialist",
+      "revision": 1,
+      "role": "specialist treatment",
+      "file": "art/references/heroes/school-trap-specialist-v1.png",
+      "dimensions": [
+        1199,
+        1312
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.halfling.male",
+          "revision": 1,
+          "file": "art/references/heroes/halfling-male-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One full-resolution full-body reference for the original 1990s fantasy tactical CRPG The Realms. Show one adult character standing in right-facing side-on three-quarter elevation, head, boots and every piece of kit inside the canvas with generous margins. Use contiguous clean pixel clusters and crisp stair-step edges, colored shadows and warm upper-left light. True transparent background with alpha 0 clear margins. No floor, shadows on the ground, lettering, frames, UI or extra people.\nRedraw the same adult male halfling thief in a trap specialist working costume. Preserve his cinnamon skin, curls, short-heavy leg silhouette, pushed-back cropped mulberry hood, faded turquoise work jacket, rich umber trousers, small ochre repair stitches, and one broad dagger in his usual near-hand grip. Make the change readable on the belt: a folded ochre canvas tool roll at the off-hand hip and two short closed leather tool loops near its buckle. Keep the tool roll secured and gear visible in a quiet standing pose. No drawn mechanisms or other weapons.",
+      "proportions": "Adult halfling, around four head lengths tall, compact heavy short legs, broad hands and a lively mature face. Carry over the original trait silhouettes from the attached working kit.",
+      "costume_materials": "A folded tan canvas tool roll and short loops on the brown work belt. Retain mulberry hood, teal jacket, umber trousers and steel dagger.",
+      "identity": "The same brown-skinned halfling with thick curls and compact stance. The rectangular tool roll stays at the off-hand hip."
+    },
+    {
+      "id": "ref.hero.school.brawler",
+      "revision": 1,
+      "role": "specialist treatment",
+      "file": "art/references/heroes/school-brawler-v1.png",
+      "dimensions": [
+        1102,
+        1427
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.human.female",
+          "revision": 1,
+          "file": "art/references/heroes/human-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One full-resolution full-body reference for the original 1990s fantasy tactical CRPG The Realms. Show one adult character standing in right-facing side-on three-quarter elevation, head, boots and every piece of kit inside the canvas with generous margins. Use contiguous clean pixel clusters and crisp stair-step edges, colored shadows and warm upper-left light. True transparent background with alpha 0 clear margins. No floor, shadows on the ground, lettering, frames, UI or extra people.\nRedraw the same adult human fighter as a brawler school costume reference. Preserve her deep brown skin, close swept black braids, broad nose, build, blue-gray square mail hem, boots, and signature russet shoulder cape. Shorten that cape above the elbows, cuff her cloth sleeves above the forearms, wrap both wrists and palms in matte ochre linen, and show relaxed bare fingers with both hands readable and empty. Retain shoulder clasp and waist belt. No sword, shield, armor spikes, action pose or bulky gauntlets.",
+      "proportions": "Adult human, approximately six and a half head lengths tall, ordinary ear shape, shoulders wider than hips and even leg-to-torso proportions.",
+      "costume_materials": "Short russet wool shoulder cape, squared blue-gray mail hem, brown linen sleeves and ochre linen hand wraps under loose cuffs.",
+      "identity": "The same human with deep brown skin, swept black braids and strong shoulders. Keep the forearms and relaxed empty hands visible."
+    },
+    {
+      "id": "ref.hero.school.dark-cleric",
+      "revision": 1,
+      "role": "specialist treatment",
+      "file": "art/references/heroes/school-dark-cleric-v1.png",
+      "dimensions": [
+        1179,
+        1334
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.hero.dwarf.female",
+          "revision": 1,
+          "file": "art/references/heroes/dwarf-female-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. One full-resolution full-body reference for the original 1990s fantasy tactical CRPG The Realms. Show one adult character standing in right-facing side-on three-quarter elevation, head, boots and every piece of kit inside the canvas with generous margins. Use contiguous clean pixel clusters and crisp stair-step edges, colored shadows and warm upper-left light. True transparent background with alpha 0 clear margins. No floor, shadows on the ground, lettering, frames, UI or extra people.\nRedraw the same adult dwarf cleric in dark cleric school garb. Preserve her face, two ash-blond braids, copper skin, stout four and a half heads silhouette, plain flanged mace grip, compact shield and low boots. Keep the pale linen outer vestments and the twin rust-red stole ends. Change the neck to a visibly rigid charcoal devotional leather collar with two plain clasps and a tall squared back. Keep her head and braids exposed, add narrow charcoal seam binding without skulls, evil symbols, sparks or extra weapon.",
+      "proportions": "Adult dwarf, stout and broad through shoulders and trunk, approximately four and a half head lengths tall, strong short legs, broad palms and square nose.",
+      "costume_materials": "Rigid charcoal devotional leather collar with plain closures, over unbleached linen and twin red stole panels. Keep the iron-rimmed shield, mace and low boots.",
+      "identity": "The same compact copper-brown dwarf with two pale braids and broad hands. The collar clears the hair and leaves the face readable."
+    },
+    {
+      "id": "ref.hero.human.female.rear-view",
+      "revision": 1,
+      "role": "written-brief redraw trial",
+      "file": "art/references/heroes/human-fighter-rear-view-v1.png",
+      "dimensions": [
+        1027,
+        1531
+      ],
+      "source": "Original art direction for The Realms",
+      "usage_basis": "Original artwork for The Realms",
+      "tool": "Built-in image generation",
+      "inputs": [
+        {
+          "id": "ref.halfling-thief",
+          "revision": 1,
+          "file": "art/references/halfling-thief-v1.png"
+        }
+      ],
+      "prompt": "Use case: stylized-concept. Independent redraw from written art notes for The Realms, a colorful 1990s tactical CRPG. Use the attached halfling only for chunky pixel clusters and the warm upper-left light. Show one original adult female human fighter standing with her back three-quarters to the viewer, looking slightly right so a sliver of nose and cheek in profile appears. Design from these body and costume notes: around six and a half heads tall, deep brown skin, broad nose, strong shoulders, dense black braids swept from temples and gathered above the neck. Blue-gray mail shirt with squared hip-length hem, brown linen sleeves, two brown leather belts with brass buckles and dark-tan boots. Short russet wool shoulder cape with one brass disc clasp at the left shoulder. From the back show where the cape falls over the shoulders and leaves the squared hem visible. She carries a plain plank shield with one iron boss in her left hand and a lowered straight steel sword with brass crossguard in her right. Keep the grip clear and her open silhouette recognizably stocky. Entire figure, one subject, no text or floor, true transparent background, crisp pixel clusters. The image must show the back construction rather than repeat the usual front three-quarter view.",
+      "proportions": "Adult human, approximately six and a half head lengths tall, ordinary ear shape, shoulders wider than hips and even leg-to-torso proportions.",
+      "costume_materials": "Russet wool folds over the back with the shoulder clasp visible, above a square blue-gray mail hem.",
+      "identity": "Retain the swept braids, round shield, lowered straight sword and boot cuffs. The back view groups the cape across the shoulder blades."
+    }
+  ],
+  "remaining_commissions": [
+    "Alternate presentations for the specialist school kits.",
+    "Fit each eligible weapon and armor layer to additional ancestry bodies.",
+    "Derive expressions, movement, combat and recovery poses at playing resolution."
+  ]
+}
