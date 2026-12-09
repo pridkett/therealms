@@ -220,21 +220,38 @@ func paintIdentityPicker(size image.Point, rows []identityRow, title, heading, g
 		f.text = append(f.text, detail)
 	}
 	artRow := image.Rect(in.Min.X, in.Min.Y+p.u(38), in.Max.X, artBottom)
-	portraitBox := image.Rect(artRow.Min.X, artRow.Min.Y, artRow.Min.X+artRow.Dx()*61/100, artRow.Max.Y)
-	battleBox := image.Rect(portraitBox.Max.X+p.u(8), artRow.Min.Y, artRow.Max.X, artRow.Max.Y)
-	for i, box := range [2]image.Rectangle{portraitBox, battleBox} {
-		p.panel(box, founderWell, founderLine)
-		label := []string{"PORTRAIT", "BATTLE ICON"}[i]
-		p.write(image.Rect(box.Min.X, box.Max.Y-p.u(24), box.Max.X, box.Max.Y), label, 12, true, founderMuted, true)
-	}
-	p.illustration(image.Rect(portraitBox.Min.X+p.u(8), portraitBox.Min.Y+p.u(5), portraitBox.Max.X-p.u(8), portraitBox.Max.Y-p.u(25)), images.portrait, imagescale.ApproxBiLinear)
-	iconCanvas := image.Rect(battleBox.Min.X+p.u(17), battleBox.Min.Y+p.u(12), battleBox.Max.X-p.u(17), battleBox.Max.Y-p.u(34))
-	if !iconCanvas.Empty() {
-		span := min(iconCanvas.Dx(), iconCanvas.Dy(), p.u(104))
-		standingTile := image.Rect(0, 0, span, span).Add(iconCanvas.Min.Add(iconCanvas.Size().Sub(image.Pt(span, span)).Div(2)))
-		p.panel(standingTile, color.NRGBA{41, 57, 59, 255}, founderLine)
-		p.illustration(standingTile.Inset(p.u(6)), images.battle, imagescale.NearestNeighbor)
-	}
+	p.paintIdentityArt(artRow, images)
+
 	p.write(image.Rect(pad, size.Y-p.u(27), size.X-pad, size.Y-p.u(4)), guidance, 13, false, founderMuted, false)
 	return f
+}
+
+func (p *founderPainter) paintIdentityArt(area image.Rectangle, images identityImages) {
+	stacked := area.Dy()*5 >= area.Dx()*6
+	portrait := image.Rect(area.Min.X, area.Min.Y, area.Min.X+area.Dx()*61/100, area.Max.Y)
+	battle := image.Rect(portrait.Max.X+p.u(8), area.Min.Y, area.Max.X, area.Max.Y)
+	if stacked {
+		portrait = image.Rect(area.Min.X, area.Min.Y, area.Max.X, area.Min.Y+area.Dy()*77/100)
+		battle = image.Rect(area.Min.X, portrait.Max.Y+p.u(8), area.Max.X, area.Max.Y)
+	}
+	p.panel(portrait, founderWell, founderLine)
+	p.panel(battle, founderWell, founderLine)
+	p.write(image.Rect(portrait.Min.X, portrait.Max.Y-p.u(24), portrait.Max.X, portrait.Max.Y), "PORTRAIT", 12, true, founderMuted, true)
+	p.illustration(image.Rect(portrait.Min.X+p.u(8), portrait.Min.Y+p.u(5), portrait.Max.X-p.u(8), portrait.Max.Y-p.u(25)), images.portrait, imagescale.ApproxBiLinear)
+
+	label := image.Rect(battle.Min.X, battle.Max.Y-p.u(24), battle.Max.X, battle.Max.Y)
+	iconArea := image.Rect(battle.Min.X+p.u(17), battle.Min.Y+p.u(12), battle.Max.X-p.u(17), battle.Max.Y-p.u(34))
+	if stacked {
+		iconArea = image.Rect(battle.Min.X+p.u(12), battle.Min.Y+p.u(7), battle.Min.X+battle.Dx()/2, battle.Max.Y-p.u(7))
+		label = image.Rect(iconArea.Max.X, battle.Min.Y, battle.Max.X, battle.Max.Y)
+	}
+	p.write(label, "BATTLE ICON", 12, true, founderMuted, true)
+	if iconArea.Empty() {
+		return
+	}
+	span := min(iconArea.Dx(), iconArea.Dy(), p.u(104))
+	dimensions := image.Pt(span, span)
+	tile := image.Rect(0, 0, span, span).Add(iconArea.Min.Add(iconArea.Size().Sub(dimensions).Div(2)))
+	p.panel(tile, color.NRGBA{41, 57, 59, 255}, founderLine)
+	p.illustration(tile.Inset(p.u(6)), images.battle, imagescale.NearestNeighbor)
 }
