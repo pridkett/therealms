@@ -113,24 +113,33 @@ func (e *founderEditor) chooseIdentity(title, heading, guidance string, options 
 
 func (e *founderEditor) pickAppearance(visual founder.VisualIdentity) (founder.Appearance, bool, error) {
 	original := visual.Appearance
+	starting := original.Normalized()
+	visual.Appearance = starting
+	focus := door.Key('F')
 	for {
-		images, err := renderIdentityImages(visual)
-		if err != nil {
-			return original, false, err
-		}
-		rows := []identityRow{
-			{key: 'F', label: "Face", detail: titleWord(visual.Appearance.Face)},
-			{key: 'P', label: "Palette", detail: titleWord(visual.Appearance.Palette)},
-			{key: 'B', label: "Apply changes"}, {key: 'Z', label: "Cancel"},
-		}
-		key, _, err := chooseFounderCanvas(e.terminal, 'F', image.Pt(20, 8), func(size image.Point, focus door.Key) (founderFrame, error) {
-			return paintIdentityPicker(size, rows, "Appearance", "Customize appearance", "Face and clothing colors update both previews.", "", visual, images, focus), nil
+		var images identityImages
+		key, _, err := chooseFounderCanvas(e.terminal, focus, image.Pt(20, 8), func(size image.Point, focus door.Key) (founderFrame, error) {
+			if images.portrait == nil {
+				var err error
+				images, err = renderIdentityImages(visual)
+				if err != nil {
+					return founderFrame{}, err
+				}
+			}
+			return paintIdentityPicker(size, appearanceRows(visual.Appearance), "Appearance", "Customize appearance", "Preview face, hair, and clothing in both views.", "", visual, images, focus), nil
 		}, func(key, _ door.Key) door.Key {
 			if key == door.KeyEsc || key == 'Q' {
 				return 'Z'
 			}
 			return 0
-		}, nil)
+		}, func(action, focus door.Key) (door.Key, bool, error) {
+			if action == 'S' {
+				visual.Appearance.Scar = !visual.Appearance.Scar
+				images = identityImages{}
+				return 'S', true, nil
+			}
+			return focus, false, nil
+		})
 		if errors.Is(err, screen.ErrUnavailable) {
 			e.message = "Enlarge the terminal to customize appearance."
 			return original, false, nil
@@ -139,36 +148,76 @@ func (e *founderEditor) pickAppearance(visual founder.VisualIdentity) (founder.A
 			return original, false, err
 		}
 		if key == 'B' {
-			return visual.Appearance, visual.Appearance != original, nil
+			if visual.Appearance == starting {
+				return original, false, nil
+			}
+			return visual.Appearance, true, nil
 		}
-		isFace := key == 'F'
-		choices, current, title := founder.Palettes(), visual.Appearance.Palette, "Palette"
-		if isFace {
-			choices, current, title = founder.Faces(), visual.Appearance.Face, "Face"
+		focus = key
+		title, choices, field := appearanceOptions(&visual.Appearance, key)
+		if field == nil {
+			continue
+		}
+		current := *field
+		if current == "" {
+			current = "natural"
 		}
 		var options []identityChoice
 		for _, choice := range choices {
 			look := visual
-			if isFace {
-				look.Appearance.Face = choice
-			} else {
-				look.Appearance.Palette = choice
-			}
+			_, _, candidate := appearanceOptions(&look.Appearance, key)
+			*candidate = choice
 			options = append(options, identityChoice{value: choice, label: titleWord(choice), look: look})
 		}
-		choice, err := e.chooseIdentity(title, "Choose a "+strings.ToLower(title), "Hover or use arrows to preview before choosing.", options, current)
+		choice, err := e.chooseIdentity(title, "Choose "+strings.ToLower(title), "Hover or use arrows to preview before choosing.", options, current)
 		if err != nil {
 			return original, false, err
 		}
-		if choice == "" {
-			continue
-		}
-		if isFace {
-			visual.Appearance.Face = choice
-		} else {
-			visual.Appearance.Palette = choice
+		if choice != "" && choice != current {
+			*field = choice
+			if choice == "natural" {
+				*field = ""
+			}
 		}
 	}
+}
+
+func appearanceRows(appearance founder.Appearance) []identityRow {
+	scar := "None"
+	if appearance.HasScar() {
+		scar = "Visible"
+	}
+	return []identityRow{
+		{key: 'F', label: "Face shape", detail: titleWord(appearance.FaceShape())},
+		{key: 'S', label: "Scar", detail: scar},
+		{key: 'H', label: "Hair color", detail: titleWord(appearance.EffectiveHairColor())},
+		{key: 'M', label: "Facial hair", detail: titleWord(appearance.EffectiveFacialHair())},
+		{key: 'P', label: "Clothing palette", detail: titleWord(appearance.Palette)},
+		{key: 'B', label: "Apply changes"}, {key: 'Z', label: "Cancel"},
+	}
+}
+
+func appearanceOptions(appearance *founder.Appearance, key door.Key) (string, []string, *string) {
+	switch key {
+	case 'F':
+		return "Face shape", founder.FaceShapes(), &appearance.Face
+	case 'H':
+		return "Hair color", founder.HairColors(), &appearance.HairColor
+	case 'M':
+		return "Facial hair", founder.FacialHairStyles(), &appearance.FacialHair
+	case 'P':
+		return "Clothing palette", founder.Palettes(), &appearance.Palette
+	default:
+		return "", nil, nil
+	}
+}
+
+func appearanceSummary(appearance founder.Appearance) string {
+	face := titleWord(appearance.FaceShape())
+	if appearance.HasScar() {
+		face += ", scar"
+	}
+	return face + " / " + titleWord(appearance.Palette)
 }
 
 func paintIdentityPicker(size image.Point, rows []identityRow, title, heading, guidance, detail string, visual founder.VisualIdentity, images identityImages, focus door.Key) founderFrame {

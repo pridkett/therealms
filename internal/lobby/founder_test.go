@@ -48,8 +48,7 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("K", "Starting kit")
 	pressed("2", "Edit hero")
 	pressed("H", "Appearance")
-	pressed("F", "Scarred")
-	pressed("4", "Appearance")
+	pressed("S", "Visible")
 	pressed("P", "Ember")
 	pressed("2", "Appearance")
 	pressed("B", "Edit hero")
@@ -115,7 +114,7 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	state, err := client.Founder(ctx, scope)
 	if err != nil || !state.Confirmed || len(state.Heroes) != 2 ||
 		state.Heroes[0].Name != "Sella" || state.Heroes[0].Gear.Weapon.ID != "axe" ||
-		state.Heroes[0].Appearance.Face != "scarred" || state.Heroes[0].Appearance.Palette != "ember" ||
+		!state.Heroes[0].Appearance.HasScar() || state.Heroes[0].Appearance.Palette != "ember" ||
 		state.Heroes[1].Name != "Ida" || state.Purse != 24 || state.Heroes[0].Location != "westgate-pump-house" {
 		t.Fatalf("confirmed terminal lineup = %+v, %v", state, err)
 	}

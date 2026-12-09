@@ -52,11 +52,19 @@ func TestHostedFounderRenameAndIdentityStayGraphical(t *testing.T) {
 	if !differsInFounderPane(before, changed, image.Rect(482, 166, 585, 282)) {
 		t.Fatal("the appearance change did not update the battle icon")
 	}
-	press("4", "Customize appearance")
-	painted := press("B", "[H] APPEARANCE   Scarred / Ember")
+	press("2", "Customize appearance")
+	press("S", "Visible")
+	press("H", "Blue")
+	press("7", "[H] Hair color  Blue")
+	press("M", "Beard")
+	press("4", "[M] Facial hair  Beard")
+	painted := press("B", "[H] APPEARANCE   Narrow, scar / Ember")
 	if !strings.Contains(painted, "Cedrik / Fighter") || !strings.Contains(painted, "Male") {
 		t.Fatal("applying appearance lost other identity choices")
 	}
+	press("H", "[S] Scar  Visible")
+	press("S", "[S] Scar  None")
+	press("Z", "[H] APPEARANCE   Narrow, scar / Ember")
 	press("S", "Found your company")
 	press("C", "Confirm company?")
 	press("Y", "Movement remaining:")
@@ -67,7 +75,8 @@ func TestHostedFounderRenameAndIdentityStayGraphical(t *testing.T) {
 		t.Fatalf("saved roster = %+v, %v", state, err)
 	}
 	got := state.Heroes[0]
-	if got.Name != "Cedrik" || got.Gender != founder.Male || got.Ancestry != founder.HalfOrc || got.Appearance.Face != "scarred" || got.Appearance.Palette != "ember" {
+	if got.Name != "Cedrik" || got.Gender != founder.Male || got.Ancestry != founder.HalfOrc || got.Appearance.FaceShape() != "narrow" || !got.Appearance.HasScar() || got.Appearance.Palette != "ember" ||
+		got.Appearance.EffectiveHairColor() != "blue" || got.Appearance.EffectiveFacialHair() != "beard" {
 		t.Fatalf("saved identity = %+v", got)
 	}
 }

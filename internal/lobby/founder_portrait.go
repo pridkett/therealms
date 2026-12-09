@@ -103,19 +103,26 @@ func (p *founderPainter) paintStudioDossier(box image.Rectangle, identity string
 	in := box.Inset(p.u(15))
 	p.write(image.Rect(in.Min.X, in.Min.Y, in.Max.X, in.Min.Y+p.u(31)), identity, 19, true, founderPaper, false)
 	paintFounderRule(p, in.Min.X, in.Max.X, in.Min.Y+p.u(35))
-	kitName := ""
+	kitName, weaponName := "", ""
 	for _, kit := range founder.Kits(look.Class) {
 		if kit.ID == look.KitID {
-			kitName = kit.Name
+			kitName, weaponName = kit.Name, kit.Weapon.Name
 			break
 		}
 	}
-	for i, entry := range [][2]string{{"KIT", kitName}, {"FACE", titleWord(look.Appearance.Face)}, {"PALETTE", titleWord(look.Appearance.Palette)}} {
-		y := in.Min.Y + p.u(49+i*42)
-		if y+p.u(40) > in.Max.Y || entry[1] == "" {
+	if recovered, ok := founder.RecoveredEquipment(look.WeaponID); ok {
+		weaponName = recovered.Weapon.Name
+	}
+	face := titleWord(look.Appearance.FaceShape())
+	if look.Appearance.HasScar() {
+		face += ", scar"
+	}
+	for i, entry := range [][2]string{{"KIT", kitName}, {"IN HAND", weaponName}, {"FACE", face}, {"PALETTE", titleWord(look.Appearance.Palette)}} {
+		y := in.Min.Y + p.u(48+i*37)
+		if y+p.u(34) > in.Max.Y || entry[1] == "" {
 			continue
 		}
-		p.write(image.Rect(in.Min.X, y, in.Max.X, y+p.u(15)), entry[0], 11, true, founderGold, false)
-		p.write(image.Rect(in.Min.X, y+p.u(15), in.Max.X, y+p.u(39)), entry[1], 16, true, founderPaper, false)
+		p.write(image.Rect(in.Min.X, y, in.Max.X, y+p.u(14)), entry[0], 11, true, founderGold, false)
+		p.write(image.Rect(in.Min.X, y+p.u(13), in.Max.X, y+p.u(33)), entry[1], 16, true, founderPaper, false)
 	}
 }

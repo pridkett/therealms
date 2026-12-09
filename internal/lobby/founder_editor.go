@@ -26,7 +26,7 @@ func (e *founderEditor) editDraft() (bool, error) {
 		{Key: 'A', Label: "Ability scores", Detail: fmt.Sprintf("%d of %d points allocated.", draft.Scores.Total(), founder.ScoreBudget)},
 		{Key: 'K', Label: "Starting kit"},
 		{Key: 'M', Label: "Prepared spells", Disabled: !hasPreparation(draft.Class)},
-		{Key: 'H', Label: "Appearance", Detail: titleWord(draft.Appearance.Face) + " / " + titleWord(draft.Appearance.Palette)},
+		{Key: 'H', Label: "Appearance", Detail: appearanceSummary(draft.Appearance)},
 		{Key: 'V', Label: "View portrait"},
 		{Key: 'I', Label: "View battle icon"},
 		{Key: 'S', Label: "Save hero"},
