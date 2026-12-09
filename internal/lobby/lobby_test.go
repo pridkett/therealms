@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
 	"net"
 	"net/http"
 	"os"
@@ -24,9 +25,14 @@ func TestHostedDoorResizesAndLeavesByMouse(t *testing.T) {
 	client, calls := testWorld(t)
 	term := openTerminal(t, client)
 
-	first := term.waitFor(t, 0, "\x1b_Ga=p,")
+	initialGeometry := door.Geometry{Cells: image.Pt(80, 24), Pixels: image.Pt(640, 384)}
+	initial := arrangeLanding(initialGeometry, false)
+	first := term.waitFor(t, 0, fmt.Sprintf("c=%d,r=%d,z=-1", initial.panel.Cols, initial.panel.Rows))
 	if !strings.Contains(first, "Connected world  westgate") ||
+		!strings.Contains(first, "P: Choose ruler") ||
+		!strings.Contains(first, "Enter / Esc: Return to BBS") ||
 		!strings.Contains(first, "\x1b_Ga=t,") ||
+		strings.Contains(first, "A: Administration") ||
 		strings.Contains(first, "a=q,") {
 		t.Fatal("expected a hosted connection frame and an uploaded illustration")
 	}
@@ -38,16 +44,19 @@ func TestHostedDoorResizesAndLeavesByMouse(t *testing.T) {
 	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 44, Rows: 16, X: 352, Y: 256}); err != nil {
 		t.Fatal(err)
 	}
-	// The previous exit button was on row 24. This click can arrive before
-	// the worker sees the resize notification.
-	term.send(t, "\x1b[<0;40;24M")
-	second := term.waitFor(t, len(first), "c=33,r=11")
+	// This click uses the former exit hit box and can arrive before the
+	// worker sees the resize notification.
+	oldExit := initial.buttons[len(initial.buttons)-1].bounds.Min
+	term.send(t, fmt.Sprintf("\x1b[<0;%d;%dM", oldExit.X, oldExit.Y))
+	resized := arrangeLanding(door.Geometry{Cells: image.Pt(44, 16), Pixels: image.Pt(352, 256)}, false)
+	second := term.waitFor(t, len(first), fmt.Sprintf("c=%d,r=%d,z=-1", resized.panel.Cols, resized.panel.Rows))
 	if strings.Count(second, "\x1b_Ga=t,") != artCommands ||
 		!strings.Contains(second[len(first):], "a=d,d=i") {
 		t.Fatal("resize must replace the placement without re-uploading the illustration")
 	}
 
-	term.send(t, "\x1b[<0;22;16M")
+	newExit := resized.buttons[len(resized.buttons)-1].bounds.Min
+	term.send(t, fmt.Sprintf("\x1b[<0;%d;%dM", newExit.X, newExit.Y))
 	final := term.waitFor(t, len(second), "\x1b[?25h")
 	term.waitExit(t)
 	if !strings.Contains(final[len(second):], "a=d,d=I") ||
