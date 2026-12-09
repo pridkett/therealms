@@ -91,6 +91,8 @@ Derive settlement growth from construction. An outpost gains storage and dwellin
 
 Build floor, fixture, decal and foreground cover as independent party-map layers. Author a door open and shut on the same jamb. Give torch flame and spill separate overlays. In army art, design both banks of the ford and its approaches as one crossing specification. On the world map, number the six hex edges clockwise from a documented first edge in the pack. Neighboring bits must agree at the shared edge. Test ends, bends, junctions, confluences, coastlines and road-over-water crossings. Rotate geometry where possible, then restore the lighting direction. A seamless texture still needs a legal crossing under the rules.
 
+The [three terrain reference kits](art/tiles/TERRAIN.md) show the pump-house floor and props, regional hex joins, and army-scale crossings and terrain.
+
 ### Stock and event illustrations
 
 For items, start from a recognizable object. The millwright's hook has a broad crook for reaching across a railing. Preserve it in the shop illustration, loot icon and miniature held layer. Express a socket or enchantment through a change on the object, such as wire winding around its grip, with a second shape cue at small sizes. Keep effect previews and critical weapon edges visible over ornamental light.

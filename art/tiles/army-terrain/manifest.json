@@ -1,0 +1,162 @@
+{
+  "format": "realms.terrain-reference.v1",
+  "revision": 1,
+  "origin": "Original native pixel drawings for The Realms",
+  "coordinate_system": "square",
+  "tile_pixels": [
+    32,
+    32
+  ],
+  "anchor": [
+    16,
+    16
+  ],
+  "polygon": [],
+  "edges": [
+    {
+      "index": 0,
+      "name": "N",
+      "midpoint": [
+        16,
+        0
+      ],
+      "neighbor_delta": [
+        0,
+        -1
+      ],
+      "pixel_delta": [
+        0,
+        -32
+      ],
+      "opposite": 2
+    },
+    {
+      "index": 1,
+      "name": "E",
+      "midpoint": [
+        31,
+        16
+      ],
+      "neighbor_delta": [
+        1,
+        0
+      ],
+      "pixel_delta": [
+        32,
+        0
+      ],
+      "opposite": 3
+    },
+    {
+      "index": 2,
+      "name": "S",
+      "midpoint": [
+        16,
+        31
+      ],
+      "neighbor_delta": [
+        0,
+        1
+      ],
+      "pixel_delta": [
+        0,
+        32
+      ],
+      "opposite": 0
+    },
+    {
+      "index": 3,
+      "name": "W",
+      "midpoint": [
+        0,
+        16
+      ],
+      "neighbor_delta": [
+        -1,
+        0
+      ],
+      "pixel_delta": [
+        -32,
+        0
+      ],
+      "opposite": 1
+    }
+  ],
+  "atlas_columns": 8,
+  "atlas_tiles": [
+    "plains",
+    "copse",
+    "forest",
+    "ridge",
+    "cave",
+    "mine",
+    "river-01",
+    "river-02",
+    "river-03",
+    "river-04",
+    "river-05",
+    "river-06",
+    "river-07",
+    "river-08",
+    "river-09",
+    "river-10",
+    "river-11",
+    "river-12",
+    "river-13",
+    "river-14",
+    "river-15",
+    "road-01",
+    "road-02",
+    "road-03",
+    "road-04",
+    "road-05",
+    "road-06",
+    "road-07",
+    "road-08",
+    "road-09",
+    "road-10",
+    "road-11",
+    "road-12",
+    "road-13",
+    "road-14",
+    "road-15",
+    "path-01",
+    "path-02",
+    "path-03",
+    "path-04",
+    "path-05",
+    "path-06",
+    "path-07",
+    "path-08",
+    "path-09",
+    "path-10",
+    "path-11",
+    "path-12",
+    "path-13",
+    "path-14",
+    "path-15",
+    "bridge-0",
+    "ford-0",
+    "bridge-1",
+    "ford-1"
+  ],
+  "ground": [
+    "plains",
+    "copse",
+    "forest",
+    "ridge"
+  ],
+  "landmarks": [
+    "cave",
+    "mine"
+  ],
+  "route_kinds": [
+    "river",
+    "road",
+    "path"
+  ],
+  "crossing_axis_names": [
+    "N",
+    "E"
+  ]
+}
