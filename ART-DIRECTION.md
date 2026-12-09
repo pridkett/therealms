@@ -46,6 +46,18 @@ For a kobold troop, author compatible headwear, trousers, belt and grip layers. 
 
 Use habitat, creature type and group role to find gaps in the bestiary. The Monster Manual index supplies examples across those dimensions. Record the source and permitted use for each shipped definition and create original artwork. A named request such as displacer beast belongs in the concept backlog while the pack author establishes a usable basis for the release entry. Treat published illustrations as research material. [Monster Manual index](https://www.dndbeyond.com/sources/dnd/mm-2024) · [System Reference Document 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)
 
+### Westgate pump-house creatures
+
+The [pump-house expedition](PUMP-HOUSE.md#first-opponents) has three original body references. The drake has high shoulders over a low jaw, the slinger stands upright with a hanging sling, and the runner keeps its broad paws under a low body and hooked tail. Keep those shapes distinct when all three appear over wet stone.
+
+| Reference | Habitat and recognition | Individual variation |
+| --- | --- | --- |
+| [Mooring drake](art/references/mooring-drake-v1.png) | Sleeps under river gates. A broad jaw, paddle tail and pale shoulder plates interrupt the silhouette. A worn iron collar carries the heavy mooring chain. | Vary algae, scars and scale tones. Keep the three rising shoulder plates and visible chain on the Westgate individual. |
+| [Reed slinger](art/references/reed-slinger-v1.png) | Scavenges wet storehouses and takes cover on raised walks. A lean crouch, tall woven hood, hip pouch and two sling cords identify the figure. | Vary faces, skin tones, hood weave and patched garments. Keep the pouch and the sling visible when equipped. |
+| [Silt runner](art/references/silt-runner-v1.png) | Hunts the muddy banks in packs. The low wedge muzzle, coiled haunches, webbed paws and hook at the end of the thin tail give it a different profile from the drake. | Vary coat tone, cheek markings and crest tufts. Retain the low profile and splayed feet. |
+
+Use the catalog's encounter briefs to place the drake by the sluice, the slinger on the gallery and the runner near a dark bridge approach. Show the chain drawing taut, the slinger bringing the cradle clear of its body, and the runner crouching before it darts past a guard. Carry readable stills of those cues into the motion-reduced view.
+
 ## Places, objects and events
 
 Develop regional building kits around local materials and construction. Westgate's river ward uses flood piers, timber braces and a visible high-water mark. Upland settlements can use low slate roofs, dry stone and deep doorways. A hot river plain can have sun-baked courtyard walls, shaded arcades and glazed tiles. For each inhabited style, start with three different house plans, such as a narrow street house, a cottage with a work yard and an attached pair. Then vary roof repairs, shutters, gardens and occupancy. A street of recolored copies will still look like one house. Reuse the civic buildings' common joints, roof pitch and stonework to make each street belong to the same town.
