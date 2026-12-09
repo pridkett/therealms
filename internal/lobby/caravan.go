@@ -50,14 +50,31 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 		}
 		for _, w := range view.Sightings {
 			entries = append(entries, routeEntry{"Passing " + w.ID, "Visible on your current hex", func() (world.TradeCommand, error) {
-				items := []screen.Item{{Key: 'I', Label: "Intercept the caravan"}, {Key: 'B', Label: "Back"}}
+				items := []screen.Item{{Key: 'I', Label: "Intercept the caravan"},
+					{Key: 'G', Label: "Stand watch for an allied wagon"}, {Key: 'B', Label: "Back"}}
 				i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 					Title: w.ID, Info: []string{"Interception seizes the wagon and its cargo."}, Items: items, Theme: screen.Amber,
 				})
+				if err != nil || i < 0 {
+					return world.TradeCommand{}, err
+				}
+				switch items[i].Key {
+				case 'I':
+					return world.TradeCommand{Directive: "intercept", Wagon: w.ID}, nil
+				case 'G':
+					return confirmConvoyWatch(terminal, w.ID)
+				}
+				return world.TradeCommand{}, nil
+			}})
+		}
+		for _, watch := range view.Watches {
+			entries = append(entries, routeEntry{"Guard " + watch.Wagon, fmt.Sprintf("Company at %d,%d · withdraw at %d%% strength", watch.At.Q, watch.At.R, watch.RetreatAt), func() (world.TradeCommand, error) {
+				items := []screen.Item{{Key: 'R', Label: "Release company from guard duty"}, {Key: 'B', Label: "Back"}}
+				i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Convoy watch", Items: items, Theme: screen.Amber})
 				if err != nil || i != 0 {
 					return world.TradeCommand{}, err
 				}
-				return world.TradeCommand{Directive: "intercept", Wagon: w.ID}, nil
+				return world.TradeCommand{Directive: "release_wagon", Wagon: watch.Wagon}, nil
 			}})
 		}
 		for _, contact := range view.Contacts {
@@ -87,12 +104,17 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 		if cmd.Directive == "" {
 			continue
 		}
-		_, err = client.OrderTrade(ctx, world.TradeOrder{Scope: scope, CommandID: rand.Text(), Order: cmd})
+		out, err := client.OrderTrade(ctx, world.TradeOrder{Scope: scope, CommandID: rand.Text(), Order: cmd})
 		var remote *world.RemoteError
 		switch {
 		case err == nil:
 			notice = "Your route order was recorded."
-		case errors.As(err, &remote) && (remote.Code == "trade_order_unavailable" || remote.Code == "town_order_unavailable"):
+			if out.Engagement != "" {
+				if err := playFieldBattle(ctx, terminal, client, scope, out.Engagement); err != nil {
+					return err
+				}
+			}
+		case errors.As(err, &remote) && (remote.Code == "trade_order_unavailable" || remote.Code == "town_order_unavailable" || remote.Code == "field_order_unavailable"):
 			notice = terminalText(remote.Message)
 		default:
 			return err
@@ -149,6 +171,7 @@ func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon)
 		{Key: 'S', Label: "Scout and return", Disabled: !wagon.Ready(wagon.At)},
 		{Key: 'W', Label: "Wander along a route", Disabled: !wagon.Ready(wagon.At)},
 		{Key: 'F', Label: "Seek a site with settlers", Disabled: !wagon.Ready(home)},
+		{Key: 'D', Label: "Assign the company to guard from your current hex"},
 		{Key: 'R', Label: "Return to the shipping town", Disabled: (wagon.At == home && wagon.Phase != caravan.Hauling) || wagon.Voyage != nil},
 		{Key: 'U', Label: "Unload at home", Disabled: wagon.At != home || (wagon.Cargo.Units == 0 && wagon.SeizedFreight == (town.Goods{})) || wagon.Sale != "" || wagon.Voyage != nil},
 		{Key: 'B', Label: "Back"},
@@ -158,6 +181,8 @@ func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon)
 		return world.TradeCommand{}, err
 	}
 	switch items[i].Key {
+	case 'D':
+		return confirmConvoyWatch(terminal, wagon.ID)
 	case 'R':
 		return world.TradeCommand{Directive: "return", Wagon: wagon.ID}, nil
 	case 'U':
@@ -256,4 +281,15 @@ func orderOffer(terminal *door.Session, ruler string, home travel.Hex, wagons []
 		return world.TradeCommand{Directive: "cancel_purchase", Sale: offer.ID}, nil
 	}
 	return world.TradeCommand{}, nil
+}
+
+func confirmConvoyWatch(terminal *door.Session, wagon string) (world.TradeCommand, error) {
+	items := []screen.Item{{Key: 'G', Label: "Assign the company"}, {Key: 'B', Label: "Back"}}
+	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Guard " + wagon, Theme: screen.Amber,
+		Info:  []string{"The company holds this hex and can fight while you are away.", "Offline orders withdraw at 25% strength."},
+		Items: items, Default: 1})
+	if err != nil || i != 0 {
+		return world.TradeCommand{}, err
+	}
+	return world.TradeCommand{Directive: "guard_wagon", Wagon: wagon, RetreatAt: 25}, nil
 }

@@ -217,6 +217,10 @@ func (s *store) tradeView(ctx context.Context, scope world.Scope) (world.TradeVi
 	if err := outpostView(ctx, tx, scope, state.region, &view); err != nil {
 		return world.TradeView{}, err
 	}
+	view.Watches, err = convoyWatches(ctx, tx, scope)
+	if err != nil {
+		return world.TradeView{}, err
+	}
 	return view, tx.Commit()
 }
 
@@ -248,7 +252,15 @@ func (s *store) orderTrade(ctx context.Context, req world.TradeOrder) (world.Tra
 			if err := outpostView(ctx, tx, scope, state.region, &view); err != nil {
 				return world.TradeReceipt{}, err
 			}
-			return world.TradeReceipt{CommandID: req.CommandID, View: view}, nil
+			view.Watches, err = convoyWatches(ctx, tx, scope)
+			if err != nil {
+				return world.TradeReceipt{}, err
+			}
+			out := world.TradeReceipt{CommandID: req.CommandID, View: view}
+			if req.Order.Directive == "intercept" {
+				out.Engagement = state.ledger.Wagons[req.Order.Wagon].Battle
+			}
+			return out, nil
 		})
 }
 
@@ -257,6 +269,8 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 	wagon, owned := ledger.Wagons[in.Wagon]
 	sale, open := ledger.Offers[in.Sale]
 	switch in.Directive {
+	case "guard_wagon", "release_wagon":
+		return watchConvoy(ctx, tx, state, in)
 	case "settle", "seek_outpost", "stand_supply", "stop_supply", "supply_outpost":
 		return s.orderOutpost(ctx, tx, state, in)
 	case "purchase":
@@ -323,7 +337,7 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 		wagon.AutoReturn = in.AutoReturn
 		ledger.Wagons[wagon.ID] = wagon
 	case "return":
-		if !owned || wagon.Owner != ruler || wagon.Voyage != nil {
+		if !owned || wagon.Owner != ruler || wagon.Voyage != nil || wagon.Battle != "" {
 			return caravan.ErrVehicle
 		}
 		path := caravanPath(state.region, wagon.At, wagon.Home)
@@ -354,9 +368,9 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 			wagon.At != state.loc.Hex.At || wagon.Next.IsZero() {
 			return caravan.ErrCapture
 		}
-		return s.captureTrade(ctx, tx, state, wagon)
+		return s.interceptConvoy(ctx, tx, state, wagon)
 	case "unload":
-		if !owned || wagon.Owner != ruler || wagon.At != state.home || !wagon.Next.IsZero() || wagon.Sale != "" || wagon.Voyage != nil {
+		if !owned || wagon.Owner != ruler || wagon.At != state.home || !wagon.Next.IsZero() || wagon.Sale != "" || wagon.Voyage != nil || wagon.Battle != "" {
 			return caravan.ErrVehicle
 		}
 		if wagon.Cargo.Units > 0 {
@@ -736,7 +750,7 @@ func (s *store) registerTradeTools(server *doormcp.Server) {
 			view, err := s.tradeView(ctx, mcpScope(c, in.Session))
 			return view, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "route_order", "Give a physical wagon or purchase order: scout, wander, purchase, ship, return, cancel_purchase, intercept, unload, settle, seek_outpost, supply_outpost, stand_supply or stop_supply.", true,
+	doormcp.AddTool(server, "route_order", "Give a physical wagon or purchase order: scout, wander, purchase, ship, return, cancel_purchase, intercept, unload, settle, seek_outpost, supply_outpost, stand_supply, stop_supply, guard_wagon or release_wagon.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			mcpSessionInput
 			ID    string             `json:"command_id"`

@@ -108,7 +108,7 @@ func mcpGameError(err error) error {
 	case errors.Is(err, errArmyRevision), errors.Is(err, formation.ErrBarracks), errors.Is(err, formation.ErrPasture),
 		errors.Is(err, formation.ErrUnit), errors.Is(err, formation.ErrOrders), errors.Is(err, formation.ErrSupplies), errors.Is(err, formation.ErrRoute):
 		return doormcp.Refuse(err.Error())
-	case errors.Is(err, caravan.ErrRoute), errors.Is(err, caravan.ErrTerms), errors.Is(err, caravan.ErrVehicle),
+	case errors.Is(err, errConvoyWatch), errors.Is(err, caravan.ErrRoute), errors.Is(err, caravan.ErrTerms), errors.Is(err, caravan.ErrVehicle),
 		errors.Is(err, caravan.ErrCapture), errors.Is(err, caravan.ErrCargo),
 		errors.Is(err, outpost.ErrSite), errors.Is(err, outpost.ErrStores), errors.Is(err, outpost.ErrSupply), errors.Is(err, outpost.ErrStanding):
 		return doormcp.Refuse(err.Error())

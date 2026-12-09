@@ -29,8 +29,15 @@ type TradeOffer struct {
 	Needs []string `json:"needs,omitempty"`
 }
 
+type ConvoyWatch struct {
+	Wagon     string     `json:"wagon_id"`
+	At        travel.Hex `json:"guard_hex"`
+	RetreatAt int        `json:"withdraw_at_percent"`
+}
+
 type TradeView struct {
 	Home      travel.Hex       `json:"home"`
+	Watches   []ConvoyWatch    `json:"company_defense_orders"`
 	Contacts  []TradeContact   `json:"contacts"`
 	Wagons    []TradeWagon     `json:"wagons"`
 	Offers    []TradeOffer     `json:"offers"`
@@ -51,6 +58,7 @@ type TradeCommand struct {
 	Primary    *travel.Hex   `json:"primary,omitempty"`
 	Alternate  *travel.Hex   `json:"alternate,omitempty"`
 	Bundles    int           `json:"bundles,omitempty"`
+	RetreatAt  int           `json:"withdraw_at_percent,omitempty"`
 	AutoReturn bool          `json:"return_after_delivery,omitempty"`
 }
 
@@ -61,8 +69,9 @@ type TradeOrder struct {
 }
 
 type TradeReceipt struct {
-	CommandID string    `json:"command_id"`
-	View      TradeView `json:"view"`
+	Engagement string    `json:"battle_id,omitempty"`
+	CommandID  string    `json:"command_id"`
+	View       TradeView `json:"view"`
 }
 
 func (c *Client) Trade(ctx context.Context, scope Scope) (TradeView, error) {

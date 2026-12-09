@@ -70,6 +70,8 @@ type Sale struct {
 }
 
 type Wagon struct {
+	Battle        string          `json:"battle_id,omitempty"`
+	PausedLeg     time.Duration   `json:"remaining_crossing_time,omitempty"`
 	ID            string          `json:"id"`
 	Owner         string          `json:"owner_id"`
 	Home          travel.Hex      `json:"home"`
@@ -86,7 +88,7 @@ type Wagon struct {
 }
 
 func (w Wagon) Ready(at travel.Hex) bool {
-	return w.Next.IsZero() && w.Cargo.Units == 0 && w.Voyage == nil && w.SeizedFreight == (town.Goods{}) && w.At == at && w.Phase == Available
+	return w.Battle == "" && w.Next.IsZero() && w.Cargo.Units == 0 && w.Voyage == nil && w.SeizedFreight == (town.Goods{}) && w.At == at && w.Phase == Available
 }
 
 func (w *Wagon) Dispatch(phase Phase, path []travel.Hex, now time.Time, region frontier.Region) error {
