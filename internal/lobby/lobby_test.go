@@ -165,8 +165,15 @@ func openTerminal(t *testing.T, client *world.Client) *terminalHarness {
 	h := &terminalHarness{master: master, chunks: make(chan string, 16), done: make(chan struct{})}
 	t.Cleanup(func() {
 		cancel()
+		_ = slave.Close()
 		_ = master.Close()
-		<-h.done
+		timer := time.NewTimer(2 * time.Second)
+		defer timer.Stop()
+		select {
+		case <-h.done:
+		case <-timer.C:
+			t.Error("hosted door did not close after its PTY was released")
+		}
 	})
 	go func() {
 		defer close(h.chunks)
