@@ -95,6 +95,7 @@ type Draft struct {
 	Name            string        `json:"name"`
 	Class           Class         `json:"class"`
 	Ancestry        Ancestry      `json:"ancestry"`
+	Gender          Gender        `json:"gender,omitempty"`
 	Background      Background    `json:"background"`
 	BackgroundSkill Skill         `json:"background_skill"`
 	Scores          Scores        `json:"scores"`
@@ -113,6 +114,7 @@ type Hero struct {
 	Name            string        `json:"name"`
 	Class           Class         `json:"class"`
 	Ancestry        Ancestry      `json:"ancestry"`
+	Gender          Gender        `json:"gender,omitempty"`
 	Background      Background    `json:"background"`
 	BackgroundSkill Skill         `json:"background_skill"`
 	Scores          Scores        `json:"scores"`
@@ -224,7 +226,7 @@ func DefaultDraft(class Class) (Draft, error) {
 	if !ok {
 		return Draft{}, fmt.Errorf("%w: choose a starting class", ErrInvalid)
 	}
-	draft := Draft{Class: class, Ancestry: Human, Appearance: Appearance{Face: "broad", Palette: "river"},
+	draft := Draft{Class: class, Ancestry: Human, Gender: DefaultGender, Appearance: Appearance{Face: "broad", Palette: "river"},
 		KitID: Kits(class)[0].ID}
 	switch class {
 	case Fighter:
@@ -332,6 +334,9 @@ func (d Draft) validate(complete bool) error {
 	if !slices.ContainsFunc(Ancestries(), func(option AncestryOption) bool { return option.ID == d.Ancestry }) {
 		return fmt.Errorf("%w: choose a supported ancestry", ErrInvalid)
 	}
+	if gender := d.Gender.Effective(); gender != Female && gender != Male {
+		return fmt.Errorf("%w: choose a supported gender", ErrInvalid)
+	}
 	if !slices.Contains(backgroundSkills(d.Background, class), d.BackgroundSkill) {
 		return fmt.Errorf("%w: choose a distinct trained skill from this background", ErrInvalid)
 	}
@@ -379,7 +384,7 @@ func (d Draft) hero(town string) Hero {
 		prepared = append(prepared, PreparedUse{spell.Spell, spell.Uses, spell.Uses})
 	}
 	return Hero{
-		ID: d.HeroID, Name: strings.TrimSpace(d.Name), Class: d.Class, Ancestry: d.Ancestry,
+		ID: d.HeroID, Name: strings.TrimSpace(d.Name), Class: d.Class, Ancestry: d.Ancestry, Gender: d.Gender.Effective(),
 		Background: d.Background, BackgroundSkill: d.BackgroundSkill, Scores: d.Scores,
 		Level: 1, Experience: Experience{Denominator: 1}, HP: hp, MaxHP: hp,
 		Skills: append(slices.Clone(class.Skills), d.BackgroundSkill), TrainedSaves: slices.Clone(class.Saves),
@@ -394,7 +399,7 @@ func (h Hero) draft() Draft {
 		preparation = append(preparation, Preparation{spell.Spell, spell.Prepared})
 	}
 	return Draft{
-		HeroID: h.ID, Name: h.Name, Class: h.Class, Ancestry: h.Ancestry, Background: h.Background,
+		HeroID: h.ID, Name: h.Name, Class: h.Class, Ancestry: h.Ancestry, Gender: h.Gender.Effective(), Background: h.Background,
 		BackgroundSkill: h.BackgroundSkill, Scores: h.Scores, KitID: h.Gear.ID, Appearance: h.Appearance,
 		Prepared: preparation,
 	}

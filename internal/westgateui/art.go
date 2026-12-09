@@ -250,7 +250,10 @@ func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Acto
 		return
 	}
 	if look := actor.Founder; look != nil {
-		sprite := founderSprite(a.pieces, a.actorSpecs, founder.Class(actor.Kind), look.KitID, look.Weapon.ID, look.Appearance, look.WeaponSeed)
+		sprite := founderIdentitySprite(a.pieces, a.actorSpecs, founder.VisualIdentity{
+			Class: founder.Class(actor.Kind), Ancestry: look.Ancestry, Gender: look.Gender,
+			KitID: look.KitID, WeaponID: look.Weapon.ID, WeaponSeed: look.WeaponSeed, Appearance: look.Appearance,
+		})
 		drawFounderAt(dst, at, sprite, look.Ancestry)
 		return
 	}

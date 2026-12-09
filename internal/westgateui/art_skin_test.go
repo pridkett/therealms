@@ -138,8 +138,9 @@ func enterArtCompany(t *testing.T, client *world.Client, worldID, owner string) 
 	order(founder.Command{Kind: founder.BeginHero, Class: founder.Ranger})
 	order(founder.Command{Kind: founder.SaveHero})
 	order(founder.Command{Kind: founder.Confirm})
+	male := founder.Male
 	order(founder.Command{Kind: founder.ChangeAppearance, HeroID: company.Heroes[0].ID,
-		Appearance: &founder.Appearance{Face: "scarred", Palette: "ember"}})
+		Appearance: &founder.Appearance{Face: "scarred", Palette: "ember"}, Gender: &male})
 	entry, err := client.StartWestgate(ctx, world.WestgateStart{
 		Scope: scope, CommandID: "start-westgate", Approach: expedition.ApproachLoading, UseCompany: true,
 	})
@@ -163,8 +164,17 @@ func checkHeroArt(t *testing.T, client *world.Client, worldID string, scene worl
 			continue
 		}
 		look := actor.Founder
-		if look.Weapon.ID != "shortbow" || look.Appearance.Palette != "ember" || look.Appearance.Face != "scarred" {
+		if look.Gender != founder.Male || look.Weapon.ID != "shortbow" ||
+			look.Appearance.Palette != "ember" || look.Appearance.Face != "scarred" {
 			t.Fatalf("scene lost the chosen loadout: %+v", look)
+		}
+		portrait := founder.VisualIdentity{Class: founder.Ranger, Ancestry: look.Ancestry, Gender: look.Gender,
+			KitID: look.KitID, WeaponID: look.Weapon.ID, Appearance: look.Appearance}
+		male := founderIdentitySprite(assets.pieces, assets.actorSpecs, portrait)
+		portrait.Gender = founder.Female
+		female := founderIdentitySprite(assets.pieces, assets.actorSpecs, portrait)
+		if bytes.Equal(male.Pix, female.Pix) || male.RGBAAt(29, 14) != female.RGBAAt(29, 14) {
+			t.Fatal("battle figure did not retain the chosen gender and equipment")
 		}
 		withBow := founderSprite(assets.pieces, assets.actorSpecs, founder.Ranger, look.KitID, look.Weapon.ID, look.Appearance)
 		forest := founderSprite(assets.pieces, assets.actorSpecs, founder.Ranger, look.KitID, look.Weapon.ID,

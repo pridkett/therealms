@@ -19,18 +19,33 @@ func terminalText(value string) string {
 	return text
 }
 
-// FounderPortrait composes the same authored tactical layers the expedition
-// draws. Appearance and equipped weapon change the preview without changing
-// the shared atlas.
+// FounderPortrait returns the compact tactical portrait for older callers.
 func FounderPortrait(class founder.Class, ancestry founder.Ancestry, kit string, appearance founder.Appearance) ([]byte, error) {
-	return equipmentPortrait(class, ancestry, kit, founderKit(class, kit).Weapon.ID, appearance, 0)
+	return FounderSpritePortrait(founder.VisualIdentity{Class: class, Ancestry: ancestry, KitID: kit,
+		WeaponID: founderKit(class, kit).Weapon.ID, Appearance: appearance})
 }
 
 func EquipmentPortrait(hero founder.Hero, weapon string, seed int64) ([]byte, error) {
-	return equipmentPortrait(hero.Class, hero.Ancestry, hero.Gear.ID, weapon, hero.Appearance, seed)
+	look := hero.VisualIdentity()
+	look.WeaponID, look.WeaponSeed = weapon, seed
+	return FounderSpritePortrait(look)
 }
 
-func equipmentPortrait(class founder.Class, ancestry founder.Ancestry, kit, weapon string, appearance founder.Appearance, seed int64) ([]byte, error) {
+// FounderSpritePortrait displays the same composed figure the battle map draws.
+func FounderSpritePortrait(look founder.VisualIdentity) ([]byte, error) {
+	sprite, err := previewIdentitySprite(look)
+	if err != nil {
+		return nil, err
+	}
+	width, height := founderSize(look.Ancestry)
+	portrait := image.NewRGBA(image.Rect(0, 0, 120, 120))
+	draw.Draw(portrait, portrait.Bounds(), image.NewUniform(color.RGBA{R: 22, G: 27, B: 35, A: 255}), image.Point{}, draw.Src)
+	origin := image.Pt((portrait.Bounds().Dx()-width)/2, 109-height)
+	draw.NearestNeighbor.Scale(portrait, image.Rect(0, 0, width, height).Add(origin), sprite, sprite.Bounds(), draw.Over, nil)
+	return encodeFounderPortrait(portrait)
+}
+
+func previewIdentitySprite(look founder.VisualIdentity) (*image.RGBA, error) {
 	var art actorArt
 	if err := readManifest("tiles/westgate-actors/pieces.json", &art); err != nil {
 		return nil, err
@@ -39,12 +54,10 @@ func equipmentPortrait(class founder.Class, ancestry founder.Ancestry, kit, weap
 	if err != nil {
 		return nil, err
 	}
-	sprite := founderSprite(atlas, art, class, kit, weapon, appearance, seed)
-	width, height := founderSize(ancestry)
-	portrait := image.NewRGBA(image.Rect(0, 0, 120, 120))
-	draw.Draw(portrait, portrait.Bounds(), image.NewUniform(color.RGBA{R: 22, G: 27, B: 35, A: 255}), image.Point{}, draw.Src)
-	origin := image.Pt((portrait.Bounds().Dx()-width)/2, 109-height)
-	draw.NearestNeighbor.Scale(portrait, image.Rect(0, 0, width, height).Add(origin), sprite, sprite.Bounds(), draw.Over, nil)
+	return founderIdentitySprite(atlas, art, look), nil
+}
+
+func encodeFounderPortrait(portrait image.Image) ([]byte, error) {
 	var output bytes.Buffer
 	if err := png.Encode(&output, portrait); err != nil {
 		return nil, err
@@ -156,17 +169,22 @@ var builtinCloth = map[uint32]bool{
 	0x68527e: true, 0xac86ae: true, 0x59466d: true, // Wizard robe.
 }
 
-func applyFounderPalette(sprite *image.RGBA, appearance founder.Appearance, cloth map[uint32]bool) {
+func founderAccent(palette string) color.RGBA {
 	palettes := map[string]color.RGBA{
 		"river":  {R: 66, G: 136, B: 149, A: 255},
 		"ember":  {R: 185, G: 76, B: 57, A: 255},
 		"forest": {R: 87, G: 142, B: 76, A: 255},
 		"slate":  {R: 127, G: 118, B: 167, A: 255},
 	}
-	accent := palettes[appearance.Palette]
+	accent := palettes[palette]
 	if accent.A == 0 {
 		accent = palettes["river"]
 	}
+	return accent
+}
+
+func applyFounderPalette(sprite *image.RGBA, appearance founder.Appearance, cloth map[uint32]bool) {
+	accent := founderAccent(appearance.Palette)
 	for y := range tileSize {
 		for x := range tileSize {
 			tone := color.NRGBAModel.Convert(sprite.RGBAAt(x, y)).(color.NRGBA)
