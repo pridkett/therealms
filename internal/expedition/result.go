@@ -26,7 +26,7 @@ func (b *battle) carryCasualties() {
 }
 
 func (b *battle) departure() Outcome {
-	if b.state.CrossingOpen && b.state.savedCrew() == 2 {
+	if b.state.westgateRescueComplete() {
 		return Departed
 	}
 	return Withdrew
@@ -46,19 +46,15 @@ func (b *battle) finish(outcome Outcome) {
 			eligible = append(eligible, a.ID)
 		}
 	}
-	result.FreightReady = result.CrossingOpen && result.CrewSaved == 2
+	result.FreightReady = b.state.westgateRescueComplete()
 	if outcome == Defeated {
 		result.Reprieved = b.reprieve()
 	} else {
-		missionXP := 0
-		if result.CrewSaved == 2 {
-			missionXP = 120
-		}
 		for index, id := range eligible {
-			result.Awards = append(result.Awards, Award{
-				Actor: id, CombatXP: share(b.state.CombatXP, len(eligible), index),
-				MissionXP: share(missionXP, len(eligible), index),
-			})
+			result.Awards = append(result.Awards, Award{Actor: id, CombatXP: share(b.state.CombatXP, len(eligible), index)})
+		}
+		if result.CrewSaved == 2 && (!b.state.ReliefCrew || outcome == Departed) {
+			GrantWestgateMissionXP(result.Awards)
 		}
 		if b.state.LockerHolder != "" {
 			result.Items = append(result.Items, Item{"millwright-hook", "Millwright's hook", b.state.LockerHolder})

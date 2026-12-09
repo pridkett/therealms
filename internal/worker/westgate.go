@@ -82,6 +82,7 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 	}
 	return world.WestgateScene{
 		Site: world.WestgateSite, SiteRevision: from.site.revision, Initiative: s.VisibleInitiative(),
+		ReliefCrew: s.ReliefCrew, LeverTested: s.LeverTested,
 		ArtRevision: artRevision,
 		Revision:    from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
 		Approach: s.Approach, Actors: s.VisibleActors(), Tiles: tiles, Actions: expedition.Actions(s),
@@ -202,6 +203,15 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 				return world.WestgateReceipt{}, err
 			}
 			state = site.withFixtures(state)
+			if site.freight && state.Result == nil {
+				followUp, err := westgateHasRescue(ctx, tx, scope.WorldID, site.cycle)
+				if err != nil {
+					return world.WestgateReceipt{}, err
+				}
+				if followUp {
+					state.AssignWestgateRelief()
+				}
+			}
 			site, err = writeSiteAction(ctx, tx, scope, site, state)
 			if err != nil {
 				return world.WestgateReceipt{}, err
@@ -245,11 +255,9 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			if err := claimSiteProperty(ctx, tx, scope, current.site, current.state, &next); err != nil {
 				return world.WestgateReceipt{}, err
 			}
+			firstFreight := !current.site.freight && next.Result != nil && next.Result.FreightReady
 			current.site, err = writeSiteAction(ctx, tx, scope, current.site, next)
 			if err != nil {
-				return world.WestgateReceipt{}, err
-			}
-			if err := saveCompanyConsequences(ctx, tx, scope, current.state, next); err != nil {
 				return world.WestgateReceipt{}, err
 			}
 			// Expeditions already underway at upgrade can register on their next committed action.
@@ -257,10 +265,8 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 				return world.WestgateReceipt{}, err
 			}
 			if next.Result != nil {
-				if err := s.settleWestgatePursuit(ctx, tx, scope, current.cycle, *next.Result); err != nil {
-					return world.WestgateReceipt{}, err
-				}
-				if err := recordWestgateDeed(ctx, tx, scope, current.cycle, next.Result); err != nil {
+				party := westgateContribution{scope: scope, awards: next.Result.Awards}
+				if err := s.settleWestgateMission(ctx, tx, current.cycle, *next.Result, firstFreight, party); err != nil {
 					return world.WestgateReceipt{}, err
 				}
 				from, err := loadLocation(ctx, tx, scope)
@@ -277,6 +283,9 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 				if _, err := saveLocation(ctx, tx, scope, from, dest, ""); err != nil {
 					return world.WestgateReceipt{}, err
 				}
+			}
+			if err := saveCompanyConsequences(ctx, tx, scope, current.state, next); err != nil {
+				return world.WestgateReceipt{}, err
 			}
 			player, err := readSnapshot(ctx, tx, scope)
 			if err != nil {

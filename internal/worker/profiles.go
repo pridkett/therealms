@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
 )
@@ -64,15 +63,19 @@ func (s *store) publicProfile(ctx context.Context, query world.RulerQueryScope) 
 	return out, tx.Commit()
 }
 
-func recordWestgateDeed(ctx context.Context, tx *sql.Tx, scope world.Scope, cycle int64, result *expedition.Result) error {
-	if result == nil || result.Outcome != expedition.Departed || !result.FreightReady {
-		return nil
+func recordWestgateDeed(ctx context.Context, tx *sql.Tx, scope world.Scope, cycle int64, missionDay string, firstFreight, joint bool) error {
+	text := "Brought a mill crew to safety at the Westgate crossing."
+	switch {
+	case firstFreight:
+		text = "Rescued the pump-house engineers and made the Westgate crossing ready for freight."
+	case joint:
+		text = "Helped escort a mill crew to safety at Westgate."
 	}
 	id := fmt.Sprintf("westgate-rescue:%d", cycle)
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO public_deeds(world_id,ruler_id,id,board_day,text) VALUES(?,?,?,?,?)
 		ON CONFLICT(world_id,ruler_id,id) DO NOTHING`,
-		scope.WorldID, scope.RulerID, id, scope.BoardDay, "Rescued the pump-house engineers and made the Westgate crossing ready for freight.")
+		scope.WorldID, scope.RulerID, id, missionDay, text)
 	return err
 }
 

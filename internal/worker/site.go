@@ -286,5 +286,10 @@ func (s *store) siteStatus(ctx context.Context, scope world.Scope) (world.Westga
 	if err := rows.Err(); err != nil {
 		return world.WestgateSiteStatus{}, err
 	}
+	rows.Close()
+	status.Claims, err = westgateClaims(ctx, tx, scope)
+	if err != nil {
+		return world.WestgateSiteStatus{}, err
+	}
 	return status, tx.Commit()
 }

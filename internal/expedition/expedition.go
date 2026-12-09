@@ -37,6 +37,7 @@ const (
 	WedgeChain Action = "wedge_chain"
 	FreePin    Action = "free_pin"
 	TurnWinch  Action = "turn_winch"
+	TestLever  Action = "test_inspection_lever"
 	Escort     Action = "escort"
 	OpenLocker Action = "open_locker"
 	Cure       Action = "cure"
@@ -195,6 +196,8 @@ type State struct {
 	Result        *Result       `json:"result,omitempty"`
 	Areas         []SpellArea   `json:"areas,omitempty"`
 	Participants  []Participant `json:"participants,omitempty"`
+	ReliefCrew    bool          `json:"relief_crew,omitempty"`
+	LeverTested   bool          `json:"lever_tested,omitempty"`
 
 	InitiativeRolls []InitiativeRoll `json:"initiative_rolls,omitempty"`
 	// EarlyTurns records actors who already took their activation for this round.

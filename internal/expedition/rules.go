@@ -229,6 +229,11 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 			return selected, illegal("free the locking pin before turning the winch")
 		}
 		selected = intent{at: winchCell, cost: 3}
+	case TestLever:
+		if !b.state.ReliefCrew || !b.state.CrossingOpen || b.state.LeverTested {
+			return selected, illegal("the relief crew does not need another inspection")
+		}
+		selected = intent{at: winchCell, cost: 3}
 	case Escort:
 		if target == nil || target.Team != Crew || target.Crew != Waiting || target.Condition() != Conscious {
 			return selected, illegal("choose a waiting engineer")
@@ -256,8 +261,8 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		}
 		selected = intent{target: target, at: target.At, cost: 4}
 	case Leave, Retreat:
-		if command.Kind == Leave && (!b.state.CrossingOpen || b.state.savedCrew() != 2) {
-			return selected, illegal("the engineers and crossing still need attention")
+		if command.Kind == Leave && !b.state.westgateRescueComplete() {
+			return selected, illegal("finish the crew and crossing objectives before leaving")
 		}
 		exit, found := reachableExit(b.state, *actor)
 		if !found {
@@ -268,7 +273,7 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		return selected, illegal("unknown action")
 	}
 	switch command.Kind {
-	case WedgeChain, FreePin, TurnWinch, Escort, OpenLocker, Bandage, Cure:
+	case WedgeChain, FreePin, TurnWinch, TestLever, Escort, OpenLocker, Bandage, Cure:
 		if !touch(b.state, actor.At, selected.at) {
 			return selected, illegal("move beside the selected object or figure first")
 		}
@@ -393,6 +398,9 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		if !b.state.ChainWedged {
 			b.surface()
 		}
+	case TestLever:
+		b.state.LeverTested = true
+		b.emit("lever_tested", actor.ID, WinchID, selected.at, 0, "The inspection lever confirms the gate holds.", "locking-pin")
 	case Escort:
 		selected.target.Crew = Escorting
 		b.emit("escort_started", actor.ID, selected.target.ID, selected.at, 0,
@@ -494,6 +502,7 @@ func actions(s State) []Command {
 	addAction(WedgeChain, ChainID)
 	addAction(FreePin, PinID)
 	addAction(TurnWinch, WinchID)
+	addAction(TestLever, WinchID)
 	addAction(OpenLocker, LockerID)
 	addAction(Guard, "")
 	addAction(Defend, "")

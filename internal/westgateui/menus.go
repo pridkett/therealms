@@ -91,18 +91,27 @@ func showRoster(session *door.Session, scene world.WestgateScene) error {
 	return err
 }
 
-func showResult(session *door.Session, outcome *expedition.Result) error {
+func showResult(session *door.Session, scene world.WestgateScene) error {
+	outcome := scene.Result
 	crossing := "Channel still flooded"
 	if outcome.CrossingOpen {
 		crossing = "Crossing open"
 	}
 	info := []string{fmt.Sprintf("Engineers safe: %d of 2", outcome.CrewSaved), crossing}
-	var total int
+	if scene.ReliefCrew {
+		inspection := "Inspection lever still needs testing."
+		if scene.LeverTested {
+			inspection = "Inspection confirmed the gate held."
+		}
+		info = append(info, inspection)
+	}
+	var total, mission int
 	for _, award := range outcome.Awards {
 		total += award.CombatXP + award.MissionXP
+		mission += award.MissionXP
 	}
 	if total > 0 {
-		info = append(info, fmt.Sprintf("Party XP earned: %d", total))
+		info = append(info, fmt.Sprintf("Party XP earned: %d (%d from the mission)", total, mission))
 	}
 	for _, item := range outcome.Items {
 		info = append(info, "Recovered: "+item.Name)

@@ -150,6 +150,11 @@ it, the worker publishes the letter after the next board rollover, including
 while nobody is connected. The private copy stays available if the BBS sender
 is paused or mailbox copies are off.
 
+After the first rescue opens Westgate for freight, a later company can escort
+the relief engineers and test the gate's inspection lever. Both rescues grant
+120 mission XP among that company's eligible adventurers. **Westgate records**
+shows your ruler's claims and identifies the first freight opening.
+
 Renegade provisions the sender under **SysOp Menu → Doors → The Realms**.
 The world worker reports the current binding and sends pending messages
 while callers are offline. The host operator can check it on the worker's

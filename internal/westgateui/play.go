@@ -67,7 +67,7 @@ func Play(ctx context.Context, session *door.Session, client *world.Client, scop
 	}
 	for ctx.Err() == nil {
 		if b.data.Result != nil {
-			return showResult(session, b.data.Result)
+			return showResult(session, b.data)
 		}
 		b.base = 0
 		b.repaint, b.focusDirty = true, true
