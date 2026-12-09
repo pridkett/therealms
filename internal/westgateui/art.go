@@ -194,6 +194,8 @@ func (a actorArt) frameFor(actor expedition.Actor, threat *expedition.Threat) st
 			return a.Animations["mooring-drake-shove"].Still
 		}
 		return "mooring-drake-idle"
+	case "collector":
+		return "reed-slinger-1"
 	case "slinger", "reed-slinger":
 		return "reed-slinger-" + strconv.Itoa(actor.Appearance&1)
 	default:

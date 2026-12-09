@@ -26,7 +26,15 @@ func (b *board) inspect() error {
 				return err
 			}
 		}
-		break
+		info := []string{b.focusText()}
+		if actor.Motive != "" {
+			info = append(info, actor.Motive+".", actor.Morale+".")
+		}
+		_, err = screen.Choose(menuPort{b.port}, b.port.GetKey, screen.Menu{
+			Title: terminalText(actor.Name), Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to the pump house"}},
+			Theme: screen.Amber,
+		})
+		return err
 	}
 	_, err := screen.Choose(menuPort{b.port}, b.port.GetKey, screen.Menu{
 		Title: "Inspect square", Info: []string{b.focusText()}, Items: []screen.Item{{Key: 'B', Label: "Back to the pump house"}}, Default: 0,

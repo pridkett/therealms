@@ -184,6 +184,11 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 	}
 	target := b.actor(command.Target)
 	switch command.Kind {
+	case OfferSafePassage, Bluff, Intimidate:
+		if !b.openParley(actor, target) {
+			return selected, illegal("there is no one within reach who will listen to that offer")
+		}
+		selected = intent{target: target, at: target.At}
 	case Attack:
 		w := equippedWeapon(*actor)
 		if outOfAmmunition(*actor) {
@@ -367,7 +372,12 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		actor.AP -= selected.cost
 	}
 	switch action {
+	case OfferSafePassage, Bluff, Intimidate:
+		b.settleParley(actor, selected.target, action)
 	case Attack:
+		if selected.target.Kind == "collector" {
+			b.state.ParleyClosed = true
+		}
 		b.weaponAttack(actor, selected.target, equippedWeapon(*actor))
 	case Guard:
 		actor.GuardAP = actor.AP
@@ -501,7 +511,7 @@ func actions(s State) []Command {
 		}
 	}
 	for _, other := range s.Actors {
-		for _, kind := range []Action{Attack, Escort, Cure, Bind, Bandage} {
+		for _, kind := range []Action{Attack, Escort, Cure, Bind, Bandage, OfferSafePassage, Bluff, Intimidate} {
 			addAction(kind, other.ID)
 		}
 	}
