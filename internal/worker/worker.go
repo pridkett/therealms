@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/pridkett/therealms/internal/camp"
+	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/internal/temple"
@@ -247,6 +248,7 @@ func (s *store) routes() http.Handler {
 	s.rendezvousRoutes(mux)
 	s.templeRoutes(mux)
 	s.townRoutes(mux)
+	s.tradeRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.artRoutes(mux)
@@ -331,6 +333,9 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "following", err.Error()
 		case errors.Is(err, errNoTemple), errors.Is(err, errTemplePrice), errors.Is(err, temple.ErrTreatment):
 			status, code, message = http.StatusConflict, "temple_unavailable", err.Error()
+		case errors.Is(err, caravan.ErrRoute), errors.Is(err, caravan.ErrTerms), errors.Is(err, caravan.ErrVehicle),
+			errors.Is(err, caravan.ErrCapture), errors.Is(err, caravan.ErrCargo):
+			status, code, message = http.StatusConflict, "trade_order_unavailable", err.Error()
 		case errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
 			errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded):
 			status, code, message = http.StatusConflict, "town_order_unavailable", err.Error()

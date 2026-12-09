@@ -1,0 +1,149 @@
+// Package caravan tracks physical wagon trains and funded trade terms.
+package caravan
+
+import (
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/travel"
+)
+
+const Capacity = 12
+
+var (
+	ErrRoute   = errors.New("the wagon needs a passable route from its current position")
+	ErrTerms   = errors.New("choose funded trade terms from a discovered town")
+	ErrVehicle = errors.New("no available empty wagon is at the shipping town")
+	ErrCapture = errors.New("only a party on the same overland hex can intercept this moving caravan")
+	ErrCargo   = errors.New("choose between one and twelve units of grain, timber or stone")
+)
+
+type Phase string
+
+const (
+	Available Phase = "available"
+	Hauling   Phase = "carrying_trade"
+	Returning Phase = "returning"
+	Surveying Phase = "surveying"
+	Wandering Phase = "wandering"
+	Captured  Phase = "captured"
+	Stopped   Phase = "stopped"
+)
+
+type SaleStatus string
+
+const (
+	Funded      SaleStatus = "funded"
+	InTransit   SaleStatus = "in_transit"
+	Delivered   SaleStatus = "delivered"
+	Refunded    SaleStatus = "refunded"
+	Intercepted SaleStatus = "intercepted"
+)
+
+type Cargo struct {
+	Good  string `json:"good"`
+	Units int    `json:"units"`
+}
+
+func (c Cargo) Valid() bool {
+	return c.Units >= 1 && c.Units <= Capacity && (c.Good == "grain" || c.Good == "timber" || c.Good == "stone")
+}
+
+type Sale struct {
+	ID      string       `json:"id"`
+	Buyer   string       `json:"buyer_id"`
+	Seller  string       `json:"seller_id"`
+	Route   []travel.Hex `json:"delivery_route"`
+	Town    travel.Hex   `json:"delivery_hex"`
+	Cargo   Cargo        `json:"cargo"`
+	Price   int          `json:"gold_per_unit"`
+	Escrow  int          `json:"escrow"`
+	State   SaleStatus   `json:"status"`
+	Wagon   string       `json:"wagon_id,omitempty"`
+	Changed time.Time    `json:"changed_at"`
+}
+
+type Wagon struct {
+	ID         string       `json:"id"`
+	Owner      string       `json:"owner_id"`
+	Home       travel.Hex   `json:"home"`
+	At         travel.Hex   `json:"at"`
+	Phase      Phase        `json:"phase"`
+	Path       []travel.Hex `json:"route,omitempty"`
+	Step       int          `json:"route_step,omitempty"`
+	Next       time.Time    `json:"next_crossing,omitempty"`
+	Cargo      Cargo        `json:"manifest"`
+	Sale       string       `json:"sale_id,omitempty"`
+	AutoReturn bool         `json:"return_after_delivery,omitempty"`
+}
+
+func (w Wagon) Ready(at travel.Hex) bool {
+	return w.Next.IsZero() && w.Cargo.Units == 0 && w.At == at && w.Phase == Available
+}
+
+func (w *Wagon) Dispatch(phase Phase, path []travel.Hex, now time.Time, region frontier.Region) error {
+	if len(path) < 2 || len(path) > 33 || path[0] != w.At {
+		return ErrRoute
+	}
+	for i := 1; i < len(path); i++ {
+		if !region.Adjacent(path[i-1], path[i]) {
+			return ErrRoute
+		}
+	}
+	w.Phase, w.Path, w.Step = phase, slices.Clone(path), 0
+	w.Next = now.Add(duration(region, path[0], path[1]))
+	return nil
+}
+
+func (w *Wagon) Cross(at time.Time, region frontier.Region) bool {
+	w.Step++
+	w.At = w.Path[w.Step]
+	if w.Step == len(w.Path)-1 {
+		w.Next = time.Time{}
+		return true
+	}
+	w.Next = at.Add(duration(region, w.At, w.Path[w.Step+1]))
+	return false
+}
+
+func (w *Wagon) Stop(phase Phase) {
+	w.Phase, w.Path, w.Step, w.Next, w.AutoReturn = phase, nil, 0, time.Time{}, false
+}
+
+func ReturnRoute(path []travel.Hex, step int) []travel.Hex {
+	reverse := slices.Clone(path[:step+1])
+	slices.Reverse(reverse)
+	return reverse
+}
+
+func (w Wagon) ETA(region frontier.Region) time.Time {
+	if w.Next.IsZero() {
+		return time.Time{}
+	}
+	eta := w.Next
+	for i := w.Step + 2; i < len(w.Path); i++ {
+		eta = eta.Add(duration(region, w.Path[i-1], w.Path[i]))
+	}
+	return eta
+}
+
+func duration(region frontier.Region, from, to travel.Hex) time.Duration {
+	if region.At(from).Road && region.At(to).Road {
+		return 12 * time.Hour
+	}
+	return 24 * time.Hour
+}
+
+func (c Cargo) Goods() (grain, timber, stone int) {
+	switch c.Good {
+	case "grain":
+		grain = c.Units
+	case "timber":
+		timber = c.Units
+	case "stone":
+		stone = c.Units
+	}
+	return
+}

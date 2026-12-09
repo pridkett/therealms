@@ -55,7 +55,7 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 			info = append(info, notice)
 		}
 		items := []screen.Item{{Key: 'F', Label: "Fund a project"}, {Key: 'R', Label: "Set reserves"},
-			{Key: 'S', Label: "Set standing order"}, {Key: 'B', Label: "Back"}}
+			{Key: 'S', Label: "Set standing order"}, {Key: 'V', Label: "Routes and caravans"}, {Key: 'B', Label: "Back"}}
 		pick, err := screen.Choose(menuPort{terminal}, terminal.GetKey,
 			screen.Menu{Title: terminalText(state.Name), Info: info, Items: items, Theme: screen.Amber})
 		if err != nil || pick < 0 || items[pick].Key == 'B' {
@@ -77,6 +77,11 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 				continue
 			}
 			order.Project = project
+		case 'V':
+			if err := manageRoutes(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'R':
 			raw, saved, err := editField(terminal, "Keep in reserve", []string{
 				"Enter four whole counts separated by spaces.",
