@@ -39,8 +39,21 @@ func siteRecords(ctx context.Context, terminal *door.Session, client *world.Clie
 		}
 		info = append(info, fmt.Sprintf("%s  %s", label, name))
 	}
+	for _, claim := range site.Claims {
+		xp := 0
+		for _, award := range claim.Awards {
+			xp += award.MissionXP
+		}
+		result := "Rescued a Westgate crew"
+		if claim.FirstFreight {
+			result = "Opened the Westgate freight route"
+		} else if claim.LeadRulerID != scope.RulerID {
+			result = "Joined a Westgate rescue"
+		}
+		info = append(info, fmt.Sprintf("%s  %s, %d mission XP", claim.BoardDay, result, xp))
+	}
 	if len(info) == 0 {
-		info = []string{"Your ruler has no recorded Westgate property."}
+		info = []string{"Your ruler has no Westgate records yet."}
 	}
 	_, err = screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 		Title: "Westgate records", Info: info, Theme: screen.Amber,

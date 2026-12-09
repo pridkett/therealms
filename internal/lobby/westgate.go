@@ -159,8 +159,9 @@ func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Cl
 			Message: "Travel closer to Westgate from the overland map before entering."}
 	}
 	choice, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
-		Title: "Westgate Pump House", Subtitle: "Two engineers are trapped beyond the channel",
-		Info: []string{fmt.Sprintf("Travel and entry cost %d movement.", view.ThresholdCost)}, Theme: screen.Amber,
+		Title: "Westgate Pump House", Subtitle: "Escort the mill crew to safety",
+		Info: []string{fmt.Sprintf("Travel and entry cost %d movement.", view.ThresholdCost),
+			fmt.Sprintf("A qualifying company earns %d mission XP.", expedition.WestgateMissionXP)}, Theme: screen.Amber,
 		Items:   items,
 		Default: 0,
 	})

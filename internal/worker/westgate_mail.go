@@ -4,11 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/pridkett/doorgames-common/doormail"
-	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/world"
 )
@@ -35,21 +34,12 @@ func beginWestgatePursuit(ctx context.Context, tx *sql.Tx, scope world.Scope, cy
 	return err
 }
 
-func (s *store) settleWestgatePursuit(ctx context.Context, tx *sql.Tx, scope world.Scope, cycle int64, result expedition.Result) error {
-	var missionDay string
-	err := tx.QueryRowContext(ctx, `UPDATE westgate_pursuits SET closed = 1
-		WHERE (world_id, ruler_id, site_cycle) = (?, ?, ?) AND closed = 0 RETURNING mission_day`,
-		scope.WorldID, scope.RulerID, cycle).Scan(&missionDay)
-	if errors.Is(err, sql.ErrNoRows) {
+func (s *store) queueWestgateMissionMail(ctx context.Context, tx *sql.Tx, lead world.Scope, cycle int64, missionDay string,
+	credited []string, firstFreight bool) error {
+	if s.mail == nil || len(credited) == 0 {
 		return nil
 	}
-	if err != nil {
-		return err
-	}
-	if s.mail == nil || result.Outcome != expedition.Departed || !result.FreightReady {
-		return nil
-	}
-	peers, err := westgatePursuers(ctx, tx, scope.WorldID, cycle, missionDay)
+	peers, err := westgatePursuers(ctx, tx, lead.WorldID, cycle, missionDay)
 	if err != nil || len(peers) == 0 {
 		return err
 	}
@@ -64,20 +54,31 @@ func (s *store) settleWestgatePursuit(ctx context.Context, tx *sql.Tx, scope wor
 			return err
 		}
 	}
-	var name string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(display_name, ''), 'A founding ruler')
-		FROM rulers WHERE (world_id, ruler_id) = (?, ?)`, scope.WorldID, scope.RulerID).Scan(&name); err != nil {
-		return err
+	var names []string
+	for _, id := range credited {
+		var name string
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(display_name, ''), 'A founding ruler')
+			FROM rulers WHERE world_id = ? AND ruler_id = ?`, lead.WorldID, id).Scan(&name); err != nil {
+			return err
+		}
+		names = append(names, name)
 	}
-	identity := sha256.Sum256([]byte(fmt.Sprintf("westgate-rescue\x00%d\x00%s\x00%s", cycle, missionDay, scope.RulerID)))
+	identity := sha256.Sum256([]byte(fmt.Sprintf("westgate-rescue\x00%d\x00%s\x00%s", cycle, missionDay, lead.RulerID)))
+	subject, actor := names[0]+" completed the Westgate rescue", names[0]
+	if len(names) > 1 {
+		subject, actor = "A joint company completed the Westgate rescue", strings.Join(names, ", ")
+	}
+	result := "brought a mill crew to safety at the open Westgate crossing."
+	if firstFreight {
+		result = "brought both engineers to safety and reopened the crossing at Westgate."
+	}
 	notice := realmsmail.NoticeInput{
 		EventKey: fmt.Sprintf("westgate-rescue:%x", identity), Kind: "mission", Sender: "Westgate Dispatch",
-		Subject: name + " completed the Westgate rescue",
-		Format:  doormail.Plain, AllowBBSCopy: true,
+		Subject: subject, Format: doormail.Plain, AllowBBSCopy: true,
 	}
 	for _, peer := range peers {
 		notice.RulerID = peer.ID
-		notice.Body = fmt.Sprintf("While %s's company was pursuing the rescue, %s brought both engineers to safety and reopened the crossing at Westgate.", peer.Name, name)
+		notice.Body = fmt.Sprintf("While %s's company was pursuing the rescue, %s %s", peer.Name, actor, result)
 		if err := s.mail.QueueForRolloverTx(ctx, tx, calendar.NextRollover, notice); err != nil {
 			return err
 		}
