@@ -79,12 +79,18 @@ func legacyFounderFrame(class founder.Class, weapon string) string {
 }
 
 func hasPinnedFounderArt(atlas atlas, art actorArt, look founder.VisualIdentity) bool {
+	kit := founderKit(look.Class, look.KitID)
+	// An authored legacy sprite cannot compose armor or a shield that did
+	// not belong to its kit. The layered figure renders those overrides.
+	if look.ArmorID != "" && look.ArmorID != kit.Armor.ID || look.Shield != nil && *look.Shield != kit.Shield {
+		return false
+	}
 	for _, layer := range art.Frames[legacyFounderFrame(look.Class, look.WeaponID)].Layers {
 		if atlas.overrides[layer] != nil {
 			return true
 		}
 	}
-	return founderKit(look.Class, look.KitID).Shield && atlas.overrides["fighter.shield"] != nil
+	return kit.Shield && atlas.overrides["fighter.shield"] != nil
 }
 
 func founderIdentitySprite(atlas atlas, art actorArt, look founder.VisualIdentity) *image.RGBA {

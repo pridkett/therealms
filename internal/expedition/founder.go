@@ -16,6 +16,8 @@ type FounderLoadout struct {
 	Level            int                `json:"level,omitempty"`
 	Appearance       founder.Appearance `json:"appearance"`
 	KitID            string             `json:"kit_id"`
+	ArmorID          string             `json:"armor_id,omitempty"`
+	Shield           *bool              `json:"shield,omitempty"`
 	Weapon           founder.Weapon     `json:"weapon"`
 	WeaponInstance   string             `json:"weapon_instance,omitempty"`
 	WeaponSeed       int64              `json:"weapon_seed,omitempty"`
@@ -63,6 +65,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 		}
 		seen[hero.ID] = true
 		sheet := hero.Sheet()
+		shield := hero.Gear.Shield
 		actor := Actor{
 			ID: hero.ID, Name: hero.Name, Kind: string(hero.Class), Team: Party,
 			HP: hero.HP, MaxHP: hero.MaxHP, Defense: sheet.Defense, MaxAP: sheet.ActionPoints,
@@ -70,6 +73,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 			Perception: 10 + sheet.Skills[founder.Perception],
 			Founder: &FounderLoadout{
 				Ancestry: hero.Ancestry, Gender: hero.Gender.Effective(), Level: hero.Level, Appearance: hero.Appearance, KitID: hero.Gear.ID,
+				ArmorID: hero.Gear.Armor.ID, Shield: &shield,
 				Weapon: weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
 				Influence: sheet.Skills[founder.Influence], InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
 				DexteritySave: sheet.Saves[founder.Dexterity], ConstitutionSave: sheet.Saves[founder.Constitution],

@@ -53,8 +53,10 @@ screen. Choose the realm to administer when prompted. The dashboard displays
 the selected realm and its active settings. **Set movement policy** opens with
 the saved daily steps at maximum cost and maximum cost per overland step.
 Saving schedules the new allowance and step costs for the next board reset.
+The policy applies every day from that reset until you replace it.
 The dashboard and **World status** show both the active and scheduled values.
 **Set maximum number of rulers per BBS user** sets the realm's default limit.
+Enter `Unlimited` to remove the default cap or `0` to stop new rulers.
 Escape closes either settings dialog and returns to the dashboard.
 **Mail administration** checks the sender binding, retries pending copies, and
 sends a test to the signed-in operator's mailbox.
@@ -68,8 +70,15 @@ actions ask for confirmation and apply to the selected realm.
 
 **Edit players** finds a ruler by name or ID in the selected realm. You can set
 their remaining movement for the current board day, change company gold or the
-controlled town's treasury, and rename their characters. The editor checks
-whether the relevant state changed while you were editing.
+controlled town's treasury. Open **Edit character** to manage a hero's
+identity, class, background, abilities, hit points, experience, level,
+equipment, inventory, prepared spells, and portrait and battle icon
+appearance. You can edit company and court-reserve characters, set each
+ability independently, and revive a dead or gone hero. The editor checks
+whether the records changed while you were editing. If the player is active
+in the realm, the editor asks you to acknowledge the risk of editing their
+live character before saving. Finish an open encounter before changing the
+health, prepared spells, or equipment it is using.
 
 Use `admin status --json` for headless inspection. After a board configuration
 change, use `mail check` to refresh the sender binding immediately.
@@ -255,6 +264,24 @@ ID, revision and amount to retrieve its saved result. For overland travel,
 `get_overland` reports the worker's price for each adjacent hex. Pass the
 location revision and destination to `move_overland` to commit one step.
 End a session with `end_session`.
+
+## Operator MCP
+
+Run the separate stdio server as a local operator with access to the selected
+world worker's private Unix socket. For a supervised realm, use the socket and
+world ID from the worker's startup log.
+
+```sh
+therealms operator-mcp --socket ./westgate/run/worker.sock --world-id westgate
+```
+
+The process is bound to that realm. Use `operator_list_rulers` and
+`operator_inspect_ruler` to find a character, then
+`operator_inspect_character` for their sheet, edit options, and current
+revision. Pass that revision and the fields to change to
+`operator_edit_character`. If the character's player is active, read the
+warning before acknowledging it in the edit. Renegade's **Read and play**
+credentials expose the player tools.
 
 To set an installation-wide ruler creation limit, run this as the local
 operator on the worker socket.

@@ -2,12 +2,30 @@ package lobby
 
 import (
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/draw"
 	"net/http"
 	"sync/atomic"
 	"testing"
 
 	"github.com/pridkett/therealms/world"
 )
+
+func TestOperatorCharacterPickerContainsTheWholePortrait(t *testing.T) {
+	p := newFounderPainter(image.Pt(640, 400))
+	defer p.close()
+	portrait := image.NewNRGBA(image.Rect(0, 0, 80, 160))
+	red := color.NRGBA{R: 255, A: 255}
+	green := color.NRGBA{G: 255, A: 255}
+	draw.Draw(portrait, portrait.Bounds(), image.NewUniform(green), image.Point{}, draw.Src)
+	draw.Draw(portrait, image.Rect(0, 0, 80, 80), image.NewUniform(red), image.Point{}, draw.Src)
+
+	paintAdventureIllustration(p, image.Rect(0, 0, 300, 170), fitOperatorPortrait(portrait))
+	if top, bottom := p.NRGBA.NRGBAAt(150, 35), p.NRGBA.NRGBAAt(150, 135); top != red || bottom != green {
+		t.Fatalf("expected both halves of the portrait, got %v and %v", top, bottom)
+	}
+}
 
 func TestOperatorDayControlsDefaultToCancelAndDispatchByRealm(t *testing.T) {
 	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Operator","operator":true,"kitty_graphics":true}`)
@@ -61,7 +79,7 @@ func TestOperatorDayControlsDefaultToCancelAndDispatchByRealm(t *testing.T) {
 	term.waitExit(t)
 }
 
-func TestOperatorEditsPickedPlayersBalancesAndCharacter(t *testing.T) {
+func TestOperatorEditsPickedPlayersBalances(t *testing.T) {
 	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Operator","operator":true,"kitty_graphics":true}`)
 	summary := world.OperatorPlayerSummary{ID: "mira", Name: "Mira of Westgate"}
 	town := world.OperatorPlayerTown{ID: "town", Name: "Westgate", Gold: 20, Revision: 7}
@@ -72,7 +90,7 @@ func TestOperatorEditsPickedPlayersBalancesAndCharacter(t *testing.T) {
 		RemainingMovement: 60, MovementRevision: 3, CompanyGold: 24, CompanyRevision: 5,
 		Town: &town, Heroes: []world.OperatorPlayerHero{hero},
 	}
-	edits := make(chan world.OperatorPlayerEdit, 2)
+	edits := make(chan world.OperatorPlayerEdit, 1)
 	client, _ := testWorld(t, func(mux *http.ServeMux) {
 		mux.HandleFunc("GET /v1/admin/status", func(w http.ResponseWriter, _ *http.Request) {
 			_ = json.NewEncoder(w).Encode(world.OperatorStatus{})
@@ -114,15 +132,6 @@ func TestOperatorEditsPickedPlayersBalancesAndCharacter(t *testing.T) {
 		balances.CompanyGold == nil || *balances.CompanyGold != 85 ||
 		balances.TownGold == nil || *balances.TownGold != 90 {
 		t.Fatalf("unexpected balance edit: %+v", balances)
-	}
-	press("H", "Aren")
-	press("1", "Character name  Aren")
-	press("Lena\r", "Player changes saved.")
-	character := <-edits
-	if character.WorldID != player.WorldID || character.RulerID != player.ID || character.CompanyRevision != 5 ||
-		character.Hero == nil || character.Hero.ID != hero.ID || character.Hero.Name != "Lena" ||
-		character.RemainingMovement != nil || character.CompanyGold != nil || character.TownGold != nil {
-		t.Fatalf("unexpected character edit: %+v", character)
 	}
 	press("B", "Mira of Westgate")
 	press("B", "The Realms Administration")

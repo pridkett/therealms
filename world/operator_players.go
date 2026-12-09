@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+
+	"github.com/pridkett/therealms/internal/founder"
 )
 
 const (
@@ -53,13 +55,16 @@ type OperatorPlayerTown struct {
 }
 
 type OperatorPlayerHero struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Class     string `json:"class"`
-	Level     int    `json:"level"`
-	HP        int    `json:"hp"`
-	MaxHP     int    `json:"max_hp"`
-	Destroyed bool   `json:"destroyed,omitempty"`
+	ID        string                  `json:"id"`
+	Name      string                  `json:"name"`
+	Class     string                  `json:"class"`
+	Level     int                     `json:"level"`
+	HP        int                     `json:"hp"`
+	MaxHP     int                     `json:"max_hp"`
+	Destroyed bool                    `json:"destroyed,omitempty"`
+	Condition founder.Condition       `json:"condition,omitempty"`
+	Reserve   bool                    `json:"reserve,omitempty"`
+	Visual    *founder.VisualIdentity `json:"visual,omitempty"`
 }
 
 // OperatorPlayerEdit applies the supplied changes together. Each changed

@@ -15,6 +15,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/pridkett/therealms/internal/court"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/world"
@@ -121,6 +122,7 @@ type operatorPlayerState struct {
 	view     world.OperatorPlayer
 	snapshot world.Snapshot
 	company  founder.State
+	reserves []court.Reserve
 	seat     founder.Key
 	town     town.State
 }
@@ -150,6 +152,11 @@ func loadOperatorPlayer(ctx context.Context, tx *sql.Tx, worldID, rulerID, day s
 	if err != nil {
 		return row, err
 	}
+	courtState, err := loadCourt(ctx, tx, founderRuler(scope))
+	if err != nil {
+		return row, err
+	}
+	row.reserves = courtState.Reserve
 	row.seat, err = courtTownKey(ctx, tx, scope)
 	if err != nil {
 		return row, err
@@ -169,17 +176,26 @@ func (row operatorPlayerState) details() world.OperatorPlayer {
 	view := row.view
 	view.MovementRevision, view.RemainingMovement = row.snapshot.Revision, row.snapshot.RemainingMovement
 	view.CompanyRevision, view.CompanyGold = row.company.Revision, row.company.Purse
-	view.Heroes = make([]world.OperatorPlayerHero, 0, len(row.company.Heroes))
+	view.Heroes = make([]world.OperatorPlayerHero, 0, len(row.company.Heroes)+len(row.reserves))
 	for _, hero := range row.company.Heroes {
-		view.Heroes = append(view.Heroes, world.OperatorPlayerHero{
-			ID: hero.ID, Name: hero.Name, Class: string(hero.Class), Level: max(1, hero.Level),
-			HP: hero.HP, MaxHP: hero.MaxHP, Destroyed: hero.Destroyed,
-		})
+		view.Heroes = append(view.Heroes, operatorPlayerHeroSummary(hero, false))
+	}
+	for _, reserve := range row.reserves {
+		view.Heroes = append(view.Heroes, operatorPlayerHeroSummary(reserve.Hero, true))
 	}
 	if row.town.Revision > 0 && !row.town.Ruins {
 		view.Town = &world.OperatorPlayerTown{ID: row.seat.RulerID, Name: row.town.Name, Gold: row.town.Stores.Gold, Revision: row.town.Revision}
 	}
 	return view
+}
+
+func operatorPlayerHeroSummary(hero founder.Hero, reserve bool) world.OperatorPlayerHero {
+	visual := hero.VisualIdentity()
+	return world.OperatorPlayerHero{
+		ID: hero.ID, Name: hero.Name, Class: string(hero.Class), Level: max(1, hero.Level),
+		HP: hero.HP, MaxHP: hero.MaxHP, Destroyed: hero.Destroyed, Condition: hero.Condition(), Reserve: reserve,
+		Visual: &visual,
+	}
 }
 
 func (s *store) operatorPlayer(ctx context.Context, worldID, rulerID string) (world.OperatorPlayer, error) {

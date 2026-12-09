@@ -116,10 +116,10 @@ func changeMovementPolicy(ctx context.Context, session *door.Session, client *wo
 	worldID string, status world.OperatorStatus, backdrop func(image.Point) image.Image,
 ) (operatorFeedback, error) {
 	current := status.MovementRules
-	note := "Changes apply at the next board reset."
+	note := "Starts at the next board reset and stays in effect until replaced."
 	if next := status.NextMovementRules; next != nil {
 		current = *next
-		note = "Editing the scheduled policy for board day " + next.EffectiveOn + "."
+		note = "Starts on board day " + next.EffectiveOn + " and stays in effect until replaced."
 	}
 	form := operatorForm{
 		Title: "Set movement policy",
@@ -150,7 +150,7 @@ func changeMovementPolicy(ctx context.Context, session *door.Session, client *wo
 	if err != nil {
 		return operatorFeedback{text: err.Error(), failed: true}, nil
 	}
-	return operatorFeedback{text: "Movement policy saved for board day " + rules.EffectiveOn + "."}, nil
+	return operatorFeedback{text: "Movement policy saved for board day " + rules.EffectiveOn + ". It stays in effect until replaced."}, nil
 }
 
 func readMovementPolicy(values []string) (world.MovementRules, bool) {
@@ -165,7 +165,10 @@ func changeRulerLimit(ctx context.Context, session *door.Session, client *world.
 ) (operatorFeedback, error) {
 	form := operatorForm{
 		Title: rulerLimitTitle,
-		Help:  []string{"This realm’s limit applies when an account creates a ruler."},
+		Help: []string{
+			"Type Unlimited to remove the default cap for this realm.",
+			"Enter 0 to block new rulers, or enter the maximum allowed per account.",
+		},
 		Fields: []operatorField{
 			{Label: "Maximum rulers per BBS user", Value: operatorRulerLimit(current), Limit: 19},
 		},
