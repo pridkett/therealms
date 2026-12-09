@@ -86,7 +86,7 @@ func paintRulerBase(v rulerPickerLayout, items []screen.Item, page int, message 
 	rulerText(dst, v.title, "Your rulers", max(18, v.fontSize*2), true, rulerInk)
 	if !v.usable {
 		note := v.title.Add(image.Pt(0, v.title.Dy()+v.gap))
-		rulerText(dst, note, "Resize to continue or press Escape", v.fontSize, false, rulerMuted)
+		rulerText(dst, note, "Resize to continue, Esc: back, Q: exit", v.fontSize, false, rulerMuted)
 		return dst
 	}
 	rulerText(dst, v.page, fmt.Sprintf("Page %d", page), v.fontSize, false, rulerMuted)
@@ -97,7 +97,7 @@ func paintRulerBase(v rulerPickerLayout, items []screen.Item, page int, message 
 	if message != "" {
 		rulerText(dst, v.message, message, v.fontSize, false, rulerBrass)
 	}
-	rulerText(dst, v.help, "Arrows / Tab: focus    Enter / Click: select    Esc: back", v.fontSize, false, rulerMuted)
+	rulerText(dst, v.help, "Q: Return to BBS    Esc: back    Arrows / Tab: focus    Enter / Click: select", v.fontSize, false, rulerMuted)
 	return dst
 }
 

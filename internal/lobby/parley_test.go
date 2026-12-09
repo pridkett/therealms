@@ -35,6 +35,6 @@ func TestDefaultDoorCanNegotiateForTheEngineers(t *testing.T) {
 	press("B", "Westgate expedition report")
 	press("B", "Your rulers")
 	press("B", "\x1b_Ga=p,")
-	terminal.send(t, "Q")
+	clickLandingExit(t, terminal, false)
 	terminal.waitExit(t)
 }

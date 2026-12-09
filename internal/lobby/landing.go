@@ -29,7 +29,7 @@ type landingLayout struct {
 func arrangeLanding(g door.Geometry, operator bool) landingLayout {
 	cols, rows := g.Cells.X, g.Cells.Y
 	width := max(0, cols-2)
-	controls := landingControls(width, rows, operator)
+	controls := landingControls(width, operator)
 
 	var l landingLayout
 	if cols >= 24 && rows >= 10 && g.Pixels.X > 0 && g.Pixels.Y > 0 {
@@ -46,9 +46,12 @@ func arrangeLanding(g door.Geometry, operator bool) landingLayout {
 	firstButtonRow := l.statusRow - len(controls)
 	if l.panel.Cols == 0 {
 		top := max(1, (rows-2-len(controls))/2+1)
-		l.titleRow = top
-		l.statusRow = top + 1
-		firstButtonRow = top + 2
+		firstButtonRow = top
+		if rows >= len(controls)+2 {
+			l.titleRow = top
+			l.statusRow = top + 1
+			firstButtonRow += 2
+		}
 	}
 	for i, buttons := range controls {
 		row := firstButtonRow + i
@@ -67,38 +70,27 @@ func arrangeLanding(g door.Geometry, operator bool) landingLayout {
 
 const landingButtonGap = 2
 
-func landingControls(width, rows int, operator bool) [][]landingButton {
+func landingControls(width int, operator bool) [][]landingButton {
 	if width < 1 {
 		return nil
 	}
-	keyLabel := func(full, shorter, key string) string {
+	fit := func(full, shorter string) string {
 		if len(full) <= width {
 			return full
 		}
-		if len(shorter) <= width {
-			return shorter
-		}
-		return key
+		return clip(shorter, width)
 	}
-	play := landingButton{label: keyLabel(" P: Choose ruler ", " P: Rulers ", "P"), key: 'P'}
-	exit := landingButton{label: keyLabel(" Enter / Esc: Return to BBS ", " Esc: Exit ", "Q"), key: door.KeyEsc}
-	destinations := []landingButton{play}
-	var admin landingButton
+	play := landingButton{label: fit("  Press any key to continue  ", " Continue "), key: 'P'}
+	exit := landingButton{label: fit(" Click: Return to BBS ", " Exit "), key: 0}
 	if operator {
-		admin = landingButton{label: keyLabel(" A: Administration ", " A: Admin ", "A"), key: 'A'}
-		destinations = append(destinations, admin)
-	}
-	all := append(destinations, exit)
-	if buttonRowWidth(all) <= width {
-		return [][]landingButton{all}
-	}
-	if operator && buttonRowWidth(destinations) > width && rows >= 5 {
+		admin := landingButton{label: fit(" A: Administration ", " A: Admin "), key: 'A'}
+		secondary := []landingButton{admin, exit}
+		if buttonRowWidth(secondary) <= width {
+			return [][]landingButton{{play}, secondary}
+		}
 		return [][]landingButton{{play}, {admin}, {exit}}
 	}
-	if buttonRowWidth(destinations) > width {
-		destinations = []landingButton{play}
-	}
-	return [][]landingButton{destinations, {exit}}
+	return [][]landingButton{{play}, {exit}}
 }
 
 func buttonRowWidth(buttons []landingButton) int {
@@ -159,8 +151,11 @@ func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Sessi
 		}
 		if current.panel.Cols > 0 {
 			if picture == 0 {
-				var err error
-				picture, err = terminal.Upload(art.LandingScene())
+				encoded, err := art.LandingScene()
+				if err != nil {
+					return 0, err
+				}
+				picture, err = terminal.Upload(encoded)
 				if err != nil {
 					return 0, err
 				}
@@ -186,31 +181,32 @@ func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Sessi
 			if !ok {
 				continue
 			}
-			switch key.Upper() {
-			case 'P':
-				return 'P', nil
-			case 'A':
+			if key == door.KeyResize || key == screen.Redraw {
+				break
+			}
+			if x, y, wheel, mouse := key.Mouse(); mouse {
+				if session.Geometry() != geometry {
+					break
+				}
+				if wheel == 0 {
+					for _, b := range current.buttons {
+						if image.Pt(x, y).In(b.bounds) {
+							return b.key, nil
+						}
+					}
+				}
+				continue
+			}
+			if key <= 0 {
+				continue
+			}
+			if key.Upper() == 'A' {
 				if operator {
 					return 'A', nil
 				}
-			case door.KeyEnter, door.KeyEsc, 'Q':
-				return 0, nil
-			}
-			if key == door.KeyResize || key == screen.Redraw || key == 12 || session.Geometry() != geometry {
-				break
-			}
-			x, y, wheel, mouse := key.Mouse()
-			if !mouse || wheel != 0 {
 				continue
 			}
-			for _, b := range current.buttons {
-				if image.Pt(x, y).In(b.bounds) {
-					if b.key == door.KeyEsc {
-						return 0, nil
-					}
-					return b.key, nil
-				}
-			}
+			return 'P', nil
 		}
 	}
 	return 0, nil

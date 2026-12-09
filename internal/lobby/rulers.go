@@ -39,7 +39,7 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		if err != nil {
 			return err
 		}
-		items := make([]screen.Item, 0, len(page.Rulers)+4)
+		items := make([]screen.Item, 0, len(page.Rulers)+5)
 		for i, ruler := range page.Rulers {
 			label := ruler.Name
 			if ruler.Occupied {
@@ -53,7 +53,11 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		if len(previous) > 0 {
 			items = append(items, screen.Item{Key: 'P', Label: "Previous rulers"})
 		}
-		items = append(items, screen.Item{Key: 'C', Label: "Create ruler"}, screen.Item{Key: 'B', Label: "Back"})
+		items = append(items,
+			screen.Item{Key: 'C', Label: "Create ruler"},
+			screen.Item{Key: 'B', Label: "Back to title"},
+			screen.Item{Key: 'Q', Label: "Return to BBS"},
+		)
 		selected, err := chooseRulerPage(session, page.Rulers, items, len(previous)+1, message)
 		if err != nil || selected < 0 || items[selected].Key == 'B' {
 			return err
@@ -66,6 +70,8 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		case 'P':
 			query.After = previous[len(previous)-1]
 			previous = previous[:len(previous)-1]
+		case 'Q':
+			return errReturnToBBS
 		case 'C':
 			name, err := askRulerName(session)
 			if err != nil {

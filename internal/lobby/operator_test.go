@@ -25,7 +25,8 @@ func TestMaximumSecurityDoesNotUnlockAdministration(t *testing.T) {
 	if strings.Contains(first, "Administration") {
 		t.Fatal("ordinary player saw the operator entry")
 	}
-	term.send(t, "AQ")
+	term.send(t, "A")
+	clickLandingExit(t, term, false)
 	term.waitExit(t)
 	if adminCalls.Load() != 0 {
 		t.Fatal("ordinary player's key opened the operator route")
@@ -104,6 +105,6 @@ func TestOperatorCanSendTestOnlyToTheirLaunchAccount(t *testing.T) {
 	admin = term.waitFor(t, len(out), "The Realms Administration")
 	term.send(t, "B")
 	term.waitFor(t, len(admin), "\x1b_Ga=p,")
-	term.send(t, "Q")
+	clickLandingExit(t, term, true)
 	term.waitExit(t)
 }

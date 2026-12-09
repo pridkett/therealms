@@ -56,7 +56,7 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("B", "Movement remaining: 96")
 	pressed("B", "Your rulers")
 	pressed("B", "\x1b_Ga=p,")
-	terminal.send(t, "Q")
+	clickLandingExit(t, terminal, false)
 	terminal.waitExit(t)
 
 	terminal = openTerminal(t, client)
@@ -105,7 +105,7 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("B", "Resume Westgate Pump House")
 	pressed("B", "Your rulers")
 	pressed("B", "\x1b_Ga=p,")
-	terminal.send(t, "Q")
+	clickLandingExit(t, terminal, false)
 	terminal.waitExit(t)
 
 	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})

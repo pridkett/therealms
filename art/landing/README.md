@@ -11,19 +11,23 @@ outline, and ornamental rules. Cinzel is by Natanael Gama and distributed
 under the SIL Open Font License 1.1. The repository ships the rendered
 lettering. [Cinzel source and license](https://github.com/google/fonts/tree/main/ofl/cinzel).
 
-The embedded [544 × 340 scene](scene.png) combines the layers into one indexed
-PNG for the Kitty transfer. To rebuild it with ImageMagick and pngquant, run
-these commands from this directory.
+The embedded [544 × 340 landscape](landscape.png) is an indexed PNG prepared
+for a compact Kitty transfer. To rebuild it with ImageMagick and pngquant, run
+this command from this directory.
 
 ```sh
-magick ../references/realms-landing-v1.png -resize '544x340!' wordmark.png \
-  -gravity north -compose over -composite -strip png:- |
-  pngquant --speed 1 --force --output scene.png 255 -
+magick ../references/realms-landing-v1.png -resize '544x340!' -strip png:- |
+  pngquant --speed 1 --force --output landscape.png 232 -
 ```
 
-The normal BBS door fits the artwork to the caller's cell aspect ratio and
-draws live action labels over the lower foreground. The same labels define
-the clickable areas. Status appears beneath the artwork.
+The normal BBS door layers the landscape and transparent wordmark at runtime
+and uploads the result as one Kitty image. This preserves the sky under the
+transparent lettering in Renegade, where a second placement owns the cells it
+covers. Live terminal controls sit over the lower foreground and their cell
+bounds also define the clickable areas.
+Press any key to advance to the ruler picker. A is reserved for administration
+and opens it only for an authorized operator. Click Return to BBS on the title
+or press Q in the ruler picker to leave the door.
 
 ## Generation prompt
 

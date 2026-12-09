@@ -111,6 +111,10 @@ func chooseRulerPage(session *door.Session, rulers []world.Ruler, items []screen
 				continue
 			}
 			if !view.usable {
+				if key.Upper() == 'Q' {
+					selected = slices.IndexFunc(items, func(item screen.Item) bool { return item.Key == 'Q' })
+					return nil
+				}
 				continue
 			}
 			next, open := rulerPickerInput(view, focus, key, items)
@@ -226,7 +230,7 @@ func paintRulerText(session *door.Session, view rulerPickerLayout, rulers []worl
 		out.WriteString("\x1b[0m\x1b[2J")
 		line(2, 1, cols-2, "Your rulers")
 		if !view.usable {
-			line(2, 2, cols-2, "Resize to continue or press Escape")
+			line(2, 2, cols-2, "Resize to continue, Esc: back, Q: exit")
 		} else {
 			line(2, 2, cols-2, fmt.Sprintf("Page %d", page))
 			for i, item := range items {
@@ -235,7 +239,7 @@ func paintRulerText(session *door.Session, view rulerPickerLayout, rulers []worl
 			if message != "" {
 				line(2, rows-1, cols-2, terminalText(message))
 			}
-			line(2, rows, cols-2, "Arrows / Tab: focus   Enter / Click: select   Esc: back")
+			line(2, rows, cols-2, "Q: Return to BBS   Esc: back   Arrows / Tab: focus   Enter / Click: select")
 		}
 	}
 	if view.usable {
