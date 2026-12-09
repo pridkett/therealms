@@ -323,6 +323,97 @@
       "tool": "Built-in image generation",
       "prompt": "One independent architectural reference for The Realms, an original 1990s fantasy computer RPG. A full isolated building on transparent background, small-frontier-river-town pump house. Sturdy limestone flood piers, whitewashed plaster between deep brown timber braces, a bold red clay roof with mossy edges, a blue-painted sluice wheel attached to the side, a simple brass winch and an ochre plank door people could actually enter. Small wet green reeds at the foot. Show front elevation and a little right wall and roof, as in a hand-illustrated settlement vignette. No diamond base, no sky, river scene, people, labels, lettering or framing. Structural shapes legible at a glance. Rich full-color pixel painting on a deliberately coarse grid with broad crisp color clusters and stair-step edges, warm upper left light, cool lilac stone shadows, as if drawn at 160px wide and enlarged nearest-neighbor. Practical architecture, weathering just around wet timber. A game artist's building illustration; no photorealism, blurry brush or 3D render. Entire roof, piers, and wheel visible with a margin.",
       "review": "Preserve the blue wheel and red roof when depicting this pump house. Use the pale flood piers, timber joints and waterline weathering as regional references for other buildings."
+    },
+    {
+      "id": "ref.river-ward-street-house",
+      "subject": "settlement.building.house",
+      "traits": [
+        "westgate-river-ward",
+        "narrow-street"
+      ],
+      "revision": 1,
+      "role": "generation reference",
+      "status": "candidate",
+      "source": "Original brief for The Realms",
+      "inputs": [
+        "art/references/river-ward-pump-house-v1.png"
+      ],
+      "file": "art/references/river-ward-street-house-v1.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "tool": "Built-in image generation",
+      "prompt": "Use case: stylized-concept. Asset type: single architectural reference master for the original 1990s tactical CRPG The Realms. Input image: Westgate pump house, the regional architecture, viewing angle, and material reference. Keep common Westgate joinery and materials: pale limestone tapered flood piers carry a raised dark oak sill, braced oak posts frame limewash infill, red clay tiles cap steep roofs, and a continuous olive-gray waterline stain separates the wet masonry below from dry timber above. Warm upper-left light and cool lilac stone shadows. Hand-placed chunky pixel clusters, stairstep silhouettes, and a restrained amount of surface detail, as if designed on a 160-pixel-wide grid then enlarged with nearest-neighbor. Give the whole roof and supports margin on all sides. One isolated building without a platform. Truly transparent background, empty margins alpha 0 and clean hard edges. No cast ground shadow, people, framing, labels, UI, or lettering. Domestic details should suit the structure. Leave the pump house's blue wheel, winch and industrial features to the pump house.\nSubject: A very narrow, tall two-story street house for a one-bay lot. View three-quarters from slightly above, show front and right wall. Steep single gable faces the lane. The right wall runs back farther than the front is wide. One high shuttered window centered vertically above a recessed single front door, a narrow front stair between two visible front flood piers. A tiny ladder bracket on the long side. A compact deep rectangular building rather than a tower. Read the shape before reading the shutters.",
+      "review": "Use the pump house's raised sill, flood piers, diagonal braces and red roof. Keep the narrow gable front, one stepped entrance and stacked shutter as this plan's landmarks."
+    },
+    {
+      "id": "ref.river-ward-house",
+      "subject": "settlement.building.house",
+      "traits": [
+        "westgate-river-ward",
+        "fisher-cottage"
+      ],
+      "revision": 1,
+      "role": "generation reference",
+      "status": "candidate",
+      "source": "Original brief for The Realms",
+      "inputs": [
+        "art/references/river-ward-pump-house-v1.png"
+      ],
+      "file": "art/references/river-ward-fishers-cottage-v1.png",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "tool": "Built-in image generation",
+      "prompt": "Use case: stylized-concept. Asset type: single architectural reference master for the original 1990s tactical CRPG The Realms. Input image: Westgate pump house, the regional architecture, viewing angle, and material reference. Keep common Westgate joinery and materials: pale limestone tapered flood piers carry a raised dark oak sill, braced oak posts frame limewash infill, red clay tiles cap steep roofs, and a continuous olive-gray waterline stain separates the wet masonry below from dry timber above. Warm upper-left light and cool lilac stone shadows. Hand-placed chunky pixel clusters, stairstep silhouettes, and a restrained amount of surface detail, as if designed on a 160-pixel-wide grid then enlarged with nearest-neighbor. Give the whole roof and supports margin on all sides. One isolated building without a platform. Truly transparent background, empty margins alpha 0 and clean hard edges. No cast ground shadow, people, framing, labels, UI, or lettering. Domestic details should suit the structure. Leave the pump house's blue wheel, winch and industrial features to the pump house.\nSubject: A small detached fisher's cottage with an attached work-yard drying rack. Broad low one-story rectangle and long red clay ridge parallel to its front; show front and right wall. A wide eave covers a little working porch on the downstream side with a removable hardwood rack and a pair of nets. One working door below the long eave, one low shuttered window. Leave visible dark gaps beneath raised oak floor and clear pale pier heads. A dab of reed stubble is optional at one pier. Its low wide silhouette and side workspace make it a different plan from the gable-front street house.",
+      "review": "Raised limestone piers and braced limewash match the ward. The low ridge, sheltered work porch, nets and drying rack identify the fisher's broad plan."
+    },
+    {
+      "id": "ref.river-ward-attached-houses",
+      "subject": "settlement.building.house",
+      "traits": [
+        "westgate-river-ward",
+        "attached-pair"
+      ],
+      "revision": 1,
+      "role": "generation reference",
+      "status": "candidate",
+      "source": "Original brief for The Realms",
+      "inputs": [
+        "art/references/river-ward-pump-house-v1.png"
+      ],
+      "file": "art/references/river-ward-attached-houses-v1.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "tool": "Built-in image generation",
+      "prompt": "Use case: stylized-concept. Asset type: single architectural reference master for the original 1990s tactical CRPG The Realms. Input image: Westgate pump house, the regional architecture, viewing angle, and material reference. Keep common Westgate joinery and materials: pale limestone tapered flood piers carry a raised dark oak sill, braced oak posts frame limewash infill, red clay tiles cap steep roofs, and a continuous olive-gray waterline stain separates the wet masonry below from dry timber above. Warm upper-left light and cool lilac stone shadows. Hand-placed chunky pixel clusters, stairstep silhouettes, and a restrained amount of surface detail, as if designed on a 160-pixel-wide grid then enlarged with nearest-neighbor. Give the whole roof and supports margin on all sides. One isolated building without a platform. Truly transparent background, empty margins alpha 0 and clean hard edges. No cast ground shadow, people, framing, labels, UI, or lettering. Domestic details should suit the structure. Leave the pump house's blue wheel, winch and industrial features to the pump house.\nSubject: One connected two-house building occupying a single double lot. Two attached households share a stone party wall and one flood-pier line, with two clearly distinct doors and two small stairs. Show the party wall's pale firebreak running up through two steep red clay roofs, gabled forward, one gable lower than the other. Braces, pale infill and stained pier bases repeat on both halves. The roof repair tiles on one half are rougher reds. Three-quarter space shows a single joined block and both doorways. Whole connected dwelling isolated with nothing around it.",
+      "review": "The ward's timber, limewash and stained piers continue across the pair. Preserve the stone firebreak, unequal gables and separate stairs to distinguish the shared building."
+    },
+    {
+      "id": "ref.upland-slate-inn",
+      "subject": "settlement.building.inn",
+      "traits": [
+        "upland-slate"
+      ],
+      "revision": 1,
+      "role": "generation reference",
+      "status": "candidate",
+      "source": "Original brief for The Realms",
+      "inputs": [
+        "art/references/river-ward-pump-house-v1.png"
+      ],
+      "file": "art/references/upland-slate-inn-v1.png",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "tool": "Built-in image generation",
+      "prompt": "Use case: stylized-concept. Asset type: single original architectural reference master for the 1990s tactical CRPG The Realms. Input image: an established original Westgate pump house, for angle, crisp pixel-painting style, and warm upper-left light only. Depict a genuinely different construction idiom, Upland Slate. A low wide upland inn hunkers over an exposed ridge lane. It is built directly on a solid foundation, with thick cool gray split dry stone walls and big interlocking corner stones, a shallow charcoal-grey overlapping slate roof and thick squat chimney, recessed small amber-glazed windows, a sheltered deep doorway beneath a long flat stone lintel, and simple hand-forged latch hardware. A solid stone bench sits deeply recessed beside the main threshold. A little copper horseshoe hangs above the doorway as the only mark, no letters. Upper left daylight, cool slate shadows. Show the front and a little of the right wall, architectural volumes legible at a glance. A whole single building with generous margin. Hand-placed crisp pixel art with stair-step edges and broad material colors at 160px logical width enlarged nearest-neighbor. Pixel contrast along roof courses. Truly transparent background with empty margins alpha 0 and clean edges. No roof clay, timber lattice, flood piers, horizon, ground shadow, mountain backdrop, people, frames, UI or text.",
+      "review": "Derive upland buildings from the low overlapping slate courses, fitted stone walls and deep stone lintels. Preserve the sheltered bench and horseshoe for the inn. The pump house informed the rendering angle and lighting."
     }
   ],
   "next_jobs": [
@@ -334,15 +425,6 @@
         "PUMP-HOUSE.md"
       ],
       "output": "One transparent original concept PNG. Derive the introduction portrait and shove cue after review."
-    },
-    {
-      "id": "ref.river-ward-house",
-      "subject": "settlement.building.house",
-      "brief": "Small fisher's house on flood piers. Carry over pump house joinery and waterline. Give it a domestic roofline and hanging drying rack.",
-      "inputs": [
-        "ref.river-ward-pump-house"
-      ],
-      "output": "One isolated building concept. Follow with a narrow attached house and larger courtyard house."
     },
     {
       "id": "rig.halfling-thief.idle-dagger",
