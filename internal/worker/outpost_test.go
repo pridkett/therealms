@@ -64,6 +64,12 @@ func TestSettlerRaceAndSevenSuppliedDaysAcrossRestarts(t *testing.T) {
 	if len(startedA.View.Outposts) != 0 || len(startedB.View.Outposts) != 0 {
 		t.Fatal("a departure claimed the contested site")
 	}
+	for _, scope := range []world.Scope{a, b} {
+		state := getTown(t, ctx, client, scope).State
+		if state.Households != 8 || state.Citizens != 8 {
+			t.Fatalf("departing citizens remained at home: %+v", state)
+		}
+	}
 	reached := dispatch.Add(2 * town.Day)
 	clock.Store(reached.UnixNano())
 	awarded := findOutpost(t, ctx, client, a)
@@ -79,8 +85,10 @@ func TestSettlerRaceAndSevenSuppliedDaysAcrossRestarts(t *testing.T) {
 	}
 	clock.Store(reached.Add(2 * town.Day).UnixNano())
 	returned := getTrade(t, ctx, client, b).Wagons[0]
+	loserTown := getTown(t, ctx, client, b).State
+	winnerTown := getTown(t, ctx, client, a).State
 	if !returned.Ready(east[0]) || len(getTrade(t, ctx, client, b).Outposts) != 0 ||
-		getTown(t, ctx, client, b).State.Stores.Grain != 42 {
+		loserTown.Stores.Grain != 42 || loserTown.Households != 12 || loserTown.Citizens != 12 || winnerTown.Households != 8 {
 		t.Fatalf("losing settlers and their goods failed to return once: %+v", returned)
 	}
 	standing := world.TradeCommand{Directive: "stand_supply", Site: awarded.ID, Bundles: 2, Path: west}

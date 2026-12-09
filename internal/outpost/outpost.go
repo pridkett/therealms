@@ -17,10 +17,11 @@ const (
 )
 
 var (
-	ErrSite     = errors.New("choose a known frontier hex with fresh water, productive land and space from existing towns")
-	ErrStores   = errors.New("fit out settler stores in the town construction queue before sending settlers")
-	ErrSupply   = errors.New("choose one or two development bundles for your own outpost")
-	ErrStanding = errors.New("the supply order requires a known route from your home town to your outpost")
+	ErrSite       = errors.New("choose a known frontier hex with fresh water, productive land and space from existing towns")
+	ErrHouseholds = errors.New("four resident households must be available before sending settlers")
+	ErrStores     = errors.New("fit out settler stores in the town construction queue before sending settlers")
+	ErrSupply     = errors.New("choose one or two development bundles for your own outpost")
+	ErrStanding   = errors.New("the supply order requires a known route from your home town to your outpost")
 )
 
 type Purpose string
@@ -34,14 +35,15 @@ const (
 )
 
 type Voyage struct {
-	Purpose    Purpose     `json:"purpose"`
-	Site       string      `json:"site_id,omitempty"`
-	Alternate  *travel.Hex `json:"alternate,omitempty"`
-	Started    time.Time   `json:"dispatched_at"`
-	RulerOrder int64       `json:"ruler_order,omitempty"`
-	Grain      int         `json:"grain"`
-	Timber     int         `json:"timber"`
-	Households int         `json:"households,omitempty"`
+	Purpose    Purpose                   `json:"purpose"`
+	Site       string                    `json:"site_id,omitempty"`
+	Alternate  *travel.Hex               `json:"alternate,omitempty"`
+	Started    time.Time                 `json:"dispatched_at"`
+	RulerOrder int64                     `json:"ruler_order,omitempty"`
+	Grain      int                       `json:"grain"`
+	Timber     int                       `json:"timber"`
+	Households int                       `json:"households,omitempty"`
+	Residents  *town.TravelingHouseholds `json:"departing_residents,omitempty"`
 }
 
 func (v Voyage) Goods() town.Goods { return town.Goods{Grain: v.Grain, Timber: v.Timber} }

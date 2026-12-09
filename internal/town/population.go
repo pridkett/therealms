@@ -21,19 +21,62 @@ func (s *State) Welcomes(origin string, households int) {
 	s.Revision++
 }
 
+type TravelingHouseholds struct {
+	Citizens int               `json:"citizen_households"`
+	Cohorts  []TravelingCohort `json:"cohorts,omitempty"`
+}
+
+type TravelingCohort struct {
+	Cohort
+	Slot int `json:"home_cohort_slot"`
+}
+
 func (s *State) Depart(households int) int {
+	count, _ := s.SendHouseholds(households)
+	return count
+}
+
+func (s *State) SendHouseholds(households int) (int, TravelingHouseholds) {
 	left := min(s.Households, max(0, households))
 	remaining := left
+	var travelers TravelingHouseholds
 	for i := range s.Cohorts {
 		c := &s.Cohorts[i]
 		lost := min(c.Pending, remaining)
-		c.Pending -= lost
+		if lost == 0 {
+			continue
+		}
+		credit := c.Credit * lost / c.Pending
+		travelers.Cohorts = append(travelers.Cohorts, TravelingCohort{
+			Cohort: Cohort{Origin: c.Origin, Pending: lost, Credit: credit},
+			Slot:   i,
+		})
+		c.Pending, c.Credit = c.Pending-lost, c.Credit-credit
 		remaining -= lost
 	}
-	s.Citizens = max(0, s.Citizens-remaining)
+	travelers.Citizens = min(s.Citizens, remaining)
+	s.Citizens -= travelers.Citizens
 	s.Households -= left
 	s.Revision++
-	return left
+	return left, travelers
+}
+
+func (s *State) RestoreHouseholds(count int, travelers TravelingHouseholds) {
+	if count <= 0 {
+		return
+	}
+	s.Households += count
+	s.Citizens += travelers.Citizens
+	for _, traveler := range travelers.Cohorts {
+		if traveler.Slot < 0 || traveler.Slot >= len(s.Cohorts) || s.Cohorts[traveler.Slot].Origin != traveler.Origin {
+			s.Cohorts = append(s.Cohorts, traveler.Cohort)
+			continue
+		}
+		home := &s.Cohorts[traveler.Slot]
+		home.Pending += traveler.Pending
+		home.Credit += traveler.Credit
+	}
+	s.Revision++
 }
 
 // Naturalize preserves fractional progress for each cohort between rollovers.

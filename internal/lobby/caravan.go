@@ -12,6 +12,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
@@ -19,6 +20,13 @@ import (
 
 func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
 	var notice string
+	guard := func(wagon string) (world.TradeCommand, error) {
+		company, err := client.Founder(ctx, scope)
+		if err != nil {
+			return world.TradeCommand{}, err
+		}
+		return confirmConvoyWatch(terminal, wagon, company.Heroes)
+	}
 	for {
 		view, err := client.Trade(ctx, scope)
 		if err != nil {
@@ -27,7 +35,7 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 		var entries []routeEntry
 		for _, w := range view.Wagons {
 			entries = append(entries, routeEntry{w.ID, wagonRouteStatus(w), func() (world.TradeCommand, error) {
-				return orderWagon(terminal, view.Home, w)
+				return orderWagon(terminal, view.Home, w, guard)
 			}})
 		}
 		for _, offer := range view.Offers {
@@ -56,7 +64,7 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 				case 'I':
 					return world.TradeCommand{Directive: "intercept", Wagon: w.ID}, nil
 				case 'G':
-					return confirmConvoyWatch(terminal, w.ID)
+					return guard(w.ID)
 				}
 				return world.TradeCommand{}, nil
 			}})
@@ -180,7 +188,7 @@ func wagonRouteStatus(wagon world.TradeWagon) string {
 	return detail
 }
 
-func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon) (world.TradeCommand, error) {
+func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon, guard func(string) (world.TradeCommand, error)) (world.TradeCommand, error) {
 	items := []screen.Item{
 		{Key: 'S', Label: "Scout and return", Disabled: !wagon.Ready(wagon.At)},
 		{Key: 'W', Label: "Wander along a route", Disabled: !wagon.Ready(wagon.At)},
@@ -196,7 +204,7 @@ func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon)
 	}
 	switch items[i].Key {
 	case 'D':
-		return confirmConvoyWatch(terminal, wagon.ID)
+		return guard(wagon.ID)
 	case 'R':
 		return world.TradeCommand{Directive: "return", Wagon: wagon.ID}, nil
 	case 'U':
@@ -297,13 +305,23 @@ func orderOffer(terminal *door.Session, ruler string, home travel.Hex, wagons []
 	return world.TradeCommand{}, nil
 }
 
-func confirmConvoyWatch(terminal *door.Session, wagon string) (world.TradeCommand, error) {
+func confirmConvoyWatch(terminal *door.Session, wagon string, heroes []founder.Hero) (world.TradeCommand, error) {
+	const threshold = 25
 	items := []screen.Item{{Key: 'G', Label: "Assign the company"}, {Key: 'B', Label: "Back"}}
+	info := []string{
+		"The company guards from this hex and can fight while you are offline.",
+		"Adventurers can be wounded or killed while guarding the wagon.",
+		fmt.Sprintf("Offline orders withdraw at %d%% remaining defense strength.", threshold),
+	}
+	for _, hero := range heroes {
+		if hero.Condition() == founder.Conscious {
+			info = append(info, terminalText(fmt.Sprintf("%s  %d/%d HP", hero.Name, hero.HP, hero.MaxHP)))
+		}
+	}
 	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Guard " + wagon, Theme: screen.Amber,
-		Info:  []string{"The company holds this hex and can fight while you are away.", "Offline orders withdraw at 25% strength."},
-		Items: items, Default: 1})
+		Info: info, Items: items, Default: 1})
 	if err != nil || i != 0 {
 		return world.TradeCommand{}, err
 	}
-	return world.TradeCommand{Directive: "guard_wagon", Wagon: wagon, RetreatAt: 25}, nil
+	return world.TradeCommand{Directive: "guard_wagon", Wagon: wagon, RetreatAt: threshold}, nil
 }
