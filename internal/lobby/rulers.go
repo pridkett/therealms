@@ -31,7 +31,7 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		return notice(session, "The board must identify your account before you can choose a ruler.")
 	}
 	owner := world.OwnerRef{WorldID: worldID, OwnerID: world.BBSOwnerID(session.Ctx.BoardID, session.Ctx.PlayerID)}
-	query := world.RulerQuery{OwnerRef: owner, Limit: 8}
+	query := world.RulerQuery{OwnerRef: owner, Limit: 8, IncludePreview: true}
 	var previous []string
 	var message string
 	for {
@@ -41,7 +41,7 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		}
 		items := make([]screen.Item, 0, len(page.Rulers)+4)
 		for i, ruler := range page.Rulers {
-			label := terminalText(ruler.Name)
+			label := ruler.Name
 			if ruler.Occupied {
 				label += " (active controller)"
 			}
@@ -54,9 +54,7 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 			items = append(items, screen.Item{Key: 'P', Label: "Previous rulers"})
 		}
 		items = append(items, screen.Item{Key: 'C', Label: "Create ruler"}, screen.Item{Key: 'B', Label: "Back"})
-		selected, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
-			Title: "Your rulers", Info: []string{message}, Items: items, Default: 0, Theme: screen.Amber,
-		})
+		selected, err := chooseRulerPage(session, page.Rulers, items, len(previous)+1, message)
 		if err != nil || selected < 0 || items[selected].Key == 'B' {
 			return err
 		}
@@ -82,7 +80,7 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 				if !errors.As(err, &remote) {
 					return err
 				}
-				message = terminalText(remote.Message)
+				message = remote.Message
 				continue
 			}
 			if err := openRuler(ctx, session, client, owner, ruler, sound); err != nil {
@@ -109,12 +107,12 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 
 func askRulerName(session *door.Session) (string, error) {
 	var name []byte
-	err := screen.WithKitty(session, func(*screen.KittyScreen) error {
+	err := screen.WithKitty(session, func(terminal *screen.KittyScreen) error {
+		prompt := screen.Prompt{Title: "Ruler name:", Editing: true, Theme: screen.Amber,
+			Buttons: []screen.PromptButton{{Label: "Save", Key: door.KeyEnter}, {Label: "Cancel", Key: door.KeyEsc}}}
 		for {
-			p := session.TerminalProfile()
-			prompt := "Ruler name: " + string(name)
-			session.Print("\x1b[2J\x1b[H" + clip(prompt, p.Cols-1) + "\r\nEnter saves. Escape cancels. ")
-			key, err := session.GetKey()
+			prompt.Field = string(name)
+			key, err := terminal.Panels().ReadPrompt(session.GetKey, &prompt)
 			if err != nil {
 				return err
 			}
