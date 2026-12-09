@@ -21,7 +21,7 @@ func (e *founderEditor) editDraft() (bool, error) {
 	items := []screen.Item{
 		{Key: 'N', Label: "Name", Detail: terminalText(draft.Name)},
 		{Key: 'C', Label: "Class", Detail: classLabel(draft.Class)},
-		{Key: 'X', Label: "Ancestry", Detail: titleWord(string(draft.Ancestry))},
+		{Key: 'X', Label: "Ancestry", Detail: draft.Ancestry.Label()},
 		{Key: 'G', Label: "Background and skill", Detail: titleWord(string(draft.Background)) + " / " + titleWord(string(draft.BackgroundSkill))},
 		{Key: 'A', Label: "Ability scores", Detail: fmt.Sprintf("%d of %d points allocated.", draft.Scores.Total(), founder.ScoreBudget)},
 		{Key: 'K', Label: "Starting kit"},
@@ -135,7 +135,7 @@ func (e *founderEditor) pickAncestry(prior founder.Ancestry) (founder.Ancestry, 
 	options := founder.Ancestries()
 	items := make([]screen.Item, 0, len(options)+1)
 	for i, option := range options {
-		items = append(items, choice(byte('1'+i), titleWord(string(option.ID)), strings.Join(option.RuleTraits, ", ")))
+		items = append(items, choice(byte('1'+i), option.ID.Label(), strings.Join(option.RuleTraits, ", ")))
 	}
 	items = append(items, backChoice("Back"))
 	index, err := e.choose("Ancestry", "", nil, items, slices.IndexFunc(options, func(o founder.AncestryOption) bool { return o.ID == prior }))

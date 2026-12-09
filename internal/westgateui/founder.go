@@ -117,6 +117,14 @@ func founderSize(ancestry founder.Ancestry) (width, height int) {
 		return 91, 101
 	case founder.Halfling:
 		return 80, 77
+	case founder.Tiefling:
+		return 87, 103
+	case founder.Gnome:
+		return 70, 70
+	case founder.HalfElf:
+		return 94, 99
+	case founder.HalfOrc:
+		return 108, 90
 	default:
 		return 96, 96
 	}
