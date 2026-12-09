@@ -230,7 +230,7 @@ func paintRulerText(session *door.Session, view rulerPickerLayout, rulers []worl
 		out.WriteString("\x1b[0m\x1b[2J")
 		line(2, 1, cols-2, "Your rulers")
 		if !view.usable {
-			line(2, 2, cols-2, "Resize to continue, Esc: back, Q: exit")
+			line(2, 2, cols-2, "Resize to browse. Q returns to BBS.")
 		} else {
 			line(2, 2, cols-2, fmt.Sprintf("Page %d", page))
 			for i, item := range items {
@@ -239,7 +239,7 @@ func paintRulerText(session *door.Session, view rulerPickerLayout, rulers []worl
 			if message != "" {
 				line(2, rows-1, cols-2, terminalText(message))
 			}
-			line(2, rows, cols-2, "Q: Return to BBS   Esc: back   Arrows / Tab: focus   Enter / Click: select")
+			line(2, rows, cols-2, "Q: Return to BBS   Arrows to browse   Enter or click to choose")
 		}
 	}
 	if view.usable {

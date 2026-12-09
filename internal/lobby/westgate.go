@@ -17,6 +17,7 @@ import (
 func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, ruler world.Ruler, sound *doorsound.Player) error {
 	var notice string
 	setupShown := false
+	focus := door.Key('W')
 	for {
 		company, err := client.Founder(ctx, scope)
 		if err != nil {
@@ -33,49 +34,15 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		if err != nil {
 			return err
 		}
-		label := "Westgate Pump House"
-		switch {
-		case scene.Result != nil:
-			label = "Westgate expedition report"
-		case scene.Revision > 0:
-			label = "Resume Westgate Pump House"
-		}
-		info := []string{fmt.Sprintf("Movement remaining: %d", scene.Remaining)}
-		if notice != "" {
-			info = append(info, notice)
-		}
-		partyLabel := "Party"
-		if !company.Confirmed {
-			partyLabel = "Continue founding"
-		}
-		items := []screen.Item{
-			{Key: 'W', Label: label},
-			{Key: 'E', Label: "Drowned Orchard"},
-			{Key: 'K', Label: "Encounter sites"},
-			{Key: 'T', Label: "Overland map"},
-			{Key: 'O', Label: "Mission board"},
-			{Key: 'R', Label: "Camp"},
-			{Key: 'C', Label: "Westgate records"},
-			{Key: 'M', Label: "Messages"},
-			{Key: 'U', Label: "Contacts"},
-			{Key: 'J', Label: "Expedition rendezvous"},
-			{Key: 'D', Label: "Relief commander"},
-			{Key: 'F', Label: "Duels"},
-			{Key: 'Y', Label: "Home temple"},
-			{Key: 'H', Label: "Recruitment"},
-			{Key: 'N', Label: "Town governor"},
-			{Key: 'P', Label: partyLabel},
-			{Key: 'Q', Label: "Company equipment"},
-			{Key: 'Z', Label: "Court and reserves", Disabled: !company.Confirmed},
-			{Key: 'B', Label: "Back to your rulers"},
-		}
-		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
-			Title: terminalText(ruler.Name), Subtitle: "Board day " + scope.BoardDay,
-			Info: info, Theme: screen.Amber, Items: items, Default: 0,
-		})
+		items := adventureHubItems(scene, company.Confirmed)
+		selected, err := chooseAdventureHub(terminal, adventureHub{
+			ruler: adventureLabel(ruler.Name), boardDay: scope.BoardDay,
+			remaining: scene.Remaining, notice: adventureLabel(notice), company: company, items: items,
+		}, focus)
 		if err != nil || selected < 0 || items[selected].Key == 'B' {
 			return err
 		}
+		focus = door.Key(items[selected].Key)
 		switch items[selected].Key {
 		case 'Z':
 			if err := manageCourt(ctx, terminal, client, scope); err != nil {
@@ -229,7 +196,11 @@ func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Cl
 		{Key: 'B', Label: "Back"},
 	}
 	if company.Confirmed {
-		items = append([]screen.Item{{Key: 'F', Label: "Field your company", Detail: fmt.Sprintf("%d adventurers in saved marching order.", len(company.Heroes))}}, items...)
+		companyDetail := fmt.Sprintf("%d adventurers in saved marching order.", len(company.Heroes))
+		if len(company.Heroes) == 1 {
+			companyDetail = "One adventurer in saved marching order."
+		}
+		items = append([]screen.Item{{Key: 'F', Label: "Field your company", Detail: companyDetail}}, items...)
 	}
 	if len(group.Followers) > 0 {
 		items = []screen.Item{{Key: 'B', Label: "Back"}}
@@ -241,7 +212,7 @@ func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Cl
 		return world.WestgateScene{}, false, &world.RemoteError{Code: "travel_budget",
 			Message: "Travel closer to Westgate from the overland map before entering."}
 	}
-	choice, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	choice, err := chooseWestgateBriefing(terminal, terminal.GetKey, screen.Menu{
 		Title: "Westgate Pump House", Subtitle: "Escort the mill crew to safety",
 		Info: []string{fmt.Sprintf("Travel and entry cost %d movement.", view.ThresholdCost),
 			fmt.Sprintf("A qualifying company earns %d mission XP.", expedition.WestgateMissionXP)}, Theme: screen.Amber,

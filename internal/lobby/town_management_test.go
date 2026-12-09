@@ -59,7 +59,7 @@ func TestDungeonTownOrderFundsInfirmaryAndResumesTheSameSquare(t *testing.T) {
 	endActorTestSession(t, ctx, client, scope)
 
 	terminal := openTerminal(t, client)
-	output := terminal.waitFor(t, 0, "\x1b_Ga=p,")
+	output := terminal.waitFor(t, 0, firstLandingFrame)
 	press := actorTestPress(t, terminal, &output)
 	press("P", "Your rulers")
 	press("1", "Continue with Renegade mailbox copies")

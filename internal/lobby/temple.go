@@ -21,7 +21,7 @@ func visitTemple(ctx context.Context, terminal *door.Session, client *world.Clie
 			if !errors.As(err, &refusal) {
 				return err
 			}
-			_, err = screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+			_, err = chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 				Title: "Temple", Info: []string{terminalText(refusal.Message)}, Theme: screen.Amber,
 				Items: []screen.Item{{Key: 'B', Label: "Back"}},
 			})
@@ -44,7 +44,7 @@ func visitTemple(ctx context.Context, terminal *door.Session, client *world.Clie
 		if notice != "" {
 			info = append(info, notice)
 		}
-		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: terminalText(view.Town) + " temple", Info: info, Theme: screen.Amber, Items: items,
 		})
 		if err != nil || selected < 0 || selected >= len(view.Patients) {

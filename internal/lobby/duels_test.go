@@ -48,8 +48,7 @@ func TestHostedKittyDuelConsentAndRecaps(t *testing.T) {
 		pressSharedDoor(t, terminal, "B", "Offer a duel")
 		pressSharedDoor(t, terminal, "B", "Movement remaining:")
 		pressSharedDoor(t, terminal, "B", "Your rulers")
-		pressSharedDoor(t, terminal, "B", "\x1b_Ga=p,")
-		clickLandingExit(t, terminal, false)
+		terminal.send(t, "Q")
 		terminal.waitExit(t)
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/pridkett/doorgames-common/door"
@@ -53,14 +52,21 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		if len(previous) > 0 {
 			items = append(items, screen.Item{Key: 'P', Label: "Previous rulers"})
 		}
-		items = append(items,
-			screen.Item{Key: 'C', Label: "Create ruler"},
-			screen.Item{Key: 'B', Label: "Back to title"},
-			screen.Item{Key: 'Q', Label: "Return to BBS"},
-		)
+		operator := operatorAllowed(session.Ctx)
+		items = append(items, screen.Item{Key: 'C', Label: "Create ruler"})
+		if operator {
+			items = append(items, screen.Item{Key: 'B', Label: "Back to title"})
+		}
+		items = append(items, screen.Item{Key: 'Q', Label: "Return to BBS"})
 		selected, err := chooseRulerPage(session, page.Rulers, items, len(previous)+1, message)
-		if err != nil || selected < 0 || items[selected].Key == 'B' {
+		if err != nil {
 			return err
+		}
+		if selected < 0 {
+			if operator {
+				return nil
+			}
+			return errReturnToBBS
 		}
 		message = ""
 		switch items[selected].Key {
@@ -70,6 +76,8 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		case 'P':
 			query.After = previous[len(previous)-1]
 			previous = previous[:len(previous)-1]
+		case 'B':
+			return nil
 		case 'Q':
 			return errReturnToBBS
 		case 'C':
@@ -95,7 +103,7 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		default:
 			ruler := page.Rulers[selected]
 			if ruler.Occupied {
-				replace, err := screen.Confirm(menuPort{session}, session.GetKey,
+				replace, err := confirmAdventure(session, session.GetKey,
 					"Take control?", "End the other controller session for this ruler?", false)
 				if err != nil {
 					return err
@@ -112,34 +120,11 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 }
 
 func askRulerName(session *door.Session) (string, error) {
-	var name []byte
-	err := screen.WithKitty(session, func(terminal *screen.KittyScreen) error {
-		prompt := screen.Prompt{Title: "Ruler name:", Editing: true, Theme: screen.Amber,
-			Buttons: []screen.PromptButton{{Label: "Save", Key: door.KeyEnter}, {Label: "Cancel", Key: door.KeyEsc}}}
-		for {
-			prompt.Field = string(name)
-			key, err := terminal.Panels().ReadPrompt(session.GetKey, &prompt)
-			if err != nil {
-				return err
-			}
-			switch key {
-			case door.KeyEsc:
-				name = nil
-				return nil
-			case door.KeyEnter:
-				return nil
-			case door.KeyBackspace:
-				if len(name) > 0 {
-					name = name[:len(name)-1]
-				}
-			default:
-				if key >= 32 && key < 127 && len(name) < 48 {
-					name = append(name, byte(key))
-				}
-			}
-		}
-	})
-	return strings.TrimSpace(string(name)), err
+	name, saved, err := editField(session, "Ruler name:", nil, 48)
+	if err != nil || !saved {
+		return "", err
+	}
+	return name, nil
 }
 
 func openRuler(ctx context.Context, terminal *door.Session, client *world.Client, owner world.OwnerRef, ruler world.Ruler, sound *doorsound.Player) error {

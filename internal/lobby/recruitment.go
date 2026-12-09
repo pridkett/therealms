@@ -51,7 +51,7 @@ func runRecruitment(ctx context.Context, terminal *door.Session, client *world.C
 			info[i] = terminalText(info[i])
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back"})
-		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Recruitment", Subtitle: terminalText(view.Location), Items: items, Info: info, Theme: screen.Amber,
 		})
 		if err != nil || selected < 0 || items[selected].Key == 'B' {
@@ -110,7 +110,7 @@ func selectRecruitClass(terminal *door.Session) (founder.Class, error) {
 		items = append(items, screen.Item{Key: byte('1' + i), Label: string(class.ID)})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back to recruitment"})
-	selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Request a class", Items: items, Theme: screen.Amber})
+	selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Request a class", Items: items, Theme: screen.Amber})
 	if err != nil || selected < 0 || selected >= len(classes) {
 		return "", err
 	}
@@ -123,12 +123,12 @@ func chooseRecruitDismissal(terminal *door.Session, company []founder.Hero) (str
 		items = append(items, screen.Item{Key: byte('1' + i), Label: terminalText(hero.Name), Detail: string(hero.Class)})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back to recruitment"})
-	selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Dismiss an adventurer", Items: items, Theme: screen.Amber})
+	selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Dismiss an adventurer", Items: items, Theme: screen.Amber})
 	if err != nil || selected < 0 || selected >= len(company) {
 		return "", err
 	}
 	hero := company[selected]
-	yes, err := screen.Confirm(menuPort{terminal}, terminal.GetKey, "Dismiss "+terminalText(hero.Name)+"?",
+	yes, err := confirmAdventure(terminal, terminal.GetKey, "Dismiss "+terminalText(hero.Name)+"?",
 		"This adventurer keeps their issued kit. Recovered weapons return to the company reserve.", false)
 	if err != nil || !yes {
 		return "", err

@@ -35,8 +35,7 @@ func TestHostedKittyOpensTheNeutralMarketAndShipsAStandingBid(t *testing.T) {
 	pressSharedDoor(t, terminal, "B", "Westgate overland map")
 	pressSharedDoor(t, terminal, "B", "Movement remaining:")
 	pressSharedDoor(t, terminal, "B", "Your rulers")
-	pressSharedDoor(t, terminal, "B", "\x1b_Ga=p,")
-	clickLandingExit(t, terminal, false)
+	terminal.send(t, "Q")
 	terminal.waitExit(t)
 
 	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: scope.WorldID, OwnerID: scope.OwnerID, RulerID: scope.RulerID})

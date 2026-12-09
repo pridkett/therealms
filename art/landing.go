@@ -31,6 +31,9 @@ func LandingScene() ([]byte, error) {
 // LandingLandscape opens the title landscape without lettering or controls.
 func LandingLandscape() io.Reader { return strings.NewReader(landingLandscape) }
 
+// LandingWordmark opens the transparent title layer independently of the landscape.
+func LandingWordmark() io.Reader { return strings.NewReader(landingWordmark) }
+
 func composeLandingScene() (string, error) {
 	decoded, err := png.Decode(strings.NewReader(landingLandscape))
 	if err != nil {

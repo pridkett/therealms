@@ -1,0 +1,334 @@
+package lobby
+
+import (
+	"context"
+	"errors"
+	"image"
+	"slices"
+
+	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/travel"
+	"github.com/pridkett/therealms/world"
+)
+
+type overlandCursor struct {
+	hex           travel.Hex
+	key           door.Key
+	focused, wide bool
+}
+
+type overlandMap struct {
+	view      world.TravelView
+	base      screen.Menu
+	terrain   map[travel.Hex]frontier.Tile
+	neighbors map[travel.Hex]int
+	notice    string
+}
+
+func newOverlandMap(view world.TravelView, base screen.Menu, tiles []frontier.Tile, notice string) overlandMap {
+	m := overlandMap{view: view, base: base, notice: notice,
+		terrain: make(map[travel.Hex]frontier.Tile), neighbors: make(map[travel.Hex]int, len(view.Neighbors))}
+	for _, tile := range tiles {
+		if overlandDistance(tile.At, view.Location.Hex.At) <= overlandSurveyRadius {
+			m.terrain[tile.At] = tile
+		}
+	}
+	for i, near := range view.Neighbors {
+		m.neighbors[near.At] = i
+	}
+	return m
+}
+
+const overlandSurveyRadius = 5
+
+func chooseOverland(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, view world.TravelView,
+	base screen.Menu, notice string, cursor *overlandCursor) (selected int, err error) {
+	selected = -1
+	err = screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
+		canvas := ks.Canvas()
+		defer func() { err = errors.Join(err, canvas.Close()) }()
+		survey, err := client.SurveyFrontier(ctx, scope)
+		if err != nil {
+			return err
+		}
+		regional, err := loadRegionalAtlas()
+		if err != nil {
+			return err
+		}
+		chart := newOverlandMap(view, base, survey.Known, notice)
+		origin := view.Location.Hex.At
+		if !cursor.focused || overlandDistance(cursor.hex, origin) > cursor.radius() {
+			cursor.focus(origin)
+		}
+		for {
+			viewport := canvas.Viewport()
+			if viewport.Cells.X < 48 || viewport.Cells.Y < 16 {
+				return screen.ErrUnavailable
+			}
+			frame := paintOverland(viewport.Pixels, regional, chart, *cursor)
+			if err := paintFounderFrame(terminal, canvas, viewport, frame.founderFrame); errors.Is(err, screen.ErrRedraw) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			for {
+				key, err := terminal.GetKey()
+				if err != nil {
+					return err
+				}
+				if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
+					break
+				}
+				action, redraw := chart.input(viewport, frame, cursor, key)
+				if action != 0 {
+					selected = slices.IndexFunc(base.Items, func(item screen.Item) bool { return door.Key(item.Key) == action })
+					return nil
+				}
+				if redraw {
+					break
+				}
+			}
+		}
+	})
+	return selected, err
+}
+
+func (c *overlandCursor) radius() int {
+	if c.wide {
+		return overlandSurveyRadius
+	}
+	return 2
+}
+
+func (c *overlandCursor) focus(at travel.Hex) {
+	c.hex, c.key, c.focused = at, 0, true
+}
+
+func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, cursor *overlandCursor, key door.Key) (door.Key, bool) {
+	x, y, hover := key.MouseHover()
+	if hover {
+		pt, ok := viewport.Point(x, y)
+		if !ok {
+			return 0, false
+		}
+		if control, hit := frame.hit(pt); hit {
+			if index := int(control.focus - '1'); index >= 0 && index < len(m.view.Neighbors) {
+				at := m.view.Neighbors[index].At
+				if cursor.hex != at || cursor.key != 0 {
+					cursor.focus(at)
+					return 0, true
+				}
+				return 0, false
+			}
+			changed := cursor.key != control.focus
+			cursor.key = control.focus
+			return 0, changed
+		}
+		if at, hit := frame.hexAt(pt); hit && (cursor.hex != at || cursor.key != 0) {
+			cursor.focus(at)
+			return 0, true
+		}
+		return 0, false
+	}
+	if x, y, wheel, click := key.Mouse(); click {
+		pt, ok := viewport.Point(x, y)
+		if !ok {
+			return 0, false
+		}
+		if wheel != 0 {
+			return 0, pt.In(frame.chart) && m.zoom(cursor, wheel > 0)
+		}
+		if control, hit := frame.hit(pt); hit {
+			return m.activate(cursor, control.action)
+		}
+		if at, hit := frame.hexAt(pt); hit {
+			cursor.focus(at)
+			if index, isNeighbor := m.neighbors[at]; isNeighbor && m.canMove() {
+				return door.Key('1' + index), false
+			}
+			return 0, true
+		}
+		return 0, false
+	}
+	switch key = key.Upper(); key {
+	case door.KeyEsc, 'Q', 'B':
+		return 'B', false
+	case 'V', 'G':
+		return m.activate(cursor, key)
+	case door.KeyEnter, ' ':
+		if cursor.key != 0 {
+			return m.activate(cursor, cursor.key)
+		}
+		return m.activate(cursor, 'G')
+	case door.KeyHome:
+		cursor.focus(m.view.Location.Hex.At)
+		return 0, true
+	case door.KeyTab:
+		m.moveTab(cursor, frame)
+		return 0, true
+	case door.KeyUp, door.KeyDown, door.KeyLeft, door.KeyRight:
+		return 0, m.moveFocus(cursor, key)
+	}
+	return m.activate(cursor, key)
+}
+
+func (m overlandMap) moveTab(cursor *overlandCursor, frame overlandFrame) {
+	if cursor.key != 0 {
+		index := slices.Index(frame.order, cursor.key)
+		if index+1 < len(frame.order) {
+			cursor.key = frame.order[index+1]
+			return
+		}
+		cursor.focus(m.view.Location.Hex.At)
+		return
+	}
+	if len(m.view.Neighbors) > 0 {
+		index, adjacent := m.neighbors[cursor.hex]
+		if !adjacent {
+			cursor.focus(m.view.Neighbors[0].At)
+			return
+		}
+		if index+1 < len(m.view.Neighbors) {
+			cursor.focus(m.view.Neighbors[index+1].At)
+			return
+		}
+	}
+	cursor.key = frame.order[0]
+}
+
+func (m overlandMap) moveFocus(cursor *overlandCursor, key door.Key) bool {
+	at := cursor.hex
+	var deltas []travel.Hex
+	switch key {
+	case door.KeyUp:
+		deltas = []travel.Hex{{R: -1}}
+	case door.KeyDown:
+		deltas = []travel.Hex{{R: 1}}
+	case door.KeyLeft:
+		deltas = []travel.Hex{{Q: -1, R: 1}, {Q: -1}}
+	case door.KeyRight:
+		deltas = []travel.Hex{{Q: 1, R: -1}, {Q: 1}}
+	}
+	for _, delta := range deltas {
+		next := travel.Hex{Q: at.Q + delta.Q, R: at.R + delta.R}
+		if overlandDistance(next, m.view.Location.Hex.At) <= cursor.radius() {
+			cursor.focus(next)
+			return true
+		}
+	}
+	return false
+}
+
+func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, bool) {
+	switch key {
+	case 'V':
+		return 0, m.zoom(cursor, !cursor.wide)
+	case 'G':
+		if route := m.route(cursor.hex, cursor.radius()); len(route) > 0 && m.canMove() {
+			return door.Key('1' + m.neighbors[route[0]]), false
+		}
+		return 0, false
+	}
+	index := slices.IndexFunc(m.base.Items, func(item screen.Item) bool { return door.Key(item.Key) == key })
+	if index < 0 || m.base.Items[index].Disabled {
+		return 0, false
+	}
+	if index < len(m.view.Neighbors) {
+		cursor.focus(m.view.Neighbors[index].At)
+		if !m.canMove() {
+			return 0, true
+		}
+	}
+	return key, false
+}
+
+func (m overlandMap) zoom(cursor *overlandCursor, wide bool) bool {
+	if cursor.wide == wide {
+		return false
+	}
+	cursor.wide, cursor.key = wide, 0
+	if overlandDistance(cursor.hex, m.view.Location.Hex.At) > cursor.radius() {
+		cursor.focus(m.view.Location.Hex.At)
+	}
+	return true
+}
+
+func (m overlandMap) canMove() bool {
+	return m.view.Location.Interior == "" && m.view.Remaining >= m.view.Rules.UnitsPerHex && len(m.view.Neighbors) > 0
+}
+
+// route plans through surveyed, passable hexes, starting with one of the
+// worker's current legal neighbors. Taking it always commits one step.
+func (m overlandMap) route(goal travel.Hex, radius int) []travel.Hex {
+	origin := m.view.Location.Hex.At
+	if goal == origin || !m.terrain[goal].Passable {
+		return nil
+	}
+	queue := make([]travel.Hex, 0, len(m.terrain))
+	previous := map[travel.Hex]travel.Hex{origin: origin}
+	for _, neighbor := range m.view.Neighbors {
+		queue = append(queue, neighbor.At)
+		previous[neighbor.At] = origin
+	}
+	for i := 0; i < len(queue); i++ {
+		at := queue[i]
+		if at == goal {
+			path := []travel.Hex{}
+			for at != origin {
+				path = append(path, at)
+				at = previous[at]
+			}
+			slices.Reverse(path)
+			return path
+		}
+		for _, next := range frontier.Neighborhood(at) {
+			if _, visited := previous[next]; !visited && overlandDistance(next, origin) <= radius && m.terrain[next].Passable {
+				previous[next] = at
+				queue = append(queue, next)
+			}
+		}
+	}
+	return nil
+}
+
+func overlandDistance(a, b travel.Hex) int {
+	q, r := a.Q-b.Q, a.R-b.R
+	return max(absHex(q), absHex(r), absHex(q+r))
+}
+
+type overlandFrame struct {
+	founderFrame
+	chart image.Rectangle
+	cells []overlandCell
+}
+
+type overlandCell struct {
+	at      travel.Hex
+	center  image.Point
+	outline []image.Point
+}
+
+func (f overlandFrame) hexAt(pt image.Point) (travel.Hex, bool) {
+	if !pt.In(f.chart) {
+		return travel.Hex{}, false
+	}
+	for _, cell := range f.cells {
+		if overlandContains(cell.outline, pt) {
+			return cell.at, true
+		}
+	}
+	return travel.Hex{}, false
+}
+
+func overlandContains(polygon []image.Point, pt image.Point) bool {
+	for i, point := range polygon {
+		next := polygon[(i+1)%len(polygon)]
+		edge, offset := next.Sub(point), pt.Sub(point)
+		if edge.X*offset.Y-edge.Y*offset.X < 0 {
+			return false
+		}
+	}
+	return true
+}

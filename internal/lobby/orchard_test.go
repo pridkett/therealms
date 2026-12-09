@@ -14,7 +14,7 @@ func TestDefaultDoorOpensTheDrownedOrchard(t *testing.T) {
 	scope := actorTestRuler(t, ctx, client)
 	endActorTestSession(t, ctx, client, scope)
 	terminal := openTerminal(t, client)
-	output := terminal.waitFor(t, 0, "\x1b_Ga=p,")
+	output := terminal.waitFor(t, 0, firstLandingFrame)
 	press := actorTestPress(t, terminal, &output)
 	press("P", "Your rulers")
 	press("1", "Continue with Renegade mailbox copies")
@@ -24,10 +24,14 @@ func TestDefaultDoorOpensTheDrownedOrchard(t *testing.T) {
 
 	start := len(output)
 	terminal.send(t, "S")
-	upload := terminal.waitFor(t, start, "m=0;")
-	end := start + strings.Index(upload[start:], "m=0;")
+	// The briefing also uploads a full Kitty frame. Wait for the arrival
+	// splash's own button before reading the splash image.
+	splash := terminal.waitFor(t, start, "Enter / Click to continue")
+	splashStart := start + strings.Index(splash[start:], "Enter / Click to continue")
+	upload := terminal.waitFor(t, splashStart, "m=0;")
+	end := splashStart + strings.Index(upload[splashStart:], "m=0;")
 	output = terminal.waitFor(t, end, "\x1b\\")
-	uploadedPNG(t, output[start:], image.Pt(320, 200))
+	uploadedPNG(t, output[splashStart:], image.Pt(320, 200))
 	view := press("\r", "[E End turn]")
 	uploadedPNG(t, view, image.Pt(512, 320))
 	if !strings.Contains(view, "Drowned Orchard") {

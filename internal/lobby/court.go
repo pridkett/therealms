@@ -58,7 +58,7 @@ func manageCourt(ctx context.Context, terminal *door.Session, client *world.Clie
 			{Key: 'G', Label: "Choose a resettlement site", Disabled: len(view.Offers) == 0 || travel.Location.Interior != ""},
 			{Key: 'B', Label: "Back"},
 		}
-		i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Court and reserves", Info: info, Items: items, Theme: screen.Amber})
+		i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Court and reserves", Info: info, Items: items, Theme: screen.Amber})
 		if err != nil || i < 0 || items[i].Key == 'B' {
 			return err
 		}
@@ -133,14 +133,14 @@ func inspectReserves(terminal *door.Session, reserves []court.Reserve) error {
 		}
 		lines = append(lines, terminalText(fmt.Sprintf("%s  /  %s  /  %s", reserve.Hero.Name, reserve.Status, where)))
 	}
-	_, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Reserve journeys", Info: lines,
+	_, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Reserve journeys", Info: lines,
 		Items: []screen.Item{{Key: 'X', Label: "Back"}}, Theme: screen.Amber})
 	return err
 }
 
 func chooseCourtItem(terminal *door.Session, title string, items []screen.Item) (int, error) {
 	items = append(items, screen.Item{Key: 'X', Label: "Back"})
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: terminalText(title), Items: items, Theme: screen.Amber})
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(title), Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 || items[i].Key == 'X' {
 		return -1, err
 	}

@@ -36,7 +36,7 @@ func manageCivic(ctx context.Context, terminal *door.Session, client *world.Clie
 		if notice != "" {
 			info = []string{notice}
 		}
-		i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Occupation and refugees", Items: choices, Info: info, Theme: screen.Amber})
+		i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Occupation and refugees", Items: choices, Info: info, Theme: screen.Amber})
 		if err != nil || i < 0 || choices[i].Key == 'X' {
 			return err
 		}
@@ -93,7 +93,7 @@ func chooseOccupation(terminal *door.Session, ruler string, st world.TownConditi
 	if st.Remaining > 0 {
 		detail = append(detail, fmt.Sprintf("%d hours remain when demolition resumes", int(st.Remaining/time.Hour)))
 	}
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: terminalText(st.Name), Info: detail, Items: items, Theme: screen.Amber})
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(st.Name), Info: detail, Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 || items[i].Key == 'B' {
 		return world.CivicCommand{}, err
 	}
@@ -122,7 +122,7 @@ func chooseRefugees(terminal *door.Session, r civic.Refugees) (world.CivicComman
 		{Key: 'P', Label: "Parley and offer safe settlement", Disabled: r.Status != civic.LocalRebels},
 		{Key: 'B', Label: "Back"},
 	}
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: terminalText(r.Source),
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(r.Source),
 		Info: []string{fmt.Sprintf("%d households · %s", r.Households, r.Status), "Cost  " + civicGoods(r.Cost())}, Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 || items[i].Key == 'B' {
 		return world.CivicCommand{}, err

@@ -51,7 +51,7 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 		t.Fatal(err)
 	}
 	term := openTerminal(t, client)
-	lobby := term.waitFor(t, 0, "\x1b_Ga=p,")
+	lobby := term.waitFor(t, 0, firstLandingFrame)
 	term.send(t, "P")
 	roster := term.waitFor(t, len(lobby), "Your rulers")
 	term.send(t, "C")
@@ -72,8 +72,10 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	inbox := term.waitFor(t, len(opened), "Welcome to The Realms")
 	term.send(t, "1")
 	message := term.waitFor(t, len(inbox), "\x1b_Aa=p,")
-	if visible, played := strings.Index(message[len(inbox):], "In-game only"), strings.Index(message[len(inbox):], "\x1b_Aa=p,"); visible < 0 || visible >= played {
-		t.Fatal("notification was played before the message became visible")
+	letter := message[len(inbox):]
+	visible, soundAt := strings.Index(letter, "In-game only"), strings.Index(letter, "\x1b_Aa=p,")
+	if visible < 0 || visible >= soundAt || !strings.Contains(letter[visible:soundAt], "\x1b_Ga=T,") {
+		t.Fatal("notification was played before the graphical letter became visible")
 	}
 	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 92, Rows: 24, X: 736, Y: 384}); err != nil {
 		t.Fatal(err)
@@ -161,8 +163,6 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	paused := term.waitFor(t, len(played), "Resume Westgate Pump House")
 	term.send(t, "B")
 	reopened = term.waitFor(t, len(paused), "Your rulers")
-	term.send(t, "B")
-	term.waitFor(t, len(reopened), "\x1b_Ga=p,")
-	clickLandingExit(t, term, false)
+	term.send(t, "Q")
 	term.waitExit(t)
 }

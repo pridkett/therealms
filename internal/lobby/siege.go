@@ -41,7 +41,7 @@ func manageSieges(ctx context.Context, terminal *door.Session, client *world.Cli
 				info = append(info, terminalText(occupied.Name)+" held · "+civicGoods(occupied.Stores))
 			}
 		}
-		i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Sieges and holdings", Items: items, Info: info, Theme: screen.Amber})
+		i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Sieges and holdings", Items: items, Info: info, Theme: screen.Amber})
 		if err != nil || i < 0 || items[i].Key == 'X' {
 			return err
 		}
@@ -60,7 +60,7 @@ func manageSieges(ctx context.Context, terminal *door.Session, client *world.Cli
 		}
 		target := targets[i-len(cases)]
 		confirm := []screen.Item{{Key: 'D', Label: "Declare siege"}, {Key: 'B', Label: "Back"}}
-		pick, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: terminalText(target.Name),
+		pick, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(target.Name),
 			Info:  []string{"One grain per formation funds one day. Your adventurers can leave the army at its camp."},
 			Items: confirm, Theme: screen.Amber, Default: 1})
 		if err != nil {
@@ -97,7 +97,7 @@ func showSiege(ctx context.Context, terminal *door.Session, client *world.Client
 		{Key: 'F', Label: "View the engagement", Disabled: st.Battle == ""},
 		{Key: 'B', Label: "Back"},
 	}
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: terminalText(st.Town), Info: info, Items: items, Theme: screen.Amber})
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(st.Town), Info: info, Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 || items[i].Key == 'B' {
 		return "", err
 	}

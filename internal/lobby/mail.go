@@ -2,6 +2,7 @@ package lobby
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -27,7 +28,7 @@ func prepareMailEntry(ctx context.Context, terminal *door.Session, client *world
 		{Key: 'N', Label: "Continue with in-game notices only"},
 		{Key: 'B', Label: "Back to your rulers"},
 	}
-	selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Welcome to The Realms",
 		Info: []string{
 			"Read mission notices and siege letters in Messages.",
@@ -75,7 +76,7 @@ func runMessages(ctx context.Context, terminal *door.Session, client *world.Clie
 		}
 		items = append(items, screen.Item{Key: 'C', Label: "Renegade mailbox copies: " + setting},
 			screen.Item{Key: 'B', Label: "Back to your ruler"})
-		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Messages", Subtitle: fmt.Sprintf("%d unread", inbox.Unread), Items: items, Theme: screen.Amber,
 		})
 		if err != nil || selected < 0 || items[selected].Key == 'B' {
@@ -94,7 +95,7 @@ func runMessages(ctx context.Context, terminal *door.Session, client *world.Clie
 			if !enabled {
 				message = "Stop new copies and cancel copies still pending?"
 			}
-			confirmed, err := screen.Confirm(menuPort{terminal}, terminal.GetKey, "Renegade mailbox copies", message, false)
+			confirmed, err := confirmAdventure(terminal, terminal.GetKey, "Renegade mailbox copies", message, false)
 			if err != nil {
 				return err
 			}
@@ -137,6 +138,15 @@ func readMessage(terminal *door.Session, mail world.MailNotice, sound *doorsound
 			document.Lines = append(document.Lines, screen.DocumentLine{{Text: terminalText(line)}})
 		}
 	}
+	onVisible := func() {
+		if mail.FirstRead {
+			sound.Play("notification")
+			mail.FirstRead = false
+		}
+	}
+	if err := showAdventureLetter(terminal, document, onVisible); !errors.Is(err, screen.ErrUnavailable) {
+		return err
+	}
 	pager := screen.NewDocumentPager(document)
 	return screen.WithKitty(terminal, func(_ *screen.KittyScreen) error {
 		for {
@@ -155,10 +165,7 @@ func readMessage(terminal *door.Session, mail world.MailNotice, sound *doorsound
 			if err := terminal.Flush(); err != nil {
 				return err
 			}
-			if mail.FirstRead {
-				sound.Play("notification")
-				mail.FirstRead = false
-			}
+			onVisible()
 			key, err := terminal.GetKey()
 			if err != nil || pager.Navigate(key) {
 				return err

@@ -54,7 +54,7 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 			entries = append(entries, routeEntry{"Passing " + w.ID, "Visible on your current hex", func() (world.TradeCommand, error) {
 				items := []screen.Item{{Key: 'I', Label: "Intercept the caravan"},
 					{Key: 'G', Label: "Stand watch for an allied wagon"}, {Key: 'B', Label: "Back"}}
-				i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+				i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 					Title: w.ID, Info: []string{"Interception seizes the wagon and its cargo."}, Items: items, Theme: screen.Amber,
 				})
 				if err != nil || i < 0 {
@@ -72,7 +72,7 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 		for _, watch := range view.Watches {
 			entries = append(entries, routeEntry{"Guard " + watch.Wagon, fmt.Sprintf("Company at %d,%d · withdraw at %d%% strength", watch.At.Q, watch.At.R, watch.RetreatAt), func() (world.TradeCommand, error) {
 				items := []screen.Item{{Key: 'R', Label: "Release company from guard duty"}, {Key: 'B', Label: "Back"}}
-				i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Convoy watch", Items: items, Theme: screen.Amber})
+				i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Convoy watch", Items: items, Theme: screen.Amber})
 				if err != nil || i != 0 {
 					return world.TradeCommand{}, err
 				}
@@ -151,7 +151,7 @@ func selectRouteEntry(terminal *door.Session, entries []routeEntry, notice strin
 		if notice != "" {
 			info = []string{notice}
 		}
-		i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Routes and caravans", Items: items, Info: info, Theme: screen.Amber,
 		})
 		if err != nil || i < 0 || items[i].Key == 'B' {
@@ -198,7 +198,7 @@ func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon,
 		{Key: 'U', Label: "Unload at home", Disabled: wagon.At != home || (wagon.Cargo.Units == 0 && wagon.SeizedFreight == (town.Goods{})) || wagon.Sale != "" || wagon.Voyage != nil},
 		{Key: 'B', Label: "Back"},
 	}
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: wagon.ID, Info: []string{wagonRouteStatus(wagon)}, Items: items, Theme: screen.Amber})
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: wagon.ID, Info: []string{wagonRouteStatus(wagon)}, Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 {
 		return world.TradeCommand{}, err
 	}
@@ -289,7 +289,7 @@ func orderOffer(terminal *door.Session, ruler string, home travel.Hex, wagons []
 		{Key: 'C', Label: "Cancel unshipped purchase", Disabled: !cancelling},
 		{Key: 'B', Label: "Back"},
 	}
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: offer.ID,
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: offer.ID,
 		Info: offer.Needs, Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 {
 		return world.TradeCommand{}, err
@@ -318,7 +318,7 @@ func confirmConvoyWatch(terminal *door.Session, wagon string, heroes []founder.H
 			info = append(info, terminalText(fmt.Sprintf("%s  %d/%d HP", hero.Name, hero.HP, hero.MaxHP)))
 		}
 	}
-	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Guard " + wagon, Theme: screen.Amber,
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Guard " + wagon, Theme: screen.Amber,
 		Info: info, Items: items, Default: 1})
 	if err != nil || i != 0 {
 		return world.TradeCommand{}, err

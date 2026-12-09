@@ -81,8 +81,7 @@ func TestHostedSharedWestgateHandsControlBetweenCallers(t *testing.T) {
 	for _, terminal := range []*terminalHarness{leadTerminal, guestTerminal} {
 		pressSharedDoor(t, terminal, "B", "Resume Westgate Pump House")
 		pressSharedDoor(t, terminal, "B", "Your rulers")
-		pressSharedDoor(t, terminal, "B", "\x1b_Ga=p,")
-		clickLandingExit(t, terminal, false)
+		terminal.send(t, "Q")
 		terminal.waitExit(t)
 	}
 }
@@ -129,7 +128,7 @@ func openSharedDoorCaller(t *testing.T, client *world.Client, player int) *termi
 	t.Helper()
 	t.Setenv("RENEGADE_CONTEXT_JSON", fmt.Sprintf(`{"version":1,"board_id":"board","player_id":%d,"alias":"Keeper","kitty_graphics":true}`, player))
 	terminal := openTerminal(t, client)
-	terminal.waitFor(t, 0, "\x1b_Ga=p,")
+	terminal.waitFor(t, 0, firstLandingFrame)
 	pressSharedDoor(t, terminal, "P", "Your rulers")
 	pressSharedDoor(t, terminal, "1", "Take control?")
 	pressSharedDoor(t, terminal, "Y", "Continue with Renegade mailbox copies")

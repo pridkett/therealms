@@ -68,7 +68,7 @@ func TestHostedGraphicalRulerPickerPreviewsPagesAndPreservesControl(t *testing.T
 		}
 	}
 	terminal := openTerminal(t, client)
-	shown := terminal.waitFor(t, 0, "\x1b_Ga=p,")
+	shown := terminal.waitFor(t, 0, firstLandingFrame)
 	press := func(keys, expect string) string {
 		t.Helper()
 		terminal.send(t, keys)
@@ -109,7 +109,6 @@ func TestHostedGraphicalRulerPickerPreviewsPagesAndPreservesControl(t *testing.T
 	if err != nil || inspect.Rulers[0].Occupied || !inspect.Rulers[1].Occupied {
 		t.Fatalf("preview opened a controller: %+v, %v", inspect, err)
 	}
-	press("B", "\x1b_Ga=p,")
-	clickLandingExit(t, terminal, false)
+	terminal.send(t, "Q")
 	terminal.waitExit(t)
 }

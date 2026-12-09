@@ -44,7 +44,7 @@ func runGuildInstruction(ctx context.Context, terminal *door.Session, client *wo
 			items = append(items, screen.Item{Key: byte('1' + i), Label: label, Detail: detail})
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back to recruitment"})
-		picked, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		picked, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Guild instruction", Subtitle: terminalText(view.Town), Items: items, Info: info, Theme: screen.Amber,
 		})
 		if err != nil || picked < 0 || picked >= len(view.Lessons) {
@@ -85,7 +85,7 @@ func instructionLesson(ctx context.Context, terminal *door.Session, client *worl
 		items = append(items, screen.Item{Key: 'T', Label: fmt.Sprintf("Train to level %d", lesson.NextLevel)})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back to the guild"})
-	chosen, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+	chosen, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: terminalText(hero.Name), Items: items, Info: info, Theme: screen.Amber,
 	})
 	if err != nil || chosen < 0 || items[chosen].Key == 'B' {
@@ -94,7 +94,7 @@ func instructionLesson(ctx context.Context, terminal *door.Session, client *worl
 	order := world.InstructionOrder{Scope: scope, CommandID: rand.Text(), HeroID: hero.ID, Revision: guild.Revision, Action: "train"}
 	if chosen < len(lesson.Inductions) {
 		school := lesson.Inductions[chosen]
-		confirmed, err := screen.Confirm(menuPort{terminal}, terminal.GetKey, "Join the "+school.Name+" permanently?",
+		confirmed, err := confirmAdventure(terminal, terminal.GetKey, "Join the "+school.Name+" permanently?",
 			school.Benefit+" "+school.TradeOff+" Future training requires this discipline and costs double tuition.", false)
 		if err != nil || !confirmed {
 			return "", err

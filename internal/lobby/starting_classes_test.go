@@ -17,7 +17,7 @@ func TestHostedFounderSavesBardMonkAndDruidWithChosenPreparation(t *testing.T) {
 	actorTestCompany(t, ctx, client, scope, nil)
 	endActorTestSession(t, ctx, client, scope)
 	term := openTerminal(t, client)
-	output := term.waitFor(t, 0, "\x1b_Ga=p,")
+	output := term.waitFor(t, 0, firstLandingFrame)
 	press := actorTestPress(t, term, &output)
 	press("P", "Your rulers")
 	press("1", "Continue with Renegade mailbox copies")

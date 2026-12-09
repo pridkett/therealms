@@ -43,7 +43,7 @@ func TestHostedFounderSavesExpandedAncestries(t *testing.T) {
 	}
 
 	terminal := openTerminal(t, client)
-	landed := terminal.waitFor(t, 0, "\x1b_Ga=p,")
+	landed := terminal.waitFor(t, 0, firstLandingFrame)
 	press := func(key, want string) {
 		t.Helper()
 		terminal.send(t, key)
@@ -65,8 +65,7 @@ func TestHostedFounderSavesExpandedAncestries(t *testing.T) {
 	press("C", "Confirm company?")
 	press("Y", "Movement remaining:")
 	press("B", "Your rulers")
-	press("B", "\x1b_Ga=p,")
-	clickLandingExit(t, terminal, false)
+	terminal.send(t, "Q")
 	terminal.waitExit(t)
 
 	scope, err = client.StartSession(ctx, ref)
