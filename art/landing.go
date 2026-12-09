@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"io"
 	"slices"
 	"strings"
 	"sync"
@@ -26,6 +27,9 @@ func LandingScene() ([]byte, error) {
 	scene, err := cachedLandingScene()
 	return []byte(scene), err
 }
+
+// LandingLandscape opens the title landscape without lettering or controls.
+func LandingLandscape() io.Reader { return strings.NewReader(landingLandscape) }
 
 func composeLandingScene() (string, error) {
 	decoded, err := png.Decode(strings.NewReader(landingLandscape))

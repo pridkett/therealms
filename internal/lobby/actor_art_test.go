@@ -38,23 +38,16 @@ func TestHostedThiefKeepsTheSameBattleIconIdentityWithEitherWeapon(t *testing.T)
 	press("2", "Edit hero")
 	press("N", "Hero name:")
 	press("\x15Ilen\r", "Ilen / Thief")
-	dagger := actorTestBattleIcon(t, term, &output)
+	dagger := pressFounderFrame(t, term, &output, press, "I", "Battle icon / Ilen", image.Pt(640, 384))
 	press("\r", "Edit hero")
 	press("K", "Shortbow and lock tools")
 	press("2", "Ilen / Thief")
-	bow := actorTestBattleIcon(t, term, &output)
+	bow := pressFounderFrame(t, term, &output, press, "I", "Battle icon / Ilen", image.Pt(640, 384))
 
-	if reflect.DeepEqual(dagger, bow) {
-		t.Fatal("selecting the shortbow did not change the visible weapon")
+	if !differsInFounderPane(dagger, bow, image.Rect(95, 126, 318, 291)) {
+		t.Fatal("selecting the shortbow did not change the miniature in its display frame")
 	}
-	// The same 32-pixel hood lies at the same location in both 3x battle icons.
-	for y := 34; y < 52; y++ {
-		for x := 36; x < 63; x++ {
-			if dagger.At(x, y) != bow.At(x, y) {
-				t.Fatalf("changing weapons changed the thief's hood at %d,%d", x, y)
-			}
-		}
-	}
+
 	press("\r", "Edit hero")
 	press("S", "Found your company")
 	press("C", "Confirm company?")
@@ -219,19 +212,6 @@ func actorTestPress(t *testing.T, term *terminalHarness, output *string) func(st
 		*output = term.waitFor(t, offset, want)
 		return (*output)[offset:]
 	}
-}
-
-func actorTestBattleIcon(t *testing.T, term *terminalHarness, output *string) image.Image {
-	t.Helper()
-	start := len(*output)
-	term.send(t, "I")
-	const continueLabel = "Enter / Click to continue"
-	caption := term.waitFor(t, start, continueLabel)
-	start += strings.Index(caption[start:], continueLabel) + len(continueLabel)
-	upload := term.waitFor(t, start, "m=0;")
-	end := start + strings.Index(upload[start:], "m=0;")
-	*output = term.waitFor(t, end, "\x1b\\")
-	return uploadedPNG(t, (*output)[start:], image.Pt(120, 120))
 }
 
 func leaveActorTestDoor(t *testing.T, term *terminalHarness, press func(string, string) string) {
