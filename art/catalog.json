@@ -52,7 +52,7 @@
         "dark-elf",
         "reed-slinger"
       ],
-      "brief": "Distinct grip and encounter costume; vary compatible garments per individual."
+      "brief": "Begin with the wet-storehouse slinger, then design a cave scout and a road patrol. Give each a distinct posture, gear outline and visible equipment. Commission compatible cap, garment, pouch and hand layers for individual variants."
     },
     {
       "family": "creature.undead",
@@ -64,7 +64,7 @@
         "wraith",
         "vampire"
       ],
-      "brief": "Distinguish locomotion, mass and observable action cue."
+      "brief": "Start with a skeletal lookout, a low-reaching ghoul and a wraith with a broken trailing edge. Compare their body shapes over the same dark stone before commissioning movement and threat poses."
     },
     {
       "family": "creature.wild",
@@ -83,7 +83,7 @@
         "mooring-drake",
         "silt-runner"
       ],
-      "brief": "Habitat, distinguishing anatomy and observable action cue."
+      "brief": "Start with the mooring drake and silt runner in the wetlands. Follow with a low forest forager, a heavy woodland defender and an air hunter. Give each a habitat, gait and recognizable warning posture."
     },
     {
       "family": "creature.dragon",
@@ -99,7 +99,7 @@
         "gold",
         "silver"
       ],
-      "brief": "Distinct head and wing silhouette per lineage; age changes anatomy and scale."
+      "brief": "Compare a low juvenile river hunter and a broad ancient highland dragon before expanding the lineages. Vary jaw mass, wing edges and neck posture, and mark the game's footprint independently of overhang."
     },
     {
       "family": "creature.outsider",
@@ -107,7 +107,7 @@
         "demon",
         "efreet"
       ],
-      "brief": "Body plan, material and action cue; expand demon families by encounter."
+      "brief": "Start with two separate body plans. Try a stocky, anchored figure with an ember-crusted silhouette and a tall spiral figure with readable hands. Keep their approach and warning poses distinguishable in the same light."
     },
     {
       "family": "settlement.stage",
@@ -414,17 +414,113 @@
       "tool": "Built-in image generation",
       "prompt": "Use case: stylized-concept. Asset type: single original architectural reference master for the 1990s tactical CRPG The Realms. Input image: an established original Westgate pump house, for angle, crisp pixel-painting style, and warm upper-left light only. Depict a genuinely different construction idiom, Upland Slate. A low wide upland inn hunkers over an exposed ridge lane. It is built directly on a solid foundation, with thick cool gray split dry stone walls and big interlocking corner stones, a shallow charcoal-grey overlapping slate roof and thick squat chimney, recessed small amber-glazed windows, a sheltered deep doorway beneath a long flat stone lintel, and simple hand-forged latch hardware. A solid stone bench sits deeply recessed beside the main threshold. A little copper horseshoe hangs above the doorway as the only mark, no letters. Upper left daylight, cool slate shadows. Show the front and a little of the right wall, architectural volumes legible at a glance. A whole single building with generous margin. Hand-placed crisp pixel art with stair-step edges and broad material colors at 160px logical width enlarged nearest-neighbor. Pixel contrast along roof courses. Truly transparent background with empty margins alpha 0 and clean edges. No roof clay, timber lattice, flood piers, horizon, ground shadow, mountain backdrop, people, frames, UI or text.",
       "review": "Derive upland buildings from the low overlapping slate courses, fitted stone walls and deep stone lintels. Preserve the sheltered bench and horseshoe for the inn. The pump house informed the rendering angle and lighting."
+    },
+    {
+      "id": "ref.mooring-drake",
+      "subject": "creature.wild.mooring-drake",
+      "traits": [
+        "westgate-river-ward",
+        "paddle-tail",
+        "mooring-chain"
+      ],
+      "revision": 1,
+      "role": "generation reference",
+      "status": "candidate",
+      "source": "Original brief for The Realms based on PUMP-HOUSE.md at 6147f7e",
+      "inputs": [
+        "art/references/halfling-thief-v1.png",
+        "art/references/river-ward-pump-house-v1.png"
+      ],
+      "file": "art/references/mooring-drake-v1.png",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "tool": "Built-in image generation",
+      "prompt": "Use case: stylized-concept. Asset type: full-resolution original bestiary body master for The Realms, a colorful 1990s tactical CRPG. Image 1 is the existing halfling thief reference for the crisp hand-placed pixel clusters, clear negative space, sparse highlights and warm upper-left light. Image 2 is the original Westgate pump house for weathered materials and the colors of the river ward only. Show a single original creature, facing right, side-on three-quarter view at a low camera so the silhouette and all anatomy read. Give the whole creature and every piece of gear generous margin, including toes, tail and held equipment. Sharp stair-step outlines and broad clusters, loosely like 160 logical pixels enlarged with nearest-neighbor. Dimensional color planes and cool shadows. True transparent isolation, no terrain, water backdrop, frames, letters, effects or graphic UI. Reference for later portrait and sprite work.\nSubject: Mooring drake, heavy wingless river beast that lives under the sluice. A wide blunt crocodilian jaw with a squared muzzle, stout short forelimbs braced far apart, towering slate-blue shoulder mass higher than its flattened skull, and a long tapering dark paddle tail stretching out behind. Wet dark slate-blue scales, three broad ivory-gray bony shoulder plates that lift as the animal tenses sideways, a small tarnished copper eye and oxidized iron mooring chain drawn taut against the far shoulder. Use large recognizable links, fixed against its shoulders by a plain iron collar and draping as a short visible segment to the side. The chain carries tension, not decoration. Real animal weight and broad silhouette. Keep all four feet legible, head in profile, fins small, no wings, flame, horns, humanoid clothing, scenery or added weapons.",
+      "review": "Heavy river-gate dweller with a blunt low jaw, raised slate-blue shoulders, three ivory-gray plates and a paddle tail. Keep the chain and plain iron collar legible as the shoulders rise. Vary scale tones, scarring and algae."
+    },
+    {
+      "id": "ref.reed-slinger",
+      "subject": "creature.humanoid.reed-slinger",
+      "traits": [
+        "westgate-river-ward",
+        "woven-hood",
+        "sling"
+      ],
+      "revision": 1,
+      "role": "generation reference",
+      "status": "candidate",
+      "source": "Original brief for The Realms based on PUMP-HOUSE.md at 6147f7e",
+      "inputs": [
+        "art/references/halfling-thief-v1.png",
+        "art/references/river-ward-pump-house-v1.png"
+      ],
+      "file": "art/references/reed-slinger-v1.png",
+      "dimensions": [
+        1199,
+        1312
+      ],
+      "tool": "Built-in image generation",
+      "prompt": "Use case: stylized-concept. Asset type: full-resolution original bestiary body master for The Realms, a colorful 1990s tactical CRPG. Image 1 is the existing halfling thief reference for the crisp hand-placed pixel clusters, clear negative space, sparse highlights and warm upper-left light. Image 2 is the original Westgate pump house for weathered materials and the colors of the river ward only. Show a single original creature, facing right, side-on three-quarter view at a low camera so the silhouette and all anatomy read. Give the whole creature and every piece of gear generous margin, including toes, tail and held equipment. Sharp stair-step outlines and broad clusters, loosely like 160 logical pixels enlarged with nearest-neighbor. Dimensional color planes and cool shadows. True transparent isolation, no terrain, water backdrop, frames, letters, effects or graphic UI. Reference for later portrait and sprite work.\nSubject: Reed slinger, a lean long-limbed original riverbank scavenger humanoid used to moving under pump-house galleries. Show a wiry adult with a warm russet clay skin tone, large deep-set eyes, a narrow face, one bent elbow and one arm forward, knees slightly crouched, tall enough that it reads upright next to a short beast. Ochre reed-woven hood with a pointed silhouette and dark blue-green patchwork short wet-storehouse jacket. A big distinct tan leather stone pouch hangs low at their hip. In the forward near hand show exactly one clearly readable small shepherd's sling: a single light leather ammunition cradle hanging between two thin brown cords held together in their hand, separated by negative space, without a handle or fork. The leather cradle and cords must be visible. The other arm stays back for balance. Simple cloth wrapped ankles with toes visible. Subtle old repair stitches. No bow, slingshot, sword, buckler, spear, oversize head, additional weapons, water, furniture or soil.",
+      "review": "A tall, long-limbed wet-storehouse scavenger crouches under a reed hood, with a stone pouch at the hip. The two sling cords and cradle separate cleanly from the arm and body. Vary face, skin tone, hood weave and jacket repairs while preserving the gear landmarks."
+    },
+    {
+      "id": "ref.silt-runner",
+      "subject": "creature.wild.silt-runner",
+      "traits": [
+        "westgate-river-ward",
+        "webbed-paws",
+        "hooked-tail"
+      ],
+      "revision": 1,
+      "role": "generation reference",
+      "status": "candidate",
+      "source": "Original brief for The Realms based on PUMP-HOUSE.md at 6147f7e",
+      "inputs": [
+        "art/references/halfling-thief-v1.png",
+        "art/references/river-ward-pump-house-v1.png"
+      ],
+      "file": "art/references/silt-runner-v1.png",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "tool": "Built-in image generation",
+      "prompt": "Use case: stylized-concept. Asset type: full-resolution original bestiary body master for The Realms, a colorful 1990s tactical CRPG. Image 1 is the existing halfling thief reference for the crisp hand-placed pixel clusters, clear negative space, sparse highlights and warm upper-left light. Image 2 is the original Westgate pump house for weathered materials and the colors of the river ward only. Show a single original creature, facing right, side-on three-quarter view at a low camera so the silhouette and all anatomy read. Give the whole creature and every piece of gear generous margin, including toes, tail and held equipment. Sharp stair-step outlines and broad clusters, loosely like 160 logical pixels enlarged with nearest-neighbor. Dimensional color planes and cool shadows. True transparent isolation, no terrain, water backdrop, frames, letters, effects or graphic UI. Reference for later portrait and sprite work.\nSubject: Silt runner, a small agile bank-hunting pack creature with the low compact body and coiled back legs of an original marsh mustelid. Lean forequarters and tucked rear haunches, short rounded ears, wedge snout, pale cheek blaze and triangular dark nose angled toward its prey. A curly near-black crest limited to the shoulder, slate-tawny short fur with buff underjaw, wide splayed webbed paws and a thin supple tapering tail held out behind with a hooked end. Forepaws staggered in a low quiet sidestep, ready to dart forward. Clear narrow gaps between the short legs and belly. Keep the silhouette motor-ready, alert and quiet. No limbs or tail cropped. No reptile plates, collars, harness, chain, clothes, gear, teeth display, grass, water or platform.",
+      "review": "A small bank hunter with a low wedge snout, coiled rear haunches, splayed feet and a long hooked tail. Keep the curled shoulder crest and pale cheek blaze readable. Vary coat tone, blaze edge and crest tufts within each pack."
     }
   ],
   "next_jobs": [
     {
-      "id": "ref.mooring-drake",
+      "id": "encounter.mooring-drake.introduction",
       "subject": "creature.wild.mooring-drake",
-      "brief": "One full body with legible shoulder plates, lateral shove posture and a heavy mooring chain. Keep head and tail readable against water.",
+      "brief": "Place the drake low at the sluice mouth with the collar and chain catching light. Hold the raised plates and taut links readable before the shove.",
       "inputs": [
+        "ref.mooring-drake",
         "PUMP-HOUSE.md"
       ],
-      "output": "One transparent original concept PNG. Derive the introduction portrait and shove cue after review."
+      "output": "One original landscape encounter illustration composed for 320 × 200 logical pixels, with a readable static warning."
+    },
+    {
+      "id": "encounter.reed-slinger.introduction",
+      "subject": "creature.humanoid.reed-slinger",
+      "brief": "Show the slinger on a raised gallery, with the forward elbow and hanging sling clear against the space beyond the rail. Keep the loaded cradle readable when a later attack pose lifts it.",
+      "inputs": [
+        "ref.reed-slinger",
+        "PUMP-HOUSE.md"
+      ],
+      "output": "One original landscape encounter illustration composed for 320 × 200 logical pixels, with a readable static warning."
+    },
+    {
+      "id": "encounter.silt-runner.introduction",
+      "subject": "creature.wild.silt-runner",
+      "brief": "Place the runner low on the muddy approach to a working bridge. Leave space past the head to show the direction of a sudden flank, and preserve the crouched outline as its warning still.",
+      "inputs": [
+        "ref.silt-runner",
+        "PUMP-HOUSE.md"
+      ],
+      "output": "One original landscape encounter illustration composed for 320 × 200 logical pixels, with a readable static warning."
     },
     {
       "id": "rig.halfling-thief.idle-dagger",
