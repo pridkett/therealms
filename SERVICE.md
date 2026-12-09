@@ -165,6 +165,21 @@ Each creature supplies habitat, motive, faction, statistics, a short list of leg
 
 For the pump house, bind the command target `locking-pin` to a 3 AP interaction from an adjacent square. A successful action sets the pin free. Operating `winch` requires that state and changes the channel. Repeat on the orchard pack with the same two feature types and different assets. Failing either prerequisite gives the player the visible reason and leaves AP intact. A change scoped to a particular board-day encounter must not reissue a regional stock transfer.
 
+### Review release provenance
+
+List each proposed definition and artwork entry by stable ID and kind in a `realms.pack-provenance.v1` manifest for the pack namespace and version. Record the origin, edition or revision, source reference, attribution and permitted use per entry. For attributed entries, include their license and a note describing any changes. Use `changes: "None"` for an unchanged entry. Artwork keeps its own entry even when it depicts a sourced rule or creature. Include the publisher's supplied notice where requested. The SRD 5.2.1 notice appears on the first page. [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)
+
+Build the release check from the repository root and give it a manifest.
+
+```sh
+go build -o /tmp/realms-provenance ./cmd/realms-provenance
+/tmp/realms-provenance examples/provenance.json
+```
+
+The JSON report gives each entry a disposition of `original`, `attributed`, `missing` or `replaced`. To exclude a candidate and use a different definition, name the replacement's ID in `replacement`. It must be a documented entry of the same kind in the manifest. The [example review manifest](examples/provenance.json) contains the original mooring drake, an attributed ability-check rule, a separately credited pump-house artwork, a candidate replaced by the drake and one candidate still missing provenance. The command reports the unresolved candidate and exits with status 1. A complete record set exits with status 0. Invalid input or an I/O error exits with status 2.
+
+The review checks completeness of the declared records. Verify each source and its terms when preparing the pack for release.
+
 ## From a graphical command to a durable result
 
 The caller and selected ruler are different identifiers. Resolve the owner from the board’s authenticated caller, then resolve the selected ruler from the owner’s roster. A command envelope names the selected ruler, session, expected relevant revision and an idempotency key. Store the receipt under (world, owner, ruler, command ID). Look up movement by world, selected player and assigned BBS day. Both interfaces spend from the same ledger when they control that player. In the receipt, report who decided, whose adventurer acted, who paid movement and who owns any awarded item. A relief commander and a dominated actor can make these four identities differ.
