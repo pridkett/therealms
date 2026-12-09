@@ -67,6 +67,7 @@ func (s *store) playerMCP() http.Handler {
 			return receipt, mcpGameError(err)
 		})
 	s.registerExpeditionTools(server)
+	s.registerMissionTools(server)
 	s.registerObservationTools(server)
 	s.registerTravelTools(server)
 	s.registerFounderTools(server)
