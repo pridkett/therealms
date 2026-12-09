@@ -63,6 +63,9 @@ type animation struct {
 // Closing this view leaves the saved action, turn and wounds in place.
 func Play(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player) error {
 	assets, err := loadSceneArt(ctx, client, scope.WorldID, scene.ArtRevision)
+	if err == nil && scene.Site == world.OrchardSite {
+		assets, err = loadOrchardArt(assets)
+	}
 	if err != nil {
 		return err
 	}
@@ -294,7 +297,11 @@ func (b *board) buttons() []button {
 func (b *board) paintStatus() error {
 	b.statusDirty = false
 	cols, rows := b.layout.geometry.Cells.X, b.layout.geometry.Cells.Y
-	header := fmt.Sprintf("Westgate Pump House   Round %d", b.data.Round)
+	title := "Westgate Pump House"
+	if b.data.Title != "" {
+		title = terminalText(b.data.Title)
+	}
+	header := fmt.Sprintf("%s   Round %d", title, b.data.Round)
 	if len(b.data.Participants) > 0 {
 		if b.waitingForAlly() {
 			header = "Ally's turn   " + header
@@ -311,7 +318,7 @@ func (b *board) paintStatus() error {
 		}
 	}
 	if b.data.Exploring {
-		header = fmt.Sprintf("Westgate Pump House   Explore   %d movement left", b.data.Remaining)
+		header = fmt.Sprintf("%s   Explore   %d movement left", title, b.data.Remaining)
 	}
 	if casting := castStatus(b.data.Actors, b.data.Active); casting != "" {
 		header += "  /  " + terminalText(casting)
@@ -326,7 +333,9 @@ func (b *board) paintStatus() error {
 	if message == "" {
 		message = castStatus(b.data.Actors, b.data.Active)
 		if message == "" {
-			if b.data.Approach == expedition.ApproachToll && b.data.Round == 1 {
+			if b.data.Site == world.OrchardSite {
+				message = "Open the spillway and guide both pruners to the western shelter."
+			} else if b.data.Approach == expedition.ApproachToll && b.data.Round == 1 {
 				message = "The toll collector wants safe passage. Focus on the collector to negotiate."
 			} else {
 				message = "Free the locking pin, drain the channel and bring both engineers out."
@@ -534,7 +543,7 @@ func (b *board) point(p expedition.Point) error {
 		if action.Kind != expedition.Move || action.At != p {
 			continue
 		}
-		path, err := b.client.PreviewWestgate(b.ctx, world.WestgatePreview{Scope: b.scope, Revision: b.data.Revision, At: p})
+		path, err := b.previewMove(world.WestgatePreview{Scope: b.scope, Revision: b.data.Revision, At: p})
 		if err != nil {
 			var remote *world.RemoteError
 			if !errors.As(err, &remote) {
@@ -574,11 +583,11 @@ func (b *board) commitFocus() (bool, error) {
 
 func (b *board) order(order expedition.Command) error {
 	request := world.WestgateOrder{Scope: b.scope, CommandID: rand.Text(), Revision: b.data.Revision, SiteRevision: &b.data.SiteRevision, Order: order}
-	receipt, err := b.client.OrderWestgate(b.ctx, request)
+	receipt, err := b.sendOrder(request)
 	if err != nil && b.ctx.Err() == nil {
 		var remote *world.RemoteError
 		if !errors.As(err, &remote) {
-			receipt, err = b.client.OrderWestgate(b.ctx, request)
+			receipt, err = b.sendOrder(request)
 		}
 	}
 	if err != nil {
@@ -587,7 +596,7 @@ func (b *board) order(order expedition.Command) error {
 			return err
 		}
 		if remote.Code == "westgate_revision" || remote.Code == "site_revision" {
-			scene, refreshErr := b.client.Westgate(b.ctx, b.scope)
+			scene, refreshErr := b.refreshScene()
 			if refreshErr != nil {
 				return refreshErr
 			}

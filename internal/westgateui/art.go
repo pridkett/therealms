@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"io/fs"
 	"strconv"
 
 	"github.com/pridkett/therealms/art"
@@ -98,7 +99,11 @@ func readManifest(name string, dst any) error {
 }
 
 func loadAtlas(name string, layout atlasLayout) (atlas, error) {
-	data, err := art.WestgateAssets.ReadFile(name)
+	return loadAtlasFrom(art.WestgateAssets, name, layout)
+}
+
+func loadAtlasFrom(source fs.ReadFileFS, name string, layout atlasLayout) (atlas, error) {
+	data, err := source.ReadFile(name)
 	if err != nil {
 		return atlas{}, err
 	}
@@ -132,6 +137,26 @@ func (a atlas) draw(dst draw.Image, key string, at image.Point) {
 }
 
 func terrain(t expedition.Tile, p expedition.Point, view world.WestgateScene) (floor, fixture string) {
+	if view.Site == world.OrchardSite {
+		switch t.Object {
+		case expedition.OrchardShelter:
+			return "stone", "shelter"
+		case expedition.OrchardStair:
+			return "stair", "stair-rubble"
+		case expedition.OrchardBridge:
+			return "bridge", "gate-closed"
+		case expedition.OrchardSpillway:
+			if view.CrossingOpen {
+				return "stone", "spillway-open"
+			}
+			return "stone", "spillway-set"
+		case expedition.OrchardSalvage:
+			if view.LockerOpened {
+				return "stone", ""
+			}
+			return "stone", "salvage"
+		}
+	}
 	switch t.Kind {
 	case "":
 		return "", ""
@@ -204,6 +229,14 @@ func (a actorArt) frameFor(actor expedition.Actor, threat *expedition.Threat) st
 }
 
 func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
+	switch actor.Kind {
+	case "orchard-keeper":
+		a.room.draw(dst, "keeper", at)
+		return
+	case "pruner", "boar":
+		a.room.draw(dst, actor.Kind, at)
+		return
+	}
 	if look := actor.Founder; look != nil {
 		sprite := founderSprite(a.pieces, a.actorSpecs, founder.Class(actor.Kind), look.KitID, look.Weapon.ID, look.Appearance)
 		drawFounderAt(dst, at, sprite, look.Ancestry)

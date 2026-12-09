@@ -1,0 +1,75 @@
+{
+  "schema": "realms.orchard-pack.v1",
+  "manifest": {
+    "schema": "realms.content.v1",
+    "namespace": "drowned-orchard",
+    "version": "1.0.0",
+    "rules": "1.0.0",
+    "origin": "Original The Realms Drowned Orchard scenario and artwork",
+    "assets": {
+      "orchard-tiles": {"path": "tiles/drowned-orchard/tiles.png"},
+      "orchard-arrival": {"path": "tiles/drowned-orchard/arrival.png"}
+    },
+    "creatures": {
+      "orchard-keeper": {
+        "name": "Keeper Halwen", "habitat": "Orchard levees and toll bridges", "motive": "Protect the lower houses from the rising water",
+        "faction": "orchard-keepers", "hp": 8, "defense": 11, "ap": 5, "morale": "Listens before fighting",
+        "target_preferences": ["intruders on the footbridge"], "actions": ["offer_safe_passage", "move", "attack"],
+        "introduction": "The keeper rings her brass bell at the bridge.", "pieces": "orchard-tiles"
+      },
+      "reed-boar": {
+        "name": "Reed boar", "habitat": "Damp orchard brush", "motive": "Drive strangers away from the flooded thicket",
+        "faction": "wildlife", "hp": 6, "defense": 10, "ap": 5, "morale": "Stands its ground when cornered",
+        "target_preferences": ["nearby figures in the brush"], "actions": ["move", "attack"],
+        "introduction": "Pale reed stems shake in the boar's mane.", "pieces": "orchard-tiles"
+      },
+      "orchard-pruner": {
+        "name": "Pruner", "habitat": "Pear rows on the eastern bank", "motive": "Reach the shelter above the flood",
+        "faction": "orchard-workers", "hp": 6, "defense": 10, "ap": 3, "morale": "Waits for a guide",
+        "target_preferences": ["the dry shelter on the west bank"], "actions": ["move"],
+        "introduction": "A pruner waves through the wet branches.", "pieces": "orchard-tiles"
+      }
+    },
+    "interactions": {
+      "maintenance-stair": {"target":"maintenance-stair", "action":"free_pin", "at":[7,7], "asset":"orchard-tiles", "text":"The last branch lifts from the maintenance stair. The lower crossing is clear.", "sound":"locking-pin"},
+      "spillway": {"target":"spillway", "action":"turn_winch", "at":[9,5], "asset":"orchard-tiles", "text":"The spillway opens and the water runs off the pear rows.", "sound":"gate-rush"},
+      "inspect-lining": {"target":"inspect-lining", "action":"test_inspection_lever", "at":[9,5], "asset":"orchard-tiles", "text":"The spillway lining is sound after the flood.", "sound":"locking-pin"},
+      "salvage-basket": {"target":"salvage-basket", "action":"open_locker", "at":[12,8], "asset":"orchard-tiles", "text":"A brass pruning hook lies in the salvage basket."}
+    },
+    "encounters": {
+      "drowned-orchard": {
+        "name": "Drowned Orchard", "map": "orchard-tiles", "approaches": ["orchard-upper", "orchard-lower"],
+        "creatures": ["orchard-keeper", "reed-boar", "orchard-pruner"],
+        "interactions": ["maintenance-stair", "spillway", "inspect-lining", "salvage-basket"],
+        "objectives": ["Open the spillway", "Guide both pruners to the shelter"],
+        "reward": "Reopen the flooded pear rows for harvest"
+      }
+    }
+  },
+  "layout": {
+    "terrain": [
+      "#############",
+      "#..,.~~..,..#",
+      "#...,..,..,.#",
+      "#.....~.....#",
+      "#..,..~...,.#",
+      "#...,.~.,...#",
+      "#,...,.,..,.#",
+      "#..,..~.....#",
+      "#############"
+    ],
+    "entrances": {
+      "orchard-upper": [[3,3],[3,4],[2,3],[2,4],[3,2],[2,2]],
+      "orchard-lower": [[3,7],[3,8],[2,7],[2,8],[3,6],[2,6]]
+    },
+    "keeper": [6,3],
+    "boar": [10,7],
+    "upper_gate": [7,3],
+    "exit": [2,5],
+    "shelter": [3,5],
+    "workers": [[11,3],[11,7]],
+    "worker_names": ["Anet", "Fenn"],
+    "relief_names": ["Sabin", "Wren"],
+    "complications": ["rain-marks", "toll-watch", "boar-in-brush"]
+  }
+}

@@ -25,7 +25,7 @@ func (b *board) previewSpell(point expedition.Point) (bool, error) {
 	if !b.releaseAt(point) {
 		return false, nil
 	}
-	preview, err := b.client.PreviewWestgateSpell(b.ctx, world.WestgatePreview{
+	preview, err := b.previewSpellArea(world.WestgatePreview{
 		Scope: b.scope, Revision: b.data.Revision, At: point,
 	})
 	if err != nil {

@@ -84,6 +84,25 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 		return world.WestgateScene{Remaining: remaining}
 	}
 	s := from.state
+	scene := projectEncounter(s, from.revision, remaining, from.recent)
+	scene.SiteRevision = from.site.revision
+	if len(s.Participants) > 0 {
+		scene.Participants = s.Participants
+		scene.ActiveController, _ = s.ActiveController()
+		scene.Actors = s.VisibleActorsFor(from.viewer)
+		scene.Initiative = s.VisibleInitiativeFor(from.viewer)
+		scene.Actions = expedition.ActionsFor(s, from.viewer)
+		scene.Threat = s.VisibleThreatFor(from.viewer)
+		scene.Areas = s.VisibleAreasFor(from.viewer)
+		scene.Result = westgateResultFor(s, from.viewer)
+		if !slices.ContainsFunc(scene.Actors, func(actor expedition.Actor) bool { return actor.ID == scene.Active }) {
+			scene.Active = ""
+		}
+	}
+	return scene
+}
+
+func projectEncounter(s expedition.State, revision int64, remaining int, recent []expedition.Event) world.WestgateScene {
 	artRevision := s.ArtRevision
 	if artRevision == "" {
 		artRevision = world.BuiltinArtRevision
@@ -99,31 +118,17 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 	if s.Exploration != nil && remaining <= 0 {
 		actions = slices.DeleteFunc(actions, func(a expedition.Command) bool { return a.Kind == expedition.Move })
 	}
-	scene := world.WestgateScene{
-		Site: world.WestgateSite, SiteRevision: from.site.revision, Initiative: s.VisibleInitiative(),
+	return world.WestgateScene{
+		Site: s.SiteID(), Initiative: s.VisibleInitiative(),
 		ReliefCrew: s.ReliefCrew, LeverTested: s.LeverTested,
 		ArtRevision:   artRevision,
 		PackNamespace: s.PackNamespace, PackVersion: s.PackVersion,
-		Revision: from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
+		Revision: revision, Remaining: remaining, Active: s.Active, Round: s.Round,
 		Approach: s.Approach, Exploring: s.Exploration != nil && s.Result == nil, Actors: s.VisibleActors(), Tiles: tiles, Actions: actions,
 		Threat: s.Threat, PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
 		Areas:  s.VisibleAreas(),
-		Recent: from.recent, Result: s.Result,
+		Recent: recent, Result: s.Result,
 	}
-	if len(s.Participants) > 0 {
-		scene.Participants = s.Participants
-		scene.ActiveController, _ = s.ActiveController()
-		scene.Actors = s.VisibleActorsFor(from.viewer)
-		scene.Initiative = s.VisibleInitiativeFor(from.viewer)
-		scene.Actions = expedition.ActionsFor(s, from.viewer)
-		scene.Threat = s.VisibleThreatFor(from.viewer)
-		scene.Areas = s.VisibleAreasFor(from.viewer)
-		scene.Result = westgateResultFor(s, from.viewer)
-		if !slices.ContainsFunc(scene.Actors, func(actor expedition.Actor) bool { return actor.ID == scene.Active }) {
-			scene.Active = ""
-		}
-	}
-	return scene
 }
 
 func (from savedWestgate) save(ctx context.Context, tx *sql.Tx, scope world.Scope) error {

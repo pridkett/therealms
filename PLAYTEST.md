@@ -79,9 +79,12 @@ the normal randomized encounter seed.
   art and keep that revision on reconnect. The winch receipt also replays
   identically after a worker restart. [Art upgrade](internal/westgateui/art_skin_test.go) ·
   [Winch replay](internal/worker/westgate_test.go)
-- The orchard file is a design fixture with its own format. The content checker
-  rejects its `format` field today. Its playable install, alternate objective,
-  and upgrade rehearsal belong to [#60](https://github.com/pridkett/therealms/issues/60).
+- The playable Orchard bundle opens either crossing and supports the relief
+  lining inspection. The older Orchard retains its original clear-stair
+  action and accepts a replayed move after installing the new version and
+  restarting. The Pump House resumes its saved state and frees the pin with
+  the same rule as before the Orchard update. [Orchard bundle](internal/expedition/drowned-orchard.json) ·
+  [Two-site upgrade rehearsal](internal/worker/orchard_test.go)
 
 ## Playtest decisions still open
 
@@ -92,7 +95,6 @@ the normal randomized encounter seed.
 - Use the dedicated two-party receipts and timing from
   [#34](https://github.com/pridkett/therealms/issues/34) to measure time waiting
   for a controller alongside the four- and twelve-adventurer scenarios.
-- Finish the two-site pack replay and the campaign rehearsals for rollover and
-  supply-route war. [Orchard](https://github.com/pridkett/therealms/issues/60) ·
+- Finish the campaign rehearsals for rollover and supply-route war.
   [Rollover](https://github.com/pridkett/therealms/issues/48) ·
   [Supply-route war](https://github.com/pridkett/therealms/issues/58)

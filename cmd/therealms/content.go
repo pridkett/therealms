@@ -50,6 +50,16 @@ func runContent(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
+		if isOrchardBundle(data) {
+			if _, err := expedition.LoadOrchardPack(data); err != nil {
+				return err
+			}
+			installed, err := client.InstallOrchardPack(ctx, world.OrchardPackInstall{WorldID: *worldID, Source: data})
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(os.Stdout).Encode(installed)
+		}
 		if _, err := expedition.ValidateContent(data); err != nil {
 			return err
 		}
@@ -93,10 +103,22 @@ func checkContent(args []string) error {
 		if readErr != nil {
 			return readErr
 		}
+		if isOrchardBundle(data) {
+			orchard, err := expedition.LoadOrchardPack(data)
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(os.Stdout).Encode(orchard.Manifest)
+		}
 		pack, err = expedition.ValidateContent(data)
 	}
 	if err != nil {
 		return err
 	}
 	return json.NewEncoder(os.Stdout).Encode(pack)
+}
+
+func isOrchardBundle(data []byte) bool {
+	var header struct{ Schema string }
+	return json.Unmarshal(data, &header) == nil && header.Schema == expedition.OrchardSchema
 }

@@ -7,6 +7,14 @@ const (
 )
 
 func (b *battle) openParley(actor, target *Actor) bool {
+	if b.state.Orchard != nil {
+		if b.state.ParleyClosed || actor.Team != Party || target == nil || target.Kind != "orchard-keeper" ||
+			target.Condition() != Conscious || target.Escaped || distance(actor.At, target.At) > 4 {
+			return false
+		}
+		seen, _ := sightline(b.state, actor.At, target.At)
+		return seen
+	}
 	if b.state.ParleyClosed || b.state.Round != 1 || b.state.Approach != ApproachToll || actor.Team != Party ||
 		target == nil || target.Kind != "collector" || target.Condition() != Conscious || target.Escaped ||
 		distance(actor.At, target.At) > 4 {
@@ -17,6 +25,10 @@ func (b *battle) openParley(actor, target *Actor) bool {
 }
 
 func (b *battle) settleParley(speaker, target *Actor, action Action) {
+	if b.state.Orchard != nil {
+		b.orchardParley(speaker, target)
+		return
+	}
 	b.state.ParleyClosed = true
 	pass := action == OfferSafePassage
 	if !pass {
