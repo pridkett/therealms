@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 )
 
 func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
-	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true,"audio":{"profile":"tap-clips-1","formats":["ogg/opus"]}}`)
 	tmp, err := os.MkdirTemp("/tmp", "rlm-roster-")
 	if err != nil {
 		t.Fatal(err)
@@ -71,6 +72,27 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	sameRuler := term.waitFor(t, len(reopened), "Movement remaining: 96")
 	term.send(t, "B")
 	reopened = term.waitFor(t, len(sameRuler), "Your rulers")
+	term.send(t, "1")
+	opened = term.waitFor(t, len(reopened), "Movement remaining: 96")
+	term.send(t, "W")
+	approaches := term.waitFor(t, len(opened), "Gallery stairs")
+	term.send(t, "G")
+	game := term.waitFor(t, len(approaches), "[E End turn]")
+	term.send(t, "\x1b[D\x1b[B")
+	pin := term.waitFor(t, len(game), "Wedge chain")
+	term.send(t, "\r")
+	actions := term.waitFor(t, len(pin), "Westgate actions")
+	term.send(t, "1")
+	wedged := term.waitFor(t, len(actions), "The wedge holds")
+	term.send(t, "\r")
+	played := term.waitFor(t, len(wedged), "\x1b_Aa=p,")
+	if visible, audio := strings.Index(played[len(wedged):], "The bent locking pin"), strings.Index(played[len(wedged):], "\x1b_Aa=p,"); visible < 0 || visible >= audio {
+		t.Fatal("pin cue arrived before its visible result")
+	}
+	term.send(t, "q")
+	paused := term.waitFor(t, len(played), "Resume Westgate Pump House")
+	term.send(t, "B")
+	reopened = term.waitFor(t, len(paused), "Your rulers")
 	term.send(t, "B")
 	term.waitFor(t, len(reopened), "\x1b_Ga=p,")
 	term.send(t, "q")

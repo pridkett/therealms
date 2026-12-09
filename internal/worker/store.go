@@ -74,7 +74,7 @@ var migrations = []string{`
 		receipt BLOB NOT NULL,
 		PRIMARY KEY (world_id, ruler_id, command_id),
 		FOREIGN KEY (world_id, ruler_id) REFERENCES rulers(world_id, ruler_id)
-	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration}
+	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration, westgateMigration}
 
 func openStore(ctx context.Context, path, worldID string) (*store, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
@@ -207,29 +207,47 @@ func (s *store) spendMovement(ctx context.Context, command world.SpendMovement) 
 
 func (s *store) commitCommand(ctx context.Context, scope world.Scope, commandID string, command any,
 	apply func(*sql.Tx, *world.Receipt) error) (world.Receipt, error) {
+	return commitGameCommand(ctx, s, scope, commandID, command, func(tx *sql.Tx, scope world.Scope) (world.Receipt, error) {
+		snapshot, err := readSnapshot(ctx, tx, scope)
+		if err != nil {
+			return world.Receipt{}, err
+		}
+		receipt := world.Receipt{CommandID: commandID, Snapshot: snapshot}
+		if err := apply(tx, &receipt); err != nil {
+			return world.Receipt{}, err
+		}
+		return receipt, nil
+	})
+}
+
+func commitGameCommand[T any](ctx context.Context, s *store, scope world.Scope, commandID string, command any,
+	apply func(*sql.Tx, world.Scope) (T, error)) (T, error) {
+	var empty T
 	if !validID.MatchString(commandID) {
-		return world.Receipt{}, errInput
+		return empty, errInput
 	}
 	encoded, err := json.Marshal(command)
 	if err != nil {
-		return world.Receipt{}, err
+		return empty, err
 	}
-	request, err := commandPayload(encoded)
-	if err != nil {
-		return world.Receipt{}, err
-	}
-
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return world.Receipt{}, err
+		return empty, err
 	}
 	defer tx.Rollback()
 	if _, err := s.catchUp(ctx, tx); err != nil {
-		return world.Receipt{}, err
+		return empty, err
 	}
 	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
-		return world.Receipt{}, err
+		return empty, err
 	}
+	request, err := scopedCommandPayload(encoded, scope.RulerID)
+	if err != nil {
+		return empty, err
+	}
+	// Receipts contain gameplay and the pinned day, independently of the
+	// authorized controller that retrieves them after a restart or handoff.
+	scope.SessionID, scope.ControllerGrant = "", ""
 
 	var savedRequest, savedReceipt []byte
 	err = tx.QueryRowContext(ctx, `
@@ -237,46 +255,39 @@ func (s *store) commitCommand(ctx context.Context, scope world.Scope, commandID 
 		WHERE world_id = ? AND ruler_id = ? AND command_id = ?`,
 		scope.WorldID, scope.RulerID, commandID).Scan(&savedRequest, &savedReceipt)
 	if err == nil {
-		original, err := commandPayload(savedRequest)
+		original, err := scopedCommandPayload(savedRequest, scope.RulerID)
 		if err != nil {
-			return world.Receipt{}, err
+			return empty, err
 		}
 		if !bytes.Equal(original, request) {
-			return world.Receipt{}, errCommandID
+			return empty, errCommandID
 		}
-		var receipt world.Receipt
+		var receipt T
 		if err := json.Unmarshal(savedReceipt, &receipt); err != nil {
-			return world.Receipt{}, err
+			return empty, err
 		}
 		return receipt, tx.Commit()
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return world.Receipt{}, err
+		return empty, err
 	}
 
-	// The receipt belongs to the ruler and original day, independently of
-	// the session that retrieves it after a disconnect or restart.
-	scope.SessionID = ""
-	snapshot, err := readSnapshot(ctx, tx, scope)
+	receipt, err := apply(tx, scope)
 	if err != nil {
-		return world.Receipt{}, err
-	}
-	receipt := world.Receipt{CommandID: commandID, Snapshot: snapshot}
-	if err := apply(tx, &receipt); err != nil {
-		return world.Receipt{}, err
+		return empty, err
 	}
 
 	encoded, err = json.Marshal(receipt)
 	if err != nil {
-		return world.Receipt{}, err
+		return empty, err
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO command_receipts (world_id, ruler_id, command_id, request, receipt)
 		VALUES (?, ?, ?, ?, ?)`, scope.WorldID, scope.RulerID, commandID, request, encoded); err != nil {
-		return world.Receipt{}, err
+		return empty, err
 	}
 	if err := tx.Commit(); err != nil {
-		return world.Receipt{}, err
+		return empty, err
 	}
 	return receipt, nil
 }
@@ -290,6 +301,22 @@ func commandPayload(encoded []byte) ([]byte, error) {
 	// authorized session, even when that session is pinned to a later day.
 	delete(fields, "session_id")
 	delete(fields, "board_day")
+	return json.Marshal(fields)
+}
+
+func scopedCommandPayload(encoded []byte, rulerID string) ([]byte, error) {
+	payload, err := commandPayload(encoded)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &fields); err != nil {
+		return nil, err
+	}
+	fields["ruler_id"], err = json.Marshal(rulerID)
+	if err != nil {
+		return nil, err
+	}
 	return json.Marshal(fields)
 }
 

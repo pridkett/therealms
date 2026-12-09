@@ -1,0 +1,25 @@
+package worker
+
+import (
+	"context"
+	"net/http"
+)
+
+func (s *store) westgateRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/westgate/scene", westgateHandler(s.westgate))
+	mux.HandleFunc("POST /v1/westgate/start", westgateHandler(s.startWestgate))
+	mux.HandleFunc("POST /v1/westgate/order", westgateHandler(s.orderWestgate))
+	mux.HandleFunc("POST /v1/westgate/preview", westgateHandler(s.previewWestgate))
+}
+
+func westgateHandler[I, O any](handle func(ctx context.Context, in I) (O, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in I
+		if err := decode(w, r, &in); err != nil {
+			writeResponse(w, nil, err)
+			return
+		}
+		value, err := handle(r.Context(), in)
+		writeResponse(w, value, err)
+	}
+}

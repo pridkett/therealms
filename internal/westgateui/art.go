@@ -1,0 +1,246 @@
+package westgateui
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"strconv"
+
+	"github.com/pridkett/therealms/art"
+	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/world"
+)
+
+const tileSize = 32
+
+type atlasLayout struct {
+	Columns int      `json:"atlas_columns"`
+	Tiles   []string `json:"atlas_tiles"`
+}
+
+type atlas struct {
+	bitmap image.Image
+	cells  map[string]image.Point
+}
+
+type roomArt struct {
+	atlasLayout
+	Layers struct {
+		Decals []struct {
+			Tile  string   `json:"tile"`
+			Cells [][2]int `json:"cells"`
+		} `json:"decals"`
+	} `json:"layers"`
+}
+
+type actorArt struct {
+	atlasLayout
+	Portraits map[string]string `json:"portraits"`
+	Frames    map[string]struct {
+		Layers []string `json:"layers"`
+	} `json:"frames"`
+	Animations map[string]struct {
+		Frames []struct {
+			ID      string `json:"id"`
+			DelayMS int    `json:"duration_ms"`
+		} `json:"frames"`
+		Still string `json:"still"`
+	} `json:"animations"`
+}
+
+type artwork struct {
+	room       atlas
+	pieces     atlas
+	decals     map[expedition.Point][]string
+	actorSpecs actorArt
+}
+
+func loadArt() (artwork, error) {
+	var assets artwork
+	var room roomArt
+	if err := readManifest("tiles/westgate-pump-house/room.json", &room); err != nil {
+		return assets, err
+	}
+	if err := readManifest("tiles/westgate-actors/pieces.json", &assets.actorSpecs); err != nil {
+		return assets, err
+	}
+	var err error
+	if assets.room, err = loadAtlas("tiles/westgate-pump-house/tiles.png", room.atlasLayout); err != nil {
+		return assets, err
+	}
+	if assets.pieces, err = loadAtlas("tiles/westgate-actors/pieces.png", assets.actorSpecs.atlasLayout); err != nil {
+		return assets, err
+	}
+	assets.decals = make(map[expedition.Point][]string)
+	for _, decal := range room.Layers.Decals {
+		for _, cell := range decal.Cells {
+			point := expedition.Point{X: cell[0], Y: cell[1]}
+			assets.decals[point] = append(assets.decals[point], decal.Tile)
+		}
+	}
+	return assets, nil
+}
+
+func readManifest(name string, dst any) error {
+	data, err := art.WestgateAssets.ReadFile(name)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, dst)
+}
+
+func loadAtlas(name string, layout atlasLayout) (atlas, error) {
+	data, err := art.WestgateAssets.ReadFile(name)
+	if err != nil {
+		return atlas{}, err
+	}
+	bitmap, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return atlas{}, err
+	}
+	if layout.Columns < 1 || len(layout.Tiles) == 0 {
+		return atlas{}, fmt.Errorf("empty tile layout in %s", name)
+	}
+	cells := make(map[string]image.Point, len(layout.Tiles))
+	for i, tile := range layout.Tiles {
+		origin := image.Pt(i%layout.Columns*tileSize, i/layout.Columns*tileSize)
+		if !image.Rect(0, 0, tileSize, tileSize).Add(origin).In(bitmap.Bounds()) {
+			return atlas{}, fmt.Errorf("tile %s exceeds %s", tile, name)
+		}
+		cells[tile] = origin
+	}
+	return atlas{bitmap: bitmap, cells: cells}, nil
+}
+
+func (a atlas) draw(dst draw.Image, key string, at image.Point) {
+	if src, ok := a.cells[key]; ok {
+		draw.Draw(dst, image.Rect(0, 0, tileSize, tileSize).Add(at), a.bitmap, src, draw.Over)
+	}
+}
+
+func terrain(t expedition.Tile, p expedition.Point, view world.WestgateScene) (floor, fixture string) {
+	switch t.Kind {
+	case expedition.Wall:
+		return "wall", ""
+	case expedition.Water:
+		if p.Y == 6 {
+			return "water-south", ""
+		}
+		return "water-north", ""
+	case expedition.Bridge:
+		return "bridge", ""
+	case expedition.Crossing:
+		return "drained-stone", ""
+	case expedition.Stair:
+		return "stair", ""
+	case expedition.Door:
+		return "stone", "door-open"
+	case expedition.Rail:
+		return "wet-boards", "rail"
+	case expedition.Bollard:
+		return "stone", "bollard"
+	case expedition.Bin:
+		return "stone", "bin"
+	case expedition.Boards:
+		return "wet-boards", ""
+	case expedition.Fixture:
+		switch t.Object {
+		case expedition.PinID:
+			if view.PinFreed {
+				return "wet-boards", "pin-free"
+			}
+			return "wet-boards", "pin-set"
+		case expedition.WinchID:
+			if view.CrossingOpen {
+				return "wet-boards", "winch-turned"
+			}
+			return "wet-boards", "winch-rest"
+		case expedition.LockerID:
+			return "stone", "locker"
+		}
+	}
+	return "stone", ""
+}
+
+func actorFrame(actor expedition.Actor, threat *expedition.Threat) string {
+	switch actor.Kind {
+	case "fighter":
+		return "fighter-sword"
+	case "cleric":
+		return "cleric-mace"
+	case "wizard":
+		return "wizard-staff"
+	case "thief":
+		return "thief-dagger"
+	case "engineer", "worker":
+		return "worker"
+	case "drake", "mooring-drake":
+		if threat != nil && threat.Actor == actor.ID {
+			return "mooring-drake-windup-2"
+		}
+		return "mooring-drake-idle"
+	case "slinger", "reed-slinger":
+		return "reed-slinger-" + strconv.Itoa(actor.Appearance&1)
+	default:
+		return "silt-runner-idle"
+	}
+}
+
+func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOverrides map[string]string) *image.RGBA {
+	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*tileSize, camera.Dy()*tileSize))
+	for y := camera.Min.Y; y < camera.Max.Y; y++ {
+		for x := camera.Min.X; x < camera.Max.X; x++ {
+			p := expedition.Point{X: x, Y: y}
+			at := tileOffset(camera, p)
+			base, feature := terrain(data.Tiles[y-1][x-1], p, data)
+			a.room.draw(dst, base, at)
+			for _, decal := range a.decals[p] {
+				a.room.draw(dst, decal, at)
+			}
+			if feature == "door-open" {
+				a.room.draw(dst, "jamb", at)
+			}
+			a.room.draw(dst, feature, at)
+		}
+	}
+	for _, actor := range data.Actors {
+		pos := image.Pt(actor.At.X, actor.At.Y)
+		if !pos.In(camera) || actor.Escaped || actor.Destroyed || actor.Crew == expedition.Safe {
+			continue
+		}
+		at := tileOffset(camera, actor.At)
+		key := actorFrame(actor, data.Threat)
+		if frame := actorOverrides[actor.ID]; frame != "" {
+			key = frame
+		}
+		for _, layer := range a.actorSpecs.Frames[key].Layers {
+			a.pieces.draw(dst, layer, at)
+		}
+	}
+	if data.Threat != nil && image.Pt(data.Threat.At.X, data.Threat.At.Y).In(camera) {
+		a.room.draw(dst, "threat", tileOffset(camera, data.Threat.At))
+	}
+	return dst
+}
+
+func tileOffset(camera image.Rectangle, p expedition.Point) image.Point {
+	return image.Pt((p.X-camera.Min.X)*tileSize, (p.Y-camera.Min.Y)*tileSize)
+}
+
+func pngBytes(img image.Image) ([]byte, error) {
+	var result bytes.Buffer
+	if err := png.Encode(&result, img); err != nil {
+		return nil, err
+	}
+	return result.Bytes(), nil
+}
+
+func drawRouteDot(dst draw.Image, point image.Point) {
+	source := image.NewUniform(color.NRGBA{R: 253, G: 224, B: 139, A: 255})
+	rect := image.Rect(point.X-2, point.Y-2, point.X+3, point.Y+3)
+	draw.Draw(dst, rect, source, image.Point{}, draw.Over)
+}

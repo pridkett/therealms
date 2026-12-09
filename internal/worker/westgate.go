@@ -1,0 +1,208 @@
+package worker
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"slices"
+
+	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/world"
+)
+
+const westgateMigration = `
+	CREATE TABLE westgate_encounters (
+		world_id TEXT NOT NULL,
+		ruler_id TEXT NOT NULL,
+		revision INTEGER NOT NULL CHECK (revision > 0),
+		state BLOB NOT NULL,
+		recent_events BLOB NOT NULL,
+		PRIMARY KEY (world_id, ruler_id),
+		FOREIGN KEY (world_id, ruler_id) REFERENCES rulers(world_id, ruler_id)
+	) STRICT;
+`
+
+const westgateEntryMovement = 37 // Three world hexes and one entrance move.
+
+var (
+	errWestgateNoMovement = errors.New("the road and entrance require 37 movement")
+	errWestgateRevision   = errors.New("the encounter changed; refresh before giving another order")
+	errWestgateMissing    = errors.New("enter the pump house before giving an order")
+)
+
+type savedWestgate struct {
+	revision int64
+	state    expedition.State
+	recent   []expedition.Event
+}
+
+func loadWestgate(ctx context.Context, tx *sql.Tx, scope world.Scope) (savedWestgate, error) {
+	var current savedWestgate
+	var state, recent []byte
+	err := tx.QueryRowContext(ctx, `SELECT revision, state, recent_events FROM westgate_encounters
+		WHERE world_id = ? AND ruler_id = ?`, scope.WorldID, scope.RulerID).Scan(&current.revision, &state, &recent)
+	if errors.Is(err, sql.ErrNoRows) {
+		return current, nil
+	}
+	if err != nil {
+		return savedWestgate{}, err
+	}
+	if err := json.Unmarshal(state, &current.state); err != nil {
+		return savedWestgate{}, err
+	}
+	return current, json.Unmarshal(recent, &current.recent)
+}
+
+func (from savedWestgate) projection(remaining int) world.WestgateScene {
+	if from.revision == 0 {
+		return world.WestgateScene{Remaining: remaining}
+	}
+	s := from.state
+	tiles := make([][]expedition.Tile, expedition.Height)
+	for y := range tiles {
+		tiles[y] = make([]expedition.Tile, expedition.Width)
+		for x := range tiles[y] {
+			tiles[y][x] = expedition.TileAt(s, expedition.Point{X: x + 1, Y: y + 1})
+		}
+	}
+	return world.WestgateScene{
+		Revision: from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
+		Approach: s.Approach, Actors: s.VisibleActors(), Tiles: tiles, Actions: expedition.Actions(s),
+		Threat: s.Threat, PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
+		Recent: from.recent, Result: s.Result,
+	}
+}
+
+func (from savedWestgate) save(ctx context.Context, tx *sql.Tx, scope world.Scope) error {
+	state, err := json.Marshal(from.state)
+	if err != nil {
+		return err
+	}
+	recent, err := json.Marshal(from.recent)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO westgate_encounters(world_id, ruler_id, revision, state, recent_events) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(world_id, ruler_id) DO UPDATE SET
+		revision = excluded.revision, state = excluded.state, recent_events = excluded.recent_events`,
+		scope.WorldID, scope.RulerID, from.revision, state, recent)
+	return err
+}
+
+func (s *store) westgate(ctx context.Context, scope world.Scope) (world.WestgateScene, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return world.WestgateScene{}, err
+	}
+	defer tx.Rollback()
+	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
+		return world.WestgateScene{}, err
+	}
+	saved, err := loadWestgate(ctx, tx, scope)
+	if err != nil {
+		return world.WestgateScene{}, err
+	}
+	player, err := readSnapshot(ctx, tx, scope)
+	if err != nil {
+		return world.WestgateScene{}, err
+	}
+	return saved.projection(player.RemainingMovement), tx.Commit()
+}
+
+func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (world.WestgateReceipt, error) {
+	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req,
+		func(tx *sql.Tx, scope world.Scope) (world.WestgateReceipt, error) {
+			current, err := loadWestgate(ctx, tx, scope)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			player, err := readSnapshot(ctx, tx, scope)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if current.revision != 0 {
+				return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
+			}
+			if player.RemainingMovement < westgateEntryMovement {
+				return world.WestgateReceipt{}, errWestgateNoMovement
+			}
+			var seed [8]byte
+			rand.Read(seed[:])
+			state, err := expedition.New(req.Approach, req.PartySize, binary.LittleEndian.Uint64(seed[:]))
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			player.RemainingMovement -= westgateEntryMovement
+			player.Revision++
+			if err := recordSpend(ctx, tx, &world.Receipt{Snapshot: player}, westgateEntryMovement); err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			current = savedWestgate{revision: 1, state: state}
+			if err := current.save(ctx, tx, scope); err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
+		})
+}
+
+func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (world.WestgateReceipt, error) {
+	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req,
+		func(tx *sql.Tx, scope world.Scope) (world.WestgateReceipt, error) {
+			current, err := loadWestgate(ctx, tx, scope)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if current.revision == 0 {
+				return world.WestgateReceipt{}, errWestgateMissing
+			}
+			if current.revision != req.Revision {
+				return world.WestgateReceipt{}, errWestgateRevision
+			}
+			next, events, err := expedition.Apply(current.state, req.Order)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			player, err := readSnapshot(ctx, tx, scope)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			current.state = next
+			current.revision++
+			current.recent = append(current.recent, events...)
+			current.recent = slices.Clone(current.recent[max(0, len(current.recent)-24):])
+			if err := current.save(ctx, tx, scope); err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement), Events: events}, nil
+		})
+}
+
+func (s *store) previewWestgate(ctx context.Context, req world.WestgatePreview) (expedition.MovePreview, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return expedition.MovePreview{}, err
+	}
+	defer tx.Rollback()
+	if err := s.resolveSession(ctx, tx, &req.Scope, true); err != nil {
+		return expedition.MovePreview{}, err
+	}
+	current, err := loadWestgate(ctx, tx, req.Scope)
+	if err != nil {
+		return expedition.MovePreview{}, err
+	}
+	if current.revision == 0 {
+		return expedition.MovePreview{}, errWestgateMissing
+	}
+	if current.revision != req.Revision {
+		return expedition.MovePreview{}, errWestgateRevision
+	}
+	path, err := expedition.PreviewMove(current.state, req.At)
+	if err != nil {
+		return expedition.MovePreview{}, err
+	}
+	return path, tx.Commit()
+}

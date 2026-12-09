@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/world"
 	"golang.org/x/sys/unix"
@@ -226,6 +227,7 @@ func (s *store) routes() http.Handler {
 		s.mailRoutes(mux, s.mail)
 	}
 	s.rulerRoutes(mux)
+	s.westgateRoutes(mux)
 	mux.Handle("/mcp", s.playerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("world_id") != s.worldID {
@@ -294,6 +296,14 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "campaign_effect_conflict", err.Error()
 		case errors.Is(err, errPastEffect):
 			status, code, message = http.StatusConflict, "past_campaign_effect", err.Error()
+		case errors.Is(err, errWestgateNoMovement):
+			status, code, message = http.StatusConflict, "westgate_movement", err.Error()
+		case errors.Is(err, errWestgateRevision):
+			status, code, message = http.StatusConflict, "westgate_revision", err.Error()
+		case errors.Is(err, errWestgateMissing):
+			status, code, message = http.StatusConflict, "westgate_missing", err.Error()
+		case errors.Is(err, expedition.ErrIllegal):
+			status, code, message = http.StatusBadRequest, "westgate_illegal", err.Error()
 		case errors.Is(err, errInput):
 			status, code, message = http.StatusBadRequest, "invalid_request", err.Error()
 		default:
