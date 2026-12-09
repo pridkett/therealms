@@ -32,12 +32,18 @@ func (e *founderEditor) editDraft() (bool, error) {
 		{Key: 'D', Label: "Discard draft"},
 		backChoice("Back to ruler menu (keep draft)"),
 	}
-	index, err := e.choose("Edit hero", terminalText(draft.Name)+" / "+classLabel(draft.Class), sheetLines(sheet), items, 0)
-	if err != nil || index < 0 || items[index].Key == 'B' {
+	key, err := e.chooseDraft(draft, sheet, items)
+	if err != nil || key == 0 || key == 'B' {
 		return false, err
 	}
+	if e.state.Pending == nil {
+		return true, nil
+	}
+	// The graphical sheet may have committed score edits before opening a
+	// separate choice such as ancestry. Start that edit from the current draft.
+	draft = *e.state.Pending
 	changed := false
-	switch items[index].Key {
+	switch key {
 	case 'N':
 		draft.Name, changed, err = editHeroName(e.terminal, draft.Name)
 	case 'C':
@@ -71,8 +77,10 @@ func (e *founderEditor) editDraft() (bool, error) {
 	case 'V':
 		return true, e.portrait(draft.Name, draft.Class, draft.Ancestry, draft.KitID, draft.Appearance)
 	case 'S':
+		e.draftFocus = 0
 		return true, e.order(founder.Command{Kind: founder.SaveHero})
 	case 'D':
+		e.draftFocus = 0
 		return true, e.order(founder.Command{Kind: founder.CancelDraft})
 	}
 	if err != nil || !changed {
@@ -81,14 +89,41 @@ func (e *founderEditor) editDraft() (bool, error) {
 	return true, e.order(founder.Command{Kind: founder.UpdateDraft, Draft: &draft})
 }
 
+func (e *founderEditor) adjustDraftAbility(draft founder.Draft, key door.Key) error {
+	i, delta := key-scoreMinus, -1
+	if key >= scorePlus {
+		i, delta = key-scorePlus, 1
+	}
+	e.draftFocus = '1' + i
+	value := scoreFields(&draft.Scores)[i]
+	if !canAdjustScore(*value, delta, draft.Scores.Total()) {
+		e.message = "Check the score bounds and available points."
+		return nil
+	}
+	*value += delta
+	return e.order(founder.Command{Kind: founder.UpdateDraft, Draft: &draft})
+}
+
+func (e *founderEditor) rollDraftAbility() error {
+	var seed [8]byte
+	if _, err := rand.Read(seed[:]); err != nil {
+		return err
+	}
+	if err := e.order(founder.Command{Kind: founder.RollAttributes, Seed: binary.LittleEndian.Uint64(seed[:])}); err != nil {
+		return err
+	}
+	if e.message == "" {
+		e.message = "Rolled a suggested build. Adjust any score before saving."
+	}
+	return nil
+}
+
 func (e *founderEditor) editScores() error {
-	names := []string{"Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"}
 	for e.state.Pending != nil {
 		draft := *e.state.Pending
-		values := []*int{&draft.Scores.Strength, &draft.Scores.Dexterity, &draft.Scores.Constitution,
-			&draft.Scores.Intelligence, &draft.Scores.Wisdom, &draft.Scores.Charisma}
+		values := scoreFields(&draft.Scores)
 		var items []screen.Item
-		for i, key := range names {
+		for i, key := range abilityNames {
 			value := *values[i]
 			items = append(items, choice(byte('1'+i), fmt.Sprintf("%s %d (%+d)", key, value, founder.AbilityModifier(value)), ""))
 		}
@@ -103,9 +138,7 @@ func (e *founderEditor) editScores() error {
 			return err
 		}
 		if items[index].Key == 'R' {
-			var seed [8]byte
-			rand.Read(seed[:])
-			if err := e.order(founder.Command{Kind: founder.RollAttributes, Seed: binary.LittleEndian.Uint64(seed[:])}); err != nil {
+			if err := e.rollDraftAbility(); err != nil {
 				return err
 			}
 			continue
@@ -116,14 +149,19 @@ func (e *founderEditor) editScores() error {
 				fmt.Sprintf("%d (%+d)", score, founder.AbilityModifier(score)), ""))
 		}
 		choices = append(choices, screen.Item{Key: 'X', Label: "Back"})
-		selected, err := e.choose(names[index], "Choose a score", nil, choices, *values[index]-founder.MinScore)
+		selected, err := e.choose(abilityNames[index], "Choose a score", nil, choices, *values[index]-founder.MinScore)
 		if err != nil {
 			return err
 		}
 		if selected < 0 || choices[selected].Key == 'X' {
 			continue
 		}
-		*values[index] = founder.MinScore + selected
+		wanted := founder.MinScore + selected
+		if !canAdjustScore(*values[index], wanted-*values[index], draft.Scores.Total()) {
+			e.message = "Free ability points before raising this score."
+			continue
+		}
+		*values[index] = wanted
 		if err := e.order(founder.Command{Kind: founder.UpdateDraft, Draft: &draft}); err != nil {
 			return err
 		}

@@ -54,7 +54,7 @@ func (f founderFrame) hit(point image.Point) (founderControl, bool) {
 }
 
 func founderGraphicChoice(terminal *door.Session, start door.Key, frame func(image.Point, door.Key) (founderFrame, error),
-	shortcut func(key, focus door.Key) door.Key) (chosen, lastFocus door.Key, err error) {
+	shortcut func(key, focus door.Key) door.Key, retain func(action, focus door.Key) (door.Key, bool, error)) (chosen, lastFocus door.Key, err error) {
 	lastFocus = start
 	err = screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
 		canvas := ks.Canvas()
@@ -68,74 +68,93 @@ func founderGraphicChoice(terminal *door.Session, start door.Key, frame func(ima
 			if err != nil {
 				return err
 			}
+			// Render the text backing first. Line erases can clear placements in
+			// browser terminals, so the opaque Kitty frame must land afterwards.
+			if err := founderTextProjection(terminal, viewport, view.text); err != nil {
+				return err
+			}
 			if err := canvas.Paint(viewport, view.Image); errors.Is(err, screen.ErrRedraw) {
 				continue
 			} else if err != nil {
 				return err
 			}
-			if err := founderTextProjection(terminal, viewport, view.text); err != nil {
+			key, focus, err := readFounderFrame(terminal, canvas, viewport, view, lastFocus, shortcut)
+			lastFocus = focus
+			if err != nil {
 				return err
 			}
-			for {
-				key, err := terminal.GetKey()
+			if key == 0 {
+				continue
+			}
+			if retain != nil {
+				focus, handled, err := retain(key, focus)
 				if err != nil {
 					return err
 				}
-				if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
-					break
-				}
-				if x, y, hover := key.MouseHover(); hover {
-					pt, valid := viewport.Point(x, y)
-					hit, ok := view.hit(pt)
-					if valid && ok && hit.focus != lastFocus {
-						lastFocus = hit.focus
-						break
-					}
+				if handled {
+					lastFocus = focus
 					continue
 				}
-				if x, y, wheel, click := key.Mouse(); click {
-					pt, valid := viewport.Point(x, y)
-					hit, ok := view.hit(pt)
-					if valid && ok && wheel == 0 {
-						chosen, lastFocus = hit.action, hit.focus
-						return nil
-					}
-					continue
-				}
-				if key >= 'a' && key <= 'z' {
-					key -= 'a' - 'A'
-				}
-				if shortcut != nil {
-					if selected := shortcut(key, lastFocus); selected != 0 {
-						chosen = selected
-						return nil
-					}
-				}
-				switch key {
-				case door.KeyEsc, 'Q':
-					return nil
-				case door.KeyEnter, ' ':
-					chosen = lastFocus
-					return nil
-				case door.KeyDown, door.KeyRight, door.KeyTab, door.KeyUp, door.KeyLeft:
-					step := 1
-					if key == door.KeyUp || key == door.KeyLeft {
-						step = -1
-					}
-					i := slices.Index(view.order, lastFocus)
-					lastFocus = view.order[(max(0, i)+step+len(view.order))%len(view.order)]
-				default:
-					if slices.Contains(view.order, key) {
-						chosen, lastFocus = key, key
-						return nil
-					}
-					continue
-				}
-				break
 			}
+			chosen = key
+			return nil
 		}
 	})
 	return chosen, lastFocus, err
+}
+
+func readFounderFrame(terminal *door.Session, canvas *screen.KittyCanvas, viewport screen.CanvasViewport, view founderFrame, focus door.Key,
+	shortcut func(key, focus door.Key) door.Key) (door.Key, door.Key, error) {
+	for {
+		key, err := terminal.GetKey()
+		if err != nil {
+			return 0, focus, err
+		}
+		if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
+			return 0, focus, nil
+		}
+		if x, y, hover := key.MouseHover(); hover {
+			pt, valid := viewport.Point(x, y)
+			hit, ok := view.hit(pt)
+			if valid && ok && hit.focus != focus {
+				return 0, hit.focus, nil
+			}
+			continue
+		}
+		if x, y, wheel, click := key.Mouse(); click {
+			pt, valid := viewport.Point(x, y)
+			hit, ok := view.hit(pt)
+			if valid && ok && wheel == 0 {
+				return hit.action, hit.focus, nil
+			}
+			continue
+		}
+		if key >= 'a' && key <= 'z' {
+			key -= 'a' - 'A'
+		}
+		if shortcut != nil {
+			if selected := shortcut(key, focus); selected != 0 {
+				return selected, focus, nil
+			}
+		}
+		switch key {
+		case door.KeyEsc, 'Q':
+			return 'B', focus, nil
+		case door.KeyEnter, ' ':
+			return focus, focus, nil
+		case door.KeyDown, door.KeyRight, door.KeyTab, door.KeyUp, door.KeyLeft:
+			step := 1
+			if key == door.KeyUp || key == door.KeyLeft {
+				step = -1
+			}
+			i := slices.Index(view.order, focus)
+			return 0, view.order[(max(0, i)+step+len(view.order))%len(view.order)], nil
+		default:
+			if slices.Contains(view.order, key) {
+				return key, key, nil
+			}
+		}
+	}
 }
 
 // Give text-mode capture and terminal assistive tools the same current content

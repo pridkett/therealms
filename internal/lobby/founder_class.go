@@ -87,7 +87,7 @@ func (e *founderEditor) pickClass(active founder.Class) (founder.Class, bool, er
 			shown = int(focus - '1')
 		}
 		return paintClassPicker(size, options, shown, focus)
-	}, nil)
+	}, nil, nil)
 	if errors.Is(err, screen.ErrUnavailable) {
 		var items []screen.Item
 		for i, option := range options {
@@ -167,8 +167,8 @@ func paintClassPicker(size image.Point, options []founder.ClassOption, shown int
 		y := copyBox.Max.Y - p.u(76-i*39)
 		row := image.Rect(copyBox.Min.X, y, copyBox.Max.X, y+p.u(35))
 		p.fill(row, founderWell)
-		p.write(image.Rect(row.Min.X+p.u(8), row.Min.Y, row.Max.X-p.u(33), row.Max.Y), metric[0], 11, true, founderMuted, false)
-		p.write(image.Rect(row.Max.X-p.u(35), row.Min.Y, row.Max.X-p.u(5), row.Max.Y), metric[1], 20, true, founderPaper, true)
+		p.write(image.Rect(row.Min.X+p.u(8), row.Min.Y, row.Max.X-p.u(46), row.Max.Y), metric[0], 11, true, founderMuted, false)
+		p.write(image.Rect(row.Max.X-p.u(48), row.Min.Y, row.Max.X-p.u(5), row.Max.Y), metric[1], 20, true, founderPaper, true)
 	}
 	p.write(image.Rect(pad, size.Y-p.u(34), size.X-pad, size.Y-p.u(10)), "Hover or use arrows to preview   •   Enter or click to choose", 13, false, founderMuted, false)
 	frame.text = append(frame.text, classLabel(current.ID), classDescriptions[current.ID], classStats(current))

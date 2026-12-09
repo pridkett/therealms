@@ -225,6 +225,9 @@ func actorTestPortrait(t *testing.T, term *terminalHarness, output *string) imag
 	t.Helper()
 	start := len(*output)
 	term.send(t, "V")
+	const continueLabel = "Enter / Click to continue"
+	caption := term.waitFor(t, start, continueLabel)
+	start += strings.Index(caption[start:], continueLabel) + len(continueLabel)
 	upload := term.waitFor(t, start, "m=0;")
 	end := start + strings.Index(upload[start:], "m=0;")
 	*output = term.waitFor(t, end, "\x1b\\")

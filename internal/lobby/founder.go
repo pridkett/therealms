@@ -16,12 +16,13 @@ import (
 )
 
 type founderEditor struct {
-	ctx      context.Context
-	terminal *door.Session
-	client   *world.Client
-	scope    world.Scope
-	state    world.FounderState
-	message  string
+	ctx        context.Context
+	terminal   *door.Session
+	client     *world.Client
+	scope      world.Scope
+	state      world.FounderState
+	message    string
+	draftFocus door.Key
 }
 
 func runFounder(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, state world.FounderState) error {
