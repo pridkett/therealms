@@ -3,12 +3,15 @@ package world
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/pridkett/therealms/internal/armybattle"
 	"github.com/pridkett/therealms/internal/travel"
 )
 
 type FieldBattle struct {
+	Wagon     string           `json:"contested_wagon,omitempty"`
+	Decision  time.Time        `json:"decision_due,omitempty"`
 	ID        string           `json:"id"`
 	Revision  int64            `json:"revision"`
 	At        travel.Hex       `json:"at"`

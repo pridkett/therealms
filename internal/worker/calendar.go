@@ -231,7 +231,7 @@ func (s *store) processCalendar(ctx context.Context, tx *sql.Tx, calendar *world
 	}
 	orderArrivals(due)
 	for _, effect := range due {
-		if err := s.runCaravans(ctx, tx, effect.EffectiveAt); err != nil {
+		if err := s.runConvoyOperations(ctx, tx, effect.EffectiveAt); err != nil {
 			return err
 		}
 		if err := s.processRollovers(ctx, tx, calendar, effect.EffectiveAt); err != nil {
@@ -244,7 +244,7 @@ func (s *store) processCalendar(ctx context.Context, tx *sql.Tx, calendar *world
 			return err
 		}
 	}
-	if err := s.runCaravans(ctx, tx, effective); err != nil {
+	if err := s.runConvoyOperations(ctx, tx, effective); err != nil {
 		return err
 	}
 	if err := s.processRollovers(ctx, tx, calendar, effective); err != nil {

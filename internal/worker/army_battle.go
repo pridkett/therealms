@@ -42,6 +42,8 @@ const armyBattleMigration = `
 	CREATE INDEX defending_battles ON army_battles(world_id, defender, revision);`
 
 type savedFieldBattle struct {
+	ConvoyEscort  bool `json:"convoy_escort,omitempty"`
+	DefendRetreat int  `json:"defend_retreat,omitempty"`
 	world.FieldBattle
 	Seed uint64 `json:"seed"`
 }
@@ -66,7 +68,10 @@ func saveFieldBattle(ctx context.Context, tx *sql.Tx, worldID string, field save
 	_, err = tx.ExecContext(ctx, `INSERT INTO army_battles(world_id,id,attacker,defender,revision,document)
 		VALUES (?,?,?,?,?,?) ON CONFLICT(world_id,id) DO UPDATE SET revision=excluded.revision, document=excluded.document`,
 		worldID, field.ID, field.Scene.Attacker, field.Scene.Defender, field.Revision, data)
-	return err
+	if err != nil {
+		return err
+	}
+	return convoyDeadline(ctx, tx, worldID, field)
 }
 
 func loadFieldBattle(ctx context.Context, tx *sql.Tx, scope world.Scope, id string) (savedFieldBattle, error) {
@@ -199,7 +204,7 @@ func (s *store) startFieldBattle(ctx context.Context, request world.FieldBattleS
 		if !a || !d || !battleGroupAvailable(attackGroup) || !battleGroupAvailable(defendGroup) || attackGroup.At != defendGroup.At {
 			return world.FieldBattleReceipt{}, errFieldSite
 		}
-		field, err := s.openFieldBattle(ctx, tx, lead, defender, &attackArmy, &defendArmy, attackGroup, defendGroup, request.Heroes)
+		field, err := s.openFieldBattle(ctx, tx, lead, defender, &attackArmy, &defendArmy, attackGroup, defendGroup, request.Heroes, defendGroup.CompanyDefense)
 		if err != nil {
 			return world.FieldBattleReceipt{}, err
 		}
@@ -212,7 +217,7 @@ func battleGroupAvailable(g formation.Group) bool {
 }
 
 func (s *store) openFieldBattle(ctx context.Context, tx *sql.Tx, lead, defender world.Scope, attackArmy, defendArmy *formation.State,
-	attackGroup, defendGroup formation.Group, bringHeroes bool) (savedFieldBattle, error) {
+	attackGroup, defendGroup formation.Group, bringHeroes, defendHeroes bool) (savedFieldBattle, error) {
 	cal, err := s.loadCalendar(ctx, tx)
 	if err != nil {
 		return savedFieldBattle{}, err
@@ -222,7 +227,7 @@ func (s *store) openFieldBattle(ctx context.Context, tx *sql.Tx, lead, defender 
 	if err != nil {
 		return savedFieldBattle{}, err
 	}
-	armyD, err := lockFieldSide(ctx, tx, id, defender, defendArmy, defendGroup, armybattle.Defender, defendGroup.CompanyDefense, cal.CampaignTime)
+	armyD, err := lockFieldSide(ctx, tx, id, defender, defendArmy, defendGroup, armybattle.Defender, defendHeroes, cal.CampaignTime)
 	if err != nil {
 		return savedFieldBattle{}, err
 	}
@@ -282,6 +287,9 @@ func lockFieldSide(ctx context.Context, tx *sql.Tx, id string, scope world.Scope
 			}
 		}
 	}
+	if group.ID == "" {
+		return pieces, nil
+	}
 	group.Pause(at)
 	group.Engagement = id
 	if err := detachEscort(ctx, tx, scope, group.ID); err != nil {
@@ -310,10 +318,25 @@ func (s *store) orderFieldBattle(ctx context.Context, request world.FieldBattleO
 		if err != nil {
 			return world.FieldBattleReceipt{}, err
 		}
+		cal, err := s.loadCalendar(ctx, tx)
+		if err != nil {
+			return world.FieldBattleReceipt{}, err
+		}
+		if field.Wagon != "" && next.Active != field.Scene.Active {
+			field.Decision = cal.CampaignTime.Add(convoyDecisionTime)
+		}
+		if field.Wagon != "" && next.Round > 12 && next.Winner == "" {
+			next.Winner = armybattle.Defender
+		}
 		field.Scene, field.Revision = next, field.Revision+1
-		if field.Scene.Winner != "" {
-			if err := s.settleFieldBattle(ctx, tx, field); err != nil {
+		if next.Winner != "" {
+			if err := s.settleFieldBattleAt(ctx, tx, field, cal.CampaignTime); err != nil {
 				return world.FieldBattleReceipt{}, err
+			}
+			if field.Wagon != "" {
+				if err := s.settleConvoy(ctx, tx, field, cal.CampaignTime); err != nil {
+					return world.FieldBattleReceipt{}, err
+				}
 			}
 		}
 		if err := saveFieldBattle(ctx, tx, scope.WorldID, field); err != nil {
@@ -323,11 +346,7 @@ func (s *store) orderFieldBattle(ctx context.Context, request world.FieldBattleO
 	})
 }
 
-func (s *store) settleFieldBattle(ctx context.Context, tx *sql.Tx, battle savedFieldBattle) error {
-	cal, err := s.loadCalendar(ctx, tx)
-	if err != nil {
-		return err
-	}
+func (s *store) settleFieldBattleAt(ctx context.Context, tx *sql.Tx, battle savedFieldBattle, at time.Time) error {
 	region, err := loadRegion(ctx, tx, s.worldID)
 	if err != nil {
 		return err
@@ -346,7 +365,7 @@ func (s *store) settleFieldBattle(ctx context.Context, tx *sql.Tx, battle savedF
 			}
 			dest = fieldRetreat(region, dest, home)
 		}
-		if err := saveFieldArmy(ctx, tx, scope, battle, side.group, dest, cal.CampaignTime); err != nil {
+		if err := saveFieldArmy(ctx, tx, scope, battle, side.group, dest, at); err != nil {
 			return err
 		}
 		if err := saveFieldCompany(ctx, tx, scope, battle, dest); err != nil {
