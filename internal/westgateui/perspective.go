@@ -129,7 +129,13 @@ func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, fac
 			if wall.depth < viewFar && height >= 0 && height <= wallHeight {
 				if sceneTile(data, wall.point).Kind != "" {
 					ty := min(tileSize-1, int((1-height/wallHeight)*tileSize))
-					view.set(x, y, shade(a.room.sample("wall", wall.texX, ty), wall.depth), wall.point)
+					surface := a.room.sample("wall", wall.texX, ty)
+					if sceneTile(data, wall.point).Kind == expedition.Door {
+						if door := a.room.sample("door-closed", wall.texX, ty); door.A > 0 {
+							surface = door
+						}
+					}
+					view.set(x, y, shade(surface, wall.depth), wall.point)
 				}
 				continue
 			}

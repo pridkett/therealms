@@ -44,13 +44,28 @@ func (s *store) registerObservationTools(server *doormcp.Server) {
 			}
 			return scene.Actors[i], nil
 		})
-	doormcp.AddTool(server, "read_events", "Read durable visible Westgate events after a scene revision. Resume with next_cursor until more is false.", false,
+	doormcp.AddTool(server, "inspect_feature", "Inspect a feature identified on your visible or remembered map, and see any legal actions.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
-			mcpSessionInput
+			mcpSiteInput
+			ID string `json:"feature_id" jsonschema:"Stable object ID from get_scene or inspect_map"`
+		}) (world.ObservedFeature, error) {
+			scene, err := s.readEncounterSite(ctx, mcpScope(caller, in.Session), in.Site)
+			if err != nil {
+				return world.ObservedFeature{}, mcpExpeditionError(err)
+			}
+			feature, visible := observedFeature(scene, in.ID)
+			if !visible {
+				return world.ObservedFeature{}, doormcp.Refuse("That feature is unavailable from this scene.")
+			}
+			return feature, nil
+		})
+	doormcp.AddTool(server, "read_events", "Read durable visible encounter events after a scene revision. Resume with next_cursor until more is false.", false,
+		func(ctx context.Context, caller doormcp.Caller, in struct {
+			mcpSiteInput
 			Cursor int64 `json:"after_cursor,omitempty"`
 			Limit  int   `json:"limit,omitempty" jsonschema:"Maximum number of command batches, up to 100"`
 		}) (world.ObservedEvents, error) {
-			events, err := s.observations(ctx, mcpScope(caller, in.Session), in.Cursor, in.Limit)
+			events, err := s.observations(ctx, mcpScope(caller, in.Session), in.Site, in.Cursor, in.Limit)
 			if errors.Is(err, errFutureObservation) {
 				return world.ObservedEvents{}, doormcp.Refuse(err.Error())
 			}

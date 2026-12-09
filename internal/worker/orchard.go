@@ -21,6 +21,9 @@ var orchardGrounds = travel.Hex{Q: 2}
 
 func (s *store) orchardRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/orchard/scene", westgateHandler(s.orchard))
+	mux.HandleFunc("POST /v1/orchard/events", westgateHandler(func(ctx context.Context, req world.WestgateEventRequest) (world.ObservedEvents, error) {
+		return s.observations(ctx, req.Scope, world.OrchardSite, req.Cursor, req.Limit)
+	}))
 	mux.HandleFunc("POST /v1/orchard/start", westgateHandler(s.startOrchard))
 	mux.HandleFunc("POST /v1/orchard/order", westgateHandler(s.orderOrchard))
 	mux.HandleFunc("POST /v1/orchard/preview", westgateHandler(s.previewOrchard))
@@ -140,6 +143,9 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		if err := current.save(ctx, tx, scope); err != nil {
 			return world.WestgateReceipt{}, err
 		}
+		if err := recordOrchardObservation(ctx, tx, scope, current.revision, current.recent); err != nil {
+			return world.WestgateReceipt{}, err
+		}
 		if err := saveCompanyConsequences(ctx, tx, scope, expedition.State{}, next); err != nil {
 			return world.WestgateReceipt{}, err
 		}
@@ -215,6 +221,9 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 		current.recent = append(current.recent, events...)
 		current.recent = slices.Clone(current.recent[max(0, len(current.recent)-24):])
 		if err := current.save(ctx, tx, scope); err != nil {
+			return world.WestgateReceipt{}, err
+		}
+		if err := recordOrchardObservation(ctx, tx, scope, current.revision, events); err != nil {
 			return world.WestgateReceipt{}, err
 		}
 		player, err := readSnapshot(ctx, tx, scope)

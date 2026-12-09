@@ -174,6 +174,9 @@ func terrain(t expedition.Tile, p expedition.Point, view world.WestgateScene) (f
 	case expedition.Stair:
 		return "stair", ""
 	case expedition.Door:
+		if !t.Passable {
+			return "stone", "door-closed"
+		}
 		return "stone", "door-open"
 	case expedition.Rail:
 		return "wet-boards", "rail"
@@ -267,7 +270,7 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 					a.room.draw(dst, decal, at)
 				}
 			}
-			if feature == "door-open" {
+			if feature == "door-open" || feature == "door-closed" {
 				a.room.draw(dst, "jamb", at)
 			}
 			a.room.draw(dst, feature, at)

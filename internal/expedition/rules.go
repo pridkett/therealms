@@ -277,6 +277,12 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 			return selected, illegal("choose a waiting engineer")
 		}
 		selected = intent{target: target, at: target.At, cost: 3}
+	case OpenDoor:
+		at, err := b.state.checkDoor(*actor, command.Target)
+		if err != nil {
+			return selected, err
+		}
+		selected = intent{at: at, cost: 1}
 	case OpenLocker:
 		if b.state.LockerOpened {
 			return selected, illegal("the locker has already been claimed")
@@ -397,6 +403,7 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 			return s, nil, err
 		}
 		b.moveAlong(actor, path)
+		b.observeInspectionRack()
 		b.finishDuelIfDecided()
 		if actor.Condition() != Conscious {
 			b.advance()
@@ -475,6 +482,9 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		}
 		b.emit("escort_started", actor.ID, selected.target.ID, selected.at, 0,
 			selected.target.Name+" follows the route to the loading doors.", "")
+	case OpenDoor:
+		b.openInspectionDoor(actor.ID)
+		b.observeInspectionRack()
 	case OpenLocker:
 		b.state.LockerOpened, b.state.LockerHolder = true, actor.ID
 		b.interactEvent("locker_claimed", actor.ID, LockerID, selected.message)
@@ -586,6 +596,7 @@ func actions(s State) []Command {
 		addAction(TurnWinch, WinchID)
 		addAction(TestLever, WinchID)
 		addAction(OpenLocker, LockerID)
+		addAction(OpenDoor, InspectionDoorID)
 	}
 	addAction(Guard, "")
 	addAction(Defend, "")

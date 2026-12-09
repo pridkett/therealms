@@ -48,6 +48,12 @@ func (b *board) inspect() error {
 }
 
 func actionLabel(order expedition.Command, scene world.WestgateScene) string {
+	if order.Kind == expedition.OpenDoor {
+		if scene.Exploring {
+			return "Open door (1 movement)"
+		}
+		return "Open door (1 AP)"
+	}
 	if scene.Site == world.OrchardSite {
 		if label := orchardActionLabel(order.Kind); label != "" {
 			return label

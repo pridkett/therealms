@@ -21,6 +21,14 @@ func (s State) ObservedTile(p Point) Tile {
 		return Tile{}
 	}
 	if s.Exploration == nil {
+		if s.Inspection != nil && p == inspectionRack {
+			if !s.Inspection.Observed && !s.explorationSight(p) {
+				return Tile{}
+			}
+			tile := TileAt(s, p)
+			tile.Remembered = !s.explorationSight(p)
+			return tile
+		}
 		return TileAt(s, p)
 	}
 	if s.explorationSight(p) {
@@ -45,6 +53,7 @@ func (s State) explorationSight(p Point) bool {
 
 func (b *battle) beginExploration() {
 	b.state.Exploration = &Exploration{Seen: make(map[int]Tile)}
+	b.state.Inspection = &InspectionRoom{}
 	b.state.Round = 0
 	for _, hero := range b.state.Actors {
 		if hero.Team == Party && hero.Condition() == Conscious {
@@ -63,6 +72,15 @@ func (b *battle) observeExploration() {
 				b.state.Exploration.Seen[tileIndex(p)] = TileAt(b.state, p)
 			}
 		}
+	}
+	b.observeInspectionRack()
+}
+
+func (b *battle) observeInspectionRack() {
+	if b.state.Inspection != nil && !b.state.Inspection.Observed && b.state.explorationSight(inspectionRack) {
+		observed := *b.state.Inspection
+		observed.Observed = true
+		b.state.Inspection = &observed
 	}
 }
 
@@ -89,6 +107,9 @@ func explorationActions(s State) []Command {
 			actions = append(actions, Command{Kind: Move, Actor: lead.ID, At: p})
 		}
 	}
+	if at, err := s.checkDoor(lead, InspectionDoorID); err == nil {
+		actions = append(actions, Command{Kind: OpenDoor, Actor: lead.ID, Target: InspectionDoorID, At: at})
+	}
 	if exit, ok := reachableExit(s, lead); ok {
 		actions = append(actions, Command{Kind: Retreat, Actor: lead.ID, At: exit})
 	}
@@ -103,6 +124,13 @@ func applyExploration(s State, command Command) (State, []Event, error) {
 	b := battle{state: s}
 	b.state.Actors = slices.Clone(s.Actors)
 	switch command.Kind {
+	case OpenDoor:
+		if _, err := s.checkDoor(lead, command.Target); err != nil {
+			return s, nil, err
+		}
+		b.openInspectionDoor(lead.ID)
+		b.state.Exploration = &Exploration{Seen: maps.Clone(s.Exploration.Seen)}
+		b.observeExploration()
 	case Retreat:
 		exit, ok := reachableExit(s, lead)
 		if !ok {

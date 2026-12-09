@@ -120,7 +120,7 @@ func projectEncounter(s expedition.State, revision int64, remaining int, recent 
 	}
 	actions := expedition.Actions(s)
 	if s.Exploration != nil && remaining <= 0 {
-		actions = slices.DeleteFunc(actions, func(a expedition.Command) bool { return a.Kind == expedition.Move })
+		actions = slices.DeleteFunc(actions, func(a expedition.Command) bool { return a.Kind == expedition.Move || a.Kind == expedition.OpenDoor })
 	}
 	return world.WestgateScene{
 		Site: s.SiteID(), Initiative: s.VisibleInitiative(),

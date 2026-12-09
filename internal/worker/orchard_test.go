@@ -176,9 +176,20 @@ func TestMCPAndDoorShareTheSameOrchard(t *testing.T) {
 	args["order"] = expedition.Command{Kind: expedition.Move, At: expedition.Point{X: 6, Y: 7}}
 	var receipt world.WestgateReceipt
 	callRulerMCP(t, ctx, agent, "act", args, &receipt, false)
+	var mcpJournal world.ObservedEvents
+	callRulerMCP(t, ctx, agent, "read_events", map[string]any{"session_id": control.SessionID,
+		"site": world.OrchardSite, "after_cursor": entry.Scene.Revision}, &mcpJournal, false)
+	if mcpJournal.Site != world.OrchardSite || mcpJournal.Next != receipt.Scene.Revision ||
+		len(mcpJournal.Batches) != 1 || !sameObservations(mcpJournal.Batches[0].Events, receipt.Events) {
+		t.Fatalf("Orchard MCP stream did not include the committed action: %+v", mcpJournal)
+	}
 	scope, err = client.StartSession(ctx, ref)
 	if err != nil {
 		t.Fatal(err)
+	}
+	nativeJournal, err := client.OrchardEvents(ctx, world.WestgateEventRequest{Scope: scope, Cursor: entry.Scene.Revision})
+	if err != nil || !reflect.DeepEqual(nativeJournal, mcpJournal) {
+		t.Fatalf("Orchard event cursors disagreed after controller handoff: %+v, %v", nativeJournal, err)
 	}
 	if fromDoor, err := client.Orchard(ctx, scope); err != nil || !reflect.DeepEqual(fromDoor, receipt.Scene) {
 		t.Fatalf("the door did not recover the agent's new Orchard turn: %v", err)

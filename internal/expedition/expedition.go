@@ -193,27 +193,28 @@ type Result struct {
 type State struct {
 	Duel          bool `json:"duel,omitempty"`
 	content       *content.Pack
-	ParleyClosed  bool          `json:"parley_closed,omitempty"`
-	PackNamespace string        `json:"pack_namespace,omitempty"`
-	PackVersion   string        `json:"pack_version,omitempty"`
-	ArtRevision   string        `json:"art_revision,omitempty"`
-	Approach      Approach      `json:"approach"`
-	Actors        []Actor       `json:"actors"`
-	Initiative    []string      `json:"initiative"`
-	Active        string        `json:"active,omitempty"`
-	Round         int           `json:"round"`
-	PinFreed      bool          `json:"pin_freed"`
-	ChainWedged   bool          `json:"chain_wedged"`
-	CrossingOpen  bool          `json:"crossing_open"`
-	LockerOpened  bool          `json:"locker_opened"`
-	Threat        *Threat       `json:"threat,omitempty"`
-	Result        *Result       `json:"result,omitempty"`
-	Areas         []SpellArea   `json:"areas,omitempty"`
-	Participants  []Participant `json:"participants,omitempty"`
-	ReliefCrew    bool          `json:"relief_crew,omitempty"`
-	LeverTested   bool          `json:"lever_tested,omitempty"`
-	Exploration   *Exploration  `json:"exploration,omitempty"`
-	Orchard       *OrchardState `json:"orchard,omitempty"`
+	ParleyClosed  bool            `json:"parley_closed,omitempty"`
+	PackNamespace string          `json:"pack_namespace,omitempty"`
+	PackVersion   string          `json:"pack_version,omitempty"`
+	ArtRevision   string          `json:"art_revision,omitempty"`
+	Approach      Approach        `json:"approach"`
+	Actors        []Actor         `json:"actors"`
+	Initiative    []string        `json:"initiative"`
+	Active        string          `json:"active,omitempty"`
+	Round         int             `json:"round"`
+	PinFreed      bool            `json:"pin_freed"`
+	ChainWedged   bool            `json:"chain_wedged"`
+	CrossingOpen  bool            `json:"crossing_open"`
+	LockerOpened  bool            `json:"locker_opened"`
+	Threat        *Threat         `json:"threat,omitempty"`
+	Result        *Result         `json:"result,omitempty"`
+	Areas         []SpellArea     `json:"areas,omitempty"`
+	Participants  []Participant   `json:"participants,omitempty"`
+	ReliefCrew    bool            `json:"relief_crew,omitempty"`
+	LeverTested   bool            `json:"lever_tested,omitempty"`
+	Exploration   *Exploration    `json:"exploration,omitempty"`
+	Inspection    *InspectionRoom `json:"inspection_room,omitempty"`
+	Orchard       *OrchardState   `json:"orchard,omitempty"`
 
 	InitiativeRolls []InitiativeRoll `json:"initiative_rolls,omitempty"`
 	// EarlyTurns records actors who already took their activation for this round.

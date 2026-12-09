@@ -8,6 +8,7 @@ import (
 
 	"github.com/creack/pty"
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/founder"
 )
 
 func TestWestgateExplorationDetourResizesBeforeContact(t *testing.T) {
@@ -57,5 +58,41 @@ func TestWestgateExplorationDetourResizesBeforeContact(t *testing.T) {
 	}
 	if want := []expedition.Point{{X: 4, Y: 8}, {X: 5, Y: 8}}; !slices.Equal(steps, want) {
 		t.Fatalf("pointer after resize committed %v, want %v", steps, want)
+	}
+}
+
+func TestHostedKittyOpensAndRemembersTheInspectionRoom(t *testing.T) {
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
+	client, ctx := founderTestWorker(t)
+	scope := actorTestRuler(t, ctx, client)
+	actorTestCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
+	endActorTestSession(t, ctx, client, scope)
+
+	term := openTerminal(t, client)
+	output := term.waitFor(t, 0, "\x1b_Ga=p,")
+	press := actorTestPress(t, term, &output)
+	press("P", "Your rulers")
+	press("1", "Continue with Renegade mailbox copies")
+	press("N", "Movement remaining: 96")
+	press("W", "Explore Westgate")
+	press("X", "Choose your company's approach")
+	press("L", "[V View]")
+	press("V", "4,7")
+	press("\x1b[D", "3,7")
+	press("\x1b[B", "3,8")
+	press("\r", "58 movement left")
+	press("\x1b[B", "3,9")
+	press("\r", "57 movement left")
+	press("\x1b[B", "Open door (1 movement)")
+	after := press("\r", "The inspection-room door swings inward")
+	uploadedPNG(t, after, image.Pt(512, 320))
+	press("\x1b[B", "inspection rack")
+	press("Q", "Resume Westgate Pump House")
+	leaveActorTestDoor(t, term, press)
+
+	restored, err := client.Westgate(ctx, reconnectActorTestRuler(t, ctx, client, scope))
+	if err != nil || !restored.Exploring || restored.Remaining != 56 ||
+		!restored.Tiles[9][2].Passable || restored.Tiles[10][2].Object != expedition.InspectionRackID {
+		t.Fatalf("the caller's inspected room reopened differently: %+v, %v", restored.Tiles, err)
 	}
 }
