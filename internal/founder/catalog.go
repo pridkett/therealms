@@ -13,6 +13,9 @@ const (
 	Cleric  Class = "cleric"
 	Wizard  Class = "wizard"
 	Ranger  Class = "ranger"
+	Bard    Class = "bard"
+	Monk    Class = "monk"
+	Druid   Class = "druid"
 )
 
 type Ancestry string
@@ -57,6 +60,7 @@ const (
 	Athletics     Skill = "athletics"
 	Arcana        Skill = "arcana"
 	Investigation Skill = "investigation"
+	Influence     Skill = "influence"
 	Locks         Skill = "locks"
 	Medicine      Skill = "medicine"
 	Perception    Skill = "perception"
@@ -69,13 +73,17 @@ const (
 type Spell string
 
 const (
-	Cure    Spell = "cure"
-	Spark   Spell = "spark"
-	Binding Spell = "binding"
+	Cure        Spell = "cure"
+	Spark       Spell = "spark"
+	Binding     Spell = "binding"
+	CharmPerson Spell = "charm_person"
+	Thorn       Spell = "thorn"
+	Entangle    Spell = "entangle"
 )
 
 type ClassOption struct {
 	ID               Class     `json:"id"`
+	Summary          string    `json:"summary"`
 	HitDie           int       `json:"hit_die"`
 	Skills           []Skill   `json:"skills"`
 	Saves            []Ability `json:"saves"`
@@ -85,13 +93,26 @@ type ClassOption struct {
 }
 
 var classOptions = []ClassOption{
-	{ID: Fighter, HitDie: 10, Skills: []Skill{Athletics}, Saves: []Ability{Strength, Constitution}},
-	{ID: Thief, HitDie: 8, Skills: []Skill{Locks, Stealth, Traps}, Saves: []Ability{Dexterity, Intelligence}},
+	{ID: Fighter, Summary: "Hold the front rank with mail and shield. Choose a sword or hand axe.",
+		HitDie: 10, Skills: []Skill{Athletics}, Saves: []Ability{Strength, Constitution}},
+	{ID: Thief, Summary: "Scout ahead, search for traps and open locks. Fight with a dagger or shortbow.",
+		HitDie: 8, Skills: []Skill{Locks, Stealth, Traps}, Saves: []Ability{Dexterity, Intelligence}},
 	{ID: Cleric, HitDie: 8, Skills: []Skill{Medicine, Religion}, Saves: []Ability{Wisdom, Charisma},
-		Known: []Spell{Cure}, PreparationSlots: 2},
+		Summary: "Keep the company standing with Cure. Carry a mace and shield to support the front rank.",
+		Known:   []Spell{Cure}, PreparationSlots: 2},
 	{ID: Wizard, HitDie: 6, Skills: []Skill{Arcana, Investigation}, Saves: []Ability{Intelligence, Wisdom},
-		Known: []Spell{Spark, Binding}, AtWill: []Spell{Spark}, PreparationSlots: 1},
-	{ID: Ranger, HitDie: 10, Skills: []Skill{Perception, Survival}, Saves: []Ability{Strength, Dexterity}},
+		Summary: "Cast Spark at will. Prepare Binding to stop enemies before they reach the company.",
+		Known:   []Spell{Spark, Binding}, AtWill: []Spell{Spark}, PreparationSlots: 1},
+	{ID: Ranger, Summary: "Scout the wilds and cover the company with a shortbow. Dexterity sharpens your aim and defense.",
+		HitDie: 10, Skills: []Skill{Perception, Survival}, Saves: []Ability{Strength, Dexterity}},
+	{ID: Bard, HitDie: 8, Skills: []Skill{Influence, Investigation}, Saves: []Ability{Dexterity, Charisma},
+		Summary: "Use trained Influence in parley. Prepare Charm Person for a humanoid opponent or Cure to aid an ally.",
+		Known:   []Spell{CharmPerson, Cure}, PreparationSlots: 1},
+	{ID: Monk, Summary: "Use 2 AP unarmed strikes or a staff. Wisdom raises defense in robes when you carry no shield.",
+		HitDie: 8, Skills: []Skill{Athletics, Perception}, Saves: []Ability{Dexterity, Wisdom}},
+	{ID: Druid, HitDie: 8, Skills: []Skill{Medicine, Survival}, Saves: []Ability{Intelligence, Wisdom},
+		Summary: "Cast Thorn at will. Prepare Cure and Entangle. The roots can bind allies as well as enemies.",
+		Known:   []Spell{Thorn, Cure, Entangle}, AtWill: []Spell{Thorn}, PreparationSlots: 2},
 }
 
 func Classes() []ClassOption {
@@ -238,6 +259,16 @@ var kits = []Kit{
 	{ID: "bow-and-quiver", Name: "Bow and quiver", Class: Ranger,
 		Weapon: shortbow, Armor: leather,
 		Pack: []Item{{"arrow", "Arrows", 20}}},
+	{ID: "rapier-and-lute", Name: "Rapier and lute", Class: Bard,
+		Weapon: Weapon{"rapier", "Rapier", Dexterity, 6, true, 3, 1, ""}, Armor: leather,
+		Pack: []Item{{"lute", "Lute", 1}}},
+	{ID: "wrapped-hands", Name: "Wrapped hands", Class: Monk,
+		Weapon: Weapon{"unarmed", "Unarmed strike", Dexterity, 4, false, 2, 1, ""}, Armor: robes},
+	{ID: "staff-and-wraps", Name: "Staff and wraps", Class: Monk,
+		Weapon: Weapon{"quarterstaff", "Quarterstaff", Dexterity, 6, true, 3, 1, ""}, Armor: robes},
+	{ID: "thorn-and-staff", Name: "Thorn and oak staff", Class: Druid,
+		Weapon: Weapon{"thorn", "Thorn", Wisdom, 4, false, 3, 4, ""}, Armor: robes,
+		Pack: []Item{{"oak-focus", "Oak staff", 1}}},
 }
 
 func Kits(class Class) []Kit {

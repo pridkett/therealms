@@ -71,7 +71,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 			Founder: &FounderLoadout{
 				Ancestry: hero.Ancestry, Gender: hero.Gender.Effective(), Level: hero.Level, Appearance: hero.Appearance, KitID: hero.Gear.ID,
 				Weapon: weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
-				Influence: sheet.Modifiers.Charisma, InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
+				Influence: sheet.Skills[founder.Influence], InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
 				DexteritySave: sheet.Saves[founder.Dexterity], ConstitutionSave: sheet.Saves[founder.Constitution],
 				WisdomSave: sheet.Saves[founder.Wisdom], DecoyDefense: hero.DecoyDefense(), CurePenalty: hero.CurePenalty(),
 				TrapSkill: sheet.Skills[founder.Traps],

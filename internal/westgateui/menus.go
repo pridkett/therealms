@@ -102,6 +102,9 @@ func actionLabel(order expedition.Command, scene world.WestgateScene) string {
 			}
 			if actor.ID == order.Actor && actor.Founder != nil {
 				ap = actor.Founder.Weapon.AP
+				if actor.Founder.Weapon.ID == string(founder.Thorn) {
+					label = actor.Founder.Weapon.Name + " on"
+				}
 			}
 		}
 		if ap > 0 {

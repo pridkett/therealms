@@ -55,7 +55,9 @@ func RerollRecruit(candidate Hero, seed uint64) (Hero, error) {
 		return Hero{}, err
 	}
 	backgrounds := []Background{Artisan, Scout, Acolyte, Soldier}
-	backgrounds = slices.DeleteFunc(backgrounds, func(bg Background) bool { return bg == candidate.Background })
+	backgrounds = slices.DeleteFunc(backgrounds, func(bg Background) bool {
+		return bg == candidate.Background || len(backgroundSkills(bg, class)) == 0
+	})
 	rng := rand.New(rand.NewPCG(seed, 0xa54ff53a5f1d36f1))
 	background := backgrounds[rng.IntN(len(backgrounds))]
 	options := backgroundSkills(background, class)

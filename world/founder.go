@@ -10,6 +10,15 @@ import (
 type FounderState = founder.State
 type FounderCommand = founder.Command
 
+type FounderClass struct {
+	founder.ClassOption
+	Kits []founder.Kit `json:"kits"`
+}
+
+type FounderCatalog struct {
+	Classes []FounderClass `json:"classes"`
+}
+
 type FounderOrder struct {
 	Scope
 	CommandID string         `json:"command_id"`
@@ -20,6 +29,12 @@ type FounderOrder struct {
 type FounderReceipt struct {
 	CommandID string       `json:"command_id"`
 	State     FounderState `json:"state"`
+}
+
+func (c *Client) FounderCatalog(ctx context.Context) (FounderCatalog, error) {
+	var catalog FounderCatalog
+	err := c.call(ctx, http.MethodGet, "/v1/founder/catalog", nil, &catalog)
+	return catalog, err
 }
 
 func (c *Client) Founder(ctx context.Context, scope Scope) (FounderState, error) {

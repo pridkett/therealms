@@ -15,6 +15,10 @@ type founderMCPState struct {
 }
 
 func (s *store) registerFounderTools(server *doormcp.Server) {
+	doormcp.AddTool(server, "founder_catalog", "List playable starting and recruiting classes, their skills, spells and kits.", false,
+		func(context.Context, doormcp.Caller, struct{}) (world.FounderCatalog, error) {
+			return founderCatalog(), nil
+		})
 	doormcp.AddTool(server, "get_founder", "Read your town, company, marching order and any unfinished character draft.", false,
 		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (founderMCPState, error) {
 			state, err := s.founderState(ctx, mcpScope(caller, in.Session))

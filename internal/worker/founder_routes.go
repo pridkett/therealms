@@ -10,6 +10,9 @@ import (
 )
 
 func (s *store) founderRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /v1/founder/catalog", func(w http.ResponseWriter, _ *http.Request) {
+		writeResponse(w, founderCatalog(), nil)
+	})
 	mux.HandleFunc("POST /v1/founder/state", func(w http.ResponseWriter, r *http.Request) {
 		var scope world.Scope
 		if err := decode(w, r, &scope); err != nil {
@@ -28,6 +31,15 @@ func (s *store) founderRoutes(mux *http.ServeMux) {
 		receipt, err := s.orderFounder(r.Context(), order)
 		writeFounderResponse(w, receipt, err)
 	})
+}
+
+func founderCatalog() world.FounderCatalog {
+	classes := founder.Classes()
+	catalog := world.FounderCatalog{Classes: make([]world.FounderClass, len(classes))}
+	for i, class := range classes {
+		catalog.Classes[i] = world.FounderClass{ClassOption: class, Kits: founder.Kits(class.ID)}
+	}
+	return catalog
 }
 
 func writeFounderResponse(w http.ResponseWriter, receipt world.FounderReceipt, err error) {

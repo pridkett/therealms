@@ -78,6 +78,7 @@ func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon s
 	frame := map[founder.Class]string{
 		founder.Fighter: "fighter-sword", founder.Thief: "thief-dagger", founder.Cleric: "cleric-mace",
 		founder.Wizard: "wizard-staff", founder.Ranger: "thief-bow",
+		founder.Bard: "thief-dagger", founder.Monk: "cleric-mace", founder.Druid: "wizard-staff",
 	}[class]
 	weaponFrame := map[string]string{
 		"sword": "fighter-sword", "axe": "fighter-sword", "dagger": "thief-dagger",
@@ -110,6 +111,7 @@ func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon s
 		}
 		atlas.draw(sprite, layer, image.Point{})
 	}
+	drawStartingWeapon(sprite, weapon)
 	var equipmentSeed int64
 	if len(seed) > 0 {
 		equipmentSeed = seed[0]
@@ -120,6 +122,37 @@ func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon s
 	}
 	drawFaceDetail(sprite, class, appearance.Face)
 	return sprite
+}
+
+func drawStartingWeapon(sprite *image.RGBA, weapon string) {
+	steel := color.RGBA{R: 214, G: 224, B: 222, A: 255}
+	wood := color.RGBA{R: 146, G: 95, B: 54, A: 255}
+	linen := color.RGBA{R: 228, G: 184, B: 121, A: 255}
+	switch weapon {
+	case "rapier":
+		for rise := range 11 {
+			sprite.SetRGBA(23+rise/2, 18-rise, steel)
+		}
+		for x := 21; x <= 24; x++ {
+			sprite.SetRGBA(x, 19, linen)
+		}
+		sprite.SetRGBA(22, 20, wood)
+	case "unarmed":
+		sprite.SetRGBA(12, 19, linen)
+		sprite.SetRGBA(13, 19, linen)
+		sprite.SetRGBA(22, 17, linen)
+		sprite.SetRGBA(23, 17, linen)
+	case "quarterstaff", string(founder.Thorn):
+		for y := 7; y <= 26; y++ {
+			sprite.SetRGBA(24+(20-y)/9, y, wood)
+		}
+		if weapon == string(founder.Thorn) {
+			fern := color.RGBA{R: 130, G: 169, B: 81, A: 255}
+			sprite.SetRGBA(24, 6, fern)
+			sprite.SetRGBA(26, 6, fern)
+			sprite.SetRGBA(26, 5, fern)
+		}
+	}
 }
 
 func founderSize(ancestry founder.Ancestry) (width, height int) {
