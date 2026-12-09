@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/internal/travel"
 )
 
@@ -28,11 +30,13 @@ type TradeOffer struct {
 }
 
 type TradeView struct {
-	Home      travel.Hex     `json:"home"`
-	Contacts  []TradeContact `json:"contacts"`
-	Wagons    []TradeWagon   `json:"wagons"`
-	Offers    []TradeOffer   `json:"offers"`
-	Sightings []TradeWagon   `json:"wagons_on_your_hex"`
+	Home      travel.Hex       `json:"home"`
+	Contacts  []TradeContact   `json:"contacts"`
+	Wagons    []TradeWagon     `json:"wagons"`
+	Offers    []TradeOffer     `json:"offers"`
+	Outposts  []outpost.State  `json:"outposts"`
+	Sites     []frontier.Offer `json:"eligible_frontier"`
+	Sightings []TradeWagon     `json:"wagons_on_your_hex"`
 }
 
 type TradeCommand struct {
@@ -43,6 +47,10 @@ type TradeCommand struct {
 	Cargo      caravan.Cargo `json:"cargo,omitempty"`
 	Price      int           `json:"gold_per_unit,omitempty"`
 	Path       []travel.Hex  `json:"route,omitempty"`
+	Site       string        `json:"site_id,omitempty"`
+	Primary    *travel.Hex   `json:"primary,omitempty"`
+	Alternate  *travel.Hex   `json:"alternate,omitempty"`
+	Bundles    int           `json:"bundles,omitempty"`
 	AutoReturn bool          `json:"return_after_delivery,omitempty"`
 }
 

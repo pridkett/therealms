@@ -217,7 +217,7 @@ func (s *store) recordTownEvent(ctx context.Context, tx *sql.Tx, key founder.Key
 			if err != nil {
 				return err
 			}
-			if company.Town != nil && !slices.Contains(company.Town.Services, project.Service) {
+			if company.Town != nil && project.Service != "" && !slices.Contains(company.Town.Services, project.Service) {
 				company.Town.Services = append(company.Town.Services, project.Service)
 				if _, err := founder.Save(ctx, tx, key, company); err != nil {
 					return err

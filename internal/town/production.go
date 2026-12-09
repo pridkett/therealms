@@ -53,8 +53,11 @@ type Project struct {
 }
 
 var projects = [...]Project{
-	{"infirmary", "Temple infirmary", Goods{Timber: 8, Stone: 4, Gold: 12}, 2, "infirmary"},
+	{"infirmary", "Temple infirmary", Goods{Timber: 8, Stone: 6, Gold: 80}, 2, "infirmary"},
 	{"barracks", "Barracks", Goods{Timber: 8, Gold: 40}, 1, "barracks"},
+	{"timber-landing", "Timber landing", Goods{Stone: 8, Gold: 40}, 1, "timber-landing"},
+	{"guild-extension", "Guild extension", Goods{Timber: 12, Stone: 8, Gold: 120}, 3, "guild-extension"},
+	{"settler-stores", "Settler stores", Goods{Grain: 12, Timber: 12, Gold: 60}, 1, ""},
 }
 
 func Catalog() []Project { return slices.Clone(projects[:]) }
@@ -93,7 +96,7 @@ type Event struct {
 }
 
 func New(settlement founder.Town, now time.Time) State {
-	stores := Goods{Grain: 12, Timber: 8, Stone: 4, Gold: 40}
+	stores := Goods{Grain: 12, Timber: 12, Stone: 8, Gold: 120}
 	for _, item := range settlement.Stores {
 		switch item.Item {
 		case "grain":

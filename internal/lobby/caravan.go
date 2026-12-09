@@ -11,6 +11,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
@@ -62,6 +63,21 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 		for _, contact := range view.Contacts {
 			entries = append(entries, routeEntry{terminalText(contact.Town), "Purchase from " + terminalText(contact.Ruler.Name), func() (world.TradeCommand, error) {
 				return buyCargo(terminal, contact)
+			}})
+		}
+		for _, site := range view.Outposts {
+			detail := fmt.Sprintf("Outpost · %d of 7 supplied days", site.Days)
+			if !site.MaturedAt.IsZero() {
+				detail = "Town"
+			}
+			entries = append(entries, routeEntry{terminalText(site.Name), detail, func() (world.TradeCommand, error) {
+				return orderOutpostSupplies(terminal, view, site)
+			}})
+		}
+		for _, site := range view.Sites {
+			detail := fmt.Sprintf("Settlement site · %d,%d", site.At.Q, site.At.R)
+			entries = append(entries, routeEntry{terminalText(site.Name), detail, func() (world.TradeCommand, error) {
+				return orderSettlement(terminal, view, site)
 			}})
 		}
 		cmd, more, err := selectRouteEntry(terminal, entries, notice)
@@ -132,8 +148,9 @@ func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon)
 	items := []screen.Item{
 		{Key: 'S', Label: "Scout and return", Disabled: !wagon.Ready(wagon.At)},
 		{Key: 'W', Label: "Wander along a route", Disabled: !wagon.Ready(wagon.At)},
-		{Key: 'R', Label: "Return to the shipping town", Disabled: wagon.At == home && wagon.Phase != caravan.Hauling},
-		{Key: 'U', Label: "Unload at home", Disabled: wagon.At != home || wagon.Cargo.Units == 0 || wagon.Sale != ""},
+		{Key: 'F', Label: "Seek a site with settlers", Disabled: !wagon.Ready(home)},
+		{Key: 'R', Label: "Return to the shipping town", Disabled: (wagon.At == home && wagon.Phase != caravan.Hauling) || wagon.Voyage != nil},
+		{Key: 'U', Label: "Unload at home", Disabled: wagon.At != home || (wagon.Cargo.Units == 0 && wagon.SeizedFreight == (town.Goods{})) || wagon.Sale != "" || wagon.Voyage != nil},
 		{Key: 'B', Label: "Back"},
 	}
 	i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: wagon.ID, Items: items, Theme: screen.Amber})
@@ -145,8 +162,12 @@ func orderWagon(terminal *door.Session, home travel.Hex, wagon world.TradeWagon)
 		return world.TradeCommand{Directive: "return", Wagon: wagon.ID}, nil
 	case 'U':
 		return world.TradeCommand{Directive: "unload", Wagon: wagon.ID}, nil
-	case 'S', 'W':
-		return surveyWagon(terminal, wagon, items[i].Key == 'S')
+	case 'S', 'W', 'F':
+		order, err := surveyWagon(terminal, wagon, items[i].Key == 'S')
+		if order.Directive != "" && items[i].Key == 'F' {
+			order.Directive = "seek_outpost"
+		}
+		return order, err
 	default:
 		return world.TradeCommand{}, nil
 	}

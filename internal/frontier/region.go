@@ -173,6 +173,11 @@ func (r Region) validOffer(at travel.Hex, marketDistance int, claimed []travel.H
 	return offer, true
 }
 
+// OutpostOffer tests generation and spacing independently of discovery.
+func (r Region) OutpostOffer(at travel.Hex, claimed []travel.Hex) (Offer, bool) {
+	return r.validOffer(at, 0, claimed)
+}
+
 func (r Region) Offers(claimed []travel.Hex) []Offer {
 	var top []Offer
 	seen := make(map[travel.Hex]bool)
