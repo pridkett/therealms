@@ -153,6 +153,13 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if req.TravelRevision != nil && *req.TravelRevision != from.Revision {
 				return world.WestgateReceipt{}, errTravelRevision
 			}
+			leader, err := travelLeader(ctx, tx, scope.WorldID, scope.RulerID)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if leader != "" {
+				return world.WestgateReceipt{}, errFollowing
+			}
 			if from.Interior != "" {
 				return world.WestgateReceipt{}, errTravelInterior
 			}
@@ -176,6 +183,12 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			}
 			state.ArtRevision, err = activeArtRevision(ctx, tx, scope.WorldID)
 			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if err := freezeExpeditionRoster(ctx, tx, scope, site.cycle, from); err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if err := moveFollowers(ctx, tx, scope, from.Hex.At, travel.PumpHouse); err != nil {
 				return world.WestgateReceipt{}, err
 			}
 			if err := spendTravel(ctx, tx, &player, travelView.ThresholdCost); err != nil {
