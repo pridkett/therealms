@@ -1,0 +1,39 @@
+{
+  "format": "realms.westgate-art.v1",
+  "namespace": "copper-river",
+  "version": "1.0.0",
+  "assets": [
+    {
+      "id": "room.wet-boards",
+      "file": "wet-boards.png",
+      "origin": "Original copper-stained planks drawn for The Realms",
+      "permitted_use": "Use with the Copper River example skin"
+    },
+    {
+      "id": "actor.reed-slinger.clothes.0.idle",
+      "file": "slinger-idle.png",
+      "origin": "Original Westgate slinger garment pattern in Copper River cloth",
+      "permitted_use": "Use with the Copper River example skin"
+    },
+    {
+      "id": "actor.reed-slinger.clothes.0.windup",
+      "file": "slinger-windup.png",
+      "origin": "Original Westgate wind-up garment pattern in Copper River cloth",
+      "permitted_use": "Use with the Copper River example skin"
+    },
+    {
+      "id": "actor.thief.body.idle",
+      "file": "thief-idle.png",
+      "origin": "Original registered Westgate body with a Copper River work jacket",
+      "permitted_use": "Use with the Copper River example skin",
+      "dye_colors": ["#9a5f3d", "#72a595", "#70a090"]
+    },
+    {
+      "id": "actor.thief.body.bow",
+      "file": "thief-bow.png",
+      "origin": "Original registered Westgate bow body with a Copper River work jacket",
+      "permitted_use": "Use with the Copper River example skin",
+      "dye_colors": ["#9a5f3d", "#72a595", "#86b39c"]
+    }
+  ]
+}

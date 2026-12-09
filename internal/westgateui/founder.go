@@ -5,7 +5,9 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"strings"
 
+	"github.com/pridkett/therealms/internal/artpack"
 	"github.com/pridkett/therealms/internal/founder"
 	"golang.org/x/image/draw"
 	"golang.org/x/text/encoding"
@@ -29,7 +31,7 @@ func FounderPortrait(class founder.Class, ancestry founder.Ancestry, kit string,
 	if err != nil {
 		return nil, err
 	}
-	sprite := founderSprite(atlas, art, class, kit, appearance)
+	sprite := founderSprite(atlas, art, class, kit, founderKit(class, kit).Weapon.ID, appearance)
 	width, height := founderSize(ancestry)
 	portrait := image.NewRGBA(image.Rect(0, 0, 120, 120))
 	draw.Draw(portrait, portrait.Bounds(), image.NewUniform(color.RGBA{R: 22, G: 27, B: 35, A: 255}), image.Point{}, draw.Src)
@@ -42,20 +44,54 @@ func FounderPortrait(class founder.Class, ancestry founder.Ancestry, kit string,
 	return output.Bytes(), nil
 }
 
-func founderSprite(atlas atlas, art actorArt, class founder.Class, kit string, appearance founder.Appearance) *image.RGBA {
+func founderKit(class founder.Class, id string) founder.Kit {
+	for _, kit := range founder.Kits(class) {
+		if kit.ID == id {
+			return kit
+		}
+	}
+	return founder.Kit{}
+}
+
+func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon string, appearance founder.Appearance) *image.RGBA {
 	frame := map[founder.Class]string{
 		founder.Fighter: "fighter-sword", founder.Thief: "thief-dagger", founder.Cleric: "cleric-mace",
 		founder.Wizard: "wizard-staff", founder.Ranger: "thief-bow",
 	}[class]
+	weaponFrame := map[string]string{
+		"sword": "fighter-sword", "axe": "fighter-sword", "dagger": "thief-dagger",
+		"mace": "cleric-mace", "spark": "wizard-staff", "shortbow": "thief-bow",
+	}[weapon]
+	if weaponFrame != "" {
+		frame = weaponFrame
+	}
 	sprite := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
 	for _, layer := range art.Frames[frame].Layers {
-		if kit == "axe-and-shield" && layer == "fighter.sword.held-sword" {
-			drawFounderAxe(sprite)
+		if strings.Contains(layer, ".held-") {
+			if weaponFrame == "" {
+				continue
+			}
+			if weapon == "axe" {
+				drawFounderAxe(sprite)
+				continue
+			}
+		}
+		if artpack.IsDyeLayer(layer) {
+			body := image.NewRGBA(sprite.Bounds())
+			atlas.draw(body, layer, image.Point{})
+			dyes := atlas.dyes[layer]
+			if len(dyes) == 0 {
+				dyes = builtinCloth
+			}
+			applyFounderPalette(body, appearance, dyes)
+			draw.Draw(sprite, sprite.Bounds(), body, image.Point{}, draw.Over)
 			continue
 		}
 		atlas.draw(sprite, layer, image.Point{})
 	}
-	applyFounderPalette(sprite, appearance)
+	if founderKit(class, kit).Shield {
+		atlas.draw(sprite, "fighter.shield", image.Point{})
+	}
 	drawFaceDetail(sprite, class, appearance.Face)
 	return sprite
 }
@@ -92,18 +128,19 @@ func drawFounderAxe(sprite *image.RGBA) {
 	draw.Draw(sprite, image.Rect(30, 6, 31, 11), image.NewUniform(edge), image.Point{}, draw.Src)
 }
 
-func applyFounderPalette(sprite *image.RGBA, appearance founder.Appearance) {
+var builtinCloth = map[uint32]bool{
+	0x844a3f: true, 0xb46e56: true, // Fighter cape.
+	0x417c78: true, 0x72a595: true, 0x70a090: true, // Thief and bow.
+	0xc3ad83: true, 0xded0a3: true, 0xd9c899: true, // Cleric robe.
+	0x68527e: true, 0xac86ae: true, 0x59466d: true, // Wizard robe.
+}
+
+func applyFounderPalette(sprite *image.RGBA, appearance founder.Appearance, cloth map[uint32]bool) {
 	palettes := map[string]color.RGBA{
 		"river":  {R: 66, G: 136, B: 149, A: 255},
 		"ember":  {R: 185, G: 76, B: 57, A: 255},
 		"forest": {R: 87, G: 142, B: 76, A: 255},
 		"slate":  {R: 127, G: 118, B: 167, A: 255},
-	}
-	cloth := map[uint32]bool{
-		0x844a3f: true, 0xb46e56: true, // Fighter cape.
-		0x417c78: true, 0x72a595: true, 0x70a090: true, // Thief and bow.
-		0xc3ad83: true, 0xded0a3: true, 0xd9c899: true, // Cleric robe.
-		0x68527e: true, 0xac86ae: true, 0x59466d: true, // Wizard robe.
 	}
 	accent := palettes[appearance.Palette]
 	if accent.A == 0 {
@@ -111,14 +148,14 @@ func applyFounderPalette(sprite *image.RGBA, appearance founder.Appearance) {
 	}
 	for y := range tileSize {
 		for x := range tileSize {
-			tone := sprite.RGBAAt(x, y)
+			tone := color.NRGBAModel.Convert(sprite.RGBAAt(x, y)).(color.NRGBA)
 			rgb := uint32(tone.R)<<16 | uint32(tone.G)<<8 | uint32(tone.B)
 			if !cloth[rgb] {
 				continue
 			}
 			light := (int(tone.R) + int(tone.G) + int(tone.B)) / 3
 			fit := func(channel uint8) uint8 { return uint8(min(255, int(channel)*(96+light)/192)) }
-			sprite.SetRGBA(x, y, color.RGBA{R: fit(accent.R), G: fit(accent.G), B: fit(accent.B), A: 255})
+			sprite.Set(x, y, color.NRGBA{R: fit(accent.R), G: fit(accent.G), B: fit(accent.B), A: tone.A})
 		}
 	}
 }

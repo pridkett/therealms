@@ -69,6 +69,10 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 		return world.WestgateScene{Remaining: remaining}
 	}
 	s := from.state
+	artRevision := s.ArtRevision
+	if artRevision == "" {
+		artRevision = world.BuiltinArtRevision
+	}
 	tiles := make([][]expedition.Tile, expedition.Height)
 	for y := range tiles {
 		tiles[y] = make([]expedition.Tile, expedition.Width)
@@ -78,7 +82,8 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 	}
 	return world.WestgateScene{
 		Site: world.WestgateSite, SiteRevision: from.site.revision, Initiative: s.VisibleInitiative(),
-		Revision: from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
+		ArtRevision: artRevision,
+		Revision:    from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
 		Approach: s.Approach, Actors: s.VisibleActors(), Tiles: tiles, Actions: expedition.Actions(s),
 		Threat: s.Threat, PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
 		Areas:  s.VisibleAreas(),
@@ -166,6 +171,10 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			var seed [8]byte
 			rand.Read(seed[:])
 			state, err := s.openWestgateParty(ctx, tx, scope, req, binary.LittleEndian.Uint64(seed[:]))
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			state.ArtRevision, err = activeArtRevision(ctx, tx, scope.WorldID)
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}

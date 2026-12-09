@@ -184,6 +184,7 @@ type Result struct {
 type State struct {
 	PackNamespace string      `json:"pack_namespace,omitempty"`
 	PackVersion   string      `json:"pack_version,omitempty"`
+	ArtRevision   string      `json:"art_revision,omitempty"`
 	Approach      Approach    `json:"approach"`
 	Actors        []Actor     `json:"actors"`
 	Initiative    []string    `json:"initiative"`
