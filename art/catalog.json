@@ -1,6 +1,9 @@
 {
   "format": 1,
   "purpose": "Commission independent, high-detail reference masters for visual consistency. Review them at full size. Later jobs may scale, crop, composite or generate from the approved revision and review the result at its destination size.",
+  "reference_libraries": {
+    "heroes": "art/hero-library.json"
+  },
   "families": [
     {
       "family": "hero.ancestry",
