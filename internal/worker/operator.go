@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"time"
 
@@ -39,6 +40,16 @@ func (s *store) operatorStatus(ctx context.Context) (world.OperatorStatus, error
 		return world.OperatorStatus{}, err
 	}
 	status.DailyMovement = status.MovementRules.Allowance()
+	var scheduled world.MovementRules
+	err = tx.QueryRowContext(ctx, `
+		SELECT effective_day, units_per_hex, daily_hexes FROM movement_rules
+		WHERE world_id = ? AND effective_day > ? ORDER BY effective_day LIMIT 1`, s.worldID, status.Calendar.BoardDay).
+		Scan(&scheduled.EffectiveOn, &scheduled.UnitsPerHex, &scheduled.DailyHexes)
+	if err == nil {
+		status.NextMovementRules = &scheduled
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return world.OperatorStatus{}, err
+	}
 	if err := tx.QueryRowContext(ctx, `
 		SELECT MAX(CASE WHEN owner_id = '' THEN maximum END), COUNT(CASE WHEN owner_id <> '' THEN 1 END)
 		FROM ruler_limits WHERE world_id = ?`, s.worldID).Scan(&status.DefaultRulerLimit, &status.RulerOverrides); err != nil {

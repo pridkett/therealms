@@ -100,8 +100,13 @@ func formatOperatorStatus(status world.OperatorStatus) string {
 	if status.DefaultRulerLimit != nil {
 		limit = fmt.Sprint(*status.DefaultRulerLimit)
 	}
-	fmt.Fprintf(&display, "Daily movement %d units\nRuler limit %s (%d account overrides)\n",
-		status.DailyMovement, limit, status.RulerOverrides)
+	fmt.Fprintf(&display, "Daily movement %d units (%d hexes at %d per hex)\n",
+		status.DailyMovement, status.MovementRules.DailyHexes, status.MovementRules.UnitsPerHex)
+	if next := status.NextMovementRules; next != nil {
+		fmt.Fprintf(&display, "Movement from board day %s will allow %d hexes at %d units per hex\n",
+			next.EffectiveOn, next.DailyHexes, next.UnitsPerHex)
+	}
+	fmt.Fprintf(&display, "Ruler limit %s (%d account overrides)\n", limit, status.RulerOverrides)
 	fmt.Fprintf(&display, "Campaign effects %d pending, %d overdue\n", status.PendingCampaign, status.OverdueCampaign)
 	if status.NextCampaign != nil {
 		fmt.Fprintf(&display, "Next campaign effect %s\n", status.NextCampaign.Format(time.RFC3339))
