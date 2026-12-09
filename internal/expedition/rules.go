@@ -29,7 +29,12 @@ func arm(kind string) weapon {
 	}
 }
 
-func opponents(a, b Actor) bool { return (a.allegiance() == Foes) != (b.allegiance() == Foes) }
+func opponents(a, b Actor) bool { return a.Opposes(b) }
+
+// Opposes reports current tactical allegiance, including control spell effects.
+func (a Actor) Opposes(b Actor) bool {
+	return (a.allegiance() == Foes) != (b.allegiance() == Foes)
+}
 
 func canStrike(s State, from Point, target Actor, w weapon) bool {
 	if target.Condition() != Conscious || target.Concealed || target.Escaped ||
@@ -174,6 +179,9 @@ type intent struct {
 
 func (b *battle) check(actor *Actor, command Command) (intent, error) {
 	var selected intent
+	if b.state.Duel && duelSiteOrder(command.Kind) {
+		return selected, illegal("that action is unavailable in a duel")
+	}
 	if actor.Casting != nil {
 		if !actor.Casting.Ready || (command.Spell != "" && command.Spell != actor.Casting.Spell) {
 			return selected, illegal("the current spell is still being prepared")
@@ -384,6 +392,7 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 			return s, nil, err
 		}
 		b.moveAlong(actor, path)
+		b.finishDuelIfDecided()
 		if actor.Condition() != Conscious {
 			b.advance()
 		}
@@ -394,6 +403,7 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 		return s, nil, err
 	}
 	b.execute(actor, command.Kind, selected)
+	b.finishDuelIfDecided()
 	return b.applied(s)
 }
 

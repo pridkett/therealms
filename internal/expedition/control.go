@@ -14,6 +14,9 @@ func (a Actor) allegiance() Team {
 	if a.Control != nil {
 		return a.Control.Side
 	}
+	if a.DuelSide != "" {
+		return a.DuelSide
+	}
 	return a.Team
 }
 

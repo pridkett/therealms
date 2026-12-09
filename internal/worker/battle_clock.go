@@ -121,6 +121,8 @@ func (s *store) restoreBattleClocks(ctx context.Context) error {
 			"UPDATE westgate_battle_turns SET due_ns = due_ns + ? WHERE world_id = ? AND due_ns > 0",
 			"UPDATE westgate_battle_members SET lost_ns = lost_ns + ? WHERE world_id = ? AND lost_ns > 0",
 			"UPDATE sessions SET presence_ns = presence_ns + ? WHERE world_id = ? AND ended_ns IS NULL AND presence_ns > 0",
+			"UPDATE party_duels SET due_ns = due_ns + ? WHERE world_id = ? AND status = 'live' AND due_ns > 0",
+			"UPDATE duel_presence SET lost_ns = lost_ns + ? WHERE world_id = ? AND lost_ns > 0 AND duel_id IN (SELECT id FROM party_duels WHERE world_id = duel_presence.world_id AND status = 'live')",
 		} {
 			if _, err := tx.ExecContext(ctx, query, gap, s.worldID); err != nil {
 				return err
@@ -167,40 +169,12 @@ func updateBattleMember(ctx context.Context, tx *sql.Tx, scene savedWestgate, me
 		return out, err
 	}
 	var ended sql.NullInt64
-	var session string
-	var last int64
-	var required bool
-	err = tx.QueryRowContext(ctx, `
-		SELECT session_id, presence_ns, ended_ns, presence_required FROM sessions WHERE world_id = ? AND ruler_id = ?
-		ORDER BY started_ns DESC, rowid DESC LIMIT 1`, member.WorldID, member.RulerID).Scan(&session, &last, &ended, &required)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	out.online, ended, err = rulerBattlePresence(ctx, tx, member, now.CampaignTime)
+	if err != nil {
 		return out, err
 	}
-	at := now.CampaignTime
-	if session != "" && !ended.Valid && (!required || at.Before(time.Unix(0, last).Add(battlePresenceTimeout))) {
-		out.online = true
-	} else if session != "" && !ended.Valid {
-		ended = sql.NullInt64{Int64: last + int64(battlePresenceTimeout), Valid: true}
-		if _, err := tx.ExecContext(ctx, "UPDATE sessions SET ended_ns = ? WHERE world_id = ? AND session_id = ? AND ended_ns IS NULL",
-			ended.Int64, member.WorldID, session); err != nil {
-			return out, err
-		}
-		if err := clearRendezvousOnLogout(ctx, tx, member); err != nil {
-			return out, err
-		}
-	}
-	previousGrace := out.grace
-	previousLost := lost
-	switch {
-	case out.online && lost != 0:
-		out.grace = max(0, out.grace-at.Sub(time.Unix(0, lost)))
-		lost = 0
-	case !out.online && lost == 0:
-		lost = at.UnixNano()
-		if ended.Valid {
-			lost = min(lost, ended.Int64)
-		}
-	}
+	previousGrace, previousLost := out.grace, lost
+	out.grace, lost = remainingBattleGrace(now.CampaignTime, out.online, ended, out.grace, lost)
 	if lost != 0 {
 		out.lost = time.Unix(0, lost).UTC()
 	}
@@ -218,4 +192,46 @@ func (s *store) decisionWindow() time.Duration {
 		return s.battleDecisionWindow
 	}
 	return battleDecisionTimeout
+}
+
+// rulerBattlePresence expires a dropped native or MCP controller at the last
+// leased instant, even if the scheduler did not run exactly then.
+func rulerBattlePresence(ctx context.Context, tx *sql.Tx, member world.Scope, now time.Time) (bool, sql.NullInt64, error) {
+	var ended sql.NullInt64
+	var session string
+	var last int64
+	var required bool
+	err := tx.QueryRowContext(ctx, `
+		SELECT session_id, presence_ns, ended_ns, presence_required FROM sessions WHERE world_id = ? AND ruler_id = ?
+		ORDER BY started_ns DESC, rowid DESC LIMIT 1`, member.WorldID, member.RulerID).Scan(&session, &last, &ended, &required)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return false, ended, nil
+	case err != nil:
+		return false, ended, err
+	case ended.Valid:
+		return false, ended, nil
+	case !required || now.Before(time.Unix(0, last).Add(battlePresenceTimeout)):
+		return true, ended, nil
+	}
+	ended = sql.NullInt64{Int64: last + int64(battlePresenceTimeout), Valid: true}
+	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET ended_ns = ? WHERE world_id = ? AND session_id = ? AND ended_ns IS NULL",
+		ended.Int64, member.WorldID, session); err != nil {
+		return false, ended, err
+	}
+	return false, ended, clearRendezvousOnLogout(ctx, tx, member)
+}
+
+func remainingBattleGrace(now time.Time, online bool, ended sql.NullInt64, grace time.Duration, lost int64) (time.Duration, int64) {
+	switch {
+	case online && lost != 0:
+		grace = max(0, grace-now.Sub(time.Unix(0, lost)))
+		lost = 0
+	case !online && lost == 0:
+		lost = now.UnixNano()
+		if ended.Valid {
+			lost = min(lost, ended.Int64)
+		}
+	}
+	return grace, lost
 }

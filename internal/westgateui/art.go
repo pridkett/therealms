@@ -262,8 +262,10 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 			}
 			base, feature := terrain(tile, p, data)
 			a.room.draw(dst, base, at)
-			for _, decal := range a.decals[p] {
-				a.room.draw(dst, decal, at)
+			if data.Site != world.DuelSite {
+				for _, decal := range a.decals[p] {
+					a.room.draw(dst, decal, at)
+				}
 			}
 			if feature == "door-open" {
 				a.room.draw(dst, "jamb", at)
@@ -282,7 +284,16 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 		if !pos.In(camera) || actor.Escaped || actor.Destroyed || actor.Crew == expedition.Safe {
 			continue
 		}
-		a.drawActor(dst, tileOffset(camera, actor.At), actor, data.Threat, actorOverrides[actor.ID])
+		at := tileOffset(camera, actor.At)
+		a.drawActor(dst, at, actor, data.Threat, actorOverrides[actor.ID])
+		if data.Site == world.DuelSite {
+			marker := color.NRGBA{R: 80, G: 199, B: 221, A: 255}
+			if actor.DuelSide == expedition.Foes {
+				marker = color.NRGBA{R: 243, G: 161, B: 90, A: 255}
+			}
+			bar := image.Rect(at.X+7, at.Y+tileSize-4, at.X+tileSize-7, at.Y+tileSize-2)
+			draw.Draw(dst, bar, image.NewUniform(marker), image.Point{}, draw.Over)
+		}
 	}
 	if data.Threat != nil && image.Pt(data.Threat.At.X, data.Threat.At.Y).In(camera) {
 		a.room.draw(dst, "threat", tileOffset(camera, data.Threat.At))

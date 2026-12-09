@@ -16,6 +16,10 @@ func (b *battle) advance() {
 	}
 	b.state.Active = ""
 	for b.state.Result == nil && b.err == nil {
+		b.finishDuelIfDecided()
+		if b.state.Result != nil {
+			return
+		}
 		if !b.partyStillFighting() {
 			if b.hasEscapee() {
 				b.carryCasualties()

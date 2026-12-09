@@ -39,6 +39,9 @@ var (
 )
 
 func TileAt(s State, p Point) Tile {
+	if s.Duel {
+		return duelTile(p)
+	}
 	if s.Orchard != nil {
 		return s.orchardTile(p)
 	}

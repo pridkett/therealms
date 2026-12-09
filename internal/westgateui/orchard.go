@@ -60,6 +60,9 @@ func orchardResult(scene world.WestgateScene) (string, []string) {
 }
 
 func (b *board) refreshScene() (world.WestgateScene, error) {
+	if b.duel.ID != "" {
+		return b.refreshDuelScene()
+	}
 	if b.data.Site == world.OrchardSite {
 		return b.client.Orchard(b.ctx, b.scope)
 	}
@@ -67,6 +70,9 @@ func (b *board) refreshScene() (world.WestgateScene, error) {
 }
 
 func (b *board) sendOrder(req world.WestgateOrder) (world.WestgateReceipt, error) {
+	if b.duel.ID != "" {
+		return b.sendDuelOrder(req)
+	}
 	if b.data.Site == world.OrchardSite {
 		return b.client.OrderOrchard(b.ctx, req)
 	}
@@ -74,6 +80,9 @@ func (b *board) sendOrder(req world.WestgateOrder) (world.WestgateReceipt, error
 }
 
 func (b *board) previewMove(req world.WestgatePreview) (expedition.MovePreview, error) {
+	if b.duel.ID != "" {
+		return b.client.PreviewDuel(b.ctx, b.duelPreview(req.At))
+	}
 	if b.data.Site == world.OrchardSite {
 		return b.client.PreviewOrchard(b.ctx, req)
 	}
@@ -81,6 +90,9 @@ func (b *board) previewMove(req world.WestgatePreview) (expedition.MovePreview, 
 }
 
 func (b *board) previewSpellArea(req world.WestgatePreview) (expedition.SpellPreview, error) {
+	if b.duel.ID != "" {
+		return b.client.PreviewDuelSpell(b.ctx, b.duelPreview(req.At))
+	}
 	if b.data.Site == world.OrchardSite {
 		return b.client.PreviewOrchardSpell(b.ctx, req)
 	}

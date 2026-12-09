@@ -28,6 +28,7 @@ type board struct {
 	client *world.Client
 	scope  world.Scope
 	data   world.WestgateScene
+	duel   world.Duel
 	assets artwork
 
 	focus          expedition.Point
@@ -62,6 +63,10 @@ type animation struct {
 // Play opens the current encounter. The worker owns all commands and dice.
 // Closing this view leaves the saved action, turn and wounds in place.
 func Play(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player) error {
+	return playEncounter(ctx, session, client, scope, scene, sound, world.Duel{})
+}
+
+func playEncounter(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player, duel world.Duel) error {
 	assets, err := loadSceneArt(ctx, client, scope.WorldID, scene.ArtRevision)
 	if err == nil && scene.Site == world.OrchardSite {
 		assets, err = loadOrchardArt(assets)
@@ -70,7 +75,7 @@ func Play(ctx context.Context, session *door.Session, client *world.Client, scop
 		return err
 	}
 	b := &board{
-		ctx: ctx, port: session, client: client, scope: scope, data: scene, assets: assets,
+		ctx: ctx, port: session, client: client, scope: scope, data: scene, assets: assets, duel: duel,
 		focus: sceneFocus(scene), sound: effects{player: sound, revision: scene.Revision},
 	}
 	b.firstPerson = scene.Exploring
@@ -86,6 +91,9 @@ func Play(ctx context.Context, session *door.Session, client *world.Client, scop
 	}
 	for ctx.Err() == nil {
 		if b.data.Result != nil {
+			if b.duel.ID != "" {
+				return ShowDuelRecap(session, scope.RulerID, b.duel)
+			}
 			return showResult(session, b.data)
 		}
 		b.base = 0
@@ -297,14 +305,17 @@ func (b *board) buttons() []button {
 func (b *board) paintStatus() error {
 	b.statusDirty = false
 	cols, rows := b.layout.geometry.Cells.X, b.layout.geometry.Cells.Y
-	title := "Westgate Pump House"
+	title, other := "Westgate Pump House", "Ally"
 	if b.data.Title != "" {
 		title = terminalText(b.data.Title)
+	}
+	if b.duel.ID != "" {
+		other = "Opponent"
 	}
 	header := fmt.Sprintf("%s   Round %d", title, b.data.Round)
 	if len(b.data.Participants) > 0 {
 		if b.waitingForAlly() {
-			header = "Ally's turn   " + header
+			header = other + "'s turn   " + header
 		} else if b.data.BattleDeadlines != nil && b.data.BattleDeadlines.ActingFor != "" {
 			header = "Relief turn   " + header
 		} else {
@@ -333,7 +344,9 @@ func (b *board) paintStatus() error {
 	if message == "" {
 		message = castStatus(b.data.Actors, b.data.Active)
 		if message == "" {
-			if b.data.Site == world.OrchardSite {
+			if b.duel.ID != "" {
+				message = "Move and act on your turn. Return to the duel menu to yield."
+			} else if b.data.Site == world.OrchardSite {
 				message = "Open the spillway and guide both pruners to the western shelter."
 			} else if b.data.Approach == expedition.ApproachToll && b.data.Round == 1 {
 				message = "The toll collector wants safe passage. Focus on the collector to negotiate."
@@ -400,6 +413,13 @@ func (b *board) focusText() string {
 	for _, actor := range b.data.Actors {
 		if actor.At == p && !actor.Escaped && !actor.Destroyed {
 			label := terminalText(actor.Name) + " " + string(actor.Condition())
+			if b.duel.ID != "" {
+				if actor.RulerID == b.scope.RulerID {
+					label += " / Your company"
+				} else {
+					label += " / Opposing company"
+				}
+			}
 			if actor.Control != nil {
 				rule, _ := expedition.SpellInfo(actor.Control.Spell)
 				label += fmt.Sprintf(" / %s %d turns", rule.Name, actor.Control.TurnsLeft)
@@ -475,7 +495,7 @@ func (b *board) key(key door.Key) (bool, error) {
 		return true, nil
 	case 'A':
 		if b.waitingForAlly() {
-			b.status, b.focusDirty = "Your ally is choosing an action.", true
+			b.status, b.focusDirty = "The other ruler is choosing an action.", true
 			return false, nil
 		}
 		for _, action := range b.data.Actions {
@@ -595,7 +615,7 @@ func (b *board) order(order expedition.Command) error {
 		if !errors.As(err, &remote) {
 			return err
 		}
-		if remote.Code == "westgate_revision" || remote.Code == "site_revision" {
+		if remote.Code == "westgate_revision" || remote.Code == "site_revision" || remote.Code == "duel_revision" {
 			scene, refreshErr := b.refreshScene()
 			if refreshErr != nil {
 				return refreshErr

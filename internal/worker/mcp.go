@@ -71,6 +71,7 @@ func (s *store) playerMCP() http.Handler {
 			return receipt, mcpGameError(err)
 		})
 	s.registerExpeditionTools(server)
+	s.registerDuelTools(server)
 	s.registerMissionTools(server)
 	s.registerObservationTools(server)
 	s.registerTravelTools(server)
@@ -91,6 +92,9 @@ func (s *store) playerMCP() http.Handler {
 }
 
 func mcpGameError(err error) error {
+	if duelRuleError(err) {
+		return doormcp.Refuse(err.Error())
+	}
 	switch {
 	case errors.Is(err, errInput), errors.Is(err, errCommandID), errors.Is(err, errNoRuler),
 		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay),
