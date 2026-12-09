@@ -119,6 +119,8 @@ type Hero struct {
 	Level           int           `json:"level"`
 	Experience      Experience    `json:"experience"`
 	HP              int           `json:"hp"`
+	Stabilized      bool          `json:"stabilized,omitempty"`
+	Destroyed       bool          `json:"gone,omitempty"`
 	MaxHP           int           `json:"max_hp"`
 	Skills          []Skill       `json:"skills"`
 	TrainedSaves    []Ability     `json:"trained_saves"`

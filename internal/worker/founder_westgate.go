@@ -61,8 +61,8 @@ func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope,
 			return fmt.Errorf("founder %q is missing from the saved company", actor.ID)
 		}
 		hero := &company.Heroes[index]
-		if hero.HP != actor.HP {
-			hero.HP = actor.HP
+		if hero.HP != actor.HP || hero.Stabilized != actor.Stabilized || hero.Destroyed != actor.Destroyed {
+			hero.HP, hero.Stabilized, hero.Destroyed = actor.HP, actor.Stabilized, actor.Destroyed
 			changed = true
 		}
 		location := westgateCompanyLocation

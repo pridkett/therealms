@@ -72,6 +72,7 @@ func (s *store) playerMCP() http.Handler {
 	s.registerCampTools(server)
 	s.registerSocialTools(server)
 	s.registerRendezvousTools(server)
+	s.registerTempleTools(server)
 	if s.mail != nil {
 		s.registerMailTools(server, s.mail)
 	}

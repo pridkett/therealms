@@ -1,0 +1,111 @@
+package worker
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"slices"
+
+	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/temple"
+	"github.com/pridkett/therealms/world"
+)
+
+var (
+	errNoTemple    = errors.New("travel to your home temple or an allied temple before requesting treatment")
+	errTemplePrice = errors.New("the company cannot pay for that treatment")
+)
+
+type templeAdmission struct {
+	visitor founder.State
+	host    world.PublicRuler
+	name    string
+	rites   []string
+}
+
+func templeAt(ctx context.Context, tx *sql.Tx, scope world.Scope, target string) (templeAdmission, error) {
+	if target == "" {
+		target = scope.RulerID
+	}
+	access, err := townAccess(ctx, tx, scope, target)
+	if err != nil {
+		return templeAdmission{}, err
+	}
+	if !access.Temple {
+		return templeAdmission{}, errNoTemple
+	}
+	visitor, err := founder.Load(ctx, tx, founderRuler(scope))
+	if err != nil {
+		return templeAdmission{}, err
+	}
+	host := visitor
+	if target != scope.RulerID {
+		host, err = founder.Load(ctx, tx, founder.Key{WorldID: scope.WorldID, RulerID: target})
+		if err != nil {
+			return templeAdmission{}, err
+		}
+	}
+	if !visitor.Confirmed || host.Town == nil {
+		return templeAdmission{}, errNoTemple
+	}
+	return templeAdmission{visitor: visitor, host: access.Host, name: host.Town.Name, rites: host.Town.Services}, nil
+}
+
+func (a templeAdmission) view() world.TempleView {
+	view := world.TempleView{Host: a.host, Town: a.name, Purse: a.visitor.Purse, Revision: a.visitor.Revision,
+		Patients: make([]temple.Option, 0, len(a.visitor.Heroes))}
+	for _, hero := range a.visitor.Heroes {
+		view.Patients = append(view.Patients, temple.Quote(hero, a.rites))
+	}
+	return view
+}
+
+func (s *store) templeView(ctx context.Context, query world.RulerQueryScope) (world.TempleView, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return world.TempleView{}, err
+	}
+	defer tx.Rollback()
+	if err := s.resolveSession(ctx, tx, &query.Scope, true); err != nil {
+		return world.TempleView{}, err
+	}
+	admit, err := templeAt(ctx, tx, query.Scope, query.Target)
+	if err != nil {
+		return world.TempleView{}, err
+	}
+	return admit.view(), tx.Commit()
+}
+
+func (s *store) orderTemple(ctx context.Context, in world.TempleOrder) (world.TempleReceipt, error) {
+	payload := struct {
+		world.TempleOrder
+		Family string `json:"family"`
+	}{in, "temple"}
+	return commitGameCommand(ctx, s, in.Scope, in.CommandID, payload,
+		func(tx *sql.Tx, scope world.Scope) (world.TempleReceipt, error) {
+			admit, err := templeAt(ctx, tx, scope, in.Target)
+			if err != nil {
+				return world.TempleReceipt{}, err
+			}
+			if admit.visitor.Revision != in.Revision {
+				return world.TempleReceipt{}, founder.ErrRevision
+			}
+			index := slices.IndexFunc(admit.visitor.Heroes, func(hero founder.Hero) bool { return hero.ID == in.Patient })
+			if index < 0 {
+				return world.TempleReceipt{}, temple.ErrTreatment
+			}
+			hero, cost, err := temple.Treat(admit.visitor.Heroes[index], admit.rites, in.Service)
+			if err != nil {
+				return world.TempleReceipt{}, err
+			}
+			if admit.visitor.Purse < cost {
+				return world.TempleReceipt{}, errTemplePrice
+			}
+			admit.visitor.Heroes[index], admit.visitor.Purse = hero, admit.visitor.Purse-cost
+			admit.visitor, err = founder.Save(ctx, tx, founderRuler(scope), admit.visitor)
+			if err != nil {
+				return world.TempleReceipt{}, err
+			}
+			return world.TempleReceipt{CommandID: in.CommandID, Cost: cost, View: admit.view()}, nil
+		})
+}

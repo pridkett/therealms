@@ -16,6 +16,7 @@ import (
 	"github.com/pridkett/therealms/internal/camp"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/realmsmail"
+	"github.com/pridkett/therealms/internal/temple"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 	"golang.org/x/sys/unix"
@@ -239,6 +240,7 @@ func (s *store) routes() http.Handler {
 	s.travelRoutes(mux)
 	s.socialRoutes(mux)
 	s.rendezvousRoutes(mux)
+	s.templeRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.artRoutes(mux)
@@ -321,6 +323,8 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "party_locked", err.Error()
 		case errors.Is(err, errFollowing):
 			status, code, message = http.StatusConflict, "following", err.Error()
+		case errors.Is(err, errNoTemple), errors.Is(err, errTemplePrice), errors.Is(err, temple.ErrTreatment):
+			status, code, message = http.StatusConflict, "temple_unavailable", err.Error()
 		case errors.Is(err, errPactAccess):
 			status, code, message = http.StatusNotFound, "pact_unavailable", err.Error()
 		case errors.Is(err, errPactRevision), errors.Is(err, errPactState):
