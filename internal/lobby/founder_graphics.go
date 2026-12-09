@@ -1,0 +1,267 @@
+package lobby
+
+import (
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/doorgames-common/screen"
+	imagescale "golang.org/x/image/draw"
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/gofont/gobold"
+	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
+)
+
+var (
+	founderInk   = color.NRGBA{15, 25, 33, 255}
+	founderPanel = color.NRGBA{24, 39, 47, 255}
+	founderWell  = color.NRGBA{19, 32, 41, 255}
+	founderLine  = color.NRGBA{72, 90, 92, 255}
+	founderGold  = color.NRGBA{240, 193, 111, 255}
+	founderPaper = color.NRGBA{251, 235, 205, 255}
+	founderMuted = color.NRGBA{175, 198, 192, 255}
+	founderDim   = color.NRGBA{119, 144, 146, 255}
+	founderFocus = color.NRGBA{58, 62, 54, 255}
+)
+
+type founderControl struct {
+	box           image.Rectangle
+	focus, action door.Key
+}
+
+type founderFrame struct {
+	image.Image
+	controls []founderControl
+	order    []door.Key
+	text     []string
+}
+
+func (f founderFrame) hit(point image.Point) (founderControl, bool) {
+	for _, control := range f.controls {
+		if point.In(control.box) {
+			return control, true
+		}
+	}
+	return founderControl{}, false
+}
+
+func founderGraphicChoice(terminal *door.Session, start door.Key, frame func(image.Point, door.Key) (founderFrame, error),
+	shortcut func(key, focus door.Key) door.Key) (chosen, lastFocus door.Key, err error) {
+	lastFocus = start
+	err = screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
+		canvas := ks.Canvas()
+		defer func() { err = errors.Join(err, canvas.Close()) }()
+		for {
+			viewport := canvas.Viewport()
+			if viewport.Cells.X < 48 || viewport.Cells.Y < 16 {
+				return screen.ErrUnavailable
+			}
+			view, err := frame(viewport.Pixels, lastFocus)
+			if err != nil {
+				return err
+			}
+			if err := canvas.Paint(viewport, view.Image); errors.Is(err, screen.ErrRedraw) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			if err := founderTextProjection(terminal, viewport, view.text); err != nil {
+				return err
+			}
+			for {
+				key, err := terminal.GetKey()
+				if err != nil {
+					return err
+				}
+				if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
+					break
+				}
+				if x, y, hover := key.MouseHover(); hover {
+					pt, valid := viewport.Point(x, y)
+					hit, ok := view.hit(pt)
+					if valid && ok && hit.focus != lastFocus {
+						lastFocus = hit.focus
+						break
+					}
+					continue
+				}
+				if x, y, wheel, click := key.Mouse(); click {
+					pt, valid := viewport.Point(x, y)
+					hit, ok := view.hit(pt)
+					if valid && ok && wheel == 0 {
+						chosen, lastFocus = hit.action, hit.focus
+						return nil
+					}
+					continue
+				}
+				if key >= 'a' && key <= 'z' {
+					key -= 'a' - 'A'
+				}
+				if shortcut != nil {
+					if selected := shortcut(key, lastFocus); selected != 0 {
+						chosen = selected
+						return nil
+					}
+				}
+				switch key {
+				case door.KeyEsc, 'Q':
+					return nil
+				case door.KeyEnter, ' ':
+					chosen = lastFocus
+					return nil
+				case door.KeyDown, door.KeyRight, door.KeyTab, door.KeyUp, door.KeyLeft:
+					step := 1
+					if key == door.KeyUp || key == door.KeyLeft {
+						step = -1
+					}
+					i := slices.Index(view.order, lastFocus)
+					lastFocus = view.order[(max(0, i)+step+len(view.order))%len(view.order)]
+				default:
+					if slices.Contains(view.order, key) {
+						chosen, lastFocus = key, key
+						return nil
+					}
+					continue
+				}
+				break
+			}
+		}
+	})
+	return chosen, lastFocus, err
+}
+
+// Give text-mode capture and terminal assistive tools the same current content
+// underneath the opaque canvas. The graphical controls are the pointer targets.
+func founderTextProjection(terminal *door.Session, view screen.CanvasViewport, lines []string) error {
+	var out strings.Builder
+	for i, line := range lines[:min(len(lines), view.Cells.Y)] {
+		fmt.Fprintf(&out, "\x1b[%d;1H\x1b[2K%s", i+1, clip(terminalText(line), view.Cells.X-1))
+	}
+	if _, err := terminal.Write([]byte(out.String())); err != nil {
+		return err
+	}
+	return terminal.Flush()
+}
+
+var founderFonts = sync.OnceValue(func() [2]*opentype.Font {
+	var out [2]*opentype.Font
+	for i, data := range [][]byte{goregular.TTF, gobold.TTF} {
+		parsed, err := opentype.Parse(data)
+		if err != nil {
+			panic(err)
+		}
+		out[i] = parsed
+	}
+	return out
+})
+
+type founderType struct {
+	pixels int
+	bold   bool
+}
+
+type founderPainter struct {
+	*image.NRGBA
+	scale float64
+	faces map[founderType]font.Face
+}
+
+func newFounderPainter(size image.Point) *founderPainter {
+	p := &founderPainter{NRGBA: image.NewNRGBA(image.Rectangle{Max: size}),
+		scale: min(float64(size.X)/720, float64(size.Y)/400), faces: map[founderType]font.Face{}}
+	p.fill(p.Bounds(), founderInk)
+	return p
+}
+
+func (p *founderPainter) u(n int) int { return max(1, int(float64(n)*p.scale+.5)) }
+
+func (p *founderPainter) close() {
+	for _, face := range p.faces {
+		_ = face.Close()
+	}
+}
+
+func (p *founderPainter) face(size int, bold bool) font.Face {
+	key := founderType{p.u(size), bold}
+	if found := p.faces[key]; found != nil {
+		return found
+	}
+	index := 0
+	if bold {
+		index = 1
+	}
+	face, err := opentype.NewFace(founderFonts()[index], &opentype.FaceOptions{Size: float64(key.pixels), DPI: 72, Hinting: font.HintingFull})
+	if err != nil {
+		panic(err)
+	}
+	p.faces[key] = face
+	return face
+}
+
+func (p *founderPainter) fill(box image.Rectangle, ink color.Color) {
+	draw.Draw(p.NRGBA, box, image.NewUniform(ink), image.Point{}, draw.Over)
+}
+
+func (p *founderPainter) panel(box image.Rectangle, paper, border color.Color) {
+	p.fill(box, border)
+	p.fill(box.Inset(p.u(1)), paper)
+}
+
+func (p *founderPainter) write(box image.Rectangle, label string, size int, bold bool, ink color.Color, center bool) {
+	face := p.face(size, bold)
+	line := strings.TrimSpace(label)
+	runes := []rune(line)
+	for len(runes) > 0 && font.MeasureString(face, line).Ceil() > box.Dx() {
+		runes = runes[:len(runes)-1]
+		line = string(runes) + "…"
+	}
+	x := box.Min.X
+	if center {
+		x += (box.Dx() - font.MeasureString(face, line).Ceil()) / 2
+	}
+	metrics := face.Metrics()
+	y := box.Min.Y + (box.Dy()-metrics.Height.Ceil())/2 + metrics.Ascent.Ceil()
+	d := font.Drawer{Dst: p.NRGBA.SubImage(box.Intersect(p.Bounds())).(*image.NRGBA), Src: image.NewUniform(ink), Face: face, Dot: fixed.P(x, y)}
+	d.DrawString(line)
+}
+
+func (p *founderPainter) paragraph(box image.Rectangle, label string, size int, ink color.Color) {
+	var line string
+	row := box.Min.Y
+	lineHeight := p.u(size + 5)
+	face := p.face(size, false)
+	write := func() {
+		if row+lineHeight <= box.Max.Y {
+			p.write(image.Rect(box.Min.X, row, box.Max.X, row+lineHeight), line, size, false, ink, false)
+		}
+		row += lineHeight
+	}
+	for _, word := range strings.Fields(label) {
+		candidate := strings.TrimSpace(line + " " + word)
+		if line != "" && font.MeasureString(face, candidate).Ceil() > box.Dx() {
+			write()
+			line = word
+		} else {
+			line = candidate
+		}
+	}
+	if line != "" {
+		write()
+	}
+}
+
+func (p *founderPainter) illustration(box image.Rectangle, img image.Image, scaler imagescale.Scaler) {
+	src := img.Bounds()
+	ratio := min(float64(box.Dx())/float64(src.Dx()), float64(box.Dy())/float64(src.Dy()))
+	size := image.Pt(int(float64(src.Dx())*ratio), int(float64(src.Dy())*ratio))
+	origin := box.Min.Add(box.Size().Sub(size).Div(2))
+	scaler.Scale(p.NRGBA, image.Rectangle{Min: origin, Max: origin.Add(size)}, img, src, draw.Over, nil)
+}

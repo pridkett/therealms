@@ -243,25 +243,6 @@ func (e *founderEditor) formation() error {
 	}
 }
 
-func (e *founderEditor) pickClass(active founder.Class) (founder.Class, bool, error) {
-	options := founder.Classes()
-	items := make([]screen.Item, 0, len(options)+1)
-	focus := -1
-	for i, option := range options {
-		if option.ID == active {
-			focus = i
-		}
-		items = append(items, choice(byte('1'+i), classLabel(option.ID),
-			fmt.Sprintf("d%d hit die. %d prepared spell slots.", option.HitDie, option.PreparationSlots)))
-	}
-	items = append(items, backChoice("Back"))
-	index, err := e.choose("Choose a class", "", nil, items, focus)
-	if err != nil || index < 0 || index >= len(options) {
-		return "", false, err
-	}
-	return options[index].ID, true, nil
-}
-
 func classLabel(class founder.Class) string { return titleWord(string(class)) }
 
 func titleWord(input string) string {
