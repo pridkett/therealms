@@ -86,15 +86,63 @@ the normal randomized encounter seed.
   the same rule as before the Orchard update. [Orchard bundle](internal/expedition/drowned-orchard.json) ·
   [Two-site upgrade rehearsal](internal/worker/orchard_test.go)
 
+## Paired browser and MCP playtest
+
+Start a fresh world for each run with the same native Renegade Play launcher
+described above. Supply two or six adventurers per company. The script creates
+two disposable accounts and their game credentials through the browser’s
+Account Settings. It founds the companies, establishes a pact and a Follow
+rendezvous, then takes control of the lead ruler through the browser and
+chooses Gallery stairs.
+
+```sh
+node scripts/renegade-paired-playtest.cjs http://localhost:62385 2
+node scripts/renegade-paired-playtest.cjs http://localhost:62386 6
+```
+
+Chromium 159.0.8154.58 ran the trials against game revision `8011fce` on
+Apple Silicon with loopback networking. The script selects Defend for a wounded figure, Guard for a
+figure near a visible foe, and End turn otherwise. Decision time starts when the controller can
+observe its active figure and ends when the order commits. Waiting starts at
+that controller’s previous commit and ends when it can observe its next
+activation. Consecutive activations under one controller may take less than
+one millisecond on the MCP client. Browser repaint and polling, loopback
+traffic, and opposing activations are included in the observed intervals.
+These measurements cover scripted tactical choices and input overhead.
+
+| Adventurers | Client | Orders | Decision ms, median (range) | Waiting ms, median (range) |
+| ---: | --- | ---: | ---: | ---: |
+| 4 | Chromium browser, 80 × 43 | 4 | 10.5 (9–18) | 379 (52–382) |
+| 4 | Authenticated MCP, HTTP | 4 | 7 (6–9) | 0 (0–438) |
+| 12 | Chromium browser, 80 × 43 | 12 | 12 (8–30) | 54 (53–428) |
+| 12 | Authenticated MCP, HTTP | 12 | 8.5 (7–16) | 0 (0–635) |
+
+The four-adventurer run navigates both companies to the locker. The MCP client
+discards the application response to its winch command and starts a fresh
+session. Resending the original command ID and revisions returns the same
+receipt. Both rulers’ journals contain one crossing event. At the locker the
+browser and MCP submit competing inputs from the same scene revision.
+Initiative gives the browser’s active adventurer the claim, and the other
+attempt is refused. The browser shows one owned millwright’s hook, while the
+MCP ruler’s property list has none. Both journals show the claim.
+
+The browser then releases control of its ruler. The MCP ally initially has
+no actions on that ruler’s turn and sees the reconnect grace. After the grace
+expires, the appointed ally commits one relief order on that ruler’s active
+figure. The browser returns through the normal menu to the saved scene, and
+both journals show one relief event. The harness checks the event counts and
+prints the observed revisions and cursors without printing credentials.
+In the recorded four-adventurer run, the winch committed at revision 19, the
+locker at 30, and relief at 31 after a 119.985-second observed wait. Both
+journals reached cursor 31. The browser resumed the same activation after the ally’s
+move.
+
 ## Playtest decisions still open
 
 - Establish an acceptable cursor-update budget over a slow serial connection.
   The measured updates each send the visible rectangle again.
 - Run a recognition session with independent players using a compact terminal.
   The current review exercises explicit pose and palette cues on known actors.
-- Use the dedicated two-party receipts and timing from
-  [#34](https://github.com/pridkett/therealms/issues/34) to measure time waiting
-  for a controller alongside the four- and twelve-adventurer scenarios.
 - Finish the campaign rehearsals for rollover and supply-route war.
   [Rollover](https://github.com/pridkett/therealms/issues/48) ·
   [Supply-route war](https://github.com/pridkett/therealms/issues/58)

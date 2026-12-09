@@ -4,10 +4,17 @@ const { randomBytes } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-const address = process.argv[2] || process.env.RG_WEB_TEST_URL;
-assert.ok(address, 'Supply the URL of a disposable local Renegade board');
-const url = new URL(address);
-assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), 'Use a disposable local board');
+function boardURL(address = process.argv[2] || process.env.RG_WEB_TEST_URL) {
+  assert.ok(address, 'Supply the URL of a disposable local Renegade board');
+  const url = new URL(address);
+  assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), 'Use a disposable local board');
+  return url;
+}
+
+function launchBrowser() {
+  return chromium.launch({ channel: process.env.PLAYTEST_CHROMIUM_CHANNEL || 'chrome', headless: true, chromiumSandbox: true });
+}
+
 const measured = [];
 
 function kittyFrame(traffic) {
@@ -34,7 +41,7 @@ function kittyFrame(traffic) {
   return undefined;
 }
 
-async function callBoard(browser, { rows, width, audio }) {
+async function callBoard(browser, { rows, width, audio, url = boardURL() }) {
   const page = await browser.newPage({ viewport: { width, height: 1080 } });
   let traffic = '';
   page.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
@@ -187,17 +194,26 @@ async function credential(board) {
   return token;
 }
 
-async function tool(token, name, args = {}) {
+async function toolResponse(token, name, args = {}, url = boardURL()) {
   const response = await fetch(new URL('/mcp/games/the-realms', url), {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
   });
   assert.equal(response.status, 200, `${name} HTTP response`);
+  return response;
+}
+
+async function toolResult(response) {
   const body = await response.text();
   const json = JSON.parse(body.startsWith('event:') ? body.split('\n').find(line => line.startsWith('data: ')).slice(6) : body);
-  assert.ok(json.result && !json.result.isError, `MCP tool ${name} failed`);
-  return json.result.structuredContent;
+  return json.result ?? { isError: true, content: [{ text: json.error?.message }] };
+}
+
+async function tool(token, name, args = {}) {
+  const result = await toolResult(await toolResponse(token, name, args));
+  assert.ok(!result.isError, `MCP tool ${name} failed: ${result.content?.[0]?.text ?? ''}`);
+  return result.structuredContent;
 }
 
 async function warmCursor(board) {
@@ -250,7 +266,7 @@ async function soundChecks(board) {
 }
 
 async function main() {
-  const browser = await chromium.launch({ channel: process.env.PLAYTEST_CHROMIUM_CHANNEL || 'chrome', headless: true, chromiumSandbox: true });
+  const browser = await launchBrowser();
   try {
     const compact = await callBoard(browser, { rows: 25, width: 760, audio: false });
     await compact.games();
@@ -292,4 +308,6 @@ async function main() {
   }
 }
 
-main().catch(err => { console.error(err); process.exitCode = 1; });
+module.exports = { boardURL, launchBrowser, callBoard, reconnectBoard, credential, tool, toolResponse, toolResult };
+
+if (require.main === module) main().catch(err => { console.error(err); process.exitCode = 1; });
