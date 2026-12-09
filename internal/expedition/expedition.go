@@ -5,7 +5,6 @@ package expedition
 import (
 	"errors"
 	"fmt"
-	"slices"
 )
 
 const (
@@ -109,6 +108,7 @@ type Actor struct {
 	Defense    int        `json:"defense"`
 	AP         int        `json:"ap"`
 	MaxAP      int        `json:"max_ap"`
+	Perception int        `json:"passive_perception,omitempty"`
 	GuardAP    int        `json:"guard_ap,omitempty"`
 	Defending  bool       `json:"defending,omitempty"`
 	Bound      bool       `json:"bound,omitempty"`
@@ -198,6 +198,10 @@ type State struct {
 	Result        *Result     `json:"result,omitempty"`
 	Areas         []SpellArea `json:"areas,omitempty"`
 
+	InitiativeRolls []InitiativeRoll `json:"initiative_rolls,omitempty"`
+	// EarlyTurns records actors who already took their activation for this round.
+	EarlyTurns []string `json:"early_turns,omitempty"`
+
 	Seed          uint64 `json:"seed"`
 	Turn          int    `json:"turn"`
 	CombatXP      int    `json:"combat_xp"`
@@ -265,17 +269,10 @@ func (b *battle) roll(sides int) int {
 	return int(value%uint64(sides)) + 1
 }
 
-type initiativeRoll struct {
-	actor    string
-	total    int
-	dex      int
-	tiebreak int
-}
-
 func New(approach Approach, partySize int, seed uint64) (State, error) {
 	heroes := []Actor{
 		{ID: "fighter", Name: "Ida", Kind: "fighter", Team: Party, HP: 12, MaxHP: 12, Defense: 16, MaxAP: 8},
-		{ID: "thief", Name: "Ilen", Kind: "thief", Team: Party, HP: 8, MaxHP: 8, Defense: 13, MaxAP: 8},
+		{ID: "thief", Name: "Ilen", Kind: "thief", Team: Party, HP: 8, MaxHP: 8, Defense: 13, MaxAP: 8, Perception: 13},
 		{ID: "cleric", Name: "Mara", Kind: "cleric", Team: Party, HP: 10, MaxHP: 10, Defense: 15, MaxAP: 8, Cures: 2},
 		{ID: "wizard", Name: "Tovin", Kind: "wizard", Team: Party, HP: 7, MaxHP: 7, Defense: 11, MaxAP: 8, Binds: 1,
 			Spells: []SpellUse{{Fireball, 1}, {StinkingCloud, 1}, {GatheringFlame, 2}}},
@@ -319,23 +316,7 @@ func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error)
 	s.Actors = append(s.Actors, drake, slinger, rilla, bram)
 
 	b := battle{state: s}
-	order := make([]initiativeRoll, 0, len(s.Actors))
-	for _, a := range s.Actors {
-		dex := a.initiativeDexterity()
-		order = append(order, initiativeRoll{a.ID, b.roll(20) + dex, dex, b.roll(20)})
-	}
-	slices.SortStableFunc(order, func(a, b initiativeRoll) int {
-		if a.total != b.total {
-			return b.total - a.total
-		}
-		if a.dex != b.dex {
-			return b.dex - a.dex
-		}
-		return b.tiebreak - a.tiebreak
-	})
-	for _, entry := range order {
-		b.state.Initiative = append(b.state.Initiative, entry.actor)
-	}
+	b.rollInitiative()
 	b.advance()
 	return b.state, nil
 }
