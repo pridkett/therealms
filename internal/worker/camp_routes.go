@@ -21,12 +21,12 @@ func (s *store) registerCampTools(server *doormcp.Server) {
 			view, err := s.campView(ctx, mcpScope(caller, input.Session))
 			return view, mcpCampError(err)
 		})
-	doormcp.AddTool(server, "camp_order", "Begin, pause, resume or break camp, choose a spell preparation, or step one cure or at most eight simulated hours.", true,
+	doormcp.AddTool(server, "camp_order", "Begin, join, skip, pause, resume or break camp, choose spell preparation, or step one cure or at most eight simulated hours.", true,
 		func(ctx context.Context, caller doormcp.Caller, input struct {
 			mcpSessionInput
 			Revision int64        `json:"expected_revision" jsonschema:"Camp revision from get_camp or the previous receipt"`
 			OrderID  string       `json:"command_id" jsonschema:"Stable ID for this camp order"`
-			Order    camp.Command `json:"order" jsonschema:"Camp action: begin, step, pause, resume, break or prepare"`
+			Order    camp.Command `json:"order" jsonschema:"Camp action: begin, join, skip, step, pause, resume, break or prepare"`
 		}) (world.CampReceipt, error) {
 			receipt, err := s.orderCamp(ctx, world.CampOrder{
 				Scope: mcpScope(caller, input.Session), Revision: input.Revision, CommandID: input.OrderID, Order: input.Order,

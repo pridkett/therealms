@@ -70,6 +70,16 @@ func TestHostedSharedWestgateHandsControlBetweenCallers(t *testing.T) {
 
 	for _, terminal := range []*terminalHarness{leadTerminal, guestTerminal} {
 		pressSharedDoor(t, terminal, "Q", "Resume Westgate Pump House")
+	}
+	pressSharedDoor(t, leadTerminal, "R", "Propose camp")
+	pressSharedDoor(t, leadTerminal, "R", "One company proposes making camp.")
+	pressSharedDoor(t, guestTerminal, "R", "Join camp")
+	pressSharedDoor(t, guestTerminal, "J", "Stop recovery")
+	pressSharedDoor(t, guestTerminal, "S", "Resume recovery")
+	leadTerminal.waitFor(t, len(leadTerminal.output.String()), "Recovery pauses here.")
+	pressSharedDoor(t, guestTerminal, "X", "Propose camp")
+	for _, terminal := range []*terminalHarness{leadTerminal, guestTerminal} {
+		pressSharedDoor(t, terminal, "B", "Resume Westgate Pump House")
 		pressSharedDoor(t, terminal, "B", "Your rulers")
 		pressSharedDoor(t, terminal, "B", "\x1b_Ga=p,")
 		terminal.send(t, "Q")

@@ -32,6 +32,9 @@ func CampSite(s State) (camp.Site, string) {
 				return "", "An enemy is too close. Move out of reach before making camp."
 			}
 		}
+		if a.Control != nil {
+			return "", "Resolve active control magic before making camp."
+		}
 		if a.Team == Party {
 			if a.Casting != nil {
 				return "", "Release or dismiss held magic before making camp."
@@ -111,6 +114,17 @@ func CampAmbush(s State, revision int64, text string) (State, []Event, error) {
 		return s, nil, illegal("there is no adventurer to ambush")
 	}
 	spot, ok := patrolEntry(s, active)
+	if !ok {
+		for _, member := range s.Actors {
+			if member.ID == active.ID || member.Team != Party || member.Escaped || member.Condition() != Conscious {
+				continue
+			}
+			spot, ok = patrolEntry(s, member)
+			if ok {
+				break
+			}
+		}
+	}
 	if !ok {
 		return s, nil, illegal("a patrol cannot reach this campsite")
 	}
