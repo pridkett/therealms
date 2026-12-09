@@ -32,6 +32,7 @@ func run(ctx context.Context, args []string) error {
   therealms serve --db PATH --socket PATH --world-id ID [--board-zone ZONE] [--board-reset HH:MM]
   therealms status --socket PATH --world-id ID
   therealms mail status|check|retry|test --socket PATH --world-id ID
+  therealms content check [--manifest PATH]
   therealms door --socket PATH --world-id ID
   therealms mcp --dir WORLD --mcp-socket PATH --mcp-world ID
   therealms ruler-limit --socket PATH --world-id ID --limit LIMIT`
@@ -75,6 +76,8 @@ func run(ctx context.Context, args []string) error {
 			Database: filepath.Join(*dir, "world.db"), Socket: mcp.Socket, WorldID: mcp.World,
 			BoardZoneFallback: os.Getenv("RENEGADE_BOARD_ZONE"),
 		})
+	case "content":
+		return checkContent(args[1:])
 	case "mail":
 		return runMail(ctx, args[1:])
 	case "status", "door":

@@ -30,9 +30,9 @@ type Tile struct {
 }
 
 var (
-	pinCell      = Point{10, 4}
-	winchCell    = Point{11, 4}
-	lockerCell   = Point{14, 9}
+	pinCell      = point(interaction(PinID).At)
+	winchCell    = point(interaction(WinchID).At)
+	lockerCell   = point(interaction(LockerID).At)
 	loadingExits = []Point{{1, 7}, {1, 8}}
 	galleryExits = []Point{{11, 1}, {12, 1}}
 )
