@@ -65,6 +65,7 @@ func (s *store) playerMCP() http.Handler {
 			})
 			return receipt, mcpGameError(err)
 		})
+	s.registerExpeditionTools(server)
 	if s.mail != nil {
 		s.registerMailTools(server, s.mail)
 	}
