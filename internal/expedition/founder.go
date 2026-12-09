@@ -48,6 +48,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 		actor := Actor{
 			ID: hero.ID, Name: hero.Name, Kind: string(hero.Class), Team: Party,
 			HP: hero.HP, MaxHP: hero.MaxHP, Defense: sheet.Defense, MaxAP: sheet.ActionPoints,
+			Stabilized: hero.Stabilized, Destroyed: hero.Destroyed,
 			Perception: 10 + sheet.Skills[founder.Perception],
 			Founder: &FounderLoadout{
 				Ancestry: hero.Ancestry, Appearance: hero.Appearance, KitID: hero.Gear.ID,

@@ -8,6 +8,9 @@ import (
 
 func FromFounder(hero founder.Hero) Member {
 	member := Member{ID: hero.ID, Name: hero.Name, HP: hero.HP, MaxHP: hero.MaxHP, Prepared: slices.Clone(hero.Prepared)}
+	if hero.Destroyed {
+		member.HP = min(member.HP, -10)
+	}
 	for _, class := range founder.Classes() {
 		if class.ID == hero.Class {
 			member.Slots = class.PreparationSlots

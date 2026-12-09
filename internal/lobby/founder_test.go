@@ -75,6 +75,8 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("B", "Found your company")
 	pressed("C", "Confirm company?")
 	pressed("Y", "Movement remaining: 96")
+	pressed("Y", "Company purse 24 gold.")
+	pressed("B", "Movement remaining: 96")
 	pressed("P", "Your party")
 	pressed("B", "Movement remaining: 96")
 	pressed("W", "Loading doors")

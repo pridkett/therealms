@@ -124,13 +124,16 @@ func (v *socialView) profile(target world.PublicRuler) error {
 	items := []screen.Item{
 		{Key: 'O', Label: "Offer a personal pact", Detail: "Visits to each other's temples."},
 		{Key: 'C', Label: "Offer a pact with chest access", Detail: "Include temples and shared chests in the agreement."},
-		{Key: 'E', Label: "Sign a public endorsement"}, {Key: 'B', Label: "Back"},
+		{Key: 'E', Label: "Sign a public endorsement"}, {Key: 'H', Label: "Visit the allied temple", Disabled: !access.Temple},
+		{Key: 'B', Label: "Back"},
 	}
 	selected, err := v.menu(terminalText(target.Name), info, items)
 	if err != nil || selected < 0 {
 		return err
 	}
 	switch items[selected].Key {
+	case 'H':
+		return visitTemple(v.ctx, v.terminal, v.client, v.scope, target.ID)
 	case 'O', 'C':
 		return v.order(world.PactCommand{Action: "offer", Target: target.ID, Chest: items[selected].Key == 'C'})
 	case 'E':

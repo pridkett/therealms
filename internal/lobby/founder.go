@@ -108,7 +108,7 @@ func (e *founderEditor) roster() (bool, error) {
 	var items []screen.Item
 	for i, hero := range e.state.Heroes {
 		items = append(items, choice(byte('1'+i), terminalText(hero.Name)+" ("+classLabel(hero.Class)+")",
-			fmt.Sprintf("%d/%d HP. %s.", hero.HP, hero.MaxHP, hero.Gear.Name)))
+			fmt.Sprintf("%d/%d HP, %s. %s.", hero.HP, hero.MaxHP, hero.Condition(), hero.Gear.Name)))
 	}
 	if !e.state.Confirmed {
 		items = append(items, screen.Item{Key: 'A', Label: "Add hero", Disabled: len(e.state.Heroes) >= founder.MaxHeroes})
@@ -160,6 +160,9 @@ func (e *founderEditor) inspectHero(hero founder.Hero) error {
 	}
 	items = append(items, backChoice("Back to lineup"))
 	info := sheetLines(hero.Sheet())
+	if condition := hero.Condition(); condition != founder.Conscious {
+		info = append(info, "Condition "+string(condition)+".")
+	}
 	if hero.Experience.Denominator > 1 {
 		info = append(info, fmt.Sprintf("Experience %d/%d XP.", hero.Experience.Numerator, hero.Experience.Denominator))
 	} else {

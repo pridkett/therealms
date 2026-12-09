@@ -5,6 +5,8 @@ package expedition
 import (
 	"errors"
 	"fmt"
+
+	"github.com/pridkett/therealms/internal/founder"
 )
 
 const (
@@ -86,14 +88,14 @@ const (
 	Lost      CrewStatus = "lost"
 )
 
-type Condition string
+type Condition = founder.Condition
 
 const (
-	Conscious   Condition = "conscious"
-	Unconscious Condition = "unconscious"
-	Dying       Condition = "dying"
-	Dead        Condition = "dead"
-	Gone        Condition = "gone"
+	Conscious   = founder.Conscious
+	Unconscious = founder.Unconscious
+	Dying       = founder.Dying
+	Dead        = founder.Dead
+	Gone        = founder.Gone
 )
 
 type Actor struct {
@@ -133,18 +135,10 @@ type Actor struct {
 }
 
 func (a Actor) Condition() Condition {
-	switch {
-	case a.Destroyed:
-		return Gone
-	case a.HP > 0:
-		return Conscious
-	case a.Team != Party || a.HP <= -10:
+	if a.Team != Party && a.HP <= 0 && !a.Destroyed {
 		return Dead
-	case a.HP == 0 || a.Stabilized:
-		return Unconscious
-	default:
-		return Dying
 	}
+	return founder.Injury(a.HP, a.Stabilized, a.Destroyed)
 }
 
 type Threat struct {
