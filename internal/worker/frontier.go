@@ -107,20 +107,8 @@ func settledAt(ctx context.Context, tx *sql.Tx, scope world.Scope) (travel.Hex, 
 }
 
 func foundingOffers(ctx context.Context, tx *sql.Tx, worldID string, region frontier.Region) ([]frontier.Offer, error) {
-	rows, err := tx.QueryContext(ctx, "SELECT q,r FROM frontier_settlements WHERE world_id=?", worldID)
+	occupied, err := occupiedSettlements(ctx, tx, worldID)
 	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var occupied []travel.Hex
-	for rows.Next() {
-		var at travel.Hex
-		if err := rows.Scan(&at.Q, &at.R); err != nil {
-			return nil, err
-		}
-		occupied = append(occupied, at)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	return region.Offers(occupied), nil

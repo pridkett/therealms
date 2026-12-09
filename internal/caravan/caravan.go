@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/outpost"
+	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 )
 
@@ -30,6 +32,8 @@ const (
 	Wandering Phase = "wandering"
 	Captured  Phase = "captured"
 	Stopped   Phase = "stopped"
+	Settlers  Phase = "carrying_settlers"
+	Supplies  Phase = "delivering_supplies"
 )
 
 type SaleStatus string
@@ -66,21 +70,23 @@ type Sale struct {
 }
 
 type Wagon struct {
-	ID         string       `json:"id"`
-	Owner      string       `json:"owner_id"`
-	Home       travel.Hex   `json:"home"`
-	At         travel.Hex   `json:"at"`
-	Phase      Phase        `json:"phase"`
-	Path       []travel.Hex `json:"route,omitempty"`
-	Step       int          `json:"route_step,omitempty"`
-	Next       time.Time    `json:"next_crossing,omitempty"`
-	Cargo      Cargo        `json:"manifest"`
-	Sale       string       `json:"sale_id,omitempty"`
-	AutoReturn bool         `json:"return_after_delivery,omitempty"`
+	ID            string          `json:"id"`
+	Owner         string          `json:"owner_id"`
+	Home          travel.Hex      `json:"home"`
+	At            travel.Hex      `json:"at"`
+	Phase         Phase           `json:"phase"`
+	Path          []travel.Hex    `json:"route,omitempty"`
+	Step          int             `json:"route_step,omitempty"`
+	Next          time.Time       `json:"next_crossing,omitempty"`
+	Cargo         Cargo           `json:"manifest"`
+	Sale          string          `json:"sale_id,omitempty"`
+	AutoReturn    bool            `json:"return_after_delivery,omitempty"`
+	SeizedFreight town.Goods      `json:"seized_supplies,omitempty"`
+	Voyage        *outpost.Voyage `json:"settlement_voyage,omitempty"`
 }
 
 func (w Wagon) Ready(at travel.Hex) bool {
-	return w.Next.IsZero() && w.Cargo.Units == 0 && w.At == at && w.Phase == Available
+	return w.Next.IsZero() && w.Cargo.Units == 0 && w.Voyage == nil && w.SeizedFreight == (town.Goods{}) && w.At == at && w.Phase == Available
 }
 
 func (w *Wagon) Dispatch(phase Phase, path []travel.Hex, now time.Time, region frontier.Region) error {

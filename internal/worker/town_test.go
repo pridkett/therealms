@@ -11,6 +11,7 @@ import (
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/town"
+	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -20,6 +21,11 @@ func TestTownFundingCompetesForTheLastTimberFromInsideWestgate(t *testing.T) {
 	client, stop, ctx := runTimedWorld(t, config)
 	ref, scope := createWestgateFounder(t, ctx, client, config.WorldID)
 	company := buildWestgateCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
+	stop()
+	configureTradeFixture(t, config, now.Add(-10*town.Day).Add(town.Day),
+		[]tradeFixtureTown{{ref: ref, home: travel.Home, stores: town.Goods{Grain: 12, Timber: 8, Stone: 8, Gold: 120}, reserves: town.Goods{Grain: 2}}})
+	client, stop, ctx = runTimedWorld(t, config)
+	scope = resumeTradeRuler(t, ctx, client, ref)
 	_, err := client.StartWestgate(ctx, world.WestgateStart{
 		Scope: scope, CommandID: "enter-westgate", Approach: expedition.ApproachGallery, UseCompany: true,
 	})
@@ -28,7 +34,7 @@ func TestTownFundingCompetesForTheLastTimberFromInsideWestgate(t *testing.T) {
 	}
 	view := getTown(t, ctx, client, scope)
 	if view.State.Stores.Timber != 8 || view.Purse != company.Purse ||
-		view.State.Stores.Gold != 40 || view.Estimates.Gold != 8 || view.Estimates.Grain != 1 {
+		view.State.Stores.Gold != 120 || view.Estimates.Gold != 8 || view.Estimates.Grain != 1 {
 		t.Fatalf("the opening treasury and company purse are wrong: %+v", view)
 	}
 
@@ -102,7 +108,7 @@ func TestTownGovernorPreservesReservesAndMailsShortageAtRollover(t *testing.T) {
 	}
 	buildWestgateCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
 	view := getTown(t, ctx, client, scope)
-	reserve := town.Goods{Grain: 2, Timber: 8}
+	reserve := town.Goods{Grain: 2, Timber: 12}
 	set, err := client.OrderTown(ctx, world.TownOrder{Scope: scope, CommandID: "set-reserves", Revision: view.State.Revision,
 		Directive: "reserves", Reserves: reserve})
 	if err != nil {
