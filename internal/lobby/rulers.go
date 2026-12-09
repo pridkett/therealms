@@ -25,7 +25,7 @@ func terminalText(value string) string {
 	return value
 }
 
-func runRulerMenu(ctx context.Context, session *door.Session, client *world.Client, worldID string, sound *doorsound.Player) error {
+func runRulerMenu(ctx context.Context, session *door.Session, client *world.Client, worldID, realmName string, canSwitch bool, sound *doorsound.Player) error {
 	if session.Ctx.BoardID == "" || session.Ctx.PlayerID < 1 {
 		return notice(session, "The board must identify your account before you can choose a ruler.")
 	}
@@ -54,16 +54,18 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		}
 		operator := operatorAllowed(session.Ctx)
 		items = append(items, screen.Item{Key: 'C', Label: "Create ruler"})
-		if operator {
+		if canSwitch {
+			items = append(items, screen.Item{Key: 'B', Label: "Choose another realm"})
+		} else if operator {
 			items = append(items, screen.Item{Key: 'B', Label: "Back to title"})
 		}
 		items = append(items, screen.Item{Key: 'Q', Label: "Return to BBS"})
-		selected, err := chooseRulerPage(session, page.Rulers, items, len(previous)+1, message)
+		selected, err := chooseRulerPage(session, page.Rulers, items, len(previous)+1, message, realmName)
 		if err != nil {
 			return err
 		}
 		if selected < 0 {
-			if operator {
+			if canSwitch || operator {
 				return nil
 			}
 			return errReturnToBBS

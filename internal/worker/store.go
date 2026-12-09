@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/world"
 	_ "modernc.org/sqlite"
@@ -34,6 +35,7 @@ type store struct {
 	now                  func() time.Time
 	clock                boardClock
 	mail                 *realmsmail.Store
+	ancestries           []founder.AncestryOption
 	battleDecisionWindow time.Duration
 }
 

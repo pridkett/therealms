@@ -22,14 +22,14 @@ var landingWordmark = sync.OnceValues(func() (image.Image, error) {
 	return png.Decode(art.LandingWordmark())
 })
 
-func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, worldID string) (key door.Key, err error) {
+func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, subtitle string) (key door.Key, err error) {
 	operator := operatorAllowed(session.Ctx)
 	canvas := terminal.Canvas()
 	defer func() { err = errors.Join(err, canvas.Close()) }()
 	var advanceAt time.Time
 	for ctx.Err() == nil {
 		viewport := canvas.Viewport()
-		frame, err := paintLanding(viewport.Pixels, worldID, operator)
+		frame, err := paintLanding(viewport.Pixels, subtitle, operator)
 		if err != nil {
 			return 0, err
 		}
@@ -94,7 +94,7 @@ func landingAction(key door.Key, operator bool, viewport screen.CanvasViewport, 
 	return 'P'
 }
 
-func paintLanding(size image.Point, worldID string, operator bool) (founderFrame, error) {
+func paintLanding(size image.Point, subtitle string, operator bool) (founderFrame, error) {
 	landscape := founderLandscape()
 	if landscape == nil {
 		return founderFrame{}, errors.New("cannot decode embedded title landscape")
@@ -114,12 +114,14 @@ func paintLanding(size image.Point, worldID string, operator bool) (founderFrame
 	markWidth := min(size.X*83/100, p.u(610))
 	markHeight := max(1, markWidth*mark.Bounds().Dy()/mark.Bounds().Dx())
 	p.illustration(image.Rect((size.X-markWidth)/2, markTop, (size.X+markWidth)/2, markTop+markHeight), mark, imagescale.ApproxBiLinear)
-	subtitle := "Connected world  " + worldID
-	subtitleBox := image.Rect(p.u(12), markTop+markHeight-p.u(13), size.X-p.u(12), markTop+markHeight+p.u(14))
-	p.write(subtitleBox.Add(image.Pt(0, p.u(1))), subtitle, 17, true, founderInk, true)
-	p.write(subtitleBox, subtitle, 17, true, founderPaper, true)
-
-	frame := founderFrame{Image: p.NRGBA, text: []string{"The Realms", subtitle, "Continue"}}
+	frame := founderFrame{Image: p.NRGBA, text: []string{"The Realms"}}
+	if subtitle != "" {
+		subtitleBox := image.Rect(p.u(12), markTop+markHeight-p.u(13), size.X-p.u(12), markTop+markHeight+p.u(14))
+		p.write(subtitleBox.Add(image.Pt(0, p.u(1))), subtitle, 17, true, founderInk, true)
+		p.write(subtitleBox, subtitle, 17, true, founderPaper, true)
+		frame.text = append(frame.text, subtitle)
+	}
+	frame.text = append(frame.text, "Continue")
 	bottom := size.Y - max(p.u(22), size.Y/20)
 	height := p.u(46)
 	mainWidth, adminWidth, gap := p.u(184), p.u(190), p.u(14)

@@ -2,11 +2,43 @@ package lobby
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
 )
+
+func TestHostedFounderShowsOnlyRealmAncestries(t *testing.T) {
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
+	client, ctx := founderTestRealm(t, "elf,half-orc")
+	scope := actorTestRuler(t, ctx, client)
+	actorTestCompany(t, ctx, client, scope, nil)
+	endActorTestSession(t, ctx, client, scope)
+
+	terminal := openTerminal(t, client)
+	output := terminal.waitFor(t, 0, firstLandingFrame)
+	press := actorTestPress(t, terminal, &output)
+	press("P", "Your rulers")
+	press("1", "Continue with Renegade mailbox copies")
+	press("N", "Found your company")
+	press("A", "Choose a class")
+	press("1", "Edit hero")
+	choices := press("X", "[B] Back")
+	if !strings.Contains(choices, "[1] Elf") || !strings.Contains(choices, "[2] Half-Orc") || strings.Contains(choices, "[3]") {
+		t.Fatal("the ancestry picker did not present the realm's Elf and Half-Orc choices")
+	}
+	press("2", "Edit hero")
+	press("S", "Found your company")
+	press("B", "Movement remaining:")
+	leaveActorTestDoor(t, terminal, press)
+
+	scope = reconnectActorTestRuler(t, ctx, client, scope)
+	state, err := client.Founder(ctx, scope)
+	if err != nil || len(state.Heroes) != 1 || state.Heroes[0].Ancestry != founder.HalfOrc {
+		t.Fatalf("selected ancestry was not saved in the realm: %+v, %v", state.Heroes, err)
+	}
+}
 
 func TestHostedFounderSavesExpandedAncestries(t *testing.T) {
 	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":43,"alias":"Keeper","kitty_graphics":true}`)

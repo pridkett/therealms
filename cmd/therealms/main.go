@@ -63,6 +63,7 @@ func run(ctx context.Context, args []string) error {
 			return errors.New(usage)
 		}
 		config.BoardZoneFallback = os.Getenv("RENEGADE_BOARD_ZONE")
+		config.AllowedAncestries = os.Getenv("REALMS_ALLOWED_ANCESTRIES")
 		return worker.Run(ctx, config)
 	case "ruler-limit":
 		return setRulerLimit(ctx, args[1:])
@@ -81,6 +82,7 @@ func run(ctx context.Context, args []string) error {
 		return worker.Run(ctx, worker.Config{
 			Database: filepath.Join(*dir, "world.db"), Socket: mcp.Socket, WorldID: mcp.World,
 			BoardZoneFallback: os.Getenv("RENEGADE_BOARD_ZONE"), BattleDecisionWindow: *decisionWindow,
+			AllowedAncestries: os.Getenv("REALMS_ALLOWED_ANCESTRIES"),
 		})
 	case "content":
 		return runContent(ctx, args[1:])
@@ -97,23 +99,16 @@ func run(ctx context.Context, args []string) error {
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
-		if flags.NArg() != 0 || *socketPath == "" || *worldID == "" {
+		rawRealms, hasRealms := os.LookupEnv(lobby.RealmListEnvironment)
+		pickRealm := args[0] == "door" && hasRealms
+		if flags.NArg() != 0 || (!pickRealm && (*socketPath == "" || *worldID == "")) {
 			return errors.New(usage)
+		}
+		if args[0] == "door" {
+			return runDoor(ctx, *socketPath, *worldID, rawRealms, pickRealm)
 		}
 		client := world.NewClient(*socketPath)
 		defer client.Close()
-		if args[0] == "door" {
-			launch, err := door.LoadContext()
-			if err != nil {
-				return err
-			}
-			session, err := door.Open(launch, os.Stdin, os.Stdout, door.Options{UTF8: true})
-			if err != nil {
-				return err
-			}
-			defer session.Close()
-			return lobby.Run(ctx, session, client, *worldID)
-		}
 		status, err := client.Status(ctx, *worldID)
 		if err != nil {
 			return err
@@ -122,4 +117,30 @@ func run(ctx context.Context, args []string) error {
 	default:
 		return errors.New(usage)
 	}
+}
+
+func runDoor(ctx context.Context, socketPath, worldID, rawRealms string, pickRealm bool) error {
+	var realms []lobby.Realm
+	if pickRealm {
+		var err error
+		realms, err = lobby.DecodeRealms(rawRealms)
+		if err != nil {
+			return err
+		}
+	}
+	launch, err := door.LoadContext()
+	if err != nil {
+		return err
+	}
+	session, err := door.Open(launch, os.Stdin, os.Stdout, door.Options{UTF8: true})
+	if err != nil {
+		return err
+	}
+	defer session.Close()
+	if pickRealm {
+		return lobby.RunRealms(ctx, session, realms)
+	}
+	client := world.NewClient(socketPath)
+	defer client.Close()
+	return lobby.Run(ctx, session, client, worldID)
 }

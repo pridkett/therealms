@@ -11,7 +11,7 @@ import (
 
 func (s *store) founderRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/founder/catalog", func(w http.ResponseWriter, _ *http.Request) {
-		writeResponse(w, founderCatalog(), nil)
+		writeResponse(w, s.founderCatalog(), nil)
 	})
 	mux.HandleFunc("POST /v1/founder/state", func(w http.ResponseWriter, r *http.Request) {
 		var scope world.Scope
@@ -33,9 +33,11 @@ func (s *store) founderRoutes(mux *http.ServeMux) {
 	})
 }
 
-func founderCatalog() world.FounderCatalog {
+func (s *store) founderCatalog() world.FounderCatalog {
 	classes := founder.Classes()
-	catalog := world.FounderCatalog{Classes: make([]world.FounderClass, len(classes))}
+	catalog := world.FounderCatalog{
+		Classes: make([]world.FounderClass, len(classes)), Ancestries: s.playableAncestries(),
+	}
 	for i, class := range classes {
 		catalog.Classes[i] = world.FounderClass{ClassOption: class, Kits: founder.Kits(class.ID)}
 	}

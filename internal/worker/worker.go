@@ -39,6 +39,7 @@ type Config struct {
 	BoardZone            string
 	BoardReset           string
 	BoardZoneFallback    string
+	AllowedAncestries    string
 	Now                  func() time.Time
 	BattleDecisionWindow time.Duration
 }
@@ -50,6 +51,10 @@ func Run(ctx context.Context, config Config) error {
 	}
 	if config.BattleDecisionWindow < 0 {
 		return errors.New("the shared battle decision timeout cannot be negative")
+	}
+	ancestries, err := realmAncestries(config.AllowedAncestries)
+	if err != nil {
+		return err
 	}
 	dbPath, err := storagePath(config.Database)
 	if err != nil {
@@ -66,6 +71,7 @@ func Run(ctx context.Context, config Config) error {
 		return fmt.Errorf("open world database: %w", err)
 	}
 	defer s.db.Close()
+	s.ancestries = ancestries
 	s.battleDecisionWindow = config.BattleDecisionWindow
 	if config.Now != nil {
 		s.now = config.Now

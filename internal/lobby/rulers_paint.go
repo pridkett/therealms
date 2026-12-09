@@ -80,7 +80,15 @@ func layoutRulerPicker(v screen.CanvasViewport, rulers, actions int) rulerPicker
 	return view
 }
 
-func paintRulerBase(v rulerPickerLayout, items []screen.Item, page int, message string) image.Image {
+func rulerPageLabel(page int, realmName string) string {
+	label := fmt.Sprintf("Page %d", page)
+	if realmName != "" {
+		label += " · " + realmName
+	}
+	return label
+}
+
+func paintRulerBase(v rulerPickerLayout, items []screen.Item, page int, message, realmName string) image.Image {
 	dst := image.NewNRGBA(v.canvas)
 	rulerFill(dst, dst.Bounds(), rulerGround)
 	rulerText(dst, v.title, "Your rulers", max(18, v.fontSize*2), true, rulerInk)
@@ -89,7 +97,7 @@ func paintRulerBase(v rulerPickerLayout, items []screen.Item, page int, message 
 		rulerText(dst, note, "Resize to browse. Q returns to BBS.", v.fontSize, false, rulerMuted)
 		return dst
 	}
-	rulerText(dst, v.page, fmt.Sprintf("Page %d", page), v.fontSize, false, rulerMuted)
+	rulerText(dst, v.page, rulerPageLabel(page, realmName), v.fontSize, false, rulerMuted)
 	rulerFill(dst, image.Rect(v.page.Min.X, v.page.Max.Y, v.page.Max.X, v.page.Max.Y+1), rulerEdge)
 	for i, item := range items {
 		paintRulerAction(dst, v, i, item, false)
