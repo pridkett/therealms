@@ -313,7 +313,13 @@ func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error)
 	rilla := wildActor(pack, "engineer", "engineer-1", "Rilla", "engineer", Crew, Point{12, 8})
 	bram := wildActor(pack, "engineer", "engineer-2", "Bram", "engineer", Crew, Point{13, 8})
 	rilla.Crew, bram.Crew = Waiting, Waiting
-	s.Actors = append(s.Actors, drake, slinger, rilla, bram)
+	s.Actors = append(s.Actors, drake, slinger)
+	if len(heroes) >= 5 {
+		second := wildActor(pack, "reed-slinger", "reed-slinger-2", "", "slinger", Foes, Point{14, 3})
+		second.Appearance = slinger.Appearance ^ 1
+		s.Actors = append(s.Actors, second)
+	}
+	s.Actors = append(s.Actors, rilla, bram)
 
 	b := battle{state: s}
 	b.rollInitiative()

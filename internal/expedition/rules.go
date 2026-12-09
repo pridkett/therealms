@@ -86,7 +86,9 @@ func (b *battle) damage(source string, target *Actor, damage int, message string
 				b.state.CombatXP += 120
 			case "slinger":
 				b.state.CombatXP += 30
-				b.state.SlingHolder = source
+				if target.ID == "reed-slinger" {
+					b.state.SlingHolder = source
+				}
 			default:
 				b.state.CombatXP += 15
 			}

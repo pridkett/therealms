@@ -64,6 +64,34 @@ func TestLoadingRouteDefeatsEnemiesAndSplitsAwards(t *testing.T) {
 	}
 }
 
+func TestSecondSlingerAwardsExperienceAndPreservesTheOriginalSling(t *testing.T) {
+	heroes := []Actor{
+		{ID: "fighter", Team: Party, HP: 12},
+		{ID: "thief", Team: Party, HP: 8},
+		{ID: "cleric", Team: Party, HP: 10},
+		{ID: "wizard", Team: Party, HP: 7},
+		{ID: "ranger", Team: Party, HP: 9},
+	}
+	for _, approach := range []Approach{ApproachLoading, ApproachGallery} {
+		t.Run(string(approach), func(t *testing.T) {
+			state, err := newEncounter(approach, heroes, 23)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := battle{state: state}
+			first, second := b.actor("reed-slinger"), b.actor("reed-slinger-2")
+			if first == nil || second == nil || first.Appearance == second.Appearance || !TileAt(state, second.At).Passable {
+				t.Fatalf("invalid slinger setup: first=%+v second=%+v", first, second)
+			}
+			b.damage("fighter", first, first.HP, "First slinger defeated.")
+			b.damage("thief", second, second.HP, "Second slinger defeated.")
+			if b.state.CombatXP != 60 || b.state.SlingHolder != "fighter" {
+				t.Fatalf("after defeating both slingers: XP=%d, sling holder=%q", b.state.CombatXP, b.state.SlingHolder)
+			}
+		})
+	}
+}
+
 func TestGuardSpendsOnlyOnHostileEntriesAndStopsAnIncapacitatedMover(t *testing.T) {
 	fighter := Actor{ID: "fighter", Name: "Ida", Kind: "fighter", Team: Party, HP: 12, At: Point{5, 8}, GuardAP: 6}
 	ally := Actor{ID: "ally", Name: "Ilen", Kind: "thief", Team: Party, HP: 8, AP: 8, At: Point{3, 8}}

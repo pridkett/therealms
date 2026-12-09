@@ -17,6 +17,8 @@ Select the thief's frame from the held weapon. The dagger and bow layers fit the
 
 The drake rises in three frames. Its two-frame shove wind-up lifts the shoulder plates and straightens the chain. Use `animations.mooring-drake-shove.still` for reduced motion and [the room kit's threat outline](../westgate-pump-house/README.md) on the affected square. The runner's tell tightens its stance and dips its head toward the flank. The [native-size sheet](review.png) compares the party, slinger variants, runner poses and drake frames over stone and boards.
 
+In the door, preview a thief in the founder editor, switch between Dagger and lock tools and Shortbow and lock tools, then preview the same thief again. Field five or six adventurers to see both slinger costumes in a single encounter. In Westgate, `M` toggles reduced motion. A pending shove shows the raised shoulders, taut chain and marked destination when you reopen the encounter.
+
 The [halfling thief](../../references/halfling-thief-v1.png) and the [three bestiary masters](../../../ART-DIRECTION.md#westgate-pump-house-creatures) guided the hand-drawn pixel shapes. The [encounter portrait source record](portraits/provenance.json) identifies each full-resolution ImageGen illustration, its prompts, its input references and its 320 × 200 export. The compact portraits are [mooring drake](portraits/mooring-drake-v1.png), [reed slinger](portraits/reed-slinger-v1.png) and [silt runner](portraits/silt-runner-v1.png).
 
 Rebuild the atlas, manifest and review sheet with Python 3 and Pillow.
