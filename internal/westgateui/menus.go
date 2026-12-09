@@ -48,6 +48,11 @@ func (b *board) inspect() error {
 }
 
 func actionLabel(order expedition.Command, scene world.WestgateScene) string {
+	if scene.Site == world.OrchardSite {
+		if label := orchardActionLabel(order.Kind); label != "" {
+			return label
+		}
+	}
 	if order.Spell != "" {
 		spell, _ := expedition.SpellInfo(order.Spell)
 		switch order.Kind {
@@ -81,8 +86,12 @@ func chooseAction(session *door.Session, scene world.WestgateScene, orders []exp
 	for i, order := range orders[:min(len(orders), len(keys))] {
 		items = append(items, screen.Item{Key: keys[i], Label: actionLabel(order, scene)})
 	}
+	title := "Westgate actions"
+	if scene.Site == world.OrchardSite {
+		title = terminalText(scene.Title) + " actions"
+	}
 	index, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
-		Title: "Westgate actions", Items: items, Default: 0, Theme: screen.Amber,
+		Title: title, Items: items, Default: 0, Theme: screen.Amber,
 	})
 	if err != nil || index < 0 {
 		return expedition.Command{}, false, err
@@ -116,15 +125,18 @@ func showResult(session *door.Session, scene world.WestgateScene) error {
 		crossing = "Crossing open"
 	}
 	info := []string{fmt.Sprintf("Engineers safe: %d of 2", outcome.CrewSaved), crossing}
-	if outcome.Outcome == expedition.Abandoned {
-		info = append(info, "The expedition closed while disconnected. Pending loot was forfeited.")
-	}
-	if scene.ReliefCrew {
+	title := "Westgate expedition report"
+	if scene.Site == world.OrchardSite {
+		title, info = orchardResult(scene)
+	} else if scene.ReliefCrew {
 		inspection := "Inspection lever still needs testing."
 		if scene.LeverTested {
 			inspection = "Inspection confirmed the gate held."
 		}
 		info = append(info, inspection)
+	}
+	if outcome.Outcome == expedition.Abandoned {
+		info = append(info, "The expedition closed while disconnected. Pending loot was forfeited.")
 	}
 	var combat, mission founder.Experience
 	for _, award := range outcome.Awards {
@@ -141,7 +153,7 @@ func showResult(session *door.Session, scene world.WestgateScene) error {
 		info = append(info, "A survivor wakes at the town temple.")
 	}
 	_, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
-		Title: "Westgate expedition report", Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to your ruler"}}, Default: 0,
+		Title: terminalText(title), Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to your ruler"}}, Default: 0,
 		Theme: screen.Amber,
 	})
 	return err

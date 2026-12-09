@@ -134,6 +134,13 @@ func (s State) WithContent(pack content.Pack) (State, error) {
 }
 
 func (s State) contentPack() (content.Pack, error) {
+	if s.Orchard != nil {
+		pack := s.Orchard.Pack.Manifest
+		if s.PackNamespace == OrchardSite && pack.Namespace == s.PackNamespace && pack.Version == s.PackVersion {
+			return pack, nil
+		}
+		return content.Pack{}, fmt.Errorf("content for saved orchard %s@%s is unavailable", s.PackNamespace, s.PackVersion)
+	}
 	if s.content != nil {
 		return *s.content, nil
 	}

@@ -108,12 +108,16 @@ func (b *battle) guideEngineer(actor *Actor) {
 	if actor.Crew != Escorting {
 		return
 	}
-	if path, ok := bestExitPath(b.state, *actor, loadingExits); ok {
+	exits, destination := loadingExits, "the loading doors"
+	if b.state.Orchard != nil {
+		exits, destination = []Point{point(b.state.Orchard.Pack.Layout.Shelter)}, "the orchard shelter"
+	}
+	if path, ok := bestExitPath(b.state, *actor, exits); ok {
 		b.moveAlong(actor, path)
 	}
-	if actor.Condition() == Conscious && TileAt(b.state, actor.At).Kind == Door {
+	if actor.Condition() == Conscious && slices.Contains(exits, actor.At) {
 		actor.Crew, actor.Escaped = Safe, true
-		b.emit("crew_safe", actor.ID, "", actor.At, 0, actor.Name+" reaches safety at the loading doors.", "notification")
+		b.emit("crew_safe", actor.ID, "", actor.At, 0, actor.Name+" reaches safety at "+destination+".", "notification")
 	}
 }
 
@@ -136,6 +140,9 @@ func (b *battle) enemyTurn(actor *Actor) {
 		return
 	}
 	if b.scriptedEscape(actor) {
+		return
+	}
+	if actor.Kind == "orchard-keeper" && !b.state.ParleyClosed {
 		return
 	}
 	w := equippedWeapon(*actor)

@@ -50,6 +50,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		}
 		items := []screen.Item{
 			{Key: 'W', Label: label},
+			{Key: 'E', Label: "Drowned Orchard"},
 			{Key: 'T', Label: "Overland map"},
 			{Key: 'O', Label: "Mission board"},
 			{Key: 'R', Label: "Camp"},
@@ -74,6 +75,18 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		case 'D':
 			if err := runBattleRelief(ctx, terminal, client, scope); err != nil {
 				return err
+			}
+			continue
+		case 'E':
+			if err := runOrchard(ctx, terminal, client, scope, company.Confirmed, sound); err != nil {
+				var remote *world.RemoteError
+				if errors.As(err, &remote) {
+					notice = terminalText(remote.Message)
+				} else if errors.Is(err, westgateui.ErrSmall) {
+					notice = "Enlarge the terminal to at least 20 columns and 9 rows."
+				} else {
+					return err
+				}
 			}
 			continue
 		case 'J':

@@ -94,6 +94,26 @@ open directly on the tactical grid.
 
 Use [Westgate art packs](art/westgate-skins.md) to install artwork for future encounters while saved scenes retain their original revision.
 
+Choose **Drowned Orchard** from a ruler’s menu to enter by the keeper’s
+footbridge or maintenance stair. Open the spillway and guide both pruners to
+the western shelter. On a relief visit, inspect the lining at the reopened
+spillway and guide the new crew back to safety.
+
+The built-in [Orchard bundle](internal/expedition/drowned-orchard.json) is
+playable on a fresh world. To install an authored update, give the manifest a
+new semantic version and run the content checks as the board service account.
+
+```sh
+./therealms content check --manifest ./orchard-update.json
+./therealms content install --manifest ./orchard-update.json \
+  --socket ./westgate/run/worker.sock --world-id westgate
+```
+
+The update applies on the next arrival. A saved visit retains its original
+layout, interaction definitions, and art revision. MCP callers can set
+`site` to `drowned-orchard` on `start_expedition`, `get_scene`, `inspect_map`,
+`preview_move`, `preview_spell`, or `act`.
+
 See the [Westgate release playtest](PLAYTEST.md) for the launch harness, terminal measurements, and replay checks.
 
 ## Worker client API

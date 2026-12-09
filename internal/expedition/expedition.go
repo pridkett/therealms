@@ -182,6 +182,7 @@ type Result struct {
 	CrossingOpen  bool    `json:"crossing_open"`
 	DrakeDefeated bool    `json:"drake_defeated"`
 	FreightReady  bool    `json:"freight_ready"`
+	HarvestReady  bool    `json:"harvest_ready,omitempty"`
 	Reprieved     string  `json:"reprieved,omitempty"`
 	Awards        []Award `json:"awards"`
 	Items         []Item  `json:"items"`
@@ -209,6 +210,7 @@ type State struct {
 	ReliefCrew    bool          `json:"relief_crew,omitempty"`
 	LeverTested   bool          `json:"lever_tested,omitempty"`
 	Exploration   *Exploration  `json:"exploration,omitempty"`
+	Orchard       *OrchardState `json:"orchard,omitempty"`
 
 	InitiativeRolls []InitiativeRoll `json:"initiative_rolls,omitempty"`
 	// EarlyTurns records actors who already took their activation for this round.
@@ -303,17 +305,21 @@ func Explore(approach Approach, partySize int, seed uint64, override ...content.
 }
 
 func newSample(approach Approach, partySize int, seed uint64, exploring bool, override ...content.Pack) (State, error) {
-	heroes := []Actor{
+	heroes := sampleCompany()
+	if partySize < 1 || partySize > len(heroes) {
+		return State{}, illegal("the starting expedition accepts one to four novices")
+	}
+	return newEncounterMode(approach, heroes[:partySize], seed, exploring, override...)
+}
+
+func sampleCompany() []Actor {
+	return []Actor{
 		{ID: "fighter", Name: "Ida", Kind: "fighter", Team: Party, HP: 12, MaxHP: 12, Defense: 16, MaxAP: 8},
 		{ID: "thief", Name: "Ilen", Kind: "thief", Team: Party, HP: 8, MaxHP: 8, Defense: 13, MaxAP: 8, Perception: 13},
 		{ID: "cleric", Name: "Mara", Kind: "cleric", Team: Party, HP: 10, MaxHP: 10, Defense: 15, MaxAP: 8, Cures: 2},
 		{ID: "wizard", Name: "Tovin", Kind: "wizard", Team: Party, HP: 7, MaxHP: 7, Defense: 11, MaxAP: 8, Binds: 1,
 			Spells: []SpellUse{{Fireball, 1}, {StinkingCloud, 1}, {GatheringFlame, 2}}},
 	}
-	if partySize < 1 || partySize > len(heroes) {
-		return State{}, illegal("the starting expedition accepts one to four novices")
-	}
-	return newEncounterMode(approach, heroes[:partySize], seed, exploring, override...)
 }
 
 func newEncounter(approach Approach, heroes []Actor, seed uint64, override ...content.Pack) (State, error) {

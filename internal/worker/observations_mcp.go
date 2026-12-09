@@ -16,13 +16,13 @@ func (s *store) registerObservationTools(server *doormcp.Server) {
 			status, err := s.siteStatus(ctx, mcpScope(caller, in.Session))
 			return status, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "inspect_map", "Inspect the discovered Westgate map or a rectangular subset of it. Bounds are one-based and inclusive.", false,
+	doormcp.AddTool(server, "inspect_map", "Inspect the discovered encounter map or a rectangular subset of it. Bounds are one-based and inclusive.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
-			mcpSessionInput
+			mcpSiteInput
 			From *expedition.Point `json:"from,omitempty"`
 			To   *expedition.Point `json:"to,omitempty"`
 		}) (world.ObservedMap, error) {
-			scene, err := s.westgate(ctx, mcpScope(caller, in.Session))
+			scene, err := s.readEncounterSite(ctx, mcpScope(caller, in.Session), in.Site)
 			if err != nil {
 				return world.ObservedMap{}, mcpExpeditionError(err)
 			}
@@ -31,10 +31,10 @@ func (s *store) registerObservationTools(server *doormcp.Server) {
 		})
 	doormcp.AddTool(server, "inspect_figure", "Inspect a party member or another currently visible figure from the scene.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
-			mcpSessionInput
+			mcpSiteInput
 			FigureID string `json:"figure_id"`
 		}) (expedition.Actor, error) {
-			scene, err := s.westgate(ctx, mcpScope(caller, in.Session))
+			scene, err := s.readEncounterSite(ctx, mcpScope(caller, in.Session), in.Site)
 			if err != nil {
 				return expedition.Actor{}, mcpExpeditionError(err)
 			}

@@ -91,6 +91,11 @@ func (b *battle) damage(source string, target *Actor, damage int, message string
 		if !wasConscious {
 			return
 		}
+		if b.state.Orchard != nil && target.Kind == "orchard-keeper" && !b.state.Orchard.UpperOpen {
+			b.state.Orchard.UpperOpen = true
+			b.emit("orchard_crossing_opened", source, OrchardBridge, point(b.state.Orchard.Pack.Layout.UpperGate), 0,
+				"The keeper's barrier comes down.", "")
+		}
 		if credited := b.creditedVictor(source); credited != "" {
 			b.awardCarriedItem(target.Carried, credited)
 			switch target.Kind {
@@ -129,6 +134,7 @@ func (b *battle) moveAlong(actor *Actor, path MovePreview) {
 		if actor.Condition() != Conscious {
 			return
 		}
+		b.revealOrchardBoar(actor)
 		b.react(actor, from)
 		if actor.Condition() != Conscious {
 			return
@@ -188,9 +194,17 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 			return selected, illegal("a dominated opponent can fight using ordinary tactical orders")
 		}
 	}
+	if b.state.Orchard != nil {
+		if selected, handled, err := b.checkOrchardFeature(actor, command); handled {
+			return selected, err
+		}
+	}
 	target := b.actor(command.Target)
 	switch command.Kind {
 	case OfferSafePassage, Bluff, Intimidate:
+		if b.state.Orchard != nil && command.Kind != OfferSafePassage {
+			return selected, illegal("show the keeper the high-water mark to ask for passage")
+		}
 		if !b.openParley(actor, target) {
 			return selected, illegal("there is no one within reach who will listen to that offer")
 		}
@@ -272,11 +286,14 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		}
 		selected = intent{target: target, at: target.At, cost: 4}
 	case Leave, Retreat:
-		if command.Kind == Leave && !b.state.westgateRescueComplete() {
+		if command.Kind == Leave && !b.state.rescueComplete() {
 			return selected, illegal("finish the crew and crossing objectives before leaving")
 		}
 		exit, found := reachableExit(b.state, *actor)
 		if !found {
+			if b.state.Orchard != nil {
+				return selected, illegal("move to the western orchard path before leaving")
+			}
 			return selected, illegal("move to the loading doors or gallery stairs to withdraw")
 		}
 		selected = intent{at: exit, cost: 1}
@@ -313,7 +330,11 @@ func (s State) actorsDrakeConcealed() bool {
 }
 
 func reachableExit(s State, a Actor) (Point, bool) {
-	for _, exits := range [][]Point{loadingExits, galleryExits} {
+	routes := [][]Point{loadingExits, galleryExits}
+	if s.Orchard != nil {
+		routes = [][]Point{{point(s.Orchard.Pack.Layout.Exit)}}
+	}
+	for _, exits := range routes {
 		for _, exit := range exits {
 			if exit == a.At || (touch(s, a.At, exit) && occupant(s, exit) == nil) {
 				return exit, true
@@ -347,6 +368,10 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 	b := battle{state: s}
 	b.state.Actors = slices.Clone(s.Actors)
 	b.state.BorneRewards = slices.Clone(s.BorneRewards)
+	if s.Orchard != nil {
+		orchard := *s.Orchard
+		b.state.Orchard = &orchard
+	}
 	b.cloneSpellState()
 	actor := b.actor(s.Active)
 	if actor == nil || actor.Condition() != Conscious || actor.Escaped ||
@@ -376,11 +401,14 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 	if action != Guard {
 		actor.AP -= selected.cost
 	}
+	if b.state.Orchard != nil && b.executeOrchardFeature(actor, action, selected.message) {
+		return
+	}
 	switch action {
 	case OfferSafePassage, Bluff, Intimidate:
 		b.settleParley(actor, selected.target, action)
 	case Attack:
-		if selected.target.Kind == "collector" {
+		if selected.target.Kind == "collector" || selected.target.Kind == "orchard-keeper" {
 			b.state.ParleyClosed = true
 		}
 		b.weaponAttack(actor, selected.target, equippedWeapon(*actor))
@@ -425,6 +453,11 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		b.emit("lever_tested", actor.ID, WinchID, selected.at, 0, message, "locking-pin")
 	case Escort:
 		selected.target.Crew = Escorting
+		if b.state.Orchard != nil {
+			b.emit("escort_started", actor.ID, selected.target.ID, selected.at, 0,
+				selected.target.Name+" follows the path toward the western shelter.", "")
+			return
+		}
 		b.emit("escort_started", actor.ID, selected.target.ID, selected.at, 0,
 			selected.target.Name+" follows the route to the loading doors.", "")
 	case OpenLocker:
@@ -524,11 +557,17 @@ func actions(s State) []Command {
 			addAction(kind, other.ID)
 		}
 	}
-	addAction(WedgeChain, ChainID)
-	addAction(FreePin, PinID)
-	addAction(TurnWinch, WinchID)
-	addAction(TestLever, WinchID)
-	addAction(OpenLocker, LockerID)
+	if s.Orchard != nil {
+		for _, kind := range []Action{FreePin, TurnWinch, TestLever, OpenLocker} {
+			addAction(kind, orchardFeature(kind))
+		}
+	} else {
+		addAction(WedgeChain, ChainID)
+		addAction(FreePin, PinID)
+		addAction(TurnWinch, WinchID)
+		addAction(TestLever, WinchID)
+		addAction(OpenLocker, LockerID)
+	}
 	addAction(Guard, "")
 	addAction(Defend, "")
 	addAction(EndTurn, "")

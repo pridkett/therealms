@@ -132,5 +132,5 @@ func observedMap(scene world.WestgateScene, from, to *expedition.Point) (world.O
 	for _, row := range scene.Tiles[first.Y-1 : last.Y] {
 		visible = append(visible, row[first.X-1:last.X])
 	}
-	return world.ObservedMap{Site: world.WestgateSite, Revision: scene.Revision, Origin: first, Tiles: visible}, nil
+	return world.ObservedMap{Site: scene.Site, Revision: scene.Revision, Origin: first, Tiles: visible}, nil
 }

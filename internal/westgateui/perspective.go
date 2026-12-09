@@ -109,7 +109,11 @@ func trace(data world.WestgateScene, origin, ray direction) wallHit {
 
 func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, facing int, overrides map[string]string) *perspective {
 	view := &perspective{RGBA: image.NewRGBA(image.Rect(0, 0, viewWidth, viewHeight))}
-	draw.Draw(view.RGBA, view.Bounds(), image.NewUniform(color.RGBA{R: 24, G: 29, B: 34, A: 255}), image.Point{}, draw.Src)
+	ambient := color.RGBA{R: 24, G: 29, B: 34, A: 255}
+	if data.Site == world.OrchardSite {
+		ambient = color.RGBA{R: 85, G: 106, B: 111, A: 255}
+	}
+	draw.Draw(view.RGBA, view.Bounds(), image.NewUniform(ambient), image.Point{}, draw.Src)
 	origin := direction{float64(eye.X) + .5, float64(eye.Y) + .5}
 	forward := headings[facing]
 	right := forward.right()
@@ -135,6 +139,9 @@ func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, fac
 			depth := -eyeHeight / up
 			ceiling := up > 0
 			if ceiling {
+				if data.Site == world.OrchardSite {
+					continue
+				}
 				depth = (wallHeight - eyeHeight) / up
 			}
 			if depth > wall.depth {

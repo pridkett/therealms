@@ -16,17 +16,11 @@ func (b *battle) scriptScene(actor Actor) content.HookScene {
 }
 
 func (b *battle) checkInteractionScript(actor Actor, action Action) (string, error) {
-	var id string
-	switch action {
-	case WedgeChain:
-		id = ChainID
-	case FreePin:
-		id = PinID
-	case TurnWinch, TestLever:
-		id = WinchID
-	case OpenLocker:
-		id = LockerID
-	default:
+	id := orchardFeature(action)
+	if b.state.Orchard == nil {
+		id = westgateScriptFeature(action)
+	}
+	if id == "" {
 		return "", nil
 	}
 	pack, err := b.state.contentPack()
@@ -50,6 +44,21 @@ func (b *battle) checkInteractionScript(actor Actor, action Action) (string, err
 		return "", illegal(proposal.Message)
 	}
 	return proposal.Message, nil
+}
+
+func westgateScriptFeature(action Action) string {
+	switch action {
+	case WedgeChain:
+		return ChainID
+	case FreePin:
+		return PinID
+	case TurnWinch, TestLever:
+		return WinchID
+	case OpenLocker:
+		return LockerID
+	default:
+		return ""
+	}
 }
 
 func (b *battle) scriptedEscape(actor *Actor) bool {
@@ -78,16 +87,11 @@ func (b *battle) scriptedEscape(actor *Actor) bool {
 		if actor.Still {
 			return false
 		}
-		gallery, north := bestExitPath(b.state, *actor, galleryExits)
-		loading, west := bestExitPath(b.state, *actor, loadingExits)
-		switch {
-		case north && (!west || gallery.Cost <= loading.Cost):
-			b.moveAlong(actor, gallery)
-		case west:
-			b.moveAlong(actor, loading)
-		default:
+		path, possible := b.scriptedExitPath(*actor)
+		if !possible {
 			return false
 		}
+		b.moveAlong(actor, path)
 		exit, atExit = reachableExit(b.state, *actor)
 	}
 	if atExit && actor.Condition() == Conscious && (actor.At == exit || actor.AP > 0 && !actor.Still) {
@@ -102,4 +106,16 @@ func (b *battle) scriptedEscape(actor *Actor) bool {
 		b.emit("enemy_fled", actor.ID, "", exit, 0, message, "")
 	}
 	return true
+}
+
+func (b *battle) scriptedExitPath(actor Actor) (MovePreview, bool) {
+	if b.state.Orchard != nil {
+		return bestExitPath(b.state, actor, []Point{point(b.state.Orchard.Pack.Layout.Exit)})
+	}
+	gallery, north := bestExitPath(b.state, actor, galleryExits)
+	loading, west := bestExitPath(b.state, actor, loadingExits)
+	if north && (!west || gallery.Cost <= loading.Cost) {
+		return gallery, true
+	}
+	return loading, west
 }

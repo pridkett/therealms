@@ -76,7 +76,7 @@ func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope,
 			hero.HP, hero.Stabilized, hero.Destroyed = actor.HP, actor.Stabilized, actor.Destroyed
 			changed = true
 		}
-		location := westgateCompanyLocation
+		location := next.SiteID()
 		if actor.Escaped || next.Result != nil {
 			location = company.Town.ID
 		}

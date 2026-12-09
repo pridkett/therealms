@@ -4,7 +4,11 @@ import "fmt"
 
 func (b *battle) escape(actor *Actor, exit Point) {
 	actor.Escaped, actor.AP, actor.GuardAP = true, 0, 0
-	b.emit("adventurer_escaped", actor.ID, "", exit, 0, actor.Name+" leaves the pump house.", "")
+	place := "pump house"
+	if b.state.Orchard != nil {
+		place = "orchard"
+	}
+	b.emit("adventurer_escaped", actor.ID, "", exit, 0, actor.Name+" leaves the "+place+".", "")
 	b.carryCasualties()
 	b.advance()
 }
@@ -26,7 +30,7 @@ func (b *battle) carryCasualties() {
 }
 
 func (b *battle) departure() Outcome {
-	if b.state.westgateRescueComplete() {
+	if b.state.rescueComplete() {
 		return Departed
 	}
 	return Withdrew
@@ -46,7 +50,11 @@ func (b *battle) finish(outcome Outcome) {
 			eligible = append(eligible, a.ID)
 		}
 	}
-	result.FreightReady = b.state.westgateRescueComplete()
+	if b.state.Orchard == nil {
+		result.FreightReady = b.state.westgateRescueComplete()
+	} else {
+		result.HarvestReady = b.state.rescueComplete() && outcome == Departed && !b.state.ReliefCrew
+	}
 	if outcome == Defeated {
 		result.Reprieved = b.reprieve()
 	} else {
@@ -54,12 +62,16 @@ func (b *battle) finish(outcome Outcome) {
 			result.Awards = append(result.Awards, Award{Actor: id, CombatXP: share(b.state.CombatXP, len(eligible), index),
 				CombatShare: exactShare(b.state.CombatXP, len(eligible))})
 		}
-		if result.CrewSaved == 2 && (!b.state.ReliefCrew || outcome == Departed) {
+		if result.CrewSaved == 2 && (outcome == Departed || b.state.Orchard == nil && !b.state.ReliefCrew) {
 			GrantWestgateMissionXP(result.Awards)
 		}
 		result.Items = append(result.Items, b.state.BorneRewards...)
 		if b.state.LockerHolder != "" {
-			result.Items = append(result.Items, Item{"millwright-hook", "Millwright's hook", b.state.LockerHolder})
+			if b.state.Orchard != nil {
+				result.Items = append(result.Items, Item{"brass-pruning-hook", "Brass pruning hook", b.state.LockerHolder})
+			} else {
+				result.Items = append(result.Items, Item{"millwright-hook", "Millwright's hook", b.state.LockerHolder})
+			}
 		}
 		if b.state.SlingHolder != "" && (outcome == Departed || result.DrakeDefeated) {
 			result.Items = append(result.Items, Item{"reed-sling", "Reed sling", b.state.SlingHolder})
@@ -67,6 +79,11 @@ func (b *battle) finish(outcome Outcome) {
 	}
 	b.state.Active = ""
 	b.state.Result = result
+	if b.state.Orchard != nil {
+		b.emit("expedition_finished", "", "", Point{}, result.CrewSaved,
+			fmt.Sprintf("Pruners safe: %d of 2. Spillway open: %t.", result.CrewSaved, result.CrossingOpen), "notification")
+		return
+	}
 	b.emit("expedition_finished", "", "", Point{}, result.CrewSaved,
 		fmt.Sprintf("Engineers safe: %d of 2. Crossing open: %t.", result.CrewSaved, result.CrossingOpen), "notification")
 }
