@@ -132,7 +132,7 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			}
 			var seed [8]byte
 			rand.Read(seed[:])
-			state, err := expedition.New(req.Approach, req.PartySize, binary.LittleEndian.Uint64(seed[:]))
+			state, err := s.openWestgateParty(ctx, tx, scope, req, binary.LittleEndian.Uint64(seed[:]))
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
@@ -143,6 +143,9 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			}
 			current = savedWestgate{revision: 1, state: state}
 			if err := current.save(ctx, tx, scope); err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if err := saveCompanyConsequences(ctx, tx, scope, expedition.State{}, state); err != nil {
 				return world.WestgateReceipt{}, err
 			}
 			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
@@ -164,6 +167,9 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			}
 			next, events, err := expedition.Apply(current.state, req.Order)
 			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if err := saveCompanyConsequences(ctx, tx, scope, current.state, next); err != nil {
 				return world.WestgateReceipt{}, err
 			}
 			player, err := readSnapshot(ctx, tx, scope)

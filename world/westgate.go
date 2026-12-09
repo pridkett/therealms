@@ -9,9 +9,10 @@ import (
 
 type WestgateStart struct {
 	Scope
-	CommandID string              `json:"command_id"`
-	Approach  expedition.Approach `json:"approach"`
-	PartySize int                 `json:"party_size"`
+	CommandID  string              `json:"command_id"`
+	Approach   expedition.Approach `json:"approach"`
+	PartySize  int                 `json:"party_size"`
+	UseCompany bool                `json:"use_company,omitempty"`
 }
 
 type WestgateOrder struct {

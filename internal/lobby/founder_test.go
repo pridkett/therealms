@@ -77,6 +77,10 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("B", "Movement remaining: 96")
 	pressed("W", "Loading doors")
 	pressed("B", "Movement remaining: 96")
+	pressed("W", "Field your company")
+	pressed("F", "Choose your company's approach")
+	pressed("G", "[E End turn]")
+	pressed("Q", "Resume Westgate Pump House")
 	pressed("B", "Your rulers")
 	pressed("B", "\x1b_Ga=p,")
 	terminal.send(t, "Q")
@@ -90,7 +94,7 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	if err != nil || !state.Confirmed || len(state.Heroes) != 2 ||
 		state.Heroes[0].Name != "Sella" || state.Heroes[0].Gear.Weapon.ID != "axe" ||
 		state.Heroes[0].Appearance.Face != "scarred" || state.Heroes[0].Appearance.Palette != "ember" ||
-		state.Heroes[1].Name != "Ida" || state.Purse != 24 {
+		state.Heroes[1].Name != "Ida" || state.Purse != 24 || state.Heroes[0].Location != "westgate-pump-house" {
 		t.Fatalf("confirmed terminal lineup = %+v, %v", state, err)
 	}
 }

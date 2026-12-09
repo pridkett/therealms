@@ -12,6 +12,7 @@ import (
 
 	"github.com/pridkett/therealms/art"
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -213,6 +214,12 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 			continue
 		}
 		at := tileOffset(camera, actor.At)
+		if actor.Founder != nil {
+			look := actor.Founder
+			sprite := founderSprite(a.pieces, a.actorSpecs, founder.Class(actor.Kind), look.KitID, look.Appearance)
+			drawFounderAt(dst, at, sprite, look.Ancestry)
+			continue
+		}
 		key := actorFrame(actor, data.Threat)
 		if frame := actorOverrides[actor.ID]; frame != "" {
 			key = frame

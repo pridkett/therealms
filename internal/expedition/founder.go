@@ -1,0 +1,107 @@
+package expedition
+
+import (
+	"strings"
+
+	"github.com/pridkett/therealms/internal/founder"
+)
+
+// FounderLoadout is the battle's snapshot of a real roster member. Gear and
+// appearance stay pinned even when the company is inspected between turns.
+type FounderLoadout struct {
+	Ancestry      founder.Ancestry   `json:"ancestry"`
+	Appearance    founder.Appearance `json:"appearance"`
+	KitID         string             `json:"kit_id"`
+	Weapon        founder.Weapon     `json:"weapon"`
+	Aim           int                `json:"aim"`
+	DamageBonus   int                `json:"damage_bonus"`
+	InitiativeDex int                `json:"initiative_dexterity"`
+	StrengthSave  int                `json:"strength_save"`
+}
+
+func NewWithCompany(approach Approach, heroes []founder.Hero, seed uint64) (State, error) {
+	actors, err := companyActors(heroes)
+	if err != nil {
+		return State{}, err
+	}
+	return newEncounter(approach, actors, seed)
+}
+
+func companyActors(heroes []founder.Hero) ([]Actor, error) {
+	if len(heroes) < 1 || len(heroes) > founder.MaxHeroes {
+		return nil, illegal("field one to six adventurers")
+	}
+	actors := make([]Actor, 0, len(heroes))
+	seen := make(map[string]bool, len(heroes))
+	conscious := false
+	for _, hero := range heroes {
+		if hero.ID == "" || seen[hero.ID] || hero.MaxHP < 1 || hero.HP > hero.MaxHP ||
+			hero.Gear.Weapon.AP < 1 || hero.Gear.Weapon.Range < 1 || hero.Gear.Weapon.DamageSides < 1 {
+			return nil, illegal("the selected company contains an invalid adventurer")
+		}
+		seen[hero.ID] = true
+		sheet := hero.Sheet()
+		actor := Actor{
+			ID: hero.ID, Name: hero.Name, Kind: string(hero.Class), Team: Party,
+			HP: hero.HP, MaxHP: hero.MaxHP, Defense: sheet.Defense, MaxAP: sheet.ActionPoints,
+			Founder: &FounderLoadout{
+				Ancestry: hero.Ancestry, Appearance: hero.Appearance, KitID: hero.Gear.ID,
+				Weapon: hero.Gear.Weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
+				InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
+			},
+		}
+		for _, spell := range hero.Prepared {
+			switch spell.Spell {
+			case founder.Cure:
+				actor.Cures = spell.Remaining
+			case founder.Binding:
+				actor.Binds = spell.Remaining
+			}
+		}
+		if ammunition := hero.Gear.Weapon.Ammunition; ammunition != "" {
+			for _, item := range hero.Gear.Pack {
+				if item.ID == ammunition {
+					actor.Ammunition += item.Quantity
+				}
+			}
+		}
+		if actor.Condition() == Conscious {
+			conscious = true
+		}
+		actors = append(actors, actor)
+	}
+	if !conscious {
+		return nil, illegal("a conscious adventurer must lead the company")
+	}
+	return actors, nil
+}
+
+func equippedWeapon(actor Actor) weapon {
+	if actor.Founder == nil {
+		return arm(actor.Kind)
+	}
+	loadout := actor.Founder
+	item := loadout.Weapon
+	return weapon{item.AP, item.Range, loadout.Aim, item.DamageSides, loadout.DamageBonus, strings.ToLower(item.Name)}
+}
+
+func outOfAmmunition(actor Actor) bool {
+	return actor.Founder != nil && actor.Founder.Weapon.Ammunition != "" && actor.Ammunition <= 0
+}
+
+func (actor Actor) initiativeDexterity() int {
+	if actor.Founder != nil {
+		return actor.Founder.InitiativeDex
+	}
+	return dexterity(actor.Kind)
+}
+
+func bindingSave(actor Actor) int {
+	if actor.Founder != nil {
+		return actor.Founder.StrengthSave
+	}
+	if actor.Kind == "drake" || actor.Kind == "fighter" {
+		return 2
+	}
+	return 0
+}
