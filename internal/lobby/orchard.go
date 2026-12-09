@@ -10,7 +10,6 @@ import (
 	"github.com/pridkett/therealms/art"
 	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
-	"github.com/pridkett/therealms/internal/westgateui"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -20,7 +19,7 @@ func runOrchard(ctx context.Context, terminal *door.Session, client *world.Clien
 		return err
 	}
 	if scene.Revision > 0 && scene.Result == nil {
-		return westgateui.Play(ctx, terminal, client, scope, scene, sound)
+		return playCampaignEncounter(ctx, terminal, client, scope, scene, sound)
 	}
 	items := []screen.Item{
 		{Key: 'K', Label: "Keeper's footbridge", Detail: "Show Keeper Halwen the marks left by the flood."},
@@ -39,7 +38,7 @@ func runOrchard(ctx context.Context, terminal *door.Session, client *world.Clien
 		return err
 	}
 	if items[chosen].Key == 'R' {
-		return westgateui.Play(ctx, terminal, client, scope, scene, sound)
+		return playCampaignEncounter(ctx, terminal, client, scope, scene, sound)
 	}
 	approach := expedition.ApproachOrchardUpper
 	if items[chosen].Key == 'S' {
@@ -59,5 +58,5 @@ func runOrchard(ctx context.Context, terminal *door.Session, client *world.Clien
 	if err := intro.Show(menuPort{terminal}, terminal.GetKey); err != nil && !errors.Is(err, screen.ErrUnavailable) {
 		return err
 	}
-	return westgateui.Play(ctx, terminal, client, scope, entry.Scene, sound)
+	return playCampaignEncounter(ctx, terminal, client, scope, entry.Scene, sound)
 }

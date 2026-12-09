@@ -194,7 +194,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			}
 			scene = result
 		}
-		if err := westgateui.Play(ctx, terminal, client, scope, scene, sound); err != nil {
+		if err := playCampaignEncounter(ctx, terminal, client, scope, scene, sound); err != nil {
 			if !errors.Is(err, westgateui.ErrSmall) {
 				return err
 			}

@@ -19,7 +19,7 @@ func PlayDuel(ctx context.Context, session *door.Session, client *world.Client, 
 	if duel.Scene == nil {
 		return nil
 	}
-	return playEncounter(ctx, session, client, scope, *duel.Scene, sound, duel)
+	return playEncounter(ctx, session, client, scope, *duel.Scene, sound, duel, nil)
 }
 
 func ShowDuelRecap(session *door.Session, ruler string, duel world.Duel) error {

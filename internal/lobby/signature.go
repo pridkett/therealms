@@ -8,7 +8,6 @@ import (
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
-	"github.com/pridkett/therealms/internal/westgateui"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -31,7 +30,7 @@ func runSignatureSites(ctx context.Context, terminal *door.Session, client *worl
 		return err
 	}
 	if scene.Revision > 0 && scene.Result == nil {
-		return westgateui.Play(ctx, terminal, client, scope, scene, sound)
+		return playCampaignEncounter(ctx, terminal, client, scope, scene, sound)
 	}
 	items = []screen.Item{{Key: 'N', Label: site.Routes[0]}, {Key: 'S', Label: site.Routes[1]}}
 	if scene.Result != nil {
@@ -45,7 +44,7 @@ func runSignatureSites(ctx context.Context, terminal *door.Session, client *worl
 		return err
 	}
 	if items[chosen].Key == 'R' {
-		return westgateui.Play(ctx, terminal, client, scope, scene, sound)
+		return playCampaignEncounter(ctx, terminal, client, scope, scene, sound)
 	}
 	approach := expedition.SignatureNorth
 	if items[chosen].Key == 'S' {
@@ -57,5 +56,5 @@ func runSignatureSites(ctx context.Context, terminal *door.Session, client *worl
 	if err != nil {
 		return err
 	}
-	return westgateui.Play(ctx, terminal, client, scope, entry.Scene, sound)
+	return playCampaignEncounter(ctx, terminal, client, scope, entry.Scene, sound)
 }
