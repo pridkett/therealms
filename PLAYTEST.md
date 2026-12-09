@@ -1,4 +1,4 @@
-# Westgate release playtest
+# The Realms release playtest
 
 ## Reproduce the launch checks
 
@@ -12,7 +12,9 @@ Start the Renegade checkout with `./scripts/play.sh`, pointing
 `DOORGAMES_BIN_DIR` at that directory and `DOORGAMES_ROOT` at a separate world
 folder. For the packaged profile, start `./scripts/play.sh docker` in the
 isolated checkout with a unique `PLAY_PROJECT`, `PLAY_PORT`, and `PLAY_SSH_PORT`.
-The package run used the door catalog fix from [Renegade #101](https://github.com/pridkett/renegade-go/pull/101).
+Both runs used Renegade `2c55cb6` with the [door catalog fix](https://github.com/pridkett/renegade-go/pull/101).
+The packaged run used a dedicated subnet for its disposable Compose project
+after the host's automatic subnet pool filled.
 
 Run the following from The Realms checkout with Node.js, Playwright, and Chrome
 available. Set `PLAYWRIGHT_MODULE` to the installed Playwright or
@@ -33,14 +35,16 @@ saved scene and event cursor through Renegade’s authenticated MCP endpoint.
 | Client and launch | Profile | Observed result |
 | --- | --- | --- |
 | Chromium 159, Renegade Play browser | 80 × 25 and 80 × 43 | Four-adventurer tactical view, pin cue on the larger profile, mute before the winch, and saved scene resumed through authenticated MCP after browser reload. The graphics-disabled caller returned to the BBS. |
-| Chromium 159, packaged Renegade Play browser | 80 × 25 and 80 × 43 | Both layouts rendered through the installed Games menu. A negotiated cue played, the muted winch committed with a visible signal, and MCP read the same allowance, fixture state, and durable crossing event. |
+| Chromium 159, packaged Renegade Play browser | 80 × 25 and 80 × 43 | Both layouts rendered through the installed Games menu on Linux arm64. A negotiated cue played, the muted winch committed with a visible signal, and MCP read the same allowance, fixture state, and durable crossing event. |
 | Hosted PTY with Kitty protocol | 80 × 24 at 640 × 384, then 120 × 44 at 960 × 704 | Keyboard and pointer chose the detour. A queued click from the previous layout spent no movement. Confirming Fireball after resize used the same selected square. [Exploration test](internal/lobby/westgate_exploration_test.go) · [Spell test](internal/lobby/westgate_spells_test.go) |
 | Standalone PTY with a simulated Kitty reply | 80 × 24 | The standalone door probed graphics and restored input on exit. A hosted profile without Kitty returned before contacting the world. [Lobby tests](internal/lobby/lobby_test.go) |
 
 ## Frame bytes and timings
 
 Measured on Apple Silicon with Chromium 159.0.8154.58 and loopback networking.
-The tested game revision was `445a21a`. Each cold measurement is one first
+Both launchers ran game revision `94cdf77`. The native build used the
+recorded shared-library dependency `b7c6edc`. The packaged build compiled
+against `doorgames-common` `1e4d57b`. Each cold measurement is one first
 encounter draw from a fresh ruler after the BBS and world server start. Warm
 measurements are six alternating cursor moves within the same encounter.
 The timing starts at Playwright’s key submission and ends after the new Kitty
@@ -51,14 +55,14 @@ audio packets, and the outer WebSocket and network framing.
 
 | Launcher and browser profile | Sample | Logical PNG | PNG bytes | Kitty bytes | Observed ms, median (range) |
 | --- | --- | --- | ---: | ---: | ---: |
-| Native 80 × 25 | First draw | 512 × 320 | 14,349 | 19,226 | 19 (one draw) |
-| Native 80 × 25 | Warm cursor | 512 × 320 | 14,349–14,355 | 19,226–19,234 | 22.5 (21–40) |
-| Native 80 × 43 | First draw | 512 × 384 | 14,293 | 19,154 | 19 (one draw) |
-| Native 80 × 43 | Warm cursor | 512 × 384 | 14,293–14,347 | 19,154–19,226 | 23.5 (22–45) |
-| Packaged 80 × 25 | First draw | 512 × 320 | 12,880 | 17,270 | 19 (one draw) |
-| Packaged 80 × 25 | Warm cursor | 512 × 320 | 12,880–12,900 | 17,270–17,294 | 23.5 (19–36) |
-| Packaged 80 × 43 | First draw | 512 × 384 | 12,479 | 16,734 | 18 (one draw) |
-| Packaged 80 × 43 | Warm cursor | 512 × 384 | 12,479–12,518 | 16,734–16,786 | 21.5 (20–38) |
+| Native 80 × 25 | First draw | 512 × 320 | 14,330 | 19,202 | 38 (one draw) |
+| Native 80 × 25 | Warm cursor | 512 × 320 | 14,330–14,336 | 19,202–19,210 | 23 (20–44) |
+| Native 80 × 43 | First draw | 512 × 384 | 14,309 | 19,174 | 20 (one draw) |
+| Native 80 × 43 | Warm cursor | 512 × 384 | 14,309–14,365 | 19,174–19,250 | 27.5 (21–46) |
+| Packaged 80 × 25 | First draw | 512 × 320 | 12,886 | 17,278 | 37 (one draw) |
+| Packaged 80 × 25 | Warm cursor | 512 × 320 | 12,886–12,901 | 17,278–17,298 | 23 (21–45) |
+| Packaged 80 × 43 | First draw | 512 × 384 | 12,479 | 16,734 | 35 (one draw) |
+| Packaged 80 × 43 | Warm cursor | 512 × 384 | 12,479–12,518 | 16,734–16,786 | 31.5 (20–46) |
 
 These profiles use different approaches. Visible terrain, actor count, and the
 initial initiative roll affect PNG size. Each launch used a fresh world and
@@ -79,12 +83,19 @@ the normal randomized encounter seed.
   art and keep that revision on reconnect. The winch receipt also replays
   identically after a worker restart. [Art upgrade](internal/westgateui/art_skin_test.go) ·
   [Winch replay](internal/worker/westgate_test.go)
-- The playable Orchard bundle opens either crossing and supports the relief
-  lining inspection. The older Orchard retains its original clear-stair
-  action and accepts a replayed move after installing the new version and
-  restarting. The Pump House resumes its saved state and frees the pin with
-  the same rule as before the Orchard update. [Orchard bundle](internal/expedition/drowned-orchard.json) ·
+- The normal Renegade browser on `94cdf77` completed the Drowned Orchard
+  rescue through the maintenance stair and returned for the relief lining inspection on an
+  installed rain-marks version. The upgrade rehearsal opens both crossings.
+  The older Orchard retains its original clear-stair action and replays its
+  saved movement receipt after update and restart. The older Pump House also
+  resumes and frees the pin with its original rule. [Orchard bundle](internal/expedition/drowned-orchard.json) ·
   [Two-site upgrade rehearsal](internal/worker/orchard_test.go)
+- On game build `ea0cc74`, the browser and authenticated MCP journal showed
+  the tannery troll fall and rise. The castle breath missed the adventurer who sheltered in a
+  recess with reduced motion enabled. [Signature encounters](SIGNATURE-ENCOUNTERS.md)
+- On game build `b08243b`, the compact browser funded a Temple infirmary
+  with zero movement available. The town spent the quoted 8 timber, 6 stone, and 80 gold. Returning from Town
+  preserved the saved scene and the selected dungeon square. [Town management test](internal/lobby/town_management_test.go)
 
 ## Paired browser and MCP playtest
 
@@ -101,9 +112,10 @@ node scripts/renegade-paired-playtest.cjs http://localhost:62386 6
 ```
 
 Chromium 159.0.8154.58 ran the trials against game revision `8011fce` on
-Apple Silicon with loopback networking. The script selects Defend for a wounded figure, Guard for a
-figure near a visible foe, and End turn otherwise. Decision time starts when the controller can
-observe its active figure and ends when the order commits. Waiting starts at
+Apple Silicon with loopback networking. The script selects Defend for a wounded
+figure, Guard for a figure near a visible foe, and End turn otherwise. Decision
+time starts when the controller can observe its active figure and ends when
+the order commits. Waiting starts at
 that controller’s previous commit and ends when it can observe its next
 activation. Consecutive activations under one controller may take less than
 one millisecond on the MCP client. Browser repaint and polling, loopback
@@ -134,13 +146,13 @@ both journals show one relief event. The harness checks the event counts and
 prints the observed revisions and cursors without printing credentials.
 In the recorded four-adventurer run, the winch committed at revision 19, the
 locker at 30, and relief at 31 after a 119.985-second observed wait. Both
-journals reached cursor 31. The browser resumed the same activation after the ally’s
-move.
+journals reached cursor 31. The browser resumed the same activation after
+the ally’s move.
 
 ## Campaign rollover and first-week advancement
 
-The [campaign recovery rehearsal](internal/worker/campaign_week_test.go) backs
-up a live world just before the board reset, with a timber wagon in transit
+The [campaign recovery rehearsal](internal/worker/campaign_week_test.go) in
+`db0f772` backs up a live world just before the board reset, with a timber wagon in transit
 and two companies pursuing the same Westgate occurrence. The restored
 worker keeps the earlier company's assigned December 9 day while a new
 caller receives December 11. Six timber reaches its buyer and twelve gold
@@ -168,8 +180,8 @@ every training order. Both allied companies remain at level one.
 
 ## Supply-route war
 
-The campaign rehearsal starts with three founded rulers, a wounded guard, and
-seeded treasury stocks and formations. It advances the campaign clock and
+The campaign rehearsal on the tree merged as `e55fa8f` starts with three
+founded rulers, a wounded guard, and seeded treasury stocks and formations. It advances the campaign clock and
 restarts the worker between operations. The convoy, siege, civic and court orders
 use the ordinary world socket. [Supply-war rehearsal](internal/worker/supply_war_test.go)
 
@@ -208,6 +220,15 @@ holds its current hex, may fight while the ruler is offline, and can be
 wounded or killed. It showed the 25% withdrawal threshold before the order
 was accepted. The explanatory text was readable at the tested browser
 terminal size.
+
+The compact 80 × 25 native browser on `e55fa8f` stationed Ilen at
+Westgate Ford. Authenticated MCP returned the same adventurer and station
+with one hero still fielded. The browser returned Ilen to the field and
+opened Court again from the dungeon’s Town menu. Both adventurers remained
+fielded after reconnect. The hosted Court test and supply-war worker tests
+also passed under the race detector on that revision.
+[Hosted Court test](internal/lobby/court_test.go) ·
+[Supply-war Court test](internal/worker/supply_war_court_test.go)
 
 ## Playtest decisions still open
 
