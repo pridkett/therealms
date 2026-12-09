@@ -69,6 +69,7 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 		}
 	}
 	return world.WestgateScene{
+		Site: world.WestgateSite, Initiative: s.VisibleInitiative(),
 		Revision: from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
 		Approach: s.Approach, Actors: s.VisibleActors(), Tiles: tiles, Actions: expedition.Actions(s),
 		Threat: s.Threat, PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
@@ -175,6 +176,9 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			current.recent = append(current.recent, events...)
 			current.recent = slices.Clone(current.recent[max(0, len(current.recent)-24):])
 			if err := current.save(ctx, tx, scope); err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if err := recordObservation(ctx, tx, scope, current.revision, events); err != nil {
 				return world.WestgateReceipt{}, err
 			}
 			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement), Events: events}, nil
