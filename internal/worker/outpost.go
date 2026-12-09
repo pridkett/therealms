@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/civic"
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/internal/town"
@@ -472,8 +473,13 @@ func (s *store) runOutpostSupply(ctx context.Context, tx *sql.Tx, ledger *tradeL
 	return saveTown(ctx, tx, key, state.town)
 }
 
-func recordDisplacedSettlers(ctx context.Context, tx *sql.Tx, worldID, id string, wagon caravan.Wagon, at time.Time) error {
+func (s *store) recordDisplacedSettlers(ctx context.Context, tx *sql.Tx, worldID, id string, wagon caravan.Wagon, at time.Time) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO displaced_settlers(world_id,id,ruler_id,households,q,r,displaced_ns)
 		VALUES(?,?,?,?,?,?,?)`, worldID, id, wagon.Owner, wagon.Voyage.Households, wagon.At.Q, wagon.At.R, at.UnixNano())
-	return err
+	if err != nil {
+		return err
+	}
+	group := civic.Refugees{ID: id, Origin: "settlers:" + wagon.ID, Source: "the defeated settler caravan", Former: wagon.Owner,
+		At: wagon.At, Households: wagon.Voyage.Households}
+	return s.routeRefugees(ctx, tx, &group, at)
 }

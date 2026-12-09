@@ -34,7 +34,7 @@ func (s *store) stormTown(ctx context.Context, tx *sql.Tx, scope world.Scope, st
 		return err
 	}
 	g, exists := attack.Groups[st.Army]
-	if !exists || g.Task != formation.Besiege || g.At != st.Camp || g.Engagement != "" || g.Grain < len(g.Units) {
+	if !exists || g.Task != formation.Besiege || g.At != st.Camp || g.Engagement != "" || (st.Required > 0 && g.Grain < len(g.Units)) {
 		return siege.ErrClock
 	}
 	protect := convoyFormation(defense, caravan.Wagon{At: st.TownAt, Owner: st.Defender})
@@ -56,6 +56,11 @@ func (s *store) stormTown(ctx context.Context, tx *sql.Tx, scope world.Scope, st
 	}
 	field.At, field.Siege, field.Decision = st.TownAt, st.ID, at.Add(convoyDecisionTime)
 	field.Scene.PrepareAssault()
+	damage, err := pauseOccupationBattle(ctx, tx, scope.WorldID, st.TownOrigin, field.ID, at)
+	if err != nil {
+		return err
+	}
+	field.Scene.Assault.Weakened = len(damage.Damage) > 0
 	st.Pause(at, siege.Storming)
 	st.Battle = field.ID
 	if err := saveSiege(ctx, tx, scope.WorldID, *st); err != nil {
@@ -102,7 +107,7 @@ func (s *store) settleSiegeBattle(ctx context.Context, tx *sql.Tx, field savedFi
 	switch {
 	case st.Phase == siege.Storming && field.Scene.Winner == armybattle.Attacker:
 		st.Pause(at, siege.Conquered)
-		if err := recordOccupation(ctx, tx, s.worldID, st.TownOrigin, st.Attacker, st.Defender, field.ID, st.TownAt, at); err != nil {
+		if err := s.captureOccupation(ctx, tx, st, field.ID, at); err != nil {
 			return err
 		}
 		if err := saveSiege(ctx, tx, s.worldID, st); err != nil {
@@ -110,6 +115,9 @@ func (s *store) settleSiegeBattle(ctx context.Context, tx *sql.Tx, field savedFi
 		}
 		return s.siegeNotice(ctx, tx, st, "conquered", "The attackers took the town", at)
 	case st.Phase == siege.Storming:
+		if err := resolveOccupationDefense(ctx, tx, s.worldID, st.TownOrigin, at); err != nil {
+			return err
+		}
 		st.Pause(at, siege.Held)
 		if err := saveSiege(ctx, tx, s.worldID, st); err != nil {
 			return err

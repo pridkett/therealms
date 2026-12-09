@@ -194,8 +194,17 @@ func (s *store) frontierSurvey(ctx context.Context, scope world.Scope) (world.Fr
 	if err := rows.Err(); err != nil {
 		return world.FrontierSurvey{}, err
 	}
+	rows.Close()
+	damage, err := civicTiles(ctx, tx, scope.WorldID)
+	if err != nil {
+		return world.FrontierSurvey{}, err
+	}
 	for at := range known {
-		out.Known = append(out.Known, region.At(at))
+		tile := region.At(at)
+		if town, observed := damage[at]; observed {
+			tile.Landmark, tile.Memo = town.name, town.memo
+		}
+		out.Known = append(out.Known, tile)
 	}
 	slices.SortFunc(out.Known, func(a, b frontier.Tile) int {
 		if a.At.Q != b.At.Q {

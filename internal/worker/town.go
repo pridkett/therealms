@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -50,10 +51,14 @@ func saveTown(ctx context.Context, tx *sql.Tx, key founder.Key, state town.State
 	if err != nil {
 		return err
 	}
+	next := int64(math.MaxInt64)
+	if due := state.Next(); !due.IsZero() {
+		next = due.UnixNano()
+	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO town_economies(world_id, ruler_id, next_ns, document)
 		VALUES (?, ?, ?, ?) ON CONFLICT (world_id, ruler_id) DO UPDATE
 		SET next_ns = excluded.next_ns, document = excluded.document`,
-		key.WorldID, key.RulerID, state.Next().UnixNano(), data)
+		key.WorldID, key.RulerID, next, data)
 	return err
 }
 
@@ -225,6 +230,9 @@ func (s *store) recordTownEvent(ctx context.Context, tx *sql.Tx, key founder.Key
 		EventKey: fmt.Sprintf("town:%s:%s:%d", event.Kind, event.Project, event.At.UnixNano()), AllowBBSCopy: true}
 	switch event.Kind {
 	case "project-completed":
+		if event.Project == "repair-damage" {
+			return completeRepairs(ctx, tx, key)
+		}
 		if unit, muster := strings.CutPrefix(event.Project, "muster:"); muster {
 			return s.completeMuster(ctx, tx, key, unit, event.At)
 		}

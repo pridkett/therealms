@@ -1,6 +1,7 @@
 package armybattle
 
 type Assault struct {
+	Weakened  bool  `json:"gate_damaged,omitempty"`
 	Gate      Point `json:"gate"`
 	Square    Point `json:"town_square"`
 	Opened    bool  `json:"gate_open"`
@@ -21,7 +22,10 @@ func (s *State) PrepareAssault() {
 }
 
 func (s *State) openGate(p *Piece) error {
-	const cost = 3
+	cost := 3
+	if s.Assault != nil && s.Assault.Weakened {
+		cost = 2
+	}
 	if s.Assault == nil || s.Assault.Opened || p.Side != Attacker || p.AP < cost || distance(p.At, s.Assault.Gate) > 1 {
 		return ErrOrder
 	}

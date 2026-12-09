@@ -77,22 +77,26 @@ type FundedProject struct {
 func (p FundedProject) DaysAtFullLabor() int { return (p.WorkLeft + WorkPerDay - 1) / WorkPerDay }
 
 type State struct {
-	ID             string          `json:"id"`
-	Name           string          `json:"name"`
-	Resource       string          `json:"resource"`
-	Revision       int64           `json:"revision"`
-	Stores         Goods           `json:"stores"`
-	Reserves       Goods           `json:"reserves"`
-	Standing       string          `json:"standing_project,omitempty"`
-	Waiting        string          `json:"governor_status,omitempty"`
-	Households     int             `json:"households"`
-	Citizens       int             `json:"citizens"`
-	Shortage       bool            `json:"grain_shortage"`
-	Queue          []FundedProject `json:"construction_queue"`
-	Completed      []string        `json:"completed_projects"`
-	NextProduction time.Time       `json:"next_production"`
-	NextWork       time.Time       `json:"next_project_work,omitempty"`
-	Fractions      Goods           `json:"fractions_24ths"`
+	Ruins            bool            `json:"ruins,omitempty"`
+	WorkshopsDamaged bool            `json:"workshops_damaged,omitempty"`
+	DamagedServices  []string        `json:"damaged_services,omitempty"`
+	Cohorts          []Cohort        `json:"citizenship_cohorts,omitempty"`
+	ID               string          `json:"id"`
+	Name             string          `json:"name"`
+	Resource         string          `json:"resource"`
+	Revision         int64           `json:"revision"`
+	Stores           Goods           `json:"stores"`
+	Reserves         Goods           `json:"reserves"`
+	Standing         string          `json:"standing_project,omitempty"`
+	Waiting          string          `json:"governor_status,omitempty"`
+	Households       int             `json:"households"`
+	Citizens         int             `json:"citizens"`
+	Shortage         bool            `json:"grain_shortage"`
+	Queue            []FundedProject `json:"construction_queue"`
+	Completed        []string        `json:"completed_projects"`
+	NextProduction   time.Time       `json:"next_production"`
+	NextWork         time.Time       `json:"next_project_work,omitempty"`
+	Fractions        Goods           `json:"fractions_24ths"`
 }
 
 type Event struct {
@@ -121,6 +125,9 @@ func New(settlement founder.Town, now time.Time) State {
 }
 
 func (s State) Next() time.Time {
+	if s.Ruins {
+		return time.Time{}
+	}
 	if s.NextWork.IsZero() || s.NextProduction.Before(s.NextWork) {
 		return s.NextProduction
 	}
@@ -128,13 +135,16 @@ func (s State) Next() time.Time {
 }
 
 func (s State) Estimates() Goods {
+	if s.Ruins {
+		return Goods{}
+	}
 	units := s.Households + s.Citizens
 	out := Goods{Grain: (3*24 - 4*s.Households) / 24, Gold: (8 * units) / 24}
 	switch s.Resource {
 	case "timber":
-		out.Timber = 2 * units / 24
+		out.Timber = 2 * s.workUnits() / 24
 	case "stone":
-		out.Stone = 2 * units / 24
+		out.Stone = 2 * s.workUnits() / 24
 	}
 	return out
 }
@@ -159,13 +169,13 @@ func (s *State) Fund(id string, now time.Time) error {
 	return s.enqueue(project, now)
 }
 
-// FundMuster puts one already-validated military job on the same labor queue.
-func (s *State) FundMuster(project Project, now time.Time) error {
+// FundWork puts one already-validated order on the civic labor queue.
+func (s *State) FundWork(project Project, now time.Time) error {
 	return s.enqueue(project, now)
 }
 
 func (s *State) enqueue(project Project, now time.Time) error {
-	if s.Shortage || !s.Stores.funds(project.Cost, s.Reserves) {
+	if s.Ruins || s.Shortage || !s.Stores.funds(project.Cost, s.Reserves) {
 		return ErrStock
 	}
 	s.Stores = s.Stores.subtract(project.Cost)
@@ -213,9 +223,13 @@ func (s *State) Step(at time.Time) []Event {
 			s.NextWork = at.Add(Day)
 		} else if len(s.Queue) > 0 {
 			job := &s.Queue[0]
-			job.WorkLeft -= s.Households + s.Citizens
+			job.WorkLeft -= s.workUnits()
 			if job.WorkLeft <= 0 {
-				if !strings.HasPrefix(job.Project.ID, "muster:") {
+				if job.Project.ID == "repair-damage" {
+					s.WorkshopsDamaged = false
+					s.DamagedServices = nil
+				}
+				if !strings.HasPrefix(job.Project.ID, "muster:") && job.Project.ID != "repair-damage" {
 					s.Completed = append(s.Completed, job.Project.ID)
 				}
 				events = append(events, Event{Kind: "project-completed", Project: job.Project.ID, At: at})
@@ -238,9 +252,9 @@ func (s *State) harvest() {
 	fractions.Gold += 8 * units
 	switch s.Resource {
 	case "stone":
-		fractions.Stone += 2 * units
+		fractions.Stone += 2 * s.workUnits()
 	case "timber":
-		fractions.Timber += 2 * units
+		fractions.Timber += 2 * s.workUnits()
 	}
 	s.Stores = s.Stores.add(Goods{Timber: fractions.Timber / 24, Stone: fractions.Stone / 24, Gold: fractions.Gold / 24})
 	s.Shortage = grain < 0
@@ -267,7 +281,7 @@ func (s *State) govern(at time.Time) {
 // Debit spends surplus civic goods while preserving the governor's reserves.
 // Purchases and wagon dispatches share this ledger with construction.
 func (s *State) Debit(cost Goods) error {
-	if (s.Shortage && (cost.Grain > 0 || cost.Timber > 0 || cost.Stone > 0)) || !s.Stores.funds(cost, s.Reserves) {
+	if s.Ruins || (s.Shortage && (cost.Grain > 0 || cost.Timber > 0 || cost.Stone > 0)) || !s.Stores.funds(cost, s.Reserves) {
 		return ErrStock
 	}
 	s.Stores = s.Stores.subtract(cost)

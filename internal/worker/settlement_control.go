@@ -39,7 +39,7 @@ func knownSiegeTargets(ctx context.Context, tx *sql.Tx, scope world.Scope) ([]wo
 		JOIN frontier_known k ON k.world_id=f.world_id AND k.ruler_id=? AND k.q=f.q AND k.r=f.r
 		LEFT JOIN occupied_towns o ON o.world_id=f.world_id AND o.origin=f.ruler_id
 		JOIN rulers r ON r.world_id=f.world_id AND r.ruler_id=COALESCE(o.controller,f.ruler_id)
-		WHERE f.world_id=? AND r.ruler_id<>? AND NOT EXISTS(
+		WHERE f.world_id=? AND COALESCE(json_extract(CAST(t.document AS TEXT), '$.ruins'),0)=0 AND r.ruler_id<>? AND NOT EXISTS(
 			SELECT 1 FROM sieges s WHERE s.world_id=f.world_id AND s.site_key=f.ruler_id AND s.active=1)`,
 		scope.RulerID, scope.WorldID, scope.RulerID)
 	if err != nil {

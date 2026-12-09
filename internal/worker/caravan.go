@@ -514,7 +514,7 @@ func (s *store) captureTrade(ctx context.Context, tx *sql.Tx, state *tradeComman
 	if wagon.Voyage != nil {
 		wagon.SeizedFreight = wagon.Voyage.Goods()
 		if wagon.Voyage.Households > 0 {
-			if err := recordDisplacedSettlers(ctx, tx, state.scope.WorldID, ledger.id("displaced"), wagon, state.now); err != nil {
+			if err := s.recordDisplacedSettlers(ctx, tx, state.scope.WorldID, ledger.id("displaced"), wagon, state.now); err != nil {
 				return err
 			}
 		}
