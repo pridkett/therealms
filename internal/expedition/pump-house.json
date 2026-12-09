@@ -8,7 +8,8 @@
     "pump-house-tiles": {"path": "tiles/westgate-pump-house/tiles.png"},
     "westgate-pieces": {"path": "tiles/westgate-actors/pieces.png"},
     "drake-portrait": {"path": "tiles/westgate-actors/portraits/mooring-drake-v1.png"},
-    "slinger-portrait": {"path": "tiles/westgate-actors/portraits/reed-slinger-v1.png"}
+    "slinger-portrait": {"path": "tiles/westgate-actors/portraits/reed-slinger-v1.png"},
+    "runner-portrait": {"path": "tiles/westgate-actors/portraits/silt-runner-v1.png"}
   },
   "creatures": {
     "mooring-drake": {
@@ -28,6 +29,15 @@
       "actions": ["move", "attack", "defend"],
       "introduction": "A sling arcs into view above the gallery rail.",
       "pieces": "westgate-pieces", "portrait": "slinger-portrait"
+    },
+    "silt-runner": {
+      "name": "Silt runner", "habitat": "Wet foundations and bridges",
+      "motive": "Hunt unprotected prey", "faction": "channel",
+      "hp": 4, "defense": 11, "ap": 7, "morale": "pack hunter",
+      "target_preferences": ["exposed prey near the approaches"],
+      "actions": ["move", "attack"],
+      "introduction": "A silt runner lowers its head and darts toward the walkway.",
+      "pieces": "westgate-pieces", "portrait": "runner-portrait"
     },
     "engineer": {
       "name": "Engineer", "habitat": "The mill works",
@@ -52,7 +62,7 @@
     "pump-house": {
       "name": "Westgate Pump House", "map": "pump-house-tiles",
       "approaches": ["loading", "gallery"],
-      "creatures": ["mooring-drake", "reed-slinger", "engineer"],
+      "creatures": ["mooring-drake", "reed-slinger", "silt-runner", "engineer"],
       "interactions": ["chain", "locking-pin", "winch", "tool-locker"],
       "objectives": ["Open the crossing", "Escort both engineers to the loading doors"],
       "reward": "Recover the millwright's hook and unlock the freight route"

@@ -10,9 +10,15 @@ func (b *battle) escape(actor *Actor, exit Point) {
 }
 
 func (b *battle) carryCasualties() {
+	withdrew := make(map[string]bool)
+	for _, a := range b.state.Actors {
+		if a.Team == Party && a.Escaped && a.Condition() == Conscious {
+			withdrew[a.RulerID] = true
+		}
+	}
 	for i := range b.state.Actors {
 		a := &b.state.Actors[i]
-		if a.Team == Party && !a.Escaped && a.Condition() != Conscious && a.Condition() != Gone {
+		if a.Team == Party && withdrew[a.RulerID] && !a.Escaped && a.Condition() != Conscious && a.Condition() != Gone {
 			a.Escaped = true
 			b.emit("casualty_carried", a.ID, "", a.At, 0, a.Name+" is carried out.", "")
 		}

@@ -66,7 +66,7 @@ func (b *battle) joinInitiative(a Actor) {
 func patrolLookout(s State, ambusher Actor) (Actor, bool) {
 	const passiveDifficulty, sightRange = 13, 6
 	for _, a := range s.Actors {
-		if a.Team != Party || a.Escaped || a.Concealed || a.Condition() != Conscious ||
+		if a.Team != Party || a.allegiance() != Party || a.Escaped || a.Concealed || a.Condition() != Conscious ||
 			(a.GuardAP == 0 && a.passivePerception() < passiveDifficulty) || distance(a.At, ambusher.At) > sightRange {
 			continue
 		}
