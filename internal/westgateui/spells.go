@@ -92,3 +92,25 @@ func drawSpellCells(dst draw.Image, camera image.Rectangle, cells []expedition.P
 		draw.Draw(dst, image.Rect(1, 1, tileSize-1, tileSize-1).Add(at), ink, image.Point{}, draw.Over)
 	}
 }
+
+// outlineAim marks the same affected cells as the worker preview, including
+// occupied allied cells. A border stays distinct from both terrain and clouds.
+func outlineAim(dst draw.Image, camera image.Rectangle, cells []expedition.Point) {
+	tint := color.NRGBA{R: 248, G: 157, B: 60, A: 95}
+	drawSpellCells(dst, camera, cells, tint)
+	rim := image.NewUniform(color.NRGBA{R: 255, G: 209, B: 130, A: 245})
+	for _, cell := range cells {
+		if !image.Pt(cell.X, cell.Y).In(camera) {
+			continue
+		}
+		at := tileOffset(camera, cell)
+		for _, edge := range [...]image.Rectangle{
+			image.Rect(1, 1, tileSize-1, 3),
+			image.Rect(1, tileSize-3, tileSize-1, tileSize-1),
+			image.Rect(1, 3, 3, tileSize-3),
+			image.Rect(tileSize-3, 3, tileSize-1, tileSize-3),
+		} {
+			draw.Draw(dst, edge.Add(at), rim, image.Point{}, draw.Over)
+		}
+	}
+}

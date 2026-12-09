@@ -44,7 +44,16 @@ func TestWestgateTravelAndWinchSurviveWorkerRestart(t *testing.T) {
 	order(expedition.WedgeChain)
 	order(expedition.FreePin)
 	order(expedition.EndTurn)
+	crossing := expedition.Point{X: 11, Y: 5}
+	quote := world.WestgatePreview{Scope: scope, Revision: scene.Revision, At: crossing}
+	_, err = client.PreviewWestgate(ctx, quote)
+	checkRemoteError(t, err, "westgate_illegal")
 	winch, opened := order(expedition.TurnWinch)
+	quote.Revision = opened.Scene.Revision
+	route, err := client.PreviewWestgate(ctx, quote)
+	if err != nil || len(route.Steps) == 0 || route.Steps[len(route.Steps)-1] != crossing || route.Cost == 0 {
+		t.Fatalf("draining the channel did not make its squares reachable: %+v, %v", route, err)
+	}
 	if !opened.Scene.CrossingOpen || !opened.Scene.PinFreed || !opened.Scene.Tiles[4][10].Passable ||
 		!slices.ContainsFunc(opened.Events, func(event expedition.Event) bool { return event.Cue == "gate-rush" }) {
 		t.Fatal("the winch must open the crossing and emit a gate cue")

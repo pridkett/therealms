@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/color"
 	"image/draw"
 	"slices"
 	"strings"
@@ -207,7 +206,7 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 			return err
 		}
 	}
-	drawSpellCells(frame, camera, b.spell.Cells, color.NRGBA{R: 248, G: 157, B: 60, A: 95})
+	outlineAim(frame, camera, b.spell.Cells)
 	b.assets.room.draw(frame, "focus", tileOffset(camera, b.focus))
 	encoded, err := pngBytes(frame)
 	if err != nil {
