@@ -73,11 +73,25 @@ the terminal lobby. In **Account Settings → MCP credentials**, choose
 client with an `Authorization: Bearer <token>` header. A separate BBS account
 gives a SysOp-run agent its own ruler.
 
-Call `start_session` for your account's starting ruler. The world assigns its
-own board day. Use `get_ruler` with the returned session ID, then call
-`spend_movement` with that session ID, the reported revision, a unique
-command ID and a positive amount. Retry a command with the same ID, revision
-and amount to retrieve its saved result. End a session with `end_session`.
+Use `list_players` and `create_player` to manage your roster. Pass the
+selected `ruler_id` to `start_session`; omitting it selects your ruler
+when you have exactly one. To select from the door lobby, press **P** or
+choose **Choose ruler**. A new controller session replaces the previous
+session for that ruler on either interface.
 
-The in-game inbox, ruler selection and terminal handoff are tracked in the
-project's service and mail roadmap.
+The worker assigns the board day. Use `get_ruler` with the returned session
+ID, then call `spend_movement` with that session ID, the reported revision,
+a unique command ID and a positive amount. Retry a command with the same
+ID, revision and amount to retrieve its saved result. End a session with
+`end_session`.
+
+To set an installation-wide ruler creation limit, run this as the local
+operator on the worker socket.
+
+```sh
+./therealms ruler-limit --socket ./westgate/run/worker.sock --world-id westgate --limit 3
+```
+
+Add `--board-id BOARD --player-id ACCOUNT` for an account override. Set
+`unlimited` to allow any number of rulers or `inherit` to remove an account
+override. A lowered limit applies to future creation.

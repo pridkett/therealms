@@ -226,7 +226,17 @@ func testConfig(t *testing.T) Config {
 
 func testSession(t *testing.T, ctx context.Context, client *world.Client, worldID string) world.Scope {
 	t.Helper()
-	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: worldID, OwnerID: "42", RulerID: "ruler-1"})
+	owner := world.OwnerRef{WorldID: worldID, OwnerID: "42"}
+	page, err := client.ListRulers(ctx, world.RulerQuery{OwnerRef: owner})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Rulers) == 0 {
+		if _, err := client.CreateRuler(ctx, world.CreateRuler{OwnerRef: owner, RequestID: "test-founder", Name: "Test ruler"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: worldID, OwnerID: owner.OwnerID})
 	if err != nil {
 		t.Fatal(err)
 	}

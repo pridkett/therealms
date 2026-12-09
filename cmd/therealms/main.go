@@ -32,7 +32,8 @@ func run(ctx context.Context, args []string) error {
   therealms serve --db PATH --socket PATH --world-id ID [--board-zone ZONE] [--board-reset HH:MM]
   therealms status --socket PATH --world-id ID
   therealms door --socket PATH --world-id ID
-  therealms mcp --dir WORLD --mcp-socket PATH --mcp-world ID`
+  therealms mcp --dir WORLD --mcp-socket PATH --mcp-world ID
+  therealms ruler-limit --socket PATH --world-id ID --limit LIMIT`
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -56,6 +57,8 @@ func run(ctx context.Context, args []string) error {
 		}
 		config.BoardZoneFallback = os.Getenv("RENEGADE_BOARD_ZONE")
 		return worker.Run(ctx, config)
+	case "ruler-limit":
+		return setRulerLimit(ctx, args[1:])
 	case "mcp":
 		flags := flag.NewFlagSet("therealms mcp", flag.ContinueOnError)
 		var mcp doormcp.WorkerFlags

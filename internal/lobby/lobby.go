@@ -40,9 +40,20 @@ func Run(ctx context.Context, session *door.Session, client *world.Client, world
 	if err != nil || status.WorldID != worldID {
 		return notice(session, workerUnavailable)
 	}
-	err = screen.WithKitty(session, func(terminal *screen.KittyScreen) error {
-		return show(ctx, terminal, session, status.WorldID)
-	})
+	for ctx.Err() == nil {
+		chooseRuler := false
+		err = screen.WithKitty(session, func(terminal *screen.KittyScreen) error {
+			var err error
+			chooseRuler, err = show(ctx, terminal, session, status.WorldID)
+			return err
+		})
+		if err != nil || !chooseRuler {
+			break
+		}
+		if err = runRulerMenu(ctx, session, client, worldID); err != nil {
+			break
+		}
+	}
 	if errors.Is(err, screen.ErrUnavailable) {
 		return notice(session, kittyRequired)
 	}
@@ -66,6 +77,8 @@ func normalExit(ctx context.Context, err error) error {
 type layout struct {
 	panel       screen.Placement
 	button      image.Rectangle
+	playButton  image.Rectangle
+	playLabel   string
 	buttonLabel string
 	titleRow    int
 	statusRow   int
@@ -96,10 +109,14 @@ func arrange(geometry door.Geometry) layout {
 	label = clip(label, width)
 	buttonX := center(cols, len(label))
 	buttonRow := min(rows, top+artRows+4)
+	playLabel := clip(" P: Choose ruler ", width)
+	playX := center(cols, len(playLabel))
+	playRow := buttonRow - 1
 	return layout{
 		panel:       screen.Placement{Col: center(cols, artCols), Row: top + 3, Cols: artCols, Rows: artRows},
 		button:      image.Rect(buttonX, buttonRow, buttonX+len(label), buttonRow+1),
 		buttonLabel: label, titleRow: top, statusRow: top + 1,
+		playButton: image.Rect(playX, playRow, playX+len(playLabel), playRow+1), playLabel: playLabel,
 	}
 }
 
@@ -126,6 +143,9 @@ func (l layout) paint(session *door.Session, geometry door.Geometry, worldID str
 	if l.statusRow < l.button.Min.Y {
 		line(l.statusRow, "", "Connected world  "+worldID)
 	}
+	if l.playButton.Min.Y > l.statusRow {
+		line(l.playButton.Min.Y, "\x1b[7m", l.playLabel)
+	}
 	line(l.button.Min.Y, "\x1b[7m", l.buttonLabel)
 	if _, err := session.Write([]byte(output.String())); err != nil {
 		return err
@@ -133,7 +153,7 @@ func (l layout) paint(session *door.Session, geometry door.Geometry, worldID str
 	return session.Flush()
 }
 
-func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, worldID string) error {
+func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, worldID string) (bool, error) {
 	var picture screen.ImageID
 	var placed bool
 	for ctx.Err() == nil {
@@ -141,22 +161,22 @@ func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Sessi
 		current := arrange(geometry)
 		if placed {
 			if err := terminal.Invalidate(picture, 1); err != nil {
-				return err
+				return false, err
 			}
 			placed = false
 		}
 		if err := current.paint(session, geometry, worldID); err != nil {
-			return err
+			return false, err
 		}
 		if current.panel.Cols > 0 && current.panel.Rows > 0 {
 			if picture == 0 {
 				encoded, err := illustration()
 				if err != nil {
-					return err
+					return false, err
 				}
 				picture, err = terminal.Upload(encoded)
 				if err != nil {
-					return err
+					return false, err
 				}
 			}
 			// A font or window change can occur while the initial image uploads.
@@ -167,7 +187,7 @@ func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Sessi
 				if session.Geometry() != geometry {
 					continue
 				}
-				return err
+				return false, err
 			}
 			placed = true
 		}
@@ -175,25 +195,33 @@ func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Sessi
 		for ctx.Err() == nil {
 			key, ok, err := session.KeyWithin(100 * time.Millisecond)
 			if err != nil {
-				return err
+				return false, err
 			}
 			if !ok {
 				continue
 			}
 			switch key.Upper() {
+			case 'P':
+				return true, nil
 			case door.KeyEnter, door.KeyEsc, 'Q':
-				return nil
+				return false, nil
 			}
 			if key == door.KeyResize || key == screen.Redraw || key == 12 || session.Geometry() != geometry {
 				break
 			}
 			x, y, wheel, mouse := key.Mouse()
-			if mouse && wheel == 0 && image.Pt(x, y).In(current.button) {
-				return nil
+			if mouse && wheel == 0 {
+				point := image.Pt(x, y)
+				if current.playButton.Min.Y > current.statusRow && point.In(current.playButton) {
+					return true, nil
+				}
+				if point.In(current.button) {
+					return false, nil
+				}
 			}
 		}
 	}
-	return nil
+	return false, nil
 }
 
 func illustration() ([]byte, error) {

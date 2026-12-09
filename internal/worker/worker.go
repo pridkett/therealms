@@ -207,6 +207,7 @@ func listenLocked(path string) (*net.UnixListener, error) {
 func (s *store) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.clockRoutes(mux)
+	s.rulerRoutes(mux)
 	mux.Handle("/mcp", s.playerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("world_id") != s.worldID {
@@ -261,6 +262,14 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusForbidden, "wrong_owner", err.Error()
 		case errors.Is(err, errSession):
 			status, code, message = http.StatusForbidden, "invalid_session", err.Error()
+		case errors.Is(err, errNoRuler):
+			status, code, message = http.StatusConflict, "no_ruler", err.Error()
+		case errors.Is(err, errSelectRuler):
+			status, code, message = http.StatusConflict, "selection_required", err.Error()
+		case errors.Is(err, errRosterLimit):
+			status, code, message = http.StatusConflict, "ruler_limit", err.Error()
+		case errors.Is(err, errCreateReplay):
+			status, code, message = http.StatusConflict, "creation_id_conflict", err.Error()
 		case errors.Is(err, errCommandID):
 			status, code, message = http.StatusConflict, "command_id_conflict", err.Error()
 		case errors.Is(err, errEffectID):

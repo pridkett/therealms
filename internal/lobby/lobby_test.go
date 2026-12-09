@@ -162,6 +162,7 @@ func openTerminal(t *testing.T, client *world.Client) *terminalHarness {
 	h := &terminalHarness{master: master, chunks: make(chan string, 16), done: make(chan struct{})}
 	t.Cleanup(func() {
 		cancel()
+		_ = master.Close()
 		<-h.done
 	})
 	go func() {
