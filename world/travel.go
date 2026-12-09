@@ -1,0 +1,66 @@
+package world
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/pridkett/therealms/internal/travel"
+)
+
+type MovementRules struct {
+	UnitsPerHex int    `json:"units_per_hex"`
+	DailyHexes  int    `json:"daily_hexes"`
+	EffectiveOn string `json:"effective_on,omitempty"`
+}
+
+func (r MovementRules) Allowance() int { return r.UnitsPerHex * r.DailyHexes }
+
+type TravelSettings struct {
+	WorldID string `json:"world_id"`
+	MovementRules
+}
+
+type Location struct {
+	Hex      travel.Landmark `json:"hex"`
+	Interior string          `json:"interior,omitempty"`
+	Revision int64           `json:"revision"`
+}
+
+type TravelView struct {
+	Location      Location          `json:"location"`
+	Neighbors     []travel.Landmark `json:"neighbors"`
+	Remaining     int               `json:"remaining_movement"`
+	ThresholdCost int               `json:"westgate_entry_cost"`
+	Rules         MovementRules     `json:"movement_rules"`
+}
+
+type TravelMove struct {
+	Scope
+	CommandID string     `json:"command_id"`
+	Revision  int64      `json:"expected_revision"`
+	To        travel.Hex `json:"to"`
+}
+
+type TravelReceipt struct {
+	CommandID string     `json:"command_id"`
+	Cost      int        `json:"cost"`
+	View      TravelView `json:"view"`
+}
+
+func (c *Client) Travel(ctx context.Context, scope Scope) (TravelView, error) {
+	var view TravelView
+	err := c.call(ctx, http.MethodPost, "/v1/travel/map", scope, &view)
+	return view, err
+}
+
+func (c *Client) MoveOverland(ctx context.Context, req TravelMove) (TravelReceipt, error) {
+	var receipt TravelReceipt
+	err := c.call(ctx, http.MethodPost, "/v1/travel/move", req, &receipt)
+	return receipt, err
+}
+
+func (c *Client) SetMovementRules(ctx context.Context, req TravelSettings) (MovementRules, error) {
+	var rules MovementRules
+	err := c.call(ctx, http.MethodPost, "/v1/admin/movement", req, &rules)
+	return rules, err
+}

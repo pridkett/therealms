@@ -16,6 +16,7 @@ import (
 
 const operatorUsage = `Usage:
   therealms admin status --socket PATH --world-id ID [--json]
+  therealms admin movement --socket PATH --world-id ID --ratio N --hexes N
   therealms admin backup --db PATH --backup PATH --world-id ID
   therealms admin restore --backup PATH --db PATH --world-id ID`
 
@@ -51,6 +52,25 @@ func runOperator(ctx context.Context, args []string) error {
 		}
 		_, err = fmt.Fprint(os.Stdout, formatOperatorStatus(status))
 		return err
+	case "movement":
+		socket := fs.String("socket", "", "private world worker socket")
+		ratio := fs.Int("ratio", 0, "movement units per overland hex")
+		hexes := fs.Int("hexes", 0, "daily overland hex allowance")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 || *socket == "" || *worldID == "" || *ratio < 1 || *hexes < 1 {
+			return errors.New("admin movement requires --socket, --world-id, --ratio and --hexes")
+		}
+		client := world.NewClient(*socket)
+		defer client.Close()
+		rules, err := client.SetMovementRules(ctx, world.TravelSettings{
+			WorldID: *worldID, MovementRules: world.MovementRules{UnitsPerHex: *ratio, DailyHexes: *hexes},
+		})
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(rules)
 	case "backup", "restore":
 		database := fs.String("db", "", "world SQLite database path")
 		backup := fs.String("backup", "", "standalone backup path")

@@ -12,6 +12,7 @@ import (
 type OperatorStatus struct {
 	Status
 	Calendar          Calendar            `json:"calendar"`
+	MovementRules     MovementRules       `json:"movement_rules"`
 	DailyMovement     int                 `json:"daily_movement_units"`
 	DefaultRulerLimit *int64              `json:"default_ruler_limit"`
 	RulerOverrides    int64               `json:"ruler_overrides"`

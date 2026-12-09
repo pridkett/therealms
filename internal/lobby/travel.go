@@ -1,0 +1,56 @@
+package lobby
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+
+	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/world"
+)
+
+func runTravel(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	var notice string
+	for {
+		view, err := client.Travel(ctx, scope)
+		if err != nil {
+			return err
+		}
+		info := []string{fmt.Sprintf("%d movement left (%d world hexes). Each overland step costs %d.",
+			view.Remaining, view.Remaining/view.Rules.UnitsPerHex, view.Rules.UnitsPerHex)}
+		if notice != "" {
+			info = append(info, notice)
+		}
+		if view.Location.Interior != "" {
+			info = append(info, "The party is inside Westgate Pump House.")
+		} else if view.ThresholdCost == 1 {
+			info = append(info, "Choose Westgate Pump House from the ruler menu to enter here for one movement.")
+		}
+		var items []screen.Item
+		for i, near := range view.Neighbors {
+			items = append(items, screen.Item{Key: byte('1' + i), Label: near.Name, Detail: near.Terrain})
+		}
+		items = append(items, screen.Item{Key: 'B', Label: "Back to your ruler"})
+		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+			Title: "Westgate overland map", Subtitle: view.Location.Hex.Name,
+			Info: info, Items: items, Theme: screen.Amber,
+		})
+		if err != nil || selected < 0 || selected == len(view.Neighbors) {
+			return err
+		}
+		_, err = client.MoveOverland(ctx, world.TravelMove{
+			Scope: scope, CommandID: rand.Text(), Revision: view.Location.Revision, To: view.Neighbors[selected].At,
+		})
+		if err != nil {
+			var refusal *world.RemoteError
+			if !errors.As(err, &refusal) {
+				return err
+			}
+			notice = terminalText(refusal.Message)
+			continue
+		}
+		notice = ""
+	}
+}

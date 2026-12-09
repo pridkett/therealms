@@ -74,7 +74,7 @@ var migrations = []string{`
 		receipt BLOB NOT NULL,
 		PRIMARY KEY (world_id, ruler_id, command_id),
 		FOREIGN KEY (world_id, ruler_id) REFERENCES rulers(world_id, ruler_id)
-	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration, westgateMigration, founderMigration, observationMigration}
+	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration, westgateMigration, founderMigration, observationMigration, travelMigration}
 
 func openStore(ctx context.Context, path, worldID string) (*store, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
@@ -162,16 +162,20 @@ func (s *store) snapshot(ctx context.Context, scope world.Scope) (world.Snapshot
 }
 
 func readSnapshot(ctx context.Context, tx *sql.Tx, scope world.Scope) (world.Snapshot, error) {
-	snapshot := world.Snapshot{Scope: scope, RemainingMovement: initialMovement}
+	rules, err := rulesOn(ctx, tx, scope.WorldID, scope.BoardDay)
+	if err != nil {
+		return world.Snapshot{}, err
+	}
+	snapshot := world.Snapshot{Scope: scope, RemainingMovement: rules.Allowance()}
 	var owner string
-	err := tx.QueryRowContext(ctx, `
+	err = tx.QueryRowContext(ctx, `
 		SELECT r.owner_id, COALESCE(m.revision, 0), COALESCE(m.remaining, ?),
 			COALESCE(e.revision, 0), COALESCE(e.seconds, 0)
 		FROM rulers r
 		LEFT JOIN movement m ON (m.world_id, m.ruler_id, m.board_day) = (r.world_id, r.ruler_id, ?)
 		LEFT JOIN expedition_time e ON (e.world_id, e.ruler_id) = (r.world_id, r.ruler_id)
 		WHERE r.world_id = ? AND r.ruler_id = ?`,
-		initialMovement, scope.BoardDay, scope.WorldID, scope.RulerID).
+		rules.Allowance(), scope.BoardDay, scope.WorldID, scope.RulerID).
 		Scan(&owner, &snapshot.Revision, &snapshot.RemainingMovement, &snapshot.ExpeditionRevision, &snapshot.ExpeditionSeconds)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):

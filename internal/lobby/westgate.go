@@ -50,6 +50,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		}
 		items := []screen.Item{
 			{Key: 'W', Label: label},
+			{Key: 'T', Label: "Overland map"},
 			{Key: 'M', Label: "Messages"},
 			{Key: 'P', Label: partyLabel},
 			{Key: 'B', Label: "Back to your rulers"},
@@ -62,6 +63,11 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			return err
 		}
 		switch items[selected].Key {
+		case 'T':
+			if err := runTravel(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'M':
 			if err := runMessages(ctx, terminal, client, scope, sound); err != nil {
 				return err
@@ -99,6 +105,10 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 }
 
 func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, company world.FounderState) (world.WestgateScene, bool, error) {
+	view, err := client.Travel(ctx, scope)
+	if err != nil {
+		return world.WestgateScene{}, false, err
+	}
 	items := []screen.Item{
 		{Key: 'G', Label: "Gallery stairs", Detail: "One sample novice. Wedge the chain before turning the winch."},
 		{Key: 'L', Label: "Loading doors", Detail: "Four sample novices. Fight across the working bridge."},
@@ -109,14 +119,14 @@ func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Cl
 	}
 	choice, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 		Title: "Westgate Pump House", Subtitle: "Two engineers are trapped beyond the channel",
-		Info: []string{"Travel and entry cost 37 movement."}, Theme: screen.Amber,
+		Info: []string{fmt.Sprintf("Travel and entry cost %d movement.", view.ThresholdCost)}, Theme: screen.Amber,
 		Items:   items,
 		Default: 0,
 	})
 	if err != nil || choice < 0 || items[choice].Key == 'B' {
 		return world.WestgateScene{}, false, err
 	}
-	var request = world.WestgateStart{Scope: scope, CommandID: rand.Text()}
+	request := world.WestgateStart{Scope: scope, CommandID: rand.Text(), TravelRevision: &view.Location.Revision}
 	switch items[choice].Key {
 	case 'G':
 		request.Approach, request.PartySize = expedition.ApproachGallery, 1
