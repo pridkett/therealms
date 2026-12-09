@@ -57,19 +57,27 @@ func (s *store) observations(ctx context.Context, scope world.Scope, cursor int6
 		return world.ObservedEvents{}, err
 	}
 	out := world.ObservedEvents{Site: world.WestgateSite, Batches: []world.EventBatch{}}
-	err = tx.QueryRowContext(ctx, `SELECT revision FROM westgate_encounters WHERE world_id = ? AND ruler_id = ?`,
-		scope.WorldID, scope.RulerID).Scan(&out.Revision)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	current, err := loadWestgate(ctx, tx, scope)
+	if err != nil {
 		return world.ObservedEvents{}, err
 	}
+	out.Revision = current.revision
 	if cursor > out.Revision {
 		return world.ObservedEvents{}, errFutureObservation
 	}
 
-	rows, err := tx.QueryContext(ctx, `
-		SELECT revision, events FROM westgate_observations
-		WHERE world_id = ? AND ruler_id = ? AND revision > ?
-		ORDER BY revision LIMIT ?`, scope.WorldID, scope.RulerID, cursor, limit+1)
+	var rows *sql.Rows
+	if len(current.state.Participants) > 0 {
+		rows, err = tx.QueryContext(ctx, `
+			SELECT revision, events FROM westgate_shared_observations
+			WHERE world_id = ? AND leader = ? AND cycle = ? AND viewer = ? AND revision > ?
+			ORDER BY revision LIMIT ?`, scope.WorldID, current.leader, current.cycle, scope.RulerID, cursor, limit+1)
+	} else {
+		rows, err = tx.QueryContext(ctx, `
+			SELECT revision, events FROM westgate_observations
+			WHERE world_id = ? AND ruler_id = ? AND revision > ?
+			ORDER BY revision LIMIT ?`, scope.WorldID, scope.RulerID, cursor, limit+1)
+	}
 	if err != nil {
 		return world.ObservedEvents{}, err
 	}

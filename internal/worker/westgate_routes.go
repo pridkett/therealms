@@ -3,10 +3,15 @@ package worker
 import (
 	"context"
 	"net/http"
+
+	"github.com/pridkett/therealms/world"
 )
 
 func (s *store) westgateRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/westgate/scene", westgateHandler(s.westgate))
+	mux.HandleFunc("POST /v1/westgate/events", westgateHandler(func(ctx context.Context, req world.WestgateEventRequest) (world.ObservedEvents, error) {
+		return s.observations(ctx, req.Scope, req.Cursor, req.Limit)
+	}))
 	mux.HandleFunc("POST /v1/westgate/site", westgateHandler(s.siteStatus))
 	mux.HandleFunc("POST /v1/admin/dungeon", westgateHandler(s.setDungeonIdle))
 	mux.HandleFunc("POST /v1/westgate/start", westgateHandler(s.startWestgate))

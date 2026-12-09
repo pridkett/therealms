@@ -72,7 +72,8 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 
 func mcpExpeditionError(err error) error {
 	switch {
-	case errors.Is(err, expedition.ErrIllegal), errors.Is(err, errWestgateNoMovement), errors.Is(err, errWestgateMissing), errors.Is(err, errUnfoundedCompany):
+	case errors.Is(err, expedition.ErrIllegal), errors.Is(err, errWestgateNoMovement), errors.Is(err, errWestgateMissing), errors.Is(err, errUnfoundedCompany),
+		errors.Is(err, errSharedCompany), errors.Is(err, errRosterLocked):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, errSiteRevision), errors.Is(err, errWestgateRevision):
 		return doormcp.Refuse("The encounter changed. Call get_scene for its current revision and legal orders.")

@@ -30,26 +30,27 @@ type board struct {
 	data   world.WestgateScene
 	assets artwork
 
-	focus       expedition.Point
-	path        expedition.MovePreview
-	spell       expedition.SpellPreview
-	layout      viewport
-	placedView  viewport
-	base        screen.ImageID
-	background  *image.RGBA
-	repaint     bool
-	focusDirty  bool
-	status      string
-	sound       effects
-	cues        []expedition.Event
-	reduced     bool
-	animation   *animation
-	lastFrame   string
-	menu        []expedition.Command
-	menuKind    string
-	firstPerson bool
-	facing      int
-	projection  *perspective
+	focus          expedition.Point
+	path           expedition.MovePreview
+	spell          expedition.SpellPreview
+	layout         viewport
+	placedView     viewport
+	base           screen.ImageID
+	background     *image.RGBA
+	repaint        bool
+	focusDirty     bool
+	status         string
+	sound          effects
+	cues           []expedition.Event
+	reduced        bool
+	animation      *animation
+	lastFrame      string
+	menu           []expedition.Command
+	menuKind       string
+	nextSharedPoll time.Time
+	firstPerson    bool
+	facing         int
+	projection     *perspective
 }
 
 type animation struct {
@@ -133,6 +134,9 @@ func (b *board) run(terminal *screen.KittyScreen) error {
 	b.port.Print("\x1b[0m\x1b[2J")
 	discardPointer := false
 	for b.ctx.Err() == nil {
+		if err := b.refreshShared(); err != nil {
+			return err
+		}
 		g := b.port.Geometry()
 		if g.Cells.X < 20 || g.Cells.Y < 9 {
 			return ErrSmall
@@ -286,6 +290,13 @@ func (b *board) buttons() []button {
 func (b *board) paintStatus() error {
 	cols, rows := b.layout.geometry.Cells.X, b.layout.geometry.Cells.Y
 	header := fmt.Sprintf("Westgate Pump House   Round %d", b.data.Round)
+	if len(b.data.Participants) > 0 {
+		if b.waitingForAlly() {
+			header = "Ally's turn   " + header
+		} else {
+			header = "Your turn   " + header
+		}
+	}
 	for _, actor := range b.data.Actors {
 		if actor.ID == b.data.Active {
 			header += fmt.Sprintf("   %s  HP %d/%d  AP %d/%d", terminalText(actor.Name), actor.HP, actor.MaxHP, actor.AP, actor.MaxAP)
@@ -369,7 +380,12 @@ func (b *board) focusText() string {
 	var parts []string
 	for _, actor := range b.data.Actors {
 		if actor.At == p && !actor.Escaped && !actor.Destroyed {
-			parts = append(parts, terminalText(actor.Name)+" "+string(actor.Condition()))
+			label := terminalText(actor.Name) + " " + string(actor.Condition())
+			if actor.Control != nil {
+				rule, _ := expedition.SpellInfo(actor.Control.Spell)
+				label += fmt.Sprintf(" / %s %d turns", rule.Name, actor.Control.TurnsLeft)
+			}
+			parts = append(parts, label)
 		}
 	}
 	if len(parts) == 0 {
@@ -439,6 +455,10 @@ func (b *board) key(key door.Key) (bool, error) {
 		b.menuKind = "inspect"
 		return true, nil
 	case 'A':
+		if b.waitingForAlly() {
+			b.status, b.focusDirty = "Your ally is choosing an action.", true
+			return false, nil
+		}
 		for _, action := range b.data.Actions {
 			if action.Kind != expedition.Move && action.Kind != expedition.ReleaseSpell {
 				b.menu = append(b.menu, action)
@@ -520,6 +540,10 @@ func (b *board) point(p expedition.Point) error {
 }
 
 func (b *board) commitFocus() (bool, error) {
+	if b.waitingForAlly() {
+		b.status, b.focusDirty = "Your ally is choosing an action.", true
+		return false, nil
+	}
 	var choices []expedition.Command
 	for _, action := range b.data.Actions {
 		if action.At == b.focus {
@@ -552,28 +576,21 @@ func (b *board) order(order expedition.Command) error {
 		if !errors.As(err, &remote) {
 			return err
 		}
-		if remote.Code == "westgate_revision" {
+		if remote.Code == "westgate_revision" || remote.Code == "site_revision" {
 			scene, refreshErr := b.client.Westgate(b.ctx, b.scope)
 			if refreshErr != nil {
 				return refreshErr
 			}
-			b.data = scene
-			b.spell = expedition.SpellPreview{}
+			b.installScene(scene, nil)
 		}
 		b.repaint, b.focusDirty, b.status = true, true, remote.Message
 		return nil
 	}
-	oldActive, wasExploring := b.data.Active, b.data.Exploring
-	b.data, b.cues = receipt.Scene, receipt.Events
-	if oldActive != b.data.Active {
-		b.focus = sceneFocus(b.data)
-	}
+	wasExploring := b.data.Exploring
+	b.installScene(receipt.Scene, receipt.Events)
 	if order.Kind == expedition.StartSpell {
 		b.firstPerson = false
 	}
-	b.startAnimation(receipt.Events)
-	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""
-	b.repaint, b.focusDirty = true, true
 	if wasExploring && !b.data.Exploring {
 		b.firstPerson = false
 		b.focus = sceneFocus(b.data)

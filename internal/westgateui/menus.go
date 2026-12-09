@@ -53,6 +53,12 @@ func actionLabel(order expedition.Command, scene world.WestgateScene) string {
 			return "Dismiss " + spell.Name
 		case expedition.ReleaseSpell:
 			return "Release " + spell.Name
+		case expedition.CastControl:
+			for _, target := range scene.Actors {
+				if target.ID == order.Target {
+					return fmt.Sprintf("%s on %s (%d AP)", spell.Name, terminalText(target.Name), spell.AP)
+				}
+			}
 		}
 	}
 	label := strings.ReplaceAll(string(order.Kind), "_", " ")

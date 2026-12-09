@@ -204,7 +204,11 @@ func createWestgateFounder(t *testing.T, ctx context.Context, client *world.Clie
 
 func buildWestgateCompany(t *testing.T, ctx context.Context, client *world.Client, scope world.Scope, classes []founder.Class) founder.State {
 	t.Helper()
-	party := founderOrder(t, ctx, client, scope, 0, "choose-town", founder.Command{Kind: founder.ChooseTown, TownID: "westgate-ford"})
+	survey, err := client.SurveyFrontier(ctx, scope)
+	if err != nil || len(survey.Sites) == 0 {
+		t.Fatalf("founding sites: %+v, %v", survey, err)
+	}
+	party := founderOrder(t, ctx, client, scope, 0, "choose-town", founder.Command{Kind: founder.ChooseTown, TownID: survey.Sites[0].ID})
 	for i, class := range classes {
 		n := string(rune('1' + i))
 		party = founderOrder(t, ctx, client, scope, party.Revision, "draft-"+n, founder.Command{Kind: founder.BeginHero, Class: class})

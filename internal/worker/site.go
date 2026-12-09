@@ -197,10 +197,11 @@ func claimSiteProperty(ctx context.Context, tx *sql.Tx, scope world.Scope, site 
 		if *claim.holder == "" || *claim.holder == claim.before {
 			continue
 		}
+		owner := westgatePropertyOwner(*next, *claim.holder, scope.RulerID)
 		changed, err := tx.ExecContext(ctx, `
 			INSERT INTO westgate_property(world_id, cycle, item, ruler_id, holder) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT(world_id, cycle, item) DO NOTHING`,
-			scope.WorldID, site.cycle, claim.item, scope.RulerID, *claim.holder)
+			scope.WorldID, site.cycle, claim.item, owner, *claim.holder)
 		if err != nil {
 			return err
 		}
@@ -221,7 +222,7 @@ func claimSiteProperty(ctx context.Context, tx *sql.Tx, scope world.Scope, site 
 			UPDATE westgate_property SET recovered=1 WHERE world_id=?
 			AND (cycle=? OR (cycle<0 AND recovered=0))
 			AND item=? AND ruler_id=? AND holder=?`,
-			scope.WorldID, site.cycle, item.ID, scope.RulerID, item.Holder)
+			scope.WorldID, site.cycle, item.ID, westgatePropertyOwner(*next, item.Holder, scope.RulerID), item.Holder)
 		if err != nil {
 			return err
 		}
@@ -235,6 +236,13 @@ func claimSiteProperty(ctx context.Context, tx *sql.Tx, scope world.Scope, site 
 	}
 	next.Result.Items = kept
 	return nil
+}
+
+func westgatePropertyOwner(state expedition.State, id, fallback string) string {
+	if actor, ok := state.Actor(id); ok && actor.RulerID != "" {
+		return actor.RulerID
+	}
+	return fallback
 }
 
 func (s *store) siteStatus(ctx context.Context, scope world.Scope) (world.WestgateSiteStatus, error) {

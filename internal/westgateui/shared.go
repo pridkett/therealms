@@ -1,0 +1,59 @@
+package westgateui
+
+import (
+	"time"
+
+	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/world"
+)
+
+const sharedPollInterval = 400 * time.Millisecond
+
+func (b *board) waitingForAlly() bool {
+	return len(b.data.Participants) > 0 && b.data.ActiveController != b.scope.RulerID
+}
+
+func (b *board) refreshShared() error {
+	if len(b.data.Participants) == 0 || time.Now().Before(b.nextSharedPoll) {
+		return nil
+	}
+	b.nextSharedPoll = time.Now().Add(sharedPollInterval)
+	scene, err := b.client.Westgate(b.ctx, b.scope)
+	if err != nil {
+		return err
+	}
+	// A site change can affect terrain without taking an initiative turn.
+	if scene.Revision == b.data.Revision && scene.SiteRevision == b.data.SiteRevision {
+		return nil
+	}
+	var observed []expedition.Event
+	if scene.Revision > b.data.Revision {
+		journal, err := b.client.WestgateEvents(b.ctx, world.WestgateEventRequest{
+			Scope: b.scope, Cursor: b.data.Revision, Limit: 100,
+		})
+		if err != nil {
+			return err
+		}
+		for _, batch := range journal.Batches {
+			if batch.Revision > scene.Revision {
+				break
+			}
+			for _, item := range batch.Events {
+				observed = append(observed, item.Event)
+			}
+		}
+	}
+	b.installScene(scene, observed)
+	return nil
+}
+
+func (b *board) installScene(scene world.WestgateScene, events []expedition.Event) {
+	oldActive := b.data.Active
+	b.data, b.cues = scene, events
+	if oldActive != scene.Active && !b.waitingForAlly() {
+		b.focus = sceneFocus(scene)
+	}
+	b.startAnimation(events)
+	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""
+	b.repaint, b.focusDirty = true, true
+}
