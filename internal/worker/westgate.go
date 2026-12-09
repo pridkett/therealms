@@ -247,6 +247,9 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 				if err := s.settleWestgatePursuit(ctx, tx, scope, current.cycle, *next.Result); err != nil {
 					return world.WestgateReceipt{}, err
 				}
+				if err := recordWestgateDeed(ctx, tx, scope, current.cycle, next.Result); err != nil {
+					return world.WestgateReceipt{}, err
+				}
 				from, err := loadLocation(ctx, tx, scope)
 				if err != nil {
 					return world.WestgateReceipt{}, err

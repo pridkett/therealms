@@ -43,6 +43,13 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 
+	_, err = client.CreateRuler(ctx, world.CreateRuler{
+		OwnerRef:  world.OwnerRef{WorldID: config.WorldID, OwnerID: world.BBSOwnerID("board", 41)},
+		RequestID: "offline-contact", Name: "Rene the Surveyor",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	term := openTerminal(t, client)
 	lobby := term.waitFor(t, 0, "\x1b_Ga=p,")
 	term.send(t, "P")
@@ -102,6 +109,14 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	founding = term.waitFor(t, len(reopened), "Choose your town")
 	term.send(t, "B")
 	opened = term.waitFor(t, len(founding), "Movement remaining: 96")
+	term.send(t, "U")
+	contacts := term.waitFor(t, len(opened), "Rene the Surveyor")
+	term.send(t, "1")
+	profile := term.waitFor(t, len(contacts), "Offer a personal pact")
+	term.send(t, "O")
+	pact := term.waitFor(t, len(profile), "Personal pact offered.")
+	term.send(t, "B")
+	opened = term.waitFor(t, len(pact), "Movement remaining: 96")
 	term.send(t, "T")
 	mapView := term.waitFor(t, len(opened), "Old causeway")
 	term.send(t, "1")
