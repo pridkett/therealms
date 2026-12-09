@@ -1,7 +1,6 @@
 package realmsmail
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"log/slog"
@@ -13,17 +12,12 @@ import (
 
 const serviceContextEnv = "RENEGADE_SERVICE_CONTEXT_JSON"
 
-type transport interface {
-	Binding(context.Context) (doormail.Binding, error)
-	Send(context.Context, doormail.Notice) (doormail.Receipt, error)
-}
-
 type Store struct {
 	db        *sql.DB
 	worldID   string
 	now       func() time.Time
 	boardHint doormail.Binding
-	transport transport
+	transport doormail.Transport
 	wake      chan struct{}
 }
 
@@ -37,19 +31,18 @@ func Open(db *sql.DB, worldID string, now func() time.Time) (*Store, func()) {
 			hint = doormail.Binding{}
 		}
 	}
-	socket, credential := os.Getenv("RENEGADE_MAIL_SOCKET"), os.Getenv("RENEGADE_MAIL_CREDENTIAL")
-	if socket == "" && credential == "" {
-		return newStore(db, worldID, now, hint, nil), func() {}
-	}
-	client, err := doormail.OpenUnix(socket, credential)
+	client, err := doormail.OpenEnvironment()
 	if err != nil {
 		slog.Warn("invalid board mail service configuration", "world", worldID)
+		return newStore(db, worldID, now, hint, nil), func() {}
+	}
+	if client == nil {
 		return newStore(db, worldID, now, hint, nil), func() {}
 	}
 	return newStore(db, worldID, now, hint, client), client.Close
 }
 
-func newStore(db *sql.DB, worldID string, now func() time.Time, hint doormail.Binding, transport transport) *Store {
+func newStore(db *sql.DB, worldID string, now func() time.Time, hint doormail.Binding, transport doormail.Transport) *Store {
 	if now == nil {
 		now = time.Now
 	}
