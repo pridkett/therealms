@@ -223,7 +223,7 @@ func (p paths) to(at Point) (MovePreview, bool) {
 
 func PreviewMove(s State, at Point) (MovePreview, error) {
 	actor, ok := s.Actor(s.Active)
-	if s.Result != nil || !ok || actor.Team != Party || actor.Condition() != Conscious || actor.Still || actor.AP <= 0 || at == actor.At {
+	if s.Result != nil || !ok || actor.Team != Party || actor.Condition() != Conscious || actor.Still || actor.Casting != nil || actor.AP <= 0 || at == actor.At {
 		return MovePreview{}, illegal("the active adventurer cannot move")
 	}
 	path, found := findPaths(s, actor.At, actor.AP).to(at)

@@ -32,22 +32,23 @@ type WestgatePreview struct {
 // WestgateScene is the visible projection of the saved encounter. The random
 // stream, hidden creatures and pending internal effects stay with the worker.
 type WestgateScene struct {
-	Site         string               `json:"site,omitempty"`
-	Initiative   []string             `json:"initiative,omitempty"`
-	Revision     int64                `json:"revision"`
-	Remaining    int                  `json:"remaining_movement"`
-	Active       string               `json:"active"`
-	Round        int                  `json:"round"`
-	Approach     expedition.Approach  `json:"approach,omitempty"`
-	Actors       []expedition.Actor   `json:"actors"`
-	Tiles        [][]expedition.Tile  `json:"tiles"`
-	Actions      []expedition.Command `json:"actions"`
-	Threat       *expedition.Threat   `json:"threat,omitempty"`
-	PinFreed     bool                 `json:"pin_freed"`
-	CrossingOpen bool                 `json:"crossing_open"`
-	LockerOpened bool                 `json:"locker_opened"`
-	Recent       []expedition.Event   `json:"recent"`
-	Result       *expedition.Result   `json:"result,omitempty"`
+	Site         string                 `json:"site,omitempty"`
+	Initiative   []string               `json:"initiative,omitempty"`
+	Revision     int64                  `json:"revision"`
+	Remaining    int                    `json:"remaining_movement"`
+	Active       string                 `json:"active"`
+	Round        int                    `json:"round"`
+	Approach     expedition.Approach    `json:"approach,omitempty"`
+	Actors       []expedition.Actor     `json:"actors"`
+	Tiles        [][]expedition.Tile    `json:"tiles"`
+	Actions      []expedition.Command   `json:"actions"`
+	Threat       *expedition.Threat     `json:"threat,omitempty"`
+	Areas        []expedition.SpellArea `json:"spell_areas,omitempty"`
+	PinFreed     bool                   `json:"pin_freed"`
+	CrossingOpen bool                   `json:"crossing_open"`
+	LockerOpened bool                   `json:"locker_opened"`
+	Recent       []expedition.Event     `json:"recent"`
+	Result       *expedition.Result     `json:"result,omitempty"`
 }
 
 type WestgateReceipt struct {
@@ -78,4 +79,10 @@ func (c *Client) PreviewWestgate(ctx context.Context, req WestgatePreview) (expe
 	var path expedition.MovePreview
 	err := c.call(ctx, http.MethodPost, "/v1/westgate/preview", req, &path)
 	return path, err
+}
+
+func (c *Client) PreviewWestgateSpell(ctx context.Context, req WestgatePreview) (expedition.SpellPreview, error) {
+	var preview expedition.SpellPreview
+	err := c.call(ctx, http.MethodPost, "/v1/westgate/preview-spell", req, &preview)
+	return preview, err
 }

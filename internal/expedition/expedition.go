@@ -57,6 +57,7 @@ type Command struct {
 	Actor  string `json:"actor,omitempty"`
 	Target string `json:"target,omitempty"`
 	At     Point  `json:"at"`
+	Spell  Spell  `json:"spell,omitempty"`
 }
 
 type Event struct {
@@ -122,6 +123,10 @@ type Actor struct {
 
 	Founder    *FounderLoadout `json:"founder,omitempty"`
 	Ammunition int             `json:"ammunition,omitempty"`
+
+	Spells       []SpellUse `json:"spells,omitempty"`
+	Casting      *Casting   `json:"casting,omitempty"`
+	SpellPenalty int        `json:"spell_penalty,omitempty"`
 }
 
 func (a Actor) Condition() Condition {
@@ -177,19 +182,20 @@ type Result struct {
 }
 
 type State struct {
-	PackNamespace string   `json:"pack_namespace,omitempty"`
-	PackVersion   string   `json:"pack_version,omitempty"`
-	Approach      Approach `json:"approach"`
-	Actors        []Actor  `json:"actors"`
-	Initiative    []string `json:"initiative"`
-	Active        string   `json:"active,omitempty"`
-	Round         int      `json:"round"`
-	PinFreed      bool     `json:"pin_freed"`
-	ChainWedged   bool     `json:"chain_wedged"`
-	CrossingOpen  bool     `json:"crossing_open"`
-	LockerOpened  bool     `json:"locker_opened"`
-	Threat        *Threat  `json:"threat,omitempty"`
-	Result        *Result  `json:"result,omitempty"`
+	PackNamespace string      `json:"pack_namespace,omitempty"`
+	PackVersion   string      `json:"pack_version,omitempty"`
+	Approach      Approach    `json:"approach"`
+	Actors        []Actor     `json:"actors"`
+	Initiative    []string    `json:"initiative"`
+	Active        string      `json:"active,omitempty"`
+	Round         int         `json:"round"`
+	PinFreed      bool        `json:"pin_freed"`
+	ChainWedged   bool        `json:"chain_wedged"`
+	CrossingOpen  bool        `json:"crossing_open"`
+	LockerOpened  bool        `json:"locker_opened"`
+	Threat        *Threat     `json:"threat,omitempty"`
+	Result        *Result     `json:"result,omitempty"`
+	Areas         []SpellArea `json:"areas,omitempty"`
 
 	Seed          uint64 `json:"seed"`
 	Turn          int    `json:"turn"`
@@ -214,6 +220,11 @@ func (s State) VisibleActors() []Actor {
 	result := make([]Actor, 0, len(s.Actors))
 	for _, actor := range s.Actors {
 		if !actor.Concealed {
+			if actor.Casting != nil {
+				visible := *actor.Casting
+				visible.Waiting = nil
+				actor.Casting = &visible
+			}
 			result = append(result, actor)
 		}
 	}
@@ -265,7 +276,8 @@ func New(approach Approach, partySize int, seed uint64) (State, error) {
 		{ID: "fighter", Name: "Ida", Kind: "fighter", Team: Party, HP: 12, MaxHP: 12, Defense: 16, MaxAP: 8},
 		{ID: "thief", Name: "Ilen", Kind: "thief", Team: Party, HP: 8, MaxHP: 8, Defense: 13, MaxAP: 8},
 		{ID: "cleric", Name: "Mara", Kind: "cleric", Team: Party, HP: 10, MaxHP: 10, Defense: 15, MaxAP: 8, Cures: 2},
-		{ID: "wizard", Name: "Tovin", Kind: "wizard", Team: Party, HP: 7, MaxHP: 7, Defense: 11, MaxAP: 8, Binds: 1},
+		{ID: "wizard", Name: "Tovin", Kind: "wizard", Team: Party, HP: 7, MaxHP: 7, Defense: 11, MaxAP: 8, Binds: 1,
+			Spells: []SpellUse{{Fireball, 1}, {StinkingCloud, 1}, {GatheringFlame, 2}}},
 	}
 	if partySize < 1 || partySize > len(heroes) {
 		return State{}, illegal("the starting expedition accepts one to four novices")

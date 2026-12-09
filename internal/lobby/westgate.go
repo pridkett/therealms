@@ -111,7 +111,7 @@ func enterWestgate(ctx context.Context, terminal *door.Session, client *world.Cl
 	}
 	items := []screen.Item{
 		{Key: 'G', Label: "Gallery stairs", Detail: "One sample novice. Wedge the chain before turning the winch."},
-		{Key: 'L', Label: "Loading doors", Detail: "Four sample novices. Fight across the working bridge."},
+		{Key: 'L', Label: "Loading doors", Detail: "Four sample adventurers, including a wizard with prepared area spells."},
 		{Key: 'B', Label: "Back"},
 	}
 	if company.Confirmed {

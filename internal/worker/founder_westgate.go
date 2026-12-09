@@ -81,6 +81,13 @@ func saveCompanyConsequences(ctx context.Context, tx *sql.Tx, scope world.Scope,
 				left = actor.Cures
 			case founder.Binding:
 				left = actor.Binds
+			default:
+				for _, spell := range actor.Spells {
+					if founder.Spell(spell.Spell) == use.Spell {
+						left = spell.Remaining
+						break
+					}
+				}
 			}
 			if left != use.Remaining {
 				use.Remaining = left

@@ -26,7 +26,12 @@ func (b *battle) advance() {
 			b.state.Round++
 		}
 		actor := b.actor(b.state.Initiative[b.state.Turn])
-		if actor == nil || actor.Escaped || actor.Concealed {
+		if actor == nil {
+			continue
+		}
+		b.spellOpportunity(actor.ID)
+		b.advanceAreas(actor.ID)
+		if actor.Escaped || actor.Concealed {
 			continue
 		}
 		if actor.Condition() == Dying {
@@ -38,9 +43,15 @@ func (b *battle) advance() {
 		if actor.Condition() != Conscious {
 			continue
 		}
-		actor.AP = actor.MaxAP
+		actor.AP = max(0, actor.MaxAP-actor.SpellPenalty)
+		actor.SpellPenalty = 0
 		actor.GuardAP, actor.Defending = 0, false
 		actor.Still, actor.Bound = actor.Bound, false
+		b.expose(actor)
+		if actor.Condition() != Conscious || !b.castingTurn(actor) {
+			actor.AP = 0
+			continue
+		}
 		switch actor.Team {
 		case Party:
 			b.state.Active = actor.ID
@@ -235,7 +246,10 @@ func (b *battle) resolveShove(actor *Actor) {
 	from := mover.At
 	mover.At = to
 	b.emit("shoved", actor.ID, mover.ID, to, 0, mover.Name+" is shoved one square.", "")
-	b.react(mover, from)
+	b.expose(mover)
+	if mover.Condition() == Conscious {
+		b.react(mover, from)
+	}
 }
 
 func (b *battle) drakeDefeated() bool {

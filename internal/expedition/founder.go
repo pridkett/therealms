@@ -9,14 +9,16 @@ import (
 // FounderLoadout is the battle's snapshot of a real roster member. Gear and
 // appearance stay pinned even when the company is inspected between turns.
 type FounderLoadout struct {
-	Ancestry      founder.Ancestry   `json:"ancestry"`
-	Appearance    founder.Appearance `json:"appearance"`
-	KitID         string             `json:"kit_id"`
-	Weapon        founder.Weapon     `json:"weapon"`
-	Aim           int                `json:"aim"`
-	DamageBonus   int                `json:"damage_bonus"`
-	InitiativeDex int                `json:"initiative_dexterity"`
-	StrengthSave  int                `json:"strength_save"`
+	Ancestry         founder.Ancestry   `json:"ancestry"`
+	Appearance       founder.Appearance `json:"appearance"`
+	KitID            string             `json:"kit_id"`
+	Weapon           founder.Weapon     `json:"weapon"`
+	Aim              int                `json:"aim"`
+	DamageBonus      int                `json:"damage_bonus"`
+	InitiativeDex    int                `json:"initiative_dexterity"`
+	StrengthSave     int                `json:"strength_save"`
+	DexteritySave    int                `json:"dexterity_save"`
+	ConstitutionSave int                `json:"constitution_save"`
 }
 
 func NewWithCompany(approach Approach, heroes []founder.Hero, seed uint64) (State, error) {
@@ -48,6 +50,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 				Ancestry: hero.Ancestry, Appearance: hero.Appearance, KitID: hero.Gear.ID,
 				Weapon: hero.Gear.Weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
 				InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
+				DexteritySave: sheet.Saves[founder.Dexterity], ConstitutionSave: sheet.Saves[founder.Constitution],
 			},
 		}
 		for _, spell := range hero.Prepared {
@@ -56,6 +59,10 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 				actor.Cures = spell.Remaining
 			case founder.Binding:
 				actor.Binds = spell.Remaining
+			default:
+				if _, ok := SpellInfo(Spell(spell.Spell)); ok {
+					actor.Spells = append(actor.Spells, SpellUse{Spell(spell.Spell), spell.Remaining})
+				}
 			}
 		}
 		if ammunition := hero.Gear.Weapon.Ammunition; ammunition != "" {
