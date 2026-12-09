@@ -29,14 +29,13 @@ func TestHostedDoorResizesAndLeavesByMouse(t *testing.T) {
 	initial := arrangeLanding(initialGeometry, false)
 	first := term.waitFor(t, 0, fmt.Sprintf("c=%d,r=%d,z=-1", initial.panel.Cols, initial.panel.Rows))
 	if !strings.Contains(first, "Connected world  westgate") ||
-		!strings.Contains(first, "P: Choose ruler") ||
-		!strings.Contains(first, "Enter / Esc: Return to BBS") ||
-		!strings.Contains(first, "\x1b_Ga=t,") ||
+		!strings.Contains(first, "Press any key to continue") ||
+		!strings.Contains(first, "Click: Return to BBS") ||
+		strings.Count(first, "\x1b_Ga=t,") != 1 ||
 		strings.Contains(first, "A: Administration") ||
 		strings.Contains(first, "a=q,") {
 		t.Fatal("expected a hosted connection frame and an uploaded illustration")
 	}
-	artCommands := strings.Count(first, "\x1b_Ga=t,")
 	if len(first) > 192*1024 {
 		t.Fatalf("initial terminal frame is %d bytes", len(first))
 	}
@@ -50,8 +49,8 @@ func TestHostedDoorResizesAndLeavesByMouse(t *testing.T) {
 	term.send(t, fmt.Sprintf("\x1b[<0;%d;%dM", oldExit.X, oldExit.Y))
 	resized := arrangeLanding(door.Geometry{Cells: image.Pt(44, 16), Pixels: image.Pt(352, 256)}, false)
 	second := term.waitFor(t, len(first), fmt.Sprintf("c=%d,r=%d,z=-1", resized.panel.Cols, resized.panel.Rows))
-	if strings.Count(second, "\x1b_Ga=t,") != artCommands ||
-		!strings.Contains(second[len(first):], "a=d,d=i") {
+	if strings.Count(second, "\x1b_Ga=t,") != 1 ||
+		strings.Count(second[len(first):], "a=d,d=i") != 1 {
 		t.Fatal("resize must replace the placement without re-uploading the illustration")
 	}
 
@@ -59,7 +58,7 @@ func TestHostedDoorResizesAndLeavesByMouse(t *testing.T) {
 	term.send(t, fmt.Sprintf("\x1b[<0;%d;%dM", newExit.X, newExit.Y))
 	final := term.waitFor(t, len(second), "\x1b[?25h")
 	term.waitExit(t)
-	if !strings.Contains(final[len(second):], "a=d,d=I") ||
+	if strings.Count(final[len(second):], "a=d,d=I") != 1 ||
 		!strings.Contains(final[len(second):], "\x1b[?1006l") ||
 		!strings.Contains(final[len(second):], "\x1b[?1049l") {
 		t.Fatal("exiting must release the image and restore the terminal")
@@ -69,12 +68,12 @@ func TestHostedDoorResizesAndLeavesByMouse(t *testing.T) {
 	}
 }
 
-func TestStandaloneDoorProbesAndLeavesByKeyboard(t *testing.T) {
+func TestStandaloneDoorProbesAndAdvancesByKeyboard(t *testing.T) {
 	t.Setenv("RENEGADE_CONTEXT_JSON", "")
 	if err := os.Unsetenv("RENEGADE_CONTEXT_JSON"); err != nil {
 		t.Fatal(err)
 	}
-	client, calls := testWorld(t)
+	client, calls := testWorld(t, emptyRulerList)
 	term := openTerminal(t, client)
 
 	query := term.waitFor(t, 0, ";AAAA\x1b\\")
@@ -83,13 +82,57 @@ func TestStandaloneDoorProbesAndLeavesByKeyboard(t *testing.T) {
 		t.Fatal("the world was contacted before a valid Kitty probe")
 	}
 	term.send(t, "\x1b_Gi="+id[1]+";OK\x1b\\")
-	initial := term.waitFor(t, len(query), "\x1b_Ga=p,")
+	initial := term.waitFor(t, len(query), "z=-1")
 	term.send(t, "\r")
-	term.waitFor(t, len(initial), "\x1b[?25h")
+	rulers := term.waitFor(t, len(initial), "[Q] Return to BBS")
+	term.send(t, "Q")
+	term.waitFor(t, len(rulers), "\x1b[?25h")
 	term.waitExit(t)
 	if calls.Load() != 1 {
 		t.Fatalf("world calls = %d; want 1", calls.Load())
 	}
+}
+
+func TestHostedDoorAnyKeyAdvancesAndRulerQReturnsToBBS(t *testing.T) {
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
+	for _, input := range []struct{ name, keys string }{
+		{"punctuation", "?"},
+		{"enter", "\r"},
+		{"escape", "\x1b"},
+		{"q", "q"},
+		{"arrow", "\x1b[C"},
+	} {
+		t.Run(input.name, func(t *testing.T) {
+			client, _ := testWorld(t, emptyRulerList)
+			term := openTerminal(t, client)
+			landing := term.waitFor(t, 0, "z=-1")
+			term.send(t, input.keys)
+			rulers := term.waitFor(t, len(landing), "[Q] Return to BBS")
+			term.send(t, "Q")
+			term.waitFor(t, len(rulers), "\x1b[?25h")
+			term.waitExit(t)
+		})
+	}
+}
+
+func emptyRulerList(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/rulers/list", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(world.RulerPage{})
+	})
+}
+
+func clickLandingExit(t *testing.T, terminal *terminalHarness, operator bool) {
+	t.Helper()
+	size, err := pty.GetsizeFull(terminal.master)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := arrangeLanding(door.Geometry{
+		Cells:  image.Pt(int(size.Cols), int(size.Rows)),
+		Pixels: image.Pt(int(size.X), int(size.Y)),
+	}, operator)
+	exit := view.buttons[len(view.buttons)-1].bounds
+	terminal.send(t, fmt.Sprintf("\x1b[<0;%d;%dM", exit.Min.X, exit.Min.Y))
 }
 
 func TestUnsupportedHostedDoorNeverContactsWorld(t *testing.T) {

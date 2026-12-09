@@ -75,7 +75,7 @@ func TestDefaultLoadingDoorUsesPreviewBeforeReleasingSpell(t *testing.T) {
 	press("Q", "Resume Westgate Pump House")
 	press("B", "Your rulers")
 	press("B", "\x1b_Ga=p,")
-	term.send(t, "Q")
+	clickLandingExit(t, term, false)
 	term.waitExit(t)
 
 	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})

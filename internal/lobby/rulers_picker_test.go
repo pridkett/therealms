@@ -82,7 +82,7 @@ func TestHostedGraphicalRulerPickerPreviewsPagesAndPreservesControl(t *testing.T
 	if !strings.Contains(press("\x1b[B", "z=11")[keyboard:], "Hero levels: 1, 1") || !strings.Contains(shown[keyboard:], towns[1]) {
 		t.Fatal("keyboard focus did not change the settlement preview")
 	}
-	view := layoutRulerPicker(screen.CanvasViewport{Cells: image.Pt(80, 24), Pixels: image.Pt(640, 384)}, 8, 11)
+	view := layoutRulerPicker(screen.CanvasViewport{Cells: image.Pt(80, 24), Pixels: image.Pt(640, 384)}, 8, 12)
 	hover := func(what, code int) string {
 		box := view.actions[what]
 		center := box.Min.Add(box.Size().Div(2))
@@ -98,7 +98,7 @@ func TestHostedGraphicalRulerPickerPreviewsPagesAndPreservesControl(t *testing.T
 		t.Fatal(err)
 	}
 	shown = terminal.waitFor(t, len(shown), "c=48,r=18")
-	view = layoutRulerPicker(screen.CanvasViewport{Cells: image.Pt(48, 18), Pixels: image.Pt(384, 288)}, 8, 11)
+	view = layoutRulerPicker(screen.CanvasViewport{Cells: image.Pt(48, 18), Pixels: image.Pt(384, 288)}, 8, 12)
 	press(hover(1, 35), "2 heroes")
 	press(hover(1, 0), "Take control?")
 	press("N", "Your rulers")
@@ -110,6 +110,6 @@ func TestHostedGraphicalRulerPickerPreviewsPagesAndPreservesControl(t *testing.T
 		t.Fatalf("preview opened a controller: %+v, %v", inspect, err)
 	}
 	press("B", "\x1b_Ga=p,")
-	terminal.send(t, "Q")
+	clickLandingExit(t, terminal, false)
 	terminal.waitExit(t)
 }

@@ -49,7 +49,7 @@ func TestHostedKittyDuelConsentAndRecaps(t *testing.T) {
 		pressSharedDoor(t, terminal, "B", "Movement remaining:")
 		pressSharedDoor(t, terminal, "B", "Your rulers")
 		pressSharedDoor(t, terminal, "B", "\x1b_Ga=p,")
-		terminal.send(t, "Q")
+		clickLandingExit(t, terminal, false)
 		terminal.waitExit(t)
 	}
 }

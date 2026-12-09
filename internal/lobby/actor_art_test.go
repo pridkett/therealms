@@ -238,7 +238,7 @@ func leaveActorTestDoor(t *testing.T, term *terminalHarness, press func(string, 
 	t.Helper()
 	press("B", "Your rulers")
 	press("B", "\x1b_Ga=p,")
-	term.send(t, "Q")
+	clickLandingExit(t, term, false)
 	term.waitExit(t)
 }
 

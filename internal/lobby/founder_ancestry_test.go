@@ -66,7 +66,7 @@ func TestHostedFounderSavesExpandedAncestries(t *testing.T) {
 	press("Y", "Movement remaining:")
 	press("B", "Your rulers")
 	press("B", "\x1b_Ga=p,")
-	terminal.send(t, "Q")
+	clickLandingExit(t, terminal, false)
 	terminal.waitExit(t)
 
 	scope, err = client.StartSession(ctx, ref)

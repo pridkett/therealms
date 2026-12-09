@@ -163,6 +163,6 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	reopened = term.waitFor(t, len(paused), "Your rulers")
 	term.send(t, "B")
 	term.waitFor(t, len(reopened), "\x1b_Ga=p,")
-	term.send(t, "q")
+	clickLandingExit(t, term, false)
 	term.waitExit(t)
 }

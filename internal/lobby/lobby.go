@@ -16,6 +16,8 @@ import (
 const kittyRequired = "The Realms requires Kitty graphics. Enable graphics on a compatible terminal and try again."
 const workerUnavailable = "The Realms world is unavailable. Ask your sysop to check the world worker."
 
+var errReturnToBBS = errors.New("caller returned to the BBS")
+
 // Run checks the caller's terminal before connecting to the worker.
 func Run(ctx context.Context, session *door.Session, client *world.Client, worldID string) error {
 	supported, err := session.ProbeKitty()
@@ -55,6 +57,9 @@ func Run(ctx context.Context, session *door.Session, client *world.Client, world
 		if err != nil {
 			break
 		}
+	}
+	if errors.Is(err, errReturnToBBS) {
+		return nil
 	}
 	if errors.Is(err, screen.ErrUnavailable) {
 		return notice(session, kittyRequired)
