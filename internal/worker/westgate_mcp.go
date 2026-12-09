@@ -58,11 +58,12 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSceneInput
-			CommandID string             `json:"command_id" jsonschema:"Stable ID for this command"`
-			Order     expedition.Command `json:"order" jsonschema:"Typed order from the current scene including actor and any target"`
+			CommandID    string             `json:"command_id" jsonschema:"Stable ID for this command"`
+			SiteRevision *int64             `json:"expected_site_revision,omitempty" jsonschema:"Shared site revision from get_scene"`
+			Order        expedition.Command `json:"order" jsonschema:"Typed order from the current scene including actor and any target"`
 		}) (world.WestgateReceipt, error) {
 			receipt, err := s.orderWestgate(ctx, world.WestgateOrder{
-				Scope: mcpScope(caller, in.Session), CommandID: in.CommandID, Revision: in.Revision, Order: in.Order,
+				Scope: mcpScope(caller, in.Session), CommandID: in.CommandID, Revision: in.Revision, SiteRevision: in.SiteRevision, Order: in.Order,
 			})
 			return receipt, mcpExpeditionError(err)
 		})
@@ -72,7 +73,7 @@ func mcpExpeditionError(err error) error {
 	switch {
 	case errors.Is(err, expedition.ErrIllegal), errors.Is(err, errWestgateNoMovement), errors.Is(err, errWestgateMissing), errors.Is(err, errUnfoundedCompany):
 		return doormcp.Refuse(err.Error())
-	case errors.Is(err, errWestgateRevision):
+	case errors.Is(err, errSiteRevision), errors.Is(err, errWestgateRevision):
 		return doormcp.Refuse("The encounter changed. Call get_scene for its current revision and legal orders.")
 	default:
 		return mcpTravelError(err)

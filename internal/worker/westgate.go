@@ -34,6 +34,8 @@ var (
 
 type savedWestgate struct {
 	revision int64
+	cycle    int64
+	site     siteState
 	state    expedition.State
 	recent   []expedition.Event
 }
@@ -41,8 +43,8 @@ type savedWestgate struct {
 func loadWestgate(ctx context.Context, tx *sql.Tx, scope world.Scope) (savedWestgate, error) {
 	var current savedWestgate
 	var state, recent []byte
-	err := tx.QueryRowContext(ctx, `SELECT revision, state, recent_events FROM westgate_encounters
-		WHERE world_id = ? AND ruler_id = ?`, scope.WorldID, scope.RulerID).Scan(&current.revision, &state, &recent)
+	err := tx.QueryRowContext(ctx, `SELECT revision, cycle, state, recent_events FROM westgate_encounters
+		WHERE world_id = ? AND ruler_id = ?`, scope.WorldID, scope.RulerID).Scan(&current.revision, &current.cycle, &state, &recent)
 	if errors.Is(err, sql.ErrNoRows) {
 		return current, nil
 	}
@@ -52,11 +54,18 @@ func loadWestgate(ctx context.Context, tx *sql.Tx, scope world.Scope) (savedWest
 	if err := json.Unmarshal(state, &current.state); err != nil {
 		return savedWestgate{}, err
 	}
+	current.site, err = readSite(ctx, tx, scope.WorldID)
+	if err != nil {
+		return savedWestgate{}, err
+	}
+	if current.state.Result == nil {
+		current.state = current.site.withFixtures(current.state)
+	}
 	return current, json.Unmarshal(recent, &current.recent)
 }
 
 func (from savedWestgate) projection(remaining int) world.WestgateScene {
-	if from.revision == 0 {
+	if from.revision == 0 || from.cycle != from.site.cycle {
 		return world.WestgateScene{Remaining: remaining}
 	}
 	s := from.state
@@ -68,7 +77,7 @@ func (from savedWestgate) projection(remaining int) world.WestgateScene {
 		}
 	}
 	return world.WestgateScene{
-		Site: world.WestgateSite, Initiative: s.VisibleInitiative(),
+		Site: world.WestgateSite, SiteRevision: from.site.revision, Initiative: s.VisibleInitiative(),
 		Revision: from.revision, Remaining: remaining, Active: s.Active, Round: s.Round,
 		Approach: s.Approach, Actors: s.VisibleActors(), Tiles: tiles, Actions: expedition.Actions(s),
 		Threat: s.Threat, PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
@@ -87,10 +96,10 @@ func (from savedWestgate) save(ctx context.Context, tx *sql.Tx, scope world.Scop
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO westgate_encounters(world_id, ruler_id, revision, state, recent_events) VALUES (?, ?, ?, ?, ?)
+		INSERT INTO westgate_encounters(world_id, ruler_id, revision, state, recent_events, cycle) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(world_id, ruler_id) DO UPDATE SET
-		revision = excluded.revision, state = excluded.state, recent_events = excluded.recent_events`,
-		scope.WorldID, scope.RulerID, from.revision, state, recent)
+		revision = excluded.revision, state = excluded.state, recent_events = excluded.recent_events, cycle = excluded.cycle`,
+		scope.WorldID, scope.RulerID, from.revision, state, recent, from.cycle)
 	return err
 }
 
@@ -125,7 +134,11 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			if current.revision != 0 {
+			site, err := readSite(ctx, tx, scope.WorldID)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if current.revision != 0 && current.cycle == site.cycle {
 				return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
 			}
 			from, err := loadLocation(ctx, tx, scope)
@@ -165,7 +178,12 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if _, err := saveLocation(ctx, tx, scope, from, travel.PumpHouse, interior); err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			current = savedWestgate{revision: 1, state: state}
+			state = site.withFixtures(state)
+			site, err = writeSiteAction(ctx, tx, scope, site, state)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			current = savedWestgate{revision: current.revision + 1, cycle: site.cycle, site: site, state: state}
 			if err := current.save(ctx, tx, scope); err != nil {
 				return world.WestgateReceipt{}, err
 			}
@@ -183,13 +201,23 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			if current.revision == 0 {
+			if current.revision == 0 || current.cycle != current.site.cycle {
 				return world.WestgateReceipt{}, errWestgateMissing
+			}
+			if req.SiteRevision != nil && *req.SiteRevision != current.site.revision {
+				return world.WestgateReceipt{}, errSiteRevision
 			}
 			if current.revision != req.Revision {
 				return world.WestgateReceipt{}, errWestgateRevision
 			}
 			next, events, err := expedition.Apply(current.state, req.Order)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			if err := claimSiteProperty(ctx, tx, scope, current.site, current.state, &next); err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			current.site, err = writeSiteAction(ctx, tx, scope, current.site, next)
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
@@ -240,7 +268,7 @@ func (s *store) previewWestgate(ctx context.Context, req world.WestgatePreview) 
 	if err != nil {
 		return expedition.MovePreview{}, err
 	}
-	if current.revision == 0 {
+	if current.revision == 0 || current.cycle != current.site.cycle {
 		return expedition.MovePreview{}, errWestgateMissing
 	}
 	if current.revision != req.Revision {

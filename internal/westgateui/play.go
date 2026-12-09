@@ -437,7 +437,7 @@ func (b *board) commitFocus() (bool, error) {
 }
 
 func (b *board) order(order expedition.Command) error {
-	request := world.WestgateOrder{Scope: b.scope, CommandID: rand.Text(), Revision: b.data.Revision, Order: order}
+	request := world.WestgateOrder{Scope: b.scope, CommandID: rand.Text(), Revision: b.data.Revision, SiteRevision: &b.data.SiteRevision, Order: order}
 	receipt, err := b.client.OrderWestgate(b.ctx, request)
 	if err != nil && b.ctx.Err() == nil {
 		var remote *world.RemoteError

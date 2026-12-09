@@ -18,9 +18,10 @@ type WestgateStart struct {
 
 type WestgateOrder struct {
 	Scope
-	CommandID string             `json:"command_id"`
-	Revision  int64              `json:"revision"`
-	Order     expedition.Command `json:"order"`
+	CommandID    string             `json:"command_id"`
+	SiteRevision *int64             `json:"site_revision,omitempty"`
+	Revision     int64              `json:"revision"`
+	Order        expedition.Command `json:"order"`
 }
 
 type WestgatePreview struct {
@@ -32,6 +33,7 @@ type WestgatePreview struct {
 // WestgateScene is the visible projection of the saved encounter. The random
 // stream, hidden creatures and pending internal effects stay with the worker.
 type WestgateScene struct {
+	SiteRevision int64                  `json:"site_revision"`
 	Site         string                 `json:"site,omitempty"`
 	Initiative   []string               `json:"initiative,omitempty"`
 	Revision     int64                  `json:"revision"`

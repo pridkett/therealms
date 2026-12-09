@@ -311,7 +311,7 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusBadRequest, "travel_blocked", err.Error()
 		case errors.Is(err, errWestgateNoMovement):
 			status, code, message = http.StatusConflict, "westgate_movement", err.Error()
-		case errors.Is(err, errWestgateRevision):
+		case errors.Is(err, errSiteRevision), errors.Is(err, errWestgateRevision):
 			status, code, message = http.StatusConflict, "westgate_revision", err.Error()
 		case errors.Is(err, errWestgateMissing):
 			status, code, message = http.StatusConflict, "westgate_missing", err.Error()
