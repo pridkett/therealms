@@ -34,10 +34,14 @@ func (s *store) playerMCP() http.Handler {
 		})
 	doormcp.AddTool(server, "start_session", "Take control of an owned ruler for the current day. If a session already controls that ruler, this request replaces it.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
-			RulerID string `json:"ruler_id,omitempty" jsonschema:"Stable ID from list_players; optional only when exactly one ruler qualifies"`
+			RulerID   string `json:"ruler_id,omitempty" jsonschema:"Stable ID from list_players; optional only when exactly one ruler qualifies"`
+			CopyToBBS *bool  `json:"copy_to_bbs,omitempty" jsonschema:"Welcome and notice copies to the Renegade mailbox; defaults on at first entry"`
 		}) (world.Scope, error) {
 			owner := mcpOwner(c)
-			scope, err := s.startSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: in.RulerID, ControllerGrant: c.Grant})
+			scope, err := s.startSession(ctx, world.RulerRef{
+				WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: in.RulerID, ControllerGrant: c.Grant,
+				MailEntry: &world.MailEntryOptions{BoardID: c.BoardID, PlayerID: c.PlayerID, CopyToBBS: in.CopyToBBS},
+			})
 			return scope, mcpGameError(err)
 		})
 	doormcp.AddTool(server, "end_session", "End your ruler's session.", true,
@@ -61,6 +65,9 @@ func (s *store) playerMCP() http.Handler {
 			})
 			return receipt, mcpGameError(err)
 		})
+	if s.mail != nil {
+		s.registerMailTools(server, s.mail)
+	}
 	return doormcp.BrokerHandler(server, s.worldID)
 }
 

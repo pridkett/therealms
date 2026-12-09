@@ -95,3 +95,25 @@ operator on the worker socket.
 Add `--board-id BOARD --player-id ACCOUNT` for an account override. Set
 `unlimited` to allow any number of rulers or `inherit` to remove an account
 override. A lowered limit applies to future creation.
+
+## Private Messages and BBS delivery
+
+Open **Messages** after selecting a ruler. The account welcome is shared by
+your rulers. Each ruler sees their own notices. The first-entry choice and
+the **Renegade mailbox copies** setting apply to the whole account. Turning
+copies off cancels pending copies and leaves the in-game inbox available.
+Turning copies back on applies to new notices.
+
+Renegade provisions the sender under **SysOp Menu → Doors → The Realms**.
+The world worker reports the current binding and sends pending messages
+while callers are offline. The host operator can check it on the worker's
+private Unix socket. Use the socket path from the worker's `--socket`
+argument and **your own** Renegade account number for a test.
+
+```sh
+therealms mail check --socket PATH --world-id the-realms
+therealms mail retry --socket PATH --world-id the-realms
+therealms mail test --socket PATH --world-id the-realms --recipient-id ID
+```
+
+Reuse `--request-id` to repeat a test whose acknowledgment was lost.

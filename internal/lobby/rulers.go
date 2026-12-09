@@ -139,7 +139,13 @@ func askRulerName(session *door.Session) (string, error) {
 }
 
 func openRuler(ctx context.Context, terminal *door.Session, client *world.Client, owner world.OwnerRef, ruler world.Ruler) error {
-	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})
+	entry, err := prepareMailEntry(ctx, terminal, client, owner)
+	if err != nil || entry == nil {
+		return err
+	}
+	scope, err := client.StartSession(ctx, world.RulerRef{
+		WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID, MailEntry: entry,
+	})
 	if err != nil {
 		return err
 	}
@@ -152,10 +158,17 @@ func openRuler(ctx context.Context, terminal *door.Session, client *world.Client
 	if err != nil {
 		return err
 	}
-	_, err = screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
-		Title: terminalText(ruler.Name), Subtitle: "Board day " + snapshot.BoardDay,
-		Info: []string{fmt.Sprintf("Movement remaining: %d", snapshot.RemainingMovement)}, Theme: screen.Amber,
-		Items: []screen.Item{{Key: 'B', Label: "Back to your rulers"}}, Default: 0,
-	})
-	return err
+	for {
+		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+			Title: terminalText(ruler.Name), Subtitle: "Board day " + snapshot.BoardDay,
+			Info: []string{fmt.Sprintf("Movement remaining: %d", snapshot.RemainingMovement)}, Theme: screen.Amber,
+			Items: []screen.Item{{Key: 'M', Label: "Messages"}, {Key: 'B', Label: "Back to your rulers"}},
+		})
+		if err != nil || selected != 0 {
+			return err
+		}
+		if err := runMessages(ctx, terminal, client, scope); err != nil {
+			return err
+		}
+	}
 }
