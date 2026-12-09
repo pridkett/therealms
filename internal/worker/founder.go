@@ -20,9 +20,21 @@ func (s *store) founderState(ctx context.Context, scope world.Scope) (world.Foun
 	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
 		return world.FounderState{}, err
 	}
-	state, err := founder.Load(ctx, tx, founderRuler(scope))
+	key := founderRuler(scope)
+	state, err := founder.Load(ctx, tx, key)
 	if err != nil {
 		return world.FounderState{}, err
+	}
+	seat, err := courtTownKey(ctx, tx, scope)
+	if err != nil {
+		return world.FounderState{}, err
+	}
+	if seat != key {
+		charter, err := founder.Load(ctx, tx, seat)
+		if err != nil {
+			return world.FounderState{}, err
+		}
+		state.Town = charter.Town
 	}
 	return state, tx.Commit()
 }
@@ -34,7 +46,11 @@ func (s *store) orderFounder(ctx context.Context, request world.FounderOrder) (w
 	}{request, "founder"}
 	return commitGameCommand(ctx, s, request.Scope, request.CommandID, payload,
 		func(tx *sql.Tx, scope world.Scope) (world.FounderReceipt, error) {
-			if err := ensureDuelRosterFree(ctx, tx, scope); err != nil {
+			checkRoster := ensureDuelRosterFree
+			if request.Order.Kind == founder.Reorder {
+				checkRoster = ensureCourtRosterFree
+			}
+			if err := checkRoster(ctx, tx, scope); err != nil {
 				return world.FounderReceipt{}, err
 			}
 			key := founderRuler(scope)

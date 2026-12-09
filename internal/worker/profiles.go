@@ -88,7 +88,11 @@ func (s *store) alliedAccess(ctx context.Context, query world.RulerQueryScope) (
 	if err := s.resolveSession(ctx, tx, &query.Scope, true); err != nil {
 		return world.FacilityAccess{}, err
 	}
-	out, err := townAccess(ctx, tx, query.Scope, query.Target)
+	origin, err := homeOrigin(ctx, tx, query.Scope.WorldID, query.Target)
+	if err != nil {
+		return world.FacilityAccess{}, err
+	}
+	out, err := townAccess(ctx, tx, query.Scope, origin)
 	if err != nil {
 		return world.FacilityAccess{}, err
 	}
@@ -112,9 +116,6 @@ func townAccess(ctx context.Context, tx *sql.Tx, scope world.Scope, host string)
 		return out, err
 	}
 	var allowed, chest bool
-	if host == scope.RulerID && controller != host {
-		return out, nil
-	}
 	if controller == scope.RulerID {
 		allowed, chest = true, true
 	} else {
@@ -134,7 +135,7 @@ func townAccess(ctx context.Context, tx *sql.Tx, scope world.Scope, host string)
 	if err != nil {
 		return out, err
 	}
-	home, err := settledAt(ctx, tx, world.Scope{WorldID: scope.WorldID, RulerID: host})
+	home, err := settlementAtOrigin(ctx, tx, scope.WorldID, host)
 	if err != nil {
 		return out, err
 	}

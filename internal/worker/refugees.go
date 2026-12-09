@@ -104,7 +104,7 @@ func (s *store) arriveRefugees(ctx context.Context, tx *sql.Tx, id string, at ti
 	if err != nil {
 		return err
 	}
-	group.At, err = settledAt(ctx, tx, world.Scope{WorldID: s.worldID, RulerID: group.Host})
+	group.At, err = settlementAtOrigin(ctx, tx, s.worldID, group.Host)
 	if err != nil {
 		return err
 	}

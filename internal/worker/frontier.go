@@ -97,9 +97,17 @@ func loadRegion(ctx context.Context, tx *sql.Tx, worldID string) (frontier.Regio
 }
 
 func settledAt(ctx context.Context, tx *sql.Tx, scope world.Scope) (travel.Hex, error) {
+	origin, err := homeOrigin(ctx, tx, scope.WorldID, scope.RulerID)
+	if err != nil {
+		return travel.Hex{}, err
+	}
+	return settlementAtOrigin(ctx, tx, scope.WorldID, origin)
+}
+
+func settlementAtOrigin(ctx context.Context, tx *sql.Tx, worldID, origin string) (travel.Hex, error) {
 	var home travel.Hex
 	err := tx.QueryRowContext(ctx, "SELECT q,r FROM frontier_settlements WHERE world_id=? AND ruler_id=?",
-		scope.WorldID, scope.RulerID).Scan(&home.Q, &home.R)
+		worldID, origin).Scan(&home.Q, &home.R)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}

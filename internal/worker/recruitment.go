@@ -42,8 +42,9 @@ var (
 )
 
 type guildVenue struct {
-	host world.PublicRuler
-	town string
+	host   world.PublicRuler
+	town   string
+	origin string
 }
 
 func guildHere(ctx context.Context, tx *sql.Tx, scope world.Scope, location world.Location) (guildVenue, error) {
@@ -67,7 +68,7 @@ func guildHere(ctx context.Context, tx *sql.Tx, scope world.Scope, location worl
 	if err != nil {
 		return guildVenue{}, err
 	}
-	return guildVenue{host: access.Host, town: settlement.Town.Name}, nil
+	return guildVenue{host: access.Host, town: settlement.Town.Name, origin: host}, nil
 }
 
 type recruitmentState struct {
@@ -215,7 +216,7 @@ func (s *store) recruitmentView(ctx context.Context, scope world.Scope) (world.R
 func (s *store) orderRecruit(ctx context.Context, req world.RecruitOrder) (world.RecruitReceipt, error) {
 	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req,
 		func(tx *sql.Tx, scope world.Scope) (world.RecruitReceipt, error) {
-			if err := ensureDuelRosterFree(ctx, tx, scope); err != nil {
+			if err := ensureCourtRosterFree(ctx, tx, scope); err != nil {
 				return world.RecruitReceipt{}, err
 			}
 			current, err := loadRecruitment(ctx, tx, scope)

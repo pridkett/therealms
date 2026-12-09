@@ -436,7 +436,14 @@ func (s *store) runOutpostSupply(ctx context.Context, tx *sql.Tx, ledger *tradeL
 	if err != nil {
 		return err
 	}
-	key := founderRuler(scope)
+	key, controls, err := tradeTown(ctx, tx, scope)
+	if err != nil {
+		return err
+	}
+	if !controls {
+		site.Waiting = "The supply order is waiting for a town under your control."
+		return nil
+	}
 	stores, err := loadTown(ctx, tx, key)
 	if err != nil {
 		return err

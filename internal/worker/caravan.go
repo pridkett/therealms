@@ -72,6 +72,18 @@ func (l *tradeLedger) provision(ruler string, home travel.Hex) bool {
 	return true
 }
 
+func (l *tradeLedger) setWagonHome(ruler string, home travel.Hex) bool {
+	changed := false
+	for id, wagon := range l.Wagons {
+		if wagon.Owner == ruler && wagon.Home != home {
+			wagon.Home = home
+			l.Wagons[id] = wagon
+			changed = true
+		}
+	}
+	return changed
+}
+
 func (l tradeLedger) next() (caravan.Wagon, bool) {
 	var next caravan.Wagon
 	for _, w := range l.Wagons {
@@ -163,22 +175,27 @@ func (l tradeLedger) view(ruler string, home travel.Hex, at world.Location, regi
 }
 
 type tradeCommandState struct {
-	ledger *tradeLedger
-	scope  world.Scope
-	town   town.State
-	home   travel.Hex
-	loc    world.Location
-	region frontier.Region
-	now    time.Time
+	ledger       *tradeLedger
+	scope        world.Scope
+	townKey      founder.Key
+	controlsTown bool
+	town         town.State
+	home         travel.Hex
+	loc          world.Location
+	region       frontier.Region
+	now          time.Time
 }
 
 func (s *store) tradeState(ctx context.Context, tx *sql.Tx, scope world.Scope) (tradeCommandState, error) {
 	state := tradeCommandState{scope: scope}
 	var err error
-	if state.town, err = loadTown(ctx, tx, founderRuler(scope)); err != nil {
+	if state.townKey, state.controlsTown, err = tradeTown(ctx, tx, scope); err != nil {
 		return state, err
 	}
-	if state.home, err = settledAt(ctx, tx, scope); err != nil {
+	if state.town, err = loadTown(ctx, tx, state.townKey); err != nil {
+		return state, err
+	}
+	if state.home, err = settlementAtOrigin(ctx, tx, scope.WorldID, state.townKey.RulerID); err != nil {
 		return state, err
 	}
 	if state.loc, err = loadLocation(ctx, tx, scope); err != nil {
@@ -197,6 +214,23 @@ func (s *store) tradeState(ctx context.Context, tx *sql.Tx, scope world.Scope) (
 	return state, err
 }
 
+func tradeTown(ctx context.Context, tx *sql.Tx, scope world.Scope) (founder.Key, bool, error) {
+	key, err := courtTownKey(ctx, tx, scope)
+	if err != nil {
+		return key, false, err
+	}
+	controller, err := settlementController(ctx, tx, key.WorldID, key.RulerID)
+	return key, controller == scope.RulerID, err
+}
+
+func (s tradeCommandState) prepareWagons() bool {
+	if !s.controlsTown {
+		return false
+	}
+	changed := s.ledger.setWagonHome(s.scope.RulerID, s.home)
+	return s.ledger.provision(s.scope.RulerID, s.home) || changed
+}
+
 func (s *store) tradeView(ctx context.Context, scope world.Scope) (world.TradeView, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -213,7 +247,7 @@ func (s *store) tradeView(ctx context.Context, scope world.Scope) (world.TradeVi
 	if err != nil {
 		return world.TradeView{}, err
 	}
-	if state.ledger.provision(scope.RulerID, state.home) {
+	if state.prepareWagons() {
 		if err := saveTrade(ctx, tx, scope.WorldID, *state.ledger); err != nil {
 			return world.TradeView{}, err
 		}
@@ -243,13 +277,13 @@ func (s *store) orderTrade(ctx context.Context, req world.TradeOrder) (world.Tra
 			if err != nil {
 				return world.TradeReceipt{}, err
 			}
-			state.ledger.provision(scope.RulerID, state.home)
+			state.prepareWagons()
 			oldRevision := state.town.Revision
 			if err := s.applyTrade(ctx, tx, &state, req.Order); err != nil {
 				return world.TradeReceipt{}, err
 			}
 			if state.town.Revision != oldRevision {
-				if err := saveTown(ctx, tx, founderRuler(scope), state.town); err != nil {
+				if err := saveTown(ctx, tx, state.townKey, state.town); err != nil {
 					return world.TradeReceipt{}, err
 				}
 			}
@@ -280,12 +314,8 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 	wagon, owned := ledger.Wagons[in.Wagon]
 	sale, open := ledger.Offers[in.Sale]
 	switch in.Directive {
-	case "purchase", "ship", "supply_siege", "unload", "market_buy", "market_sell", "repair_road":
-		controller, err := settlementController(ctx, tx, state.scope.WorldID, ruler)
-		if err != nil {
-			return err
-		}
-		if controller != ruler {
+	case "purchase", "ship", "supply_siege", "unload", "settle", "supply_outpost", "stand_supply", "market_buy", "market_sell", "repair_road":
+		if !state.controlsTown {
 			return errTownOccupied
 		}
 	}
@@ -301,6 +331,12 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 	case "purchase":
 		partner := ledger.Contacts[ruler][in.Target]
 		if partner.Ruler.ID == "" || in.Price < 1 || in.Price > 10000 {
+			return caravan.ErrTerms
+		}
+		if current, err := tradingRulerAt(ctx, tx, state.scope.WorldID, partner.At); err != nil || current != in.Target {
+			if err != nil {
+				return err
+			}
 			return caravan.ErrTerms
 		}
 		if !in.Cargo.Valid() {
@@ -329,7 +365,7 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 			return caravan.ErrVehicle
 		}
 		path := sale.Route
-		if len(in.Path) > 0 {
+		if len(in.Path) > 0 || len(path) > 0 && path[0] != wagon.At {
 			var err error
 			path, err = knownTradeRoute(ctx, tx, state.scope, state.region, wagon.At, sale.Town, in.Path)
 			if err != nil {
@@ -367,10 +403,13 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 		}
 		path := caravanPath(state.region, wagon.At, wagon.Home)
 		if wagon.Phase == caravan.Hauling {
-			path = caravan.ReturnRoute(wagon.Path, wagon.Step)
-			if len(path) == 1 {
-				return s.resolveRetreat(ctx, tx, state, wagon, state.now)
+			back := caravan.ReturnRoute(wagon.Path, wagon.Step)
+			if back[len(back)-1] == wagon.Home {
+				path = back
 			}
+		}
+		if wagon.At == wagon.Home && (wagon.Phase == caravan.Hauling || wagon.Phase == caravan.Stopped && wagon.Sale != "") {
+			return s.resolveRetreat(ctx, tx, state, wagon, state.now)
 		}
 		switch wagon.Phase {
 		case caravan.Available, caravan.Hauling, caravan.Stopped, caravan.Captured:
@@ -385,7 +424,9 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 		if !open || sale.Buyer != ruler || sale.State != caravan.Funded {
 			return caravan.ErrTerms
 		}
-		state.town.Credit(town.Goods{Gold: sale.Escrow})
+		if err := state.credit(ctx, tx, town.Goods{Gold: sale.Escrow}); err != nil {
+			return err
+		}
 		sale.State, sale.Escrow, sale.Changed = caravan.Refunded, 0, state.now
 		ledger.Offers[sale.ID] = sale
 	case "intercept":
@@ -488,13 +529,57 @@ func (s *store) tradeNotice(ctx context.Context, tx *sql.Tx, ruler, key, subject
 }
 
 func creditTown(ctx context.Context, tx *sql.Tx, worldID, ruler string, goods town.Goods) error {
-	key := founder.Key{WorldID: worldID, RulerID: ruler}
+	scope := world.Scope{WorldID: worldID, RulerID: ruler}
+	key, controls, err := tradeTown(ctx, tx, scope)
+	if err != nil {
+		return err
+	}
+	if !controls {
+		return deferCourtTradeCredit(ctx, tx, scope, goods)
+	}
+	return creditTradeSeat(ctx, tx, key, goods)
+}
+
+func creditTradeSeat(ctx context.Context, tx *sql.Tx, key founder.Key, goods town.Goods) error {
 	state, err := loadTown(ctx, tx, key)
 	if err != nil {
 		return err
 	}
 	state.Credit(goods)
 	return saveTown(ctx, tx, key, state)
+}
+
+func deferCourtTradeCredit(ctx context.Context, tx *sql.Tx, scope world.Scope, goods town.Goods) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO court_trade_credits(world_id,ruler_id,grain,timber,stone,gold)
+		VALUES(?,?,?,?,?,?) ON CONFLICT(world_id,ruler_id) DO UPDATE
+		SET grain=grain+excluded.grain,timber=timber+excluded.timber,stone=stone+excluded.stone,gold=gold+excluded.gold`,
+		scope.WorldID, scope.RulerID, goods.Grain, goods.Timber, goods.Stone, goods.Gold)
+	return err
+}
+
+func releaseCourtTradeCredits(ctx context.Context, tx *sql.Tx, scope world.Scope) error {
+	key, controls, err := tradeTown(ctx, tx, scope)
+	if err != nil || !controls {
+		return err
+	}
+	var goods town.Goods
+	err = tx.QueryRowContext(ctx, `DELETE FROM court_trade_credits WHERE world_id=? AND ruler_id=?
+		RETURNING grain,timber,stone,gold`, scope.WorldID, scope.RulerID).Scan(&goods.Grain, &goods.Timber, &goods.Stone, &goods.Gold)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return creditTradeSeat(ctx, tx, key, goods)
+}
+
+func (s *tradeCommandState) credit(ctx context.Context, tx *sql.Tx, goods town.Goods) error {
+	if !s.controlsTown {
+		return deferCourtTradeCredit(ctx, tx, s.scope, goods)
+	}
+	s.town.Credit(goods)
+	return nil
 }
 
 func (s *store) captureTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandState, wagon caravan.Wagon) error {
@@ -548,7 +633,9 @@ func (s *store) resolveRetreat(ctx context.Context, tx *sql.Tx, state *tradeComm
 		sale.State, sale.Escrow, sale.Changed = caravan.Refunded, 0, at
 		state.ledger.Offers[sale.ID] = sale
 		if sale.Seller == state.scope.RulerID {
-			state.town.Credit(cargoGoods(wagon.Cargo))
+			if err := state.credit(ctx, tx, cargoGoods(wagon.Cargo)); err != nil {
+				return err
+			}
 		} else if err := creditTradeStock(ctx, tx, state.ledger, state.scope.WorldID, sale.Seller, cargoGoods(wagon.Cargo)); err != nil {
 			return err
 		}
@@ -603,6 +690,9 @@ func (s *store) runCaravans(ctx context.Context, tx *sql.Tx, until time.Time) er
 		if err := s.runArmies(ctx, tx, at); err != nil {
 			return err
 		}
+		if err := updateWagonHome(ctx, tx, s.worldID, &wagon); err != nil {
+			return err
+		}
 		from := wagon.At
 		arrived := wagon.Cross(at, region)
 		if err := s.moveEscorts(ctx, tx, wagon, from, at); err != nil {
@@ -626,6 +716,15 @@ func (s *store) runCaravans(ctx context.Context, tx *sql.Tx, until time.Time) er
 		if lost {
 			ledger.Wagons[wagon.ID] = wagon
 			continue
+		}
+		if arrived && wagon.Phase == caravan.Returning && wagon.At != wagon.Home {
+			if path := caravanPath(region, wagon.At, wagon.Home); len(path) > 1 {
+				if err := wagon.Dispatch(caravan.Returning, path, at, region); err != nil {
+					return err
+				}
+				ledger.Wagons[wagon.ID] = wagon
+				continue
+			}
 		}
 		handled, err := s.completeOutpostCrossing(ctx, tx, &ledger, &wagon, region, at, arrived)
 		if err != nil {
@@ -656,11 +755,24 @@ func (s *store) runCaravans(ctx context.Context, tx *sql.Tx, until time.Time) er
 	return s.runArmies(ctx, tx, until)
 }
 
+func updateWagonHome(ctx context.Context, tx *sql.Tx, worldID string, wagon *caravan.Wagon) error {
+	key, controls, err := tradeTown(ctx, tx, world.Scope{WorldID: worldID, RulerID: wagon.Owner})
+	if err != nil || !controls {
+		return err
+	}
+	wagon.Home, err = settlementAtOrigin(ctx, tx, worldID, key.RulerID)
+	return err
+}
+
 func tradingRulerAt(ctx context.Context, tx *sql.Tx, worldID string, at travel.Hex) (string, error) {
 	var other string
-	err := tx.QueryRowContext(ctx, `SELECT f.ruler_id FROM frontier_settlements f
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(o.controller,f.ruler_id) FROM frontier_settlements f
 		JOIN town_economies t ON f.world_id = t.world_id AND f.ruler_id = t.ruler_id
-		WHERE f.world_id = ? AND f.q = ? AND f.r = ? ORDER BY f.ruler_id LIMIT 1`, worldID, at.Q, at.R).Scan(&other)
+		LEFT JOIN occupied_towns o ON o.world_id=f.world_id AND o.origin=f.ruler_id
+		LEFT JOIN ruler_courts c ON c.world_id=f.world_id AND c.ruler_id=COALESCE(o.controller,f.ruler_id)
+		WHERE f.world_id=? AND f.q=? AND f.r=? AND COALESCE(json_extract(CAST(t.document AS TEXT),'$.ruins'),0)=0
+		AND f.ruler_id=COALESCE(NULLIF(c.primary_seat,''),o.controller,f.ruler_id)
+		ORDER BY f.ruler_id LIMIT 1`, worldID, at.Q, at.R).Scan(&other)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}
@@ -669,14 +781,19 @@ func tradingRulerAt(ctx context.Context, tx *sql.Tx, worldID string, at travel.H
 
 func (s *store) learnTradeContact(ctx context.Context, tx *sql.Tx, ledger *tradeLedger, scope world.Scope,
 	other string, at travel.Hex, seen time.Time, by string) (bool, error) {
-	if other == "" || other == scope.RulerID || ledger.Contacts[scope.RulerID][other].Ruler.ID != "" {
+	prior := ledger.Contacts[scope.RulerID][other]
+	if other == "" || other == scope.RulerID || prior.Ruler.ID != "" && prior.At == at {
 		return false, nil
 	}
 	ruler, err := contact(ctx, tx, scope.WorldID, other)
 	if err != nil {
 		return false, err
 	}
-	settlement, err := loadTown(ctx, tx, founder.Key{WorldID: scope.WorldID, RulerID: other})
+	key, err := courtTownKey(ctx, tx, world.Scope{WorldID: scope.WorldID, RulerID: other})
+	if err != nil {
+		return false, err
+	}
+	settlement, err := loadTown(ctx, tx, key)
 	if err != nil {
 		return false, err
 	}
@@ -684,6 +801,9 @@ func (s *store) learnTradeContact(ctx context.Context, tx *sql.Tx, ledger *trade
 		ledger.Contacts[scope.RulerID] = make(map[string]world.TradeContact)
 	}
 	ledger.Contacts[scope.RulerID][other] = world.TradeContact{Ruler: ruler, Town: settlement.Name, At: at, By: by, Seen: seen}
+	if prior.Ruler.ID != "" {
+		return true, nil
+	}
 	return true, s.tradeNotice(ctx, tx, scope.RulerID, "trade:contact:"+other, "Trade contact in "+settlement.Name,
 		fmt.Sprintf("Your %s learned of %s at %d,%d. Its ruler %s is now a trading contact.", by,
 			settlement.Name, at.Q, at.R, ruler.Name), seen)
@@ -729,19 +849,19 @@ func (s *store) completeTradeLeg(ctx context.Context, tx *sql.Tx, ledger *tradeL
 		if sale.State != caravan.InTransit || sale.Wagon != wagon.ID {
 			return caravan.ErrTerms
 		}
-		destination := sale.Town
+		destination, controls := sale.Town, true
 		if ledger.Neutral.stock(sale.Buyer) == nil {
-			var err error
-			destination, err = settledAt(ctx, tx, world.Scope{WorldID: s.worldID, RulerID: sale.Buyer})
+			key, licensed, err := tradeTown(ctx, tx, world.Scope{WorldID: s.worldID, RulerID: sale.Buyer})
+			if err != nil {
+				return err
+			}
+			controls = licensed
+			destination, err = settlementAtOrigin(ctx, tx, s.worldID, key.RulerID)
 			if err != nil {
 				return err
 			}
 		}
-		controller, err := settlementController(ctx, tx, s.worldID, sale.Buyer)
-		if err != nil {
-			return err
-		}
-		if destination != wagon.At || controller != sale.Buyer {
+		if destination != wagon.At || !controls {
 			wagon.Stop(caravan.Stopped)
 			return s.tradeNotice(ctx, tx, wagon.Owner, "trade:"+sale.ID+":halt", "Destination unavailable",
 				"The cargo and purchase payment are still held. Recall the wagon to return them.", at)

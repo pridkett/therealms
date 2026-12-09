@@ -19,10 +19,13 @@ var (
 )
 
 type instructionState struct {
-	company founder.State
-	hall    town.State
-	payer   town.State
-	view    world.GuildInstruction
+	company  founder.State
+	hall     town.State
+	payer    town.State
+	hallKey  founder.Key
+	payerKey founder.Key
+	hasPayer bool
+	view     world.GuildInstruction
 }
 
 func loadInstruction(ctx context.Context, tx *sql.Tx, scope world.Scope) (instructionState, error) {
@@ -45,16 +48,21 @@ func loadInstruction(ctx context.Context, tx *sql.Tx, scope world.Scope) (instru
 	if !company.Confirmed || company.Town == nil {
 		return instructionState{view: view}, nil
 	}
-	payer, err := loadTown(ctx, tx, founderRuler(scope))
+	payerKey, controls, err := tradeTown(ctx, tx, scope)
 	if err != nil {
 		return instructionState{}, err
 	}
-	hall := payer
-	if venue.host.ID != scope.RulerID {
-		hall, err = loadTown(ctx, tx, founder.Key{WorldID: scope.WorldID, RulerID: venue.host.ID})
+	var payer town.State
+	if controls {
+		payer, err = loadTown(ctx, tx, payerKey)
 		if err != nil {
 			return instructionState{}, err
 		}
+	}
+	hallKey := founder.Key{WorldID: scope.WorldID, RulerID: venue.origin}
+	hall, err := loadTown(ctx, tx, hallKey)
+	if err != nil {
+		return instructionState{}, err
 	}
 	view.Town, view.Hall, view.Sponsor = venue.town, &venue.host, payer.Name
 	view.Gold, view.Ceiling, view.Slots = max(0, payer.Stores.Gold-payer.Reserves.Gold), hall.GuildCeiling(), hall.SchoolSlots()
@@ -67,7 +75,7 @@ func loadInstruction(ctx context.Context, tx *sql.Tx, scope world.Scope) (instru
 	for _, hero := range company.Heroes {
 		view.Lessons = append(view.Lessons, lessonAt(hero, hall, view.Gold, view.Schools))
 	}
-	return instructionState{company: company, hall: hall, payer: payer, view: view}, nil
+	return instructionState{company: company, hall: hall, payer: payer, hallKey: hallKey, payerKey: payerKey, hasPayer: controls, view: view}, nil
 }
 
 func lessonAt(hero founder.Hero, hall town.State, gold int, schools []founder.School) world.GuildLesson {
@@ -156,7 +164,7 @@ func (s *store) orderInstruction(ctx context.Context, req world.InstructionOrder
 				}
 				updated, err = hero.Train()
 				if err == nil {
-					err = payTuition(ctx, tx, scope, guild, quote.Tuition)
+					err = payTuition(ctx, tx, guild, quote.Tuition)
 				}
 				paid = quote.Tuition
 			case "induct":
@@ -179,17 +187,20 @@ func (s *store) orderInstruction(ctx context.Context, req world.InstructionOrder
 		})
 }
 
-func payTuition(ctx context.Context, tx *sql.Tx, scope world.Scope, guild instructionState, amount int) error {
+func payTuition(ctx context.Context, tx *sql.Tx, guild instructionState, amount int) error {
+	if !guild.hasPayer {
+		return errInstructionTuition
+	}
 	cost := town.Goods{Gold: amount}
 	if err := guild.payer.Debit(cost); err != nil {
 		return errInstructionTuition
 	}
-	if err := saveTown(ctx, tx, founderRuler(scope), guild.payer); err != nil {
+	if err := saveTown(ctx, tx, guild.payerKey, guild.payer); err != nil {
 		return err
 	}
-	if host := guild.view.Hall.ID; host != scope.RulerID {
+	if guild.hallKey != guild.payerKey {
 		guild.hall.Credit(cost)
-		return saveTown(ctx, tx, founder.Key{WorldID: scope.WorldID, RulerID: host}, guild.hall)
+		return saveTown(ctx, tx, guild.hallKey, guild.hall)
 	}
 	return nil
 }

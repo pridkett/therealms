@@ -234,7 +234,7 @@ func (s *store) processCalendar(ctx context.Context, tx *sql.Tx, calendar *world
 		if err := s.processRollovers(ctx, tx, calendar, effect.EffectiveAt); err != nil {
 			return err
 		}
-		if err := s.runDistrictOperations(ctx, tx, effect.EffectiveAt); err != nil {
+		if err := s.runCourtOperations(ctx, tx, effect.EffectiveAt); err != nil {
 			return err
 		}
 		if err := recordCampaignEvent(ctx, tx, effect); err != nil {
@@ -247,7 +247,7 @@ func (s *store) processCalendar(ctx context.Context, tx *sql.Tx, calendar *world
 	if err := s.processRollovers(ctx, tx, calendar, effective); err != nil {
 		return err
 	}
-	if err := s.runDistrictOperations(ctx, tx, effective); err != nil {
+	if err := s.runCourtOperations(ctx, tx, effective); err != nil {
 		return err
 	}
 	if !effective.After(calendar.CampaignTime) {
@@ -270,7 +270,7 @@ func (s *store) processRollovers(ctx context.Context, tx *sql.Tx, calendar *worl
 		return err
 	}
 	for !calendar.NextRollover.After(until) {
-		if err := s.runDistrictOperations(ctx, tx, calendar.NextRollover); err != nil {
+		if err := s.runCourtOperations(ctx, tx, calendar.NextRollover); err != nil {
 			return err
 		}
 		day = day.AddDate(0, 0, 1)

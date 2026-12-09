@@ -127,7 +127,10 @@ func (s *store) inspectTown(ctx context.Context, scope world.Scope) (world.TownV
 	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
 		return world.TownView{}, err
 	}
-	key := founderRuler(scope)
+	key, err := courtTownKey(ctx, tx, scope)
+	if err != nil {
+		return world.TownView{}, err
+	}
 	controller, err := settlementController(ctx, tx, key.WorldID, key.RulerID)
 	if err != nil {
 		return world.TownView{}, err
@@ -139,7 +142,7 @@ func (s *store) inspectTown(ctx context.Context, scope world.Scope) (world.TownV
 	if err != nil {
 		return world.TownView{}, err
 	}
-	view, err := townView(ctx, tx, key, state, cal.CampaignTime)
+	view, err := townView(ctx, tx, founderRuler(scope), state, cal.CampaignTime)
 	if err != nil {
 		return world.TownView{}, err
 	}
@@ -153,7 +156,10 @@ func (s *store) orderTown(ctx context.Context, in world.TownOrder) (world.TownRe
 	}{in, "town"}
 	return commitGameCommand(ctx, s, in.Scope, in.CommandID, payload,
 		func(tx *sql.Tx, scope world.Scope) (world.TownReceipt, error) {
-			key := founderRuler(scope)
+			key, err := courtTownKey(ctx, tx, scope)
+			if err != nil {
+				return world.TownReceipt{}, err
+			}
 			controller, err := settlementController(ctx, tx, key.WorldID, key.RulerID)
 			if err != nil {
 				return world.TownReceipt{}, err
@@ -191,7 +197,7 @@ func (s *store) orderTown(ctx context.Context, in world.TownOrder) (world.TownRe
 			if err := saveTown(ctx, tx, key, state); err != nil {
 				return world.TownReceipt{}, err
 			}
-			view, err := townView(ctx, tx, key, state, cal.CampaignTime)
+			view, err := townView(ctx, tx, founderRuler(scope), state, cal.CampaignTime)
 			return world.TownReceipt{CommandID: in.CommandID, View: view}, err
 		})
 }

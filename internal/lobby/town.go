@@ -33,11 +33,14 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 			if !errors.As(err, &remote) || remote.Code != "town_order_unavailable" {
 				return err
 			}
-			_, err = screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+			i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 				Title: "Town governor", Info: []string{terminalText(remote.Message)}, Theme: screen.Amber,
-				Items: []screen.Item{{Key: 'B', Label: "Back"}},
+				Items: []screen.Item{{Key: 'B', Label: "Back"}, {Key: 'Z', Label: "Court and reserves"}},
 			})
-			return err
+			if err != nil || i != 1 {
+				return err
+			}
+			return manageCourt(ctx, terminal, client, scope)
 		}
 		state := view.State
 		info := []string{
@@ -73,7 +76,7 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 			{Key: 'R', Label: "Set reserves"}, {Key: 'S', Label: "Set standing order"},
 			{Key: 'H', Label: "Adventurer retinue"}, {Key: 'V', Label: "Routes and caravans"},
 			{Key: 'A', Label: "Retinue and formations"}, {Key: 'T', Label: "Home temple"},
-			{Key: 'C', Label: "Town chest"}, {Key: 'B', Label: "Back"},
+			{Key: 'C', Label: "Town chest"}, {Key: 'Z', Label: "Court and reserves"}, {Key: 'B', Label: "Back"},
 		}
 		pick, err := screen.Choose(menuPort{terminal}, terminal.GetKey,
 			screen.Menu{Title: terminalText(state.Name), Info: info, Items: items, Theme: screen.Amber})
@@ -98,6 +101,11 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 			order.Project = project
 		case 'Q':
 			if err := showConstructionQueue(terminal, view); err != nil {
+				return err
+			}
+			continue
+		case 'Z':
+			if err := manageCourt(ctx, terminal, client, scope); err != nil {
 				return err
 			}
 			continue

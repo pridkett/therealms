@@ -51,7 +51,7 @@ func TestThirdRulerSavesHalfBurnedTownAndRefugeesReconcile(t *testing.T) {
 		if err := saveTown(t.Context(), tx, key, settlement); err != nil {
 			return err
 		}
-		s := store{worldID: config.WorldID}
+		s := store{worldID: config.WorldID, clock: boardClock{zone: time.UTC}}
 		initial := siege.State{TownOrigin: original.RulerID, Town: settlement.Name, TownAt: target, Attacker: owner.RulerID, Defender: original.RulerID}
 		if err := s.captureOccupation(t.Context(), tx, initial, "initial-assault", now); err != nil {
 			return err
