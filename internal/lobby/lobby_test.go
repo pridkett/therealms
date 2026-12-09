@@ -115,6 +115,33 @@ func TestHostedDoorAnyKeyAdvancesAndRulerQReturnsToBBS(t *testing.T) {
 	}
 }
 
+func TestHostedDoorPointerMotionAndFocusReportsStayOnTitle(t *testing.T) {
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
+	var rulerRequests atomic.Int32
+	client, _ := testWorld(t, func(mux *http.ServeMux) {
+		mux.HandleFunc("POST /v1/rulers/list", func(w http.ResponseWriter, _ *http.Request) {
+			rulerRequests.Add(1)
+			w.WriteHeader(http.StatusBadRequest)
+		})
+	})
+	term := openTerminal(t, client)
+	landing := term.waitFor(t, 0, "z=-1")
+	g := door.Geometry{Cells: image.Pt(80, 24), Pixels: image.Pt(640, 384)}
+	p := arrangeLanding(g, false).buttons[0].bounds.Min
+	const pointerReports = "\x1b[<35;%[1]d;%[2]dM" + // Hover
+		"\x1b[<32;%[1]d;%[2]dM" + // Drag
+		"\x1b[<0;%[1]d;%[2]dm" + // Release
+		"\x1b[<64;%[1]d;%[2]dM" // Wheel
+	term.send(t, fmt.Sprintf(pointerReports, p.X, p.Y))
+	term.send(t, "\x1b[I\x1b[O")
+	clickLandingExit(t, term, false)
+	term.waitFor(t, len(landing), "\x1b[?25h")
+	if count := rulerRequests.Load(); count != 0 {
+		t.Fatalf("terminal reports opened the ruler picker in %d requests", count)
+	}
+	term.waitExit(t)
+}
+
 func emptyRulerList(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/rulers/list", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(world.RulerPage{})

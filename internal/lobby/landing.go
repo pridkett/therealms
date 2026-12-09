@@ -197,7 +197,9 @@ func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Sessi
 				}
 				continue
 			}
-			if key <= 0 {
+			// Passive pointer events are negative. Unknown terminal reports
+			// such as focus changes can arrive as a positive named key.
+			if key <= 0 || key == door.KeyUnknown {
 				continue
 			}
 			if key.Upper() == 'A' {
