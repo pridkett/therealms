@@ -259,6 +259,11 @@ func (s *store) processRollovers(ctx context.Context, tx *sql.Tx, calendar *worl
 		calendar.BoardDay = day.Format(time.DateOnly)
 		calendar.LastRollover = calendar.NextRollover
 		calendar.NextRollover = s.clock.atReset(day.AddDate(0, 0, 1))
+		if s.mail != nil {
+			if err := s.mail.PublishRolloverTx(ctx, tx, calendar.LastRollover); err != nil {
+				return err
+			}
+		}
 		if err := recordCampaignEvent(ctx, tx, world.CampaignEffect{
 			WorldID: s.worldID, ID: "rollover:" + calendar.BoardDay,
 			Kind: rolloverKind, EffectiveAt: calendar.LastRollover,

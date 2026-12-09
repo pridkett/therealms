@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 
+	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -58,6 +59,22 @@ func (s *store) startSession(ctx context.Context, ruler world.RulerRef) (world.S
 		VALUES (?, ?, ?, ?, ?, ?)`, scope.WorldID, scope.SessionID, scope.RulerID,
 		scope.BoardDay, calendar.CampaignTime.UnixNano(), ruler.ControllerGrant); err != nil {
 		return world.Scope{}, err
+	}
+	if entry := ruler.MailEntry; entry != nil && s.mail != nil {
+		if ruler.OwnerID != world.BBSOwnerID(entry.BoardID, entry.PlayerID) {
+			return world.Scope{}, errOwner
+		}
+		_, err := s.mail.FirstEntryTx(ctx, tx, world.MailAccount{
+			WorldID: ruler.WorldID, OwnerID: ruler.OwnerID, BoardID: entry.BoardID, PlayerID: entry.PlayerID,
+		}, entry.CopyToBBS)
+		switch {
+		case errors.Is(err, realmsmail.ErrWrongBoard):
+			return world.Scope{}, errOwner
+		case errors.Is(err, realmsmail.ErrInvalid):
+			return world.Scope{}, errInput
+		case err != nil:
+			return world.Scope{}, err
+		}
 	}
 	return scope, tx.Commit()
 }

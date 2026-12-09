@@ -5,7 +5,7 @@ go 1.26.5
 require (
 	github.com/creack/pty v1.1.24
 	github.com/modelcontextprotocol/go-sdk v1.8.0
-	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261209141519-0fa9773cb97b
+	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261209143840-d6a4885ee57d
 	golang.org/x/image v0.46.0
 	golang.org/x/sys v0.49.0
 	golang.org/x/text v0.43.0

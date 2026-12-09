@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/world"
 	_ "modernc.org/sqlite"
 )
@@ -32,6 +33,7 @@ type store struct {
 	worldID string
 	now     func() time.Time
 	clock   boardClock
+	mail    *realmsmail.Store
 }
 
 var migrations = []string{`
@@ -72,7 +74,7 @@ var migrations = []string{`
 		receipt BLOB NOT NULL,
 		PRIMARY KEY (world_id, ruler_id, command_id),
 		FOREIGN KEY (world_id, ruler_id) REFERENCES rulers(world_id, ruler_id)
-	) STRICT;`, clockMigration, rulerMigration}
+	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration}
 
 func openStore(ctx context.Context, path, worldID string) (*store, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)

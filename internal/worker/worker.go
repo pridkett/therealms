@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/world"
 	"golang.org/x/sys/unix"
 )
@@ -50,6 +51,9 @@ func Run(ctx context.Context, config Config) error {
 	if config.Now != nil {
 		s.now = config.Now
 	}
+	mail, closeMail := realmsmail.Open(s.db, s.worldID, s.now)
+	s.mail = mail
+	defer closeMail()
 	if err := s.initializeCalendar(ctx, config.BoardZone, config.BoardReset, config.BoardZoneFallback); err != nil {
 		return fmt.Errorf("initialize world calendar: %w", err)
 	}
@@ -75,6 +79,17 @@ func Run(ctx context.Context, config Config) error {
 	done := make(chan error, 1)
 	go func() {
 		done <- server.Serve(listener)
+	}()
+
+	mailCtx, cancelMail := context.WithCancel(ctx)
+	mailDone := make(chan struct{})
+	go func() {
+		defer close(mailDone)
+		mail.Run(mailCtx)
+	}()
+	defer func() {
+		cancelMail()
+		<-mailDone
 	}()
 
 	ticker := time.NewTicker(time.Second)
@@ -207,6 +222,9 @@ func listenLocked(path string) (*net.UnixListener, error) {
 func (s *store) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.clockRoutes(mux)
+	if s.mail != nil {
+		s.mailRoutes(mux, s.mail)
+	}
 	s.rulerRoutes(mux)
 	mux.Handle("/mcp", s.playerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
