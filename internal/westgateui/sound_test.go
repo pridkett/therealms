@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
 )
 
@@ -33,16 +34,22 @@ func (c *cueRecorder) PlayCue(name string) error {
 func TestCuesHonorMuteCapabilitiesAndReconnect(t *testing.T) {
 	events := []expedition.Event{{Cue: "gate-rush"}, {Cue: "gate-rush"}, {Cue: "spell"}, {Cue: "hit"}}
 	var port cueRecorder
-	sound := effects{port: &port, revision: 8}
+	player := doorsound.New(&port)
+	sound := effects{player: player, revision: 8}
 	sound.play(8, events)
 	sound.play(9, events)
 	if len(port.loaded) != 0 {
 		t.Fatal("unsupported or replayed events produced terminal audio")
 	}
 	port.enabled = true
-	sound.muted = true
+	if status := player.ToggleMute(); status != "Sound off." {
+		t.Fatal(status)
+	}
+	player.Play("notification")
 	sound.play(10, events)
-	sound.muted = false
+	if status := player.ToggleMute(); status != "Sound on." {
+		t.Fatal(status)
+	}
 	sound.play(10, events)
 	if len(port.loaded) != 0 {
 		t.Fatal("muted cues were played or replayed after unmute")
@@ -55,6 +62,7 @@ func TestCuesHonorMuteCapabilitiesAndReconnect(t *testing.T) {
 	sound.play(12, events)
 	port.fail = false
 	sound.play(13, events)
+	player.Play("notification")
 	if len(port.loaded) != 4 || len(port.played) != 3 {
 		t.Fatal("failed playback did not quiet subsequent cues")
 	}

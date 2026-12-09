@@ -13,6 +13,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/world"
 )
@@ -54,14 +55,14 @@ type animation struct {
 
 // Play opens the current encounter. The worker owns all commands and dice.
 // Closing this view leaves the saved action, turn and wounds in place.
-func Play(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene) error {
+func Play(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player) error {
 	assets, err := loadArt()
 	if err != nil {
 		return err
 	}
 	b := &board{
 		ctx: ctx, port: session, client: client, scope: scope, data: scene, assets: assets,
-		focus: sceneFocus(scene), sound: effects{port: session, revision: scene.Revision},
+		focus: sceneFocus(scene), sound: effects{player: sound, revision: scene.Revision},
 	}
 	for ctx.Err() == nil {
 		if b.data.Result != nil {
@@ -337,15 +338,7 @@ func (b *board) key(key door.Key) (bool, error) {
 			return false, b.order(b.data.Actions[i])
 		}
 	case 'S':
-		b.sound.muted = !b.sound.muted
-		switch {
-		case !b.sound.port.AudioEnabled():
-			b.status = "This terminal did not negotiate sound."
-		case b.sound.muted:
-			b.status = "Sound off."
-		default:
-			b.status = "Sound on."
-		}
+		b.status = b.sound.player.ToggleMute()
 		b.focusDirty = true
 	case 'M':
 		b.reduced = !b.reduced

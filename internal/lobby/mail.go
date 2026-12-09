@@ -7,6 +7,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -42,7 +43,7 @@ func prepareMailEntry(ctx context.Context, terminal *door.Session, client *world
 	return options, nil
 }
 
-func runMessages(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+func runMessages(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, sound *doorsound.Player) error {
 	var before int64
 	var previous []int64
 	for {
@@ -107,14 +108,14 @@ func runMessages(ctx context.Context, terminal *door.Session, client *world.Clie
 			if err != nil {
 				return err
 			}
-			if err := readMessage(terminal, message); err != nil {
+			if err := readMessage(terminal, message, sound); err != nil {
 				return err
 			}
 		}
 	}
 }
 
-func readMessage(terminal *door.Session, mail world.MailNotice) error {
+func readMessage(terminal *door.Session, mail world.MailNotice, sound *doorsound.Player) error {
 	copy := "In-game only"
 	switch mail.CopyState {
 	case world.CopyPending:
@@ -153,6 +154,10 @@ func readMessage(terminal *door.Session, mail world.MailNotice) error {
 			}
 			if err := terminal.Flush(); err != nil {
 				return err
+			}
+			if mail.FirstRead {
+				sound.Play("notification")
+				mail.FirstRead = false
 			}
 			key, err := terminal.GetKey()
 			if err != nil || pager.Navigate(key) {

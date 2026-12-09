@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/creack/pty"
 	"github.com/pridkett/therealms/internal/worker"
 	"github.com/pridkett/therealms/world"
 )
@@ -63,9 +64,19 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	term.send(t, "M")
 	inbox := term.waitFor(t, len(opened), "Welcome to The Realms")
 	term.send(t, "1")
-	message := term.waitFor(t, len(inbox), "In-game only")
+	message := term.waitFor(t, len(inbox), "\x1b_Aa=p,")
+	if visible, played := strings.Index(message[len(inbox):], "In-game only"), strings.Index(message[len(inbox):], "\x1b_Aa=p,"); visible < 0 || visible >= played {
+		t.Fatal("notification was played before the message became visible")
+	}
+	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 92, Rows: 24, X: 736, Y: 384}); err != nil {
+		t.Fatal(err)
+	}
+	redrawn := term.waitFor(t, len(message), "In-game only")
 	term.send(t, "\r")
-	inboxAgain := term.waitFor(t, len(message), "0 unread")
+	inboxAgain := term.waitFor(t, len(redrawn), "0 unread")
+	if strings.Contains(inboxAgain[len(message):], "\x1b_Aa=p,") {
+		t.Fatal("resizing a message replayed the notification")
+	}
 	term.send(t, "B")
 	rulerAgain := term.waitFor(t, len(inboxAgain), "Movement remaining: 96")
 	term.send(t, "B")
@@ -74,6 +85,17 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	founding = term.waitFor(t, len(reopened), "Choose your town")
 	term.send(t, "B")
 	sameRuler := term.waitFor(t, len(founding), "Movement remaining: 96")
+	term.send(t, "M")
+	readInbox := term.waitFor(t, len(sameRuler), "0 unread")
+	term.send(t, "1")
+	savedMessage := term.waitFor(t, len(readInbox), "In-game only")
+	term.send(t, "\r")
+	reclosed := term.waitFor(t, len(savedMessage), "0 unread")
+	if strings.Contains(reclosed[len(sameRuler):], "\x1b_Aa=") {
+		t.Fatal("reopening a saved message sent audio")
+	}
+	term.send(t, "B")
+	sameRuler = term.waitFor(t, len(reclosed), "Movement remaining: 96")
 	term.send(t, "B")
 	reopened = term.waitFor(t, len(sameRuler), "Your rulers")
 	term.send(t, "1")

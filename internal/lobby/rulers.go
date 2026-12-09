@@ -9,6 +9,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/world"
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/charmap"
@@ -25,7 +26,7 @@ func terminalText(value string) string {
 	return value
 }
 
-func runRulerMenu(ctx context.Context, session *door.Session, client *world.Client, worldID string) error {
+func runRulerMenu(ctx context.Context, session *door.Session, client *world.Client, worldID string, sound *doorsound.Player) error {
 	if session.Ctx.BoardID == "" || session.Ctx.PlayerID < 1 {
 		return notice(session, "The board must identify your account before you can choose a ruler.")
 	}
@@ -84,7 +85,7 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 				message = terminalText(remote.Message)
 				continue
 			}
-			if err := openRuler(ctx, session, client, owner, ruler); err != nil {
+			if err := openRuler(ctx, session, client, owner, ruler, sound); err != nil {
 				return err
 			}
 		default:
@@ -99,7 +100,7 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 					continue
 				}
 			}
-			if err := openRuler(ctx, session, client, owner, ruler); err != nil {
+			if err := openRuler(ctx, session, client, owner, ruler, sound); err != nil {
 				return err
 			}
 		}
@@ -137,7 +138,7 @@ func askRulerName(session *door.Session) (string, error) {
 	return strings.TrimSpace(string(name)), err
 }
 
-func openRuler(ctx context.Context, terminal *door.Session, client *world.Client, owner world.OwnerRef, ruler world.Ruler) error {
+func openRuler(ctx context.Context, terminal *door.Session, client *world.Client, owner world.OwnerRef, ruler world.Ruler, sound *doorsound.Player) error {
 	entry, err := prepareMailEntry(ctx, terminal, client, owner)
 	if err != nil || entry == nil {
 		return err
@@ -153,5 +154,5 @@ func openRuler(ctx context.Context, terminal *door.Session, client *world.Client
 		defer cancel()
 		_ = client.EndSession(closeCtx, scope)
 	}()
-	return rulerWorld(ctx, terminal, client, scope, ruler)
+	return rulerWorld(ctx, terminal, client, scope, ruler, sound)
 }
