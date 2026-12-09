@@ -1,0 +1,54 @@
+{
+  "format": "realms.pack-provenance.v1",
+  "namespace": "westgate",
+  "version": "0.1.0",
+  "entries": [
+    {
+      "id": "creature.mooring-drake",
+      "kind": "creature",
+      "provenance": {
+        "basis": "original",
+        "origin": "The Realms pump-house expedition",
+        "edition": "6147f7e10b40246400349aba0a1b188368728bee",
+        "reference": "PUMP-HOUSE.md#first-opponents",
+        "attribution": "Original creature design for The Realms.",
+        "permitted_use": "Original creature design for inclusion in the Westgate expedition."
+      }
+    },
+    {
+      "id": "rule.ability-check",
+      "kind": "rule",
+      "provenance": {
+        "basis": "attributed",
+        "origin": "System Reference Document 5.2.1, Ability Checks",
+        "edition": "5.2.1",
+        "reference": "https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=6",
+        "attribution": "System Reference Document 5.2.1 (SRD 5.2.1), Wizards of the Coast LLC, https://www.dndbeyond.com/srd. Licensed under Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode.",
+        "permitted_use": "Adaptation and redistribution with attribution under CC BY 4.0.",
+        "license": "CC-BY-4.0",
+        "changes": "Map the referee's difficulty choice to the authored encounter difficulty and the actor's eligible modifiers."
+      }
+    },
+    {
+      "id": "artwork.river-ward-pump-house",
+      "kind": "artwork",
+      "provenance": {
+        "basis": "original",
+        "origin": "The Realms pump-house visual reference",
+        "edition": "1",
+        "reference": "art/references/river-ward-pump-house-v1.png",
+        "attribution": "The Realms, created with built-in image generation from an original brief.",
+        "permitted_use": "Generation reference for The Realms."
+      }
+    },
+    {
+      "id": "creature.river-gate-foe-candidate",
+      "kind": "creature",
+      "replacement": "creature.mooring-drake"
+    },
+    {
+      "id": "creature.unverified-cavern-foe",
+      "kind": "creature"
+    }
+  ]
+}
