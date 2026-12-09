@@ -1,6 +1,9 @@
 package founder
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 type Class string
 
@@ -19,7 +22,25 @@ const (
 	Dwarf    Ancestry = "dwarf"
 	Elf      Ancestry = "elf"
 	Halfling Ancestry = "halfling"
+	Tiefling Ancestry = "tiefling"
+	Gnome    Ancestry = "gnome"
+	HalfElf  Ancestry = "half-elf"
+	HalfOrc  Ancestry = "half-orc"
 )
+
+func (a Ancestry) Label() string {
+	switch a {
+	case HalfElf:
+		return "Half-Elf"
+	case HalfOrc:
+		return "Half-Orc"
+	case "":
+		return ""
+	default:
+		id := string(a)
+		return strings.ToUpper(id[:1]) + id[1:]
+	}
+}
 
 type Background string
 
@@ -106,6 +127,8 @@ func Ancestries() []AncestryOption {
 	return []AncestryOption{
 		{Human, "human", []string{}}, {Dwarf, "dwarf", []string{}},
 		{Elf, "elf", []string{}}, {Halfling, "halfling", []string{}},
+		{Tiefling, "tiefling", []string{}}, {Gnome, "gnome", []string{}},
+		{HalfElf, "half-elf", []string{}}, {HalfOrc, "half-orc", []string{}},
 	}
 }
 

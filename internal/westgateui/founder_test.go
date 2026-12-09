@@ -23,6 +23,10 @@ func TestFounderPortraitUsesTheSelectedAppearanceAndKit(t *testing.T) {
 		{"palette", founder.Human, "sword-and-shield", founder.Appearance{Face: "broad", Palette: "ember"}},
 		{"weapon", founder.Human, "axe-and-shield", base},
 		{"ancestry", founder.Dwarf, "sword-and-shield", base},
+		{"Tiefling", founder.Tiefling, "sword-and-shield", base},
+		{"Gnome", founder.Gnome, "sword-and-shield", base},
+		{"Half-Elf", founder.HalfElf, "sword-and-shield", base},
+		{"Half-Orc", founder.HalfOrc, "sword-and-shield", base},
 	} {
 		t.Run(variant.name, func(t *testing.T) {
 			changed, err := FounderPortrait(founder.Fighter, variant.ancestry, variant.kit, variant.appearance)
