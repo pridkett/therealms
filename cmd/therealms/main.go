@@ -10,6 +10,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/therealms/internal/lobby"
 	"github.com/pridkett/therealms/internal/worker"
 	"github.com/pridkett/therealms/world"
 )
@@ -26,7 +28,8 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	const usage = `Usage:
   therealms serve --db PATH --socket PATH --world-id ID
-  therealms status --socket PATH --world-id ID`
+  therealms status --socket PATH --world-id ID
+  therealms door --socket PATH --world-id ID`
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -47,8 +50,8 @@ func run(ctx context.Context, args []string) error {
 			return errors.New(usage)
 		}
 		return worker.Run(ctx, config)
-	case "status":
-		flags := flag.NewFlagSet("therealms status", flag.ContinueOnError)
+	case "status", "door":
+		flags := flag.NewFlagSet("therealms "+args[0], flag.ContinueOnError)
 		socketPath := flags.String("socket", "", "world worker Unix socket path")
 		worldID := flags.String("world-id", "", "stable installation world ID")
 		if err := flags.Parse(args[1:]); err != nil {
@@ -59,6 +62,18 @@ func run(ctx context.Context, args []string) error {
 		}
 		client := world.NewClient(*socketPath)
 		defer client.Close()
+		if args[0] == "door" {
+			launch, err := door.LoadContext()
+			if err != nil {
+				return err
+			}
+			session, err := door.Open(launch, os.Stdin, os.Stdout, door.Options{UTF8: true})
+			if err != nil {
+				return err
+			}
+			defer session.Close()
+			return lobby.Run(ctx, session, client, *worldID)
+		}
 		status, err := client.Status(ctx, *worldID)
 		if err != nil {
 			return err

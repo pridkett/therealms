@@ -1,18 +1,28 @@
 module github.com/pridkett/therealms
 
-go 1.26.0
+go 1.26.5
 
 require (
+	github.com/creack/pty v1.1.24
+	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261209140234-aea2f0391798
+	golang.org/x/image v0.46.0
 	golang.org/x/sys v0.49.0
 	modernc.org/sqlite v1.63.0
 )
 
 require (
+	github.com/charmbracelet/x/ansi v0.12.0 // indirect
+	github.com/clipperhouse/displaywidth v0.11.0 // indirect
+	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
+	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
+	github.com/mattn/go-runewidth v0.0.27 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	golang.org/x/term v0.47.0 // indirect
+	golang.org/x/text v0.43.0 // indirect
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
