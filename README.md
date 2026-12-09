@@ -144,6 +144,12 @@ Turning copies back on applies to new notices. A TAP-capable terminal plays a
 short cue after a message first appears. The sound setting in Westgate also
 applies to Messages for the current door connection.
 
+Starting the Westgate expedition records the mission you are pursuing. When
+another ruler finishes that occurrence while your company is still pursuing
+it, the worker publishes the letter after the next board rollover, including
+while nobody is connected. The private copy stays available if the BBS sender
+is paused or mailbox copies are off.
+
 Renegade provisions the sender under **SysOp Menu → Doors → The Realms**.
 The world worker reports the current binding and sends pending messages
 while callers are offline. The host operator can check it on the worker's

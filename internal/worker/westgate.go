@@ -200,6 +200,11 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if err := saveCompanyConsequences(ctx, tx, scope, expedition.State{}, state); err != nil {
 				return world.WestgateReceipt{}, err
 			}
+			if state.Result == nil {
+				if err := beginWestgatePursuit(ctx, tx, scope, current.cycle); err != nil {
+					return world.WestgateReceipt{}, err
+				}
+			}
 			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
 		})
 }
@@ -234,7 +239,14 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			if err := saveCompanyConsequences(ctx, tx, scope, current.state, next); err != nil {
 				return world.WestgateReceipt{}, err
 			}
+			// Expeditions already underway at upgrade can register on their next committed action.
+			if err := beginWestgatePursuit(ctx, tx, scope, current.cycle); err != nil {
+				return world.WestgateReceipt{}, err
+			}
 			if next.Result != nil {
+				if err := s.settleWestgatePursuit(ctx, tx, scope, current.cycle, *next.Result); err != nil {
+					return world.WestgateReceipt{}, err
+				}
 				from, err := loadLocation(ctx, tx, scope)
 				if err != nil {
 					return world.WestgateReceipt{}, err
