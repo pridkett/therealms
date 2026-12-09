@@ -18,9 +18,13 @@ import (
 )
 
 type Config struct {
-	Database string
-	Socket   string
-	WorldID  string
+	Database          string
+	Socket            string
+	WorldID           string
+	BoardZone         string
+	BoardReset        string
+	BoardZoneFallback string
+	Now               func() time.Time
 }
 
 // Run serves one board's world until the supervisor cancels ctx.
@@ -43,6 +47,15 @@ func Run(ctx context.Context, config Config) error {
 		return fmt.Errorf("open world database: %w", err)
 	}
 	defer s.db.Close()
+	if config.Now != nil {
+		s.now = config.Now
+	}
+	if err := s.initializeCalendar(ctx, config.BoardZone, config.BoardReset, config.BoardZoneFallback); err != nil {
+		return fmt.Errorf("initialize world calendar: %w", err)
+	}
+	if _, err := s.tick(ctx); err != nil {
+		return fmt.Errorf("catch up world calendar: %w", err)
+	}
 
 	listener, socketLock, err := listen(config.Socket)
 	if err != nil {
@@ -64,13 +77,21 @@ func Run(ctx context.Context, config Config) error {
 		done <- server.Serve(listener)
 	}()
 
-	select {
-	case err := <-done:
-		return err
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		return server.Shutdown(shutdownCtx)
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case err := <-done:
+			return err
+		case <-ticker.C:
+			if _, err := s.tick(ctx); err != nil && ctx.Err() == nil {
+				return fmt.Errorf("advance world calendar: %w", err)
+			}
+		case <-ctx.Done():
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			return server.Shutdown(shutdownCtx)
+		}
 	}
 }
 
@@ -185,6 +206,7 @@ func listenLocked(path string) (*net.UnixListener, error) {
 
 func (s *store) routes() http.Handler {
 	mux := http.NewServeMux()
+	s.clockRoutes(mux)
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("world_id") != s.worldID {
 			writeResponse(w, nil, errWorld)
@@ -236,8 +258,14 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusNotFound, "wrong_world", err.Error()
 		case errors.Is(err, errOwner):
 			status, code, message = http.StatusForbidden, "wrong_owner", err.Error()
+		case errors.Is(err, errSession):
+			status, code, message = http.StatusForbidden, "invalid_session", err.Error()
 		case errors.Is(err, errCommandID):
 			status, code, message = http.StatusConflict, "command_id_conflict", err.Error()
+		case errors.Is(err, errEffectID):
+			status, code, message = http.StatusConflict, "campaign_effect_conflict", err.Error()
+		case errors.Is(err, errPastEffect):
+			status, code, message = http.StatusConflict, "past_campaign_effect", err.Error()
 		case errors.Is(err, errInput):
 			status, code, message = http.StatusBadRequest, "invalid_request", err.Error()
 		default:

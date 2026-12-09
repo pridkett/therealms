@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -29,6 +30,8 @@ var (
 type store struct {
 	db      *sql.DB
 	worldID string
+	now     func() time.Time
+	clock   boardClock
 }
 
 var migrations = []string{`
@@ -69,7 +72,7 @@ var migrations = []string{`
 		receipt BLOB NOT NULL,
 		PRIMARY KEY (world_id, ruler_id, command_id),
 		FOREIGN KEY (world_id, ruler_id) REFERENCES rulers(world_id, ruler_id)
-	) STRICT;`}
+	) STRICT;`, clockMigration}
 
 func openStore(ctx context.Context, path, worldID string) (*store, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
@@ -86,7 +89,7 @@ func openStore(ctx context.Context, path, worldID string) (*store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	s := &store{db: db, worldID: worldID}
+	s := &store{db: db, worldID: worldID, now: time.Now}
 	if err := s.migrate(ctx); err != nil {
 		db.Close()
 		return nil, err
@@ -137,40 +140,37 @@ func (s *store) migrate(ctx context.Context) error {
 	return tx.Commit()
 }
 
-func (s *store) validate(scope world.Scope) error {
-	if scope.WorldID != s.worldID {
-		return errWorld
-	}
-	if !validID.MatchString(scope.OwnerID) || !validID.MatchString(scope.RulerID) {
-		return errInput
-	}
-	if _, err := time.Parse(time.DateOnly, scope.BoardDay); err != nil {
-		return errInput
-	}
-	return nil
-}
-
 func (s *store) snapshot(ctx context.Context, scope world.Scope) (world.Snapshot, error) {
-	if err := s.validate(scope); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return world.Snapshot{}, err
 	}
-	return readSnapshot(ctx, s.db, scope)
+	defer tx.Rollback()
+	if _, err := s.catchUp(ctx, tx); err != nil {
+		return world.Snapshot{}, err
+	}
+	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
+		return world.Snapshot{}, err
+	}
+	snapshot, err := readSnapshot(ctx, tx, scope)
+	if err != nil {
+		return world.Snapshot{}, err
+	}
+	return snapshot, tx.Commit()
 }
 
-type rowQuerier interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
-
-func readSnapshot(ctx context.Context, q rowQuerier, scope world.Scope) (world.Snapshot, error) {
+func readSnapshot(ctx context.Context, tx *sql.Tx, scope world.Scope) (world.Snapshot, error) {
 	snapshot := world.Snapshot{Scope: scope, RemainingMovement: initialMovement}
 	var owner string
-	err := q.QueryRowContext(ctx, `
-		SELECT r.owner_id, COALESCE(m.revision, 0), COALESCE(m.remaining, ?)
+	err := tx.QueryRowContext(ctx, `
+		SELECT r.owner_id, COALESCE(m.revision, 0), COALESCE(m.remaining, ?),
+			COALESCE(e.revision, 0), COALESCE(e.seconds, 0)
 		FROM rulers r
 		LEFT JOIN movement m ON (m.world_id, m.ruler_id, m.board_day) = (r.world_id, r.ruler_id, ?)
+		LEFT JOIN expedition_time e ON (e.world_id, e.ruler_id) = (r.world_id, r.ruler_id)
 		WHERE r.world_id = ? AND r.ruler_id = ?`,
 		initialMovement, scope.BoardDay, scope.WorldID, scope.RulerID).
-		Scan(&owner, &snapshot.Revision, &snapshot.RemainingMovement)
+		Scan(&owner, &snapshot.Revision, &snapshot.RemainingMovement, &snapshot.ExpeditionRevision, &snapshot.ExpeditionSeconds)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return snapshot, nil
@@ -183,13 +183,36 @@ func readSnapshot(ctx context.Context, q rowQuerier, scope world.Scope) (world.S
 }
 
 func (s *store) spendMovement(ctx context.Context, command world.SpendMovement) (world.Receipt, error) {
-	if err := s.validate(command.Scope); err != nil {
-		return world.Receipt{}, err
-	}
-	if !validID.MatchString(command.CommandID) || command.ExpectedRevision < 0 || command.Amount < 1 {
+	if command.ExpectedRevision < 0 || command.Amount < 1 {
 		return world.Receipt{}, errInput
 	}
-	request, err := json.Marshal(command)
+	return s.commitCommand(ctx, command.Scope, command.CommandID, command, func(tx *sql.Tx, receipt *world.Receipt) error {
+		snapshot := &receipt.Snapshot
+		switch {
+		case snapshot.Revision != command.ExpectedRevision:
+			receipt.Outcome = world.RevisionConflict
+		case snapshot.RemainingMovement < command.Amount:
+			receipt.Outcome = world.InsufficientMovement
+		default:
+			receipt.Outcome = world.Spent
+			snapshot.RemainingMovement -= command.Amount
+			snapshot.Revision++
+			return recordSpend(ctx, tx, receipt, command.Amount)
+		}
+		return nil
+	})
+}
+
+func (s *store) commitCommand(ctx context.Context, scope world.Scope, commandID string, command any,
+	apply func(*sql.Tx, *world.Receipt) error) (world.Receipt, error) {
+	if !validID.MatchString(commandID) {
+		return world.Receipt{}, errInput
+	}
+	encoded, err := json.Marshal(command)
+	if err != nil {
+		return world.Receipt{}, err
+	}
+	request, err := commandPayload(encoded)
 	if err != nil {
 		return world.Receipt{}, err
 	}
@@ -199,61 +222,73 @@ func (s *store) spendMovement(ctx context.Context, command world.SpendMovement) 
 		return world.Receipt{}, err
 	}
 	defer tx.Rollback()
-	snapshot, err := readSnapshot(ctx, tx, command.Scope)
-	if err != nil {
+	if _, err := s.catchUp(ctx, tx); err != nil {
+		return world.Receipt{}, err
+	}
+	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
 		return world.Receipt{}, err
 	}
 
-	var savedRequest, savedReceipt string
+	var savedRequest, savedReceipt []byte
 	err = tx.QueryRowContext(ctx, `
 		SELECT request, receipt FROM command_receipts
 		WHERE world_id = ? AND ruler_id = ? AND command_id = ?`,
-		command.WorldID, command.RulerID, command.CommandID).Scan(&savedRequest, &savedReceipt)
+		scope.WorldID, scope.RulerID, commandID).Scan(&savedRequest, &savedReceipt)
 	if err == nil {
-		if savedRequest != string(request) {
+		original, err := commandPayload(savedRequest)
+		if err != nil {
+			return world.Receipt{}, err
+		}
+		if !bytes.Equal(original, request) {
 			return world.Receipt{}, errCommandID
 		}
 		var receipt world.Receipt
-		err := json.Unmarshal([]byte(savedReceipt), &receipt)
-		return receipt, err
+		if err := json.Unmarshal(savedReceipt, &receipt); err != nil {
+			return world.Receipt{}, err
+		}
+		return receipt, tx.Commit()
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return world.Receipt{}, err
 	}
 
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO rulers (world_id, ruler_id, owner_id) VALUES (?, ?, ?)
-		ON CONFLICT(world_id, ruler_id) DO NOTHING`, command.WorldID, command.RulerID, command.OwnerID); err != nil {
+	// The receipt belongs to the ruler and original day, independently of
+	// the session that retrieves it after a disconnect or restart.
+	scope.SessionID = ""
+	snapshot, err := readSnapshot(ctx, tx, scope)
+	if err != nil {
 		return world.Receipt{}, err
 	}
-	receipt := world.Receipt{CommandID: command.CommandID, Snapshot: snapshot}
-	switch {
-	case snapshot.Revision != command.ExpectedRevision:
-		receipt.Outcome = world.RevisionConflict
-	case snapshot.RemainingMovement < command.Amount:
-		receipt.Outcome = world.InsufficientMovement
-	default:
-		receipt.Outcome = world.Spent
-		receipt.Snapshot.RemainingMovement -= command.Amount
-		receipt.Snapshot.Revision++
-		if err := recordSpend(ctx, tx, &receipt, command.Amount); err != nil {
-			return world.Receipt{}, err
-		}
+	receipt := world.Receipt{CommandID: commandID, Snapshot: snapshot}
+	if err := apply(tx, &receipt); err != nil {
+		return world.Receipt{}, err
 	}
 
-	encoded, err := json.Marshal(receipt)
+	encoded, err = json.Marshal(receipt)
 	if err != nil {
 		return world.Receipt{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO command_receipts (world_id, ruler_id, command_id, request, receipt)
-		VALUES (?, ?, ?, ?, ?)`, command.WorldID, command.RulerID, command.CommandID, request, encoded); err != nil {
+		VALUES (?, ?, ?, ?, ?)`, scope.WorldID, scope.RulerID, commandID, request, encoded); err != nil {
 		return world.Receipt{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return world.Receipt{}, err
 	}
 	return receipt, nil
+}
+
+func commandPayload(encoded []byte) ([]byte, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		return nil, err
+	}
+	// The same ruler can recover its original command through another
+	// authorized session, even when that session is pinned to a later day.
+	delete(fields, "session_id")
+	delete(fields, "board_day")
+	return json.Marshal(fields)
 }
 
 func recordSpend(ctx context.Context, tx *sql.Tx, receipt *world.Receipt, amount int) error {

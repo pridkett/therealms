@@ -1,0 +1,92 @@
+package world
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+)
+
+// RulerRef identifies a ruler owned by the BBS account verified by an adapter.
+type RulerRef struct {
+	WorldID string `json:"world_id"`
+	OwnerID string `json:"owner_id"`
+	RulerID string `json:"ruler_id"`
+}
+
+type Calendar struct {
+	WorldID      string    `json:"world_id"`
+	BoardZone    string    `json:"board_zone"`
+	BoardReset   string    `json:"board_reset"`
+	BoardDay     string    `json:"board_day"`
+	LastRollover time.Time `json:"last_rollover"`
+	NextRollover time.Time `json:"next_rollover"`
+	CampaignTime time.Time `json:"campaign_time"`
+}
+
+// CampaignEffect is a future world transition produced by a trusted game rule.
+type CampaignEffect struct {
+	WorldID     string          `json:"world_id"`
+	ID          string          `json:"id"`
+	Kind        string          `json:"kind"`
+	EffectiveAt time.Time       `json:"effective_at"`
+	Arrival     *CaravanArrival `json:"arrival,omitempty"`
+	Payload     json.RawMessage `json:"payload,omitempty"`
+}
+
+type CaravanArrival struct {
+	SiteID       string    `json:"site_id"`
+	RulerID      string    `json:"ruler_id"`
+	DispatchedAt time.Time `json:"dispatched_at"`
+}
+
+type CampaignEvent struct {
+	Cursor int64 `json:"cursor"`
+	CampaignEffect
+}
+
+type AdvanceExpedition struct {
+	Scope
+	CommandID        string `json:"command_id"`
+	ExpectedRevision int64  `json:"expected_revision"`
+	Seconds          int64  `json:"seconds"`
+}
+
+// StartSession pins the current board day before returning the command scope.
+func (c *Client) StartSession(ctx context.Context, ruler RulerRef) (Scope, error) {
+	var scope Scope
+	err := c.call(ctx, http.MethodPost, "/v1/sessions/start", ruler, &scope)
+	return scope, err
+}
+
+func (c *Client) EndSession(ctx context.Context, scope Scope) error {
+	var response struct{}
+	return c.call(ctx, http.MethodPost, "/v1/sessions/end", scope, &response)
+}
+
+func (c *Client) Calendar(ctx context.Context, worldID string) (Calendar, error) {
+	var calendar Calendar
+	query := url.Values{"world_id": {worldID}}.Encode()
+	err := c.call(ctx, http.MethodGet, "/v1/calendar?"+query, nil, &calendar)
+	return calendar, err
+}
+
+func (c *Client) ScheduleCampaignEffect(ctx context.Context, effect CampaignEffect) error {
+	var response struct{}
+	return c.call(ctx, http.MethodPost, "/v1/campaign/schedule", effect, &response)
+}
+
+func (c *Client) CampaignEvents(ctx context.Context, worldID string, after int64) ([]CampaignEvent, error) {
+	var events []CampaignEvent
+	query := url.Values{"world_id": {worldID}, "after": {strconv.FormatInt(after, 10)}}.Encode()
+	err := c.call(ctx, http.MethodGet, "/v1/campaign/events?"+query, nil, &events)
+	return events, err
+}
+
+func (c *Client) AdvanceExpedition(ctx context.Context, command AdvanceExpedition) (Receipt, error) {
+	var receipt Receipt
+	err := c.call(ctx, http.MethodPost, "/v1/commands/advance-expedition", command, &receipt)
+	return receipt, err
+}

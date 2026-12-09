@@ -28,6 +28,12 @@ supervision and handles SIGTERM. A restarted worker recovers its prior SQLite
 state and reclaims its stale socket. Use the same database and world ID on
 subsequent runs.
 
+The first startup saves the board's rollover settings. Rollover defaults to
+midnight in Renegade's board timezone, or midnight UTC on a standalone world.
+Pass `--board-zone America/New_York --board-reset 02:00` to establish a
+different local reset. Subsequent launches use the saved settings when the
+flags are omitted.
+
 ## Open the graphical door
 
 Use the same world ID and socket from a Kitty-capable terminal.
@@ -46,9 +52,14 @@ the world.
 ## Worker client API
 
 The [world client package](world/client.go) connects trusted adapters under the
-same OS account to the worker. An adapter is responsible for validating BBS
-ownership, ruler and board day before assigning a command scope. The initial
-movement transaction persists a scoped receipt and an event together with the
-debit. Retry with the same command ID and payload to recover the original
-receipt, including after a restart. An attempt to reuse the same ID with
-different arguments returns a conflict.
+same OS account to the worker. After verifying the BBS account and ruler, the
+adapter opens a session and uses the worker-issued scope for snapshots and
+commands. The worker pins the allowance day until that session ends. On
+reconnect it assigns the board day then in effect.
+
+Movement persists a scoped receipt and an event together with the debit. Retry
+with the same command ID and payload to recover the original receipt, including
+after a restart or rollover. Reusing the ID with different arguments returns a
+conflict. Expedition time advances through its own commands. The worker
+publishes scheduled campaign effects through a durable event cursor, including
+while no callers are connected.

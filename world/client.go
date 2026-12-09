@@ -12,13 +12,14 @@ import (
 	"time"
 )
 
-// Scope is assigned by a trusted board adapter after it authenticates the caller.
-// BoardDay is the local calendar date assigned to the controller session.
+// Scope identifies the session established for a verified BBS caller.
+// BoardDay is the local calendar date pinned by the world when play begins.
 type Scope struct {
-	WorldID  string `json:"world_id"`
-	OwnerID  string `json:"owner_id"`
-	RulerID  string `json:"ruler_id"`
-	BoardDay string `json:"board_day"`
+	WorldID   string `json:"world_id"`
+	OwnerID   string `json:"owner_id"`
+	RulerID   string `json:"ruler_id"`
+	BoardDay  string `json:"board_day,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
 }
 
 type Status struct {
@@ -28,8 +29,10 @@ type Status struct {
 
 type Snapshot struct {
 	Scope
-	Revision          int64 `json:"revision"`
-	RemainingMovement int   `json:"remaining_movement"`
+	Revision           int64 `json:"revision"`
+	RemainingMovement  int   `json:"remaining_movement"`
+	ExpeditionRevision int64 `json:"expedition_revision,omitempty"`
+	ExpeditionSeconds  int64 `json:"expedition_seconds,omitempty"`
 }
 
 type SpendMovement struct {
@@ -45,6 +48,7 @@ const (
 	Spent                Outcome = "spent"
 	RevisionConflict     Outcome = "revision_conflict"
 	InsufficientMovement Outcome = "insufficient_movement"
+	ExpeditionAdvanced   Outcome = "expedition_advanced"
 )
 
 type Receipt struct {
