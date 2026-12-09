@@ -31,7 +31,7 @@ func manageSieges(ctx context.Context, terminal *door.Session, client *world.Cli
 			items = append(items, screen.Item{Key: byte('A' + i), Label: "Declare at " + terminalText(target.Name),
 				Detail: fmt.Sprintf("%s · %d supplied days required", target.Army, view.DefaultDays)})
 		}
-		items = append(items, screen.Item{Key: 'X', Label: "Back"})
+		items = append(items, screen.Item{Key: 'O', Label: "Occupation and refugees"}, screen.Item{Key: 'X', Label: "Back"})
 		var info []string
 		if notice != "" {
 			info = append(info, notice)
@@ -44,6 +44,12 @@ func manageSieges(ctx context.Context, terminal *door.Session, client *world.Cli
 		i, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{Title: "Sieges and holdings", Items: items, Info: info, Theme: screen.Amber})
 		if err != nil || i < 0 || items[i].Key == 'X' {
 			return err
+		}
+		if items[i].Key == 'O' {
+			if err := manageCivic(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		}
 		if i < len(cases) {
 			notice, err = showSiege(ctx, terminal, client, scope, cases[i])

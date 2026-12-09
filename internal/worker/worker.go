@@ -16,6 +16,7 @@ import (
 	"github.com/pridkett/therealms/internal/armybattle"
 	"github.com/pridkett/therealms/internal/camp"
 	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/civic"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/formation"
 	"github.com/pridkett/therealms/internal/founder"
@@ -268,6 +269,7 @@ func (s *store) routes() http.Handler {
 	s.armyRoutes(mux)
 	s.fieldBattleRoutes(mux)
 	s.siegeRoutes(mux)
+	s.civicRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.recruitmentRoutes(mux)
@@ -357,6 +359,8 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "following", err.Error()
 		case errors.Is(err, errNoTemple), errors.Is(err, errTemplePrice), errors.Is(err, temple.ErrTreatment):
 			status, code, message = http.StatusConflict, "temple_unavailable", err.Error()
+		case errors.Is(err, civic.ErrControl), errors.Is(err, civic.ErrDemolition), errors.Is(err, civic.ErrRefugees):
+			status, code, message = http.StatusConflict, "civic_order_unavailable", err.Error()
 		case errors.Is(err, siege.ErrSite), errors.Is(err, siege.ErrClock), errors.Is(err, siege.ErrEnded), errors.Is(err, siege.ErrWagon), errors.Is(err, siege.ErrDuration):
 			status, code, message = http.StatusConflict, "siege_order_unavailable", err.Error()
 		case errors.Is(err, errFieldSite), errors.Is(err, errFieldUnavailable), errors.Is(err, errFieldRevision),

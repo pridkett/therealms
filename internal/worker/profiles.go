@@ -139,8 +139,15 @@ func townAccess(ctx context.Context, tx *sql.Tx, scope world.Scope, host string)
 		return out, err
 	}
 	out.Present = visitor.Interior == "" && visitor.Hex.At == home
-	out.Temple = allowed && out.Present && slices.Contains(founded.Town.Services, "temple")
-	out.Guild = allowed && out.Present && slices.Contains(founded.Town.Services, "guild")
+	house, err := loadTown(ctx, tx, founder.Key{WorldID: scope.WorldID, RulerID: host})
+	if err != nil {
+		return out, err
+	}
+	if house.Ruins {
+		return out, nil
+	}
+	out.Temple = allowed && out.Present && !slices.Contains(house.DamagedServices, "temple") && slices.Contains(founded.Town.Services, "temple")
+	out.Guild = allowed && out.Present && !slices.Contains(house.DamagedServices, "guild") && slices.Contains(founded.Town.Services, "guild")
 	out.Chest = chest && out.Present
 	return out, nil
 }

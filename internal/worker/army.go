@@ -264,7 +264,7 @@ func (p *armyPlanning) muster(order world.ArmyCommand) error {
 	p.Sequence++
 	id := fmt.Sprintf("formation-%06d", p.Sequence)
 	job := town.Project{ID: "muster:" + id, Name: "Muster " + name, Cost: def.Muster, WorkDays: def.Days}
-	if err := p.Town.FundMuster(job, p.Now); err != nil {
+	if err := p.Town.FundWork(job, p.Now); err != nil {
 		return err
 	}
 	p.Units[id] = formation.Unit{ID: id, Kind: def.Kind, Name: name, At: p.Home, HP: def.MaxHP()}
