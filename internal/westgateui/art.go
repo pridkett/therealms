@@ -175,7 +175,7 @@ func terrain(t expedition.Tile, p expedition.Point, view world.WestgateScene) (f
 	return "stone", ""
 }
 
-func actorFrame(actor expedition.Actor, threat *expedition.Threat) string {
+func (a actorArt) frameFor(actor expedition.Actor, threat *expedition.Threat) string {
 	switch actor.Kind {
 	case "fighter":
 		return "fighter-sword"
@@ -189,7 +189,7 @@ func actorFrame(actor expedition.Actor, threat *expedition.Threat) string {
 		return "worker"
 	case "drake", "mooring-drake":
 		if threat != nil && threat.Actor == actor.ID {
-			return "mooring-drake-windup-2"
+			return a.Animations["mooring-drake-shove"].Still
 		}
 		return "mooring-drake-idle"
 	case "slinger", "reed-slinger":
@@ -231,7 +231,7 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 			drawFounderAt(dst, at, sprite, look.Ancestry)
 			continue
 		}
-		key := actorFrame(actor, data.Threat)
+		key := a.actorSpecs.frameFor(actor, data.Threat)
 		if frame := actorOverrides[actor.ID]; frame != "" {
 			key = frame
 		}

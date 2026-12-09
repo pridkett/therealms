@@ -194,6 +194,7 @@ var (
 	chainShirt = Armor{"chain-shirt", "Chain shirt", 13, 2}
 	leather    = Armor{"leather", "Leather coat", 11, 0}
 	robes      = Armor{"robes", "Field robes", 10, 0}
+	shortbow   = Weapon{"shortbow", "Shortbow", Dexterity, 6, true, 4, 6, "arrow"}
 )
 
 var kits = []Kit{
@@ -204,13 +205,15 @@ var kits = []Kit{
 	{ID: "dagger-and-tools", Name: "Dagger and lock tools", Class: Thief,
 		Weapon: Weapon{"dagger", "Dagger", Dexterity, 4, true, 3, 1, ""}, Armor: leather,
 		Pack: []Item{{"lock-tools", "Lock tools", 1}}},
+	{ID: "bow-and-tools", Name: "Shortbow and lock tools", Class: Thief,
+		Weapon: shortbow, Armor: leather, Pack: []Item{{"lock-tools", "Lock tools", 1}, {"arrow", "Arrows", 20}}},
 	{ID: "mace-and-shield", Name: "Mace and shield", Class: Cleric,
 		Weapon: Weapon{"mace", "Mace", Strength, 6, true, 3, 1, ""}, Armor: chainShirt, Shield: true},
 	{ID: "spark-and-focus", Name: "Spark and focus", Class: Wizard,
 		Weapon: Weapon{"spark", "Spark", Intelligence, 6, false, 3, 6, ""}, Armor: robes,
 		Pack: []Item{{"focus", "Focus", 1}}},
 	{ID: "bow-and-quiver", Name: "Bow and quiver", Class: Ranger,
-		Weapon: Weapon{"shortbow", "Shortbow", Dexterity, 6, true, 4, 6, "arrow"}, Armor: leather,
+		Weapon: shortbow, Armor: leather,
 		Pack: []Item{{"arrow", "Arrows", 20}}},
 }
 
