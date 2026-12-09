@@ -17,17 +17,26 @@ func dungeonMovement(ctx context.Context, tx *sql.Tx, scope world.Scope, cost in
 }
 
 func applyWestgateOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, state expedition.State, order expedition.Command) (expedition.State, []expedition.Event, error) {
-	if state.Exploration != nil && order.Kind == expedition.Move {
-		step, err := expedition.PreviewMove(state, order.At)
-		if err != nil {
-			return state, nil, err
+	if state.Exploration != nil {
+		cost := 0
+		switch order.Kind {
+		case expedition.Move:
+			step, err := expedition.PreviewMove(state, order.At)
+			if err != nil {
+				return state, nil, err
+			}
+			cost = step.Cost
+		case expedition.OpenDoor:
+			cost = 1
 		}
-		player, err := dungeonMovement(ctx, tx, scope, step.Cost)
-		if err != nil {
-			return state, nil, err
-		}
-		if err := spendTravel(ctx, tx, &player, step.Cost); err != nil {
-			return state, nil, err
+		if cost > 0 {
+			player, err := dungeonMovement(ctx, tx, scope, cost)
+			if err != nil {
+				return state, nil, err
+			}
+			if err := spendTravel(ctx, tx, &player, cost); err != nil {
+				return state, nil, err
+			}
 		}
 	}
 	return expedition.Apply(state, order)

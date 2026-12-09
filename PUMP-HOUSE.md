@@ -18,6 +18,7 @@ Use a 16 by 12 square tactical room for the fixture. Coordinates begin at the no
 | Gallery stairs, north edge, columns 11–12 | A raised walk, a narrow stair and a view over the channel | Approach the winch from the north. The rail gives cover against shots from below. |
 | Channel, rows 5–6 | Fast water divides the floor. A narrow working bridge at column 5 is passable at entry. | Reach the other bank by the bridge, or cross at columns 10–12 once the water drops. |
 | Winch (11,4) and locking pin (10,4) | A chain jerks when the thing below pulls it. A bent pin jams the drum. | From an adjacent square, free the pin for 3 AP, then turn the winch for 3 AP. Either party can perform either step. Lower the water and expose the crossing immediately. |
+| Inspection room (3,10–11) | A closed door off the loading approach obscures the room and its inspection rack. | While exploring Westgate, open the door for one movement to reveal the rack. The observed room remains on the map after leaving sight. |
 | Engineers (12,8) and (13,8) | Two workers shelter behind stone bins and call for help. | Reach a worker and spend 3 AP to escort them. On their own activation a freed worker follows a legal path toward the loading doors. A party member can guard the route. Use 3 squares of movement per worker activation. |
 | Tool locker (14,9) | A discarded tool roll hangs from the latch. | The first opener gets the site’s single locker reward. The latch is a socket for a generated trap in a harder variant. |
 

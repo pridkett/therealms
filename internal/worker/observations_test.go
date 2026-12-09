@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -100,4 +101,113 @@ func sameObservations(observed []world.ObservedEvent, original []expedition.Even
 	return slices.EqualFunc(observed, original, func(o world.ObservedEvent, e expedition.Event) bool {
 		return o.ID != "" && o.Event == e
 	})
+}
+
+func TestObservationDoorHidesAndRemembersFeaturesThroughHandoff(t *testing.T) {
+	config, _ := timedConfig(t, instant("2026-12-09T12:00:00Z"))
+	client, stop, ctx := runTimedWorld(t, config)
+	caller := doormcp.Caller{BoardID: "board", PlayerID: 142, World: config.WorldID, Grant: "door-observer", Play: true}
+	owner := mcpOwner(caller)
+	ruler := createTestRuler(t, ctx, client, owner, "Sella")
+	ref := world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID}
+	human, err := client.StartSession(ctx, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := client.StartWestgate(ctx, world.WestgateStart{
+		Scope: human, CommandID: "inspect-quiet-loading", Explore: true,
+		Approach: expedition.ApproachLoading, PartySize: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, at := range []expedition.Point{{X: 3, Y: 8}, {X: 3, Y: 9}} {
+		saved, err = client.OrderWestgate(ctx, world.WestgateOrder{Scope: human, CommandID: fmt.Sprintf("approach-door-%d", i),
+			Revision: saved.Scene.Revision, Order: expedition.Command{Kind: expedition.Move, At: at}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	door := expedition.Point{X: 3, Y: 10}
+	rack := expedition.Point{X: 3, Y: 11}
+	previous := saved.Scene
+	tile := func(s world.WestgateScene, at expedition.Point) expedition.Tile { return s.Tiles[at.Y-1][at.X-1] }
+	if !previous.Exploring || tile(previous, rack).Kind != "" || !tile(previous, door).Opaque {
+		t.Fatalf("the closed inspection door disclosed the rack: door=%+v rack=%+v", tile(previous, door), tile(previous, rack))
+	}
+	agent := connectRulerMCP(t, ctx, config.Socket, caller)
+	var scope world.Scope
+	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &scope, false)
+	query := map[string]any{"session_id": scope.SessionID}
+	var view world.WestgateScene
+	callRulerMCP(t, ctx, agent, "get_scene", query, &view, false)
+	if !reflect.DeepEqual(previous, view) {
+		t.Fatal("MCP diverged from the caller's closed-door view")
+	}
+	callRulerMCP(t, ctx, agent, "inspect_feature", map[string]any{"session_id": scope.SessionID,
+		"feature_id": expedition.InspectionRackID}, nil, true)
+	var feature world.ObservedFeature
+	callRulerMCP(t, ctx, agent, "inspect_feature", map[string]any{"session_id": scope.SessionID,
+		"feature_id": expedition.InspectionDoorID}, &feature, false)
+	if feature.At != door || !feature.Tile.Opaque || len(feature.Actions) != 1 || feature.Actions[0].Kind != expedition.OpenDoor {
+		t.Fatalf("closed door inspection = %+v", feature)
+	}
+	var checkpoint world.ObservedEvents
+	callRulerMCP(t, ctx, agent, "read_events", query, &checkpoint, false)
+	request := map[string]any{"session_id": scope.SessionID, "command_id": "open-inspection-door",
+		"expected_revision": view.Revision, "order": feature.Actions[0]}
+	callRulerMCP(t, ctx, agent, "act", request, &saved, false)
+	if tile(saved.Scene, rack).Object != expedition.InspectionRackID || !tile(saved.Scene, door).Passable ||
+		saved.Scene.Remaining != previous.Remaining-1 {
+		t.Fatalf("opened door did not reveal its contents once: door=%+v rack=%+v remaining=%d",
+			tile(saved.Scene, door), tile(saved.Scene, rack), saved.Scene.Remaining)
+	}
+	for i, at := range []expedition.Point{{X: 3, Y: 8}, {X: 3, Y: 7}} {
+		request = map[string]any{"session_id": scope.SessionID, "command_id": fmt.Sprintf("leave-rack-%d", i),
+			"expected_revision": saved.Scene.Revision, "order": expedition.Command{Kind: expedition.Move, At: at}}
+		saved = world.WestgateReceipt{}
+		callRulerMCP(t, ctx, agent, "act", request, &saved, false)
+	}
+	if !tile(saved.Scene, rack).Remembered || tile(saved.Scene, rack).Object != expedition.InspectionRackID {
+		t.Fatalf("previously seen rack was not remembered: %+v", tile(saved.Scene, rack))
+	}
+	if err := agent.Close(); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	client, _, ctx = runTimedWorld(t, config)
+	resumed := connectRulerMCP(t, ctx, config.Socket, caller)
+	var journal world.ObservedEvents
+	callRulerMCP(t, ctx, resumed, "read_events", map[string]any{"session_id": scope.SessionID, "after_cursor": checkpoint.Next}, &journal, false)
+	var openings []string
+	for _, batch := range journal.Batches {
+		for _, event := range batch.Events {
+			if event.Kind == "door_opened" {
+				openings = append(openings, event.ID)
+			}
+		}
+	}
+	if len(openings) != 1 || journal.More || journal.Next != saved.Scene.Revision {
+		t.Fatalf("resumed event cursor did not return one door opening: %+v", journal)
+	}
+	query = map[string]any{"session_id": scope.SessionID, "from": rack, "to": rack}
+	var memory world.ObservedMap
+	callRulerMCP(t, ctx, resumed, "inspect_map", query, &memory, false)
+	if memory.Tiles[0][0] != tile(saved.Scene, rack) {
+		t.Fatalf("map query and scene disagreed after reconnect: %+v", memory)
+	}
+	human, err = client.StartSession(ctx, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromDoor, err := client.Westgate(ctx, human)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, got := reflect.ValueOf(saved.Scene), reflect.ValueOf(fromDoor)
+	for field := 0; field < want.NumField(); field++ {
+		if !reflect.DeepEqual(want.Field(field).Interface(), got.Field(field).Interface()) {
+			t.Errorf("native handoff changed %s", want.Type().Field(field).Name)
+		}
+	}
 }

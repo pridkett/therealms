@@ -45,6 +45,9 @@ func TileAt(s State, p Point) Tile {
 	if s.Orchard != nil {
 		return s.orchardTile(p)
 	}
+	if tile, ok := s.inspectionTile(p); ok {
+		return tile
+	}
 	if slices.Contains(loadingExits, p) {
 		return Tile{Kind: Door, Cost: 1, Passable: true, Exit: true}
 	}
