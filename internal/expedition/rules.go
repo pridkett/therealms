@@ -26,6 +26,14 @@ func arm(kind string) weapon {
 		return weapon{3, 1, 3, 6, 0, "bite"}
 	case "slinger":
 		return weapon{4, 6, 2, 4, 0, "sling"}
+	case "vat-troll":
+		return weapon{4, 1, 2, 4, 1, "claw"}
+	case "apparition":
+		return weapon{4, 1, 3, 6, 0, "chill touch"}
+	case "bellwater-watch":
+		return weapon{4, 1, 3, 6, 0, "watch spear"}
+	case "sunbreak-dragon":
+		return weapon{4, 1, 4, 6, 2, "talon"}
 	default:
 		return weapon{3, 1, 2, 4, 0, "bite"}
 	}
@@ -101,6 +109,7 @@ func (b *battle) damage(source string, target *Actor, damage int, message string
 		if !wasConscious {
 			return
 		}
+		b.signatureFall(target)
 		if b.state.Orchard != nil && target.Kind == "orchard-keeper" && !b.state.Orchard.UpperOpen {
 			b.state.Orchard.UpperOpen = true
 			b.emit("orchard_crossing_opened", source, OrchardBridge, point(b.state.Orchard.Pack.Layout.UpperGate), 0,
@@ -109,6 +118,14 @@ func (b *battle) damage(source string, target *Actor, damage int, message string
 		if credited := b.creditedVictor(source); credited != "" {
 			b.awardCarriedItem(target.Carried, credited)
 			switch target.Kind {
+			case "vat-troll":
+				if b.state.Signature.Revived {
+					b.state.CombatXP += 60
+				}
+			case "apparition", "bellwater-watch":
+				b.state.CombatXP += 40
+			case "sunbreak-dragon":
+				b.state.CombatXP += 120
 			case "drake":
 				b.state.CombatXP += 120
 			case "slinger":
@@ -209,7 +226,7 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 	}
 	if actor.Team == Foes {
 		switch command.Kind {
-		case WedgeChain, FreePin, TurnWinch, OpenLocker, Escort, Leave, Retreat:
+		case WedgeChain, FreePin, TurnWinch, OpenLocker, Escort, Leave, Retreat, MoveBookcase, RecoverLedger, LowerPortcullis:
 			return selected, illegal("a dominated opponent can fight using ordinary tactical orders")
 		}
 	}
@@ -219,6 +236,17 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		}
 	}
 	target := b.actor(command.Target)
+	if b.state.Signature != nil {
+		switch command.Kind {
+		case MoveBookcase, RecoverLedger, LowerPortcullis:
+			return b.signatureIntent(actor, command)
+		case WedgeChain, FreePin, TurnWinch, TestLever, OpenLocker:
+			return selected, illegal("this fixture is in another room")
+		}
+		if target != nil && target.Team != Party && !b.state.signatureSight(target.At) {
+			return selected, illegal("this figure is unavailable from your position")
+		}
+	}
 	switch command.Kind {
 	case OfferSafePassage, Bluff, Intimidate:
 		if b.state.Orchard != nil && command.Kind != OfferSafePassage {
@@ -320,6 +348,9 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		}
 		exit, found := reachableExit(b.state, *actor)
 		if !found {
+			if b.state.Signature != nil {
+				return selected, illegal("move beside either western exit before leaving")
+			}
 			if b.state.Orchard != nil {
 				return selected, illegal("move to the western orchard path before leaving")
 			}
@@ -360,7 +391,10 @@ func (s State) actorsDrakeConcealed() bool {
 
 func reachableExit(s State, a Actor) (Point, bool) {
 	routes := [][]Point{loadingExits, galleryExits}
-	if s.Orchard != nil {
+	if s.Signature != nil {
+		layout, _ := signatureLayoutFor(s.Signature.Site)
+		routes = [][]Point{layout.exits[:]}
+	} else if s.Orchard != nil {
 		routes = [][]Point{{point(s.Orchard.Pack.Layout.Exit)}}
 	}
 	for _, exits := range routes {
@@ -385,8 +419,10 @@ func ApplyFor(s State, rulerID string, command Command) (State, []Event, error) 
 }
 
 func applyOrder(s State, command Command) (State, []Event, error) {
-	if _, err := s.contentPack(); err != nil {
-		return s, nil, err
+	if s.Signature == nil {
+		if _, err := s.contentPack(); err != nil {
+			return s, nil, err
+		}
 	}
 	if s.Result != nil {
 		return s, nil, illegal("the expedition has concluded")
@@ -397,6 +433,11 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 	b := battle{state: s}
 	b.state.Actors = slices.Clone(s.Actors)
 	b.state.BorneRewards = slices.Clone(s.BorneRewards)
+	if s.Signature != nil {
+		room := *s.Signature
+		room.Seen = slices.Clone(room.Seen)
+		b.state.Signature = &room
+	}
 	if s.Orchard != nil {
 		orchard := *s.Orchard
 		b.state.Orchard = &orchard
@@ -490,8 +531,15 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 			message = "The inspection lever confirms the gate holds."
 		}
 		b.emit("lever_tested", actor.ID, WinchID, selected.at, 0, message, "locking-pin")
+	case MoveBookcase, RecoverLedger, LowerPortcullis:
+		b.operateSignature(actor, action, selected.at)
 	case Escort:
 		selected.target.Crew = Escorting
+		if b.state.Signature != nil {
+			b.emit("escort_started", actor.ID, selected.target.ID, selected.at, 0,
+				selected.target.Name+" heads toward the nearest western exit.", "")
+			return
+		}
 		if b.state.Orchard != nil {
 			b.emit("escort_started", actor.ID, selected.target.ID, selected.at, 0,
 				selected.target.Name+" follows the path toward the western shelter.", "")
@@ -593,6 +641,12 @@ func actions(s State) []Command {
 			for x := 1; x <= Width; x++ {
 				at := Point{x, y}
 				if cost := reachable.costs[at]; cost > 0 {
+					if s.Signature != nil {
+						path, _ := reachable.to(at)
+						if !s.knownSignatureRoute(path) {
+							continue
+						}
+					}
 					result = append(result, Command{Kind: Move, Actor: actor.ID, At: at})
 				}
 			}
@@ -603,7 +657,15 @@ func actions(s State) []Command {
 			addAction(kind, other.ID)
 		}
 	}
-	if s.Orchard != nil {
+	if s.Signature != nil {
+		layout, _ := signatureLayoutFor(s.Signature.Site)
+		if layout.feature != "" {
+			addAction(layout.feature, layout.object)
+		}
+		if layout.ID == LibrarySite {
+			addAction(RecoverLedger, "tide-ledger")
+		}
+	} else if s.Orchard != nil {
 		for _, kind := range []Action{FreePin, TurnWinch, TestLever, OpenLocker} {
 			addAction(kind, orchardFeature(kind))
 		}

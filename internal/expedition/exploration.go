@@ -22,6 +22,9 @@ func (s State) ObservedTile(p Point) Tile {
 	if !validSquare(p) {
 		return Tile{}
 	}
+	if s.Signature != nil {
+		return s.signatureObservedTile(p)
+	}
 	if s.Exploration == nil {
 		if s.Inspection != nil && p == inspectionRack {
 			if !s.Inspection.Observed && !s.explorationSight(p) {

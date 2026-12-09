@@ -59,6 +59,7 @@ type actorArt struct {
 
 type artwork struct {
 	room       atlas
+	signature  atlas
 	pieces     atlas
 	decals     map[expedition.Point][]string
 	actorSpecs actorArt
@@ -236,6 +237,10 @@ func (a actorArt) frameFor(actor expedition.Actor, threat *expedition.Threat) st
 }
 
 func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
+	if signatureFrame := signatureActorFrame(actor, threat, frame); signatureFrame != "" {
+		a.signature.draw(dst, signatureFrame, at)
+		return
+	}
 	switch actor.Kind {
 	case "orchard-keeper":
 		a.room.draw(dst, "keeper", at)
@@ -274,7 +279,11 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 				continue
 			}
 			base, feature := terrain(tile, p, data)
-			a.room.draw(dst, base, at)
+			if prefix := signaturePalette(data.Site); prefix != "" {
+				a.drawSignatureTerrain(dst, at, prefix, tile)
+			} else {
+				a.room.draw(dst, base, at)
+			}
 			if data.Site != world.DuelSite {
 				for _, decal := range a.decals[p] {
 					a.room.draw(dst, decal, at)
@@ -283,7 +292,9 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 			if feature == "door-open" || feature == "door-closed" {
 				a.room.draw(dst, "jamb", at)
 			}
-			a.room.draw(dst, feature, at)
+			if signaturePalette(data.Site) == "" || tile.Exit {
+				a.room.draw(dst, feature, at)
+			}
 			if tile.Remembered {
 				drawRemembered(dst, at)
 			}
@@ -291,6 +302,9 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 	}
 	for _, area := range data.Areas {
 		drawSpellCells(dst, camera, area.Cells, color.NRGBA{R: 113, G: 197, B: 79, A: 114})
+	}
+	if data.Threat != nil && len(data.Threat.Cells) > 0 {
+		drawSpellCells(dst, camera, data.Threat.Cells, color.NRGBA{R: 241, G: 111, B: 49, A: 139})
 	}
 	for _, actor := range data.Actors {
 		pos := image.Pt(actor.At.X, actor.At.Y)
@@ -308,7 +322,7 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 			draw.Draw(dst, bar, image.NewUniform(marker), image.Point{}, draw.Over)
 		}
 	}
-	if data.Threat != nil && image.Pt(data.Threat.At.X, data.Threat.At.Y).In(camera) {
+	if data.Threat != nil && len(data.Threat.Cells) == 0 && image.Pt(data.Threat.At.X, data.Threat.At.Y).In(camera) {
 		a.room.draw(dst, "threat", tileOffset(camera, data.Threat.At))
 	}
 	return dst

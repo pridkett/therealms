@@ -59,11 +59,11 @@ func (b *board) refreshShared() error {
 func (b *board) installScene(scene world.WestgateScene, events []expedition.Event) {
 	oldActive := b.data.Active
 	b.data, b.cues = scene, events
+	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""
 	if oldActive != scene.Active && !b.waitingForAlly() {
 		b.focus = sceneFocus(scene)
 	}
 	b.startAnimation(events)
-	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""
 	b.repaint, b.focusDirty = true, true
 }
 

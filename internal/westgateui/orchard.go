@@ -63,6 +63,9 @@ func (b *board) refreshScene() (world.WestgateScene, error) {
 	if b.duel.ID != "" {
 		return b.refreshDuelScene()
 	}
+	if _, ok := expedition.SignatureSiteByID(b.data.Site); ok {
+		return b.client.Signature(b.ctx, world.SiteScope{Scope: b.scope, Site: b.data.Site})
+	}
 	if b.data.Site == world.OrchardSite {
 		return b.client.Orchard(b.ctx, b.scope)
 	}
@@ -72,6 +75,10 @@ func (b *board) refreshScene() (world.WestgateScene, error) {
 func (b *board) sendOrder(req world.WestgateOrder) (world.WestgateReceipt, error) {
 	if b.duel.ID != "" {
 		return b.sendDuelOrder(req)
+	}
+	if _, ok := expedition.SignatureSiteByID(b.data.Site); ok {
+		req.Site = b.data.Site
+		return b.client.OrderSignature(b.ctx, req)
 	}
 	if b.data.Site == world.OrchardSite {
 		return b.client.OrderOrchard(b.ctx, req)
@@ -83,6 +90,10 @@ func (b *board) previewMove(req world.WestgatePreview) (expedition.MovePreview, 
 	if b.duel.ID != "" {
 		return b.client.PreviewDuel(b.ctx, b.duelPreview(req.At))
 	}
+	if _, ok := expedition.SignatureSiteByID(b.data.Site); ok {
+		req.Site = b.data.Site
+		return b.client.PreviewSignature(b.ctx, req)
+	}
 	if b.data.Site == world.OrchardSite {
 		return b.client.PreviewOrchard(b.ctx, req)
 	}
@@ -92,6 +103,10 @@ func (b *board) previewMove(req world.WestgatePreview) (expedition.MovePreview, 
 func (b *board) previewSpellArea(req world.WestgatePreview) (expedition.SpellPreview, error) {
 	if b.duel.ID != "" {
 		return b.client.PreviewDuelSpell(b.ctx, b.duelPreview(req.At))
+	}
+	if _, ok := expedition.SignatureSiteByID(b.data.Site); ok {
+		req.Site = b.data.Site
+		return b.client.PreviewSignatureSpell(b.ctx, req)
 	}
 	if b.data.Site == world.OrchardSite {
 		return b.client.PreviewOrchardSpell(b.ctx, req)

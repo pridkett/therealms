@@ -5,7 +5,10 @@ import "fmt"
 func (b *battle) escape(actor *Actor, exit Point) {
 	actor.Escaped, actor.AP, actor.GuardAP = true, 0, 0
 	place := "pump house"
-	if b.state.Orchard != nil {
+	if b.state.Signature != nil {
+		layout, _ := signatureLayoutFor(b.state.Signature.Site)
+		place = layout.Name
+	} else if b.state.Orchard != nil {
 		place = "orchard"
 	}
 	b.emit("adventurer_escaped", actor.ID, "", exit, 0, actor.Name+" leaves the "+place+".", "")
@@ -50,9 +53,9 @@ func (b *battle) finish(outcome Outcome) {
 			eligible = append(eligible, a.ID)
 		}
 	}
-	if b.state.Orchard == nil {
+	if b.state.Signature == nil && b.state.Orchard == nil {
 		result.FreightReady = b.state.westgateRescueComplete()
-	} else {
+	} else if b.state.Orchard != nil {
 		result.HarvestReady = b.state.rescueComplete() && outcome == Departed && !b.state.ReliefCrew
 	}
 	if outcome == Defeated {
@@ -62,7 +65,7 @@ func (b *battle) finish(outcome Outcome) {
 			result.Awards = append(result.Awards, Award{Actor: id, CombatXP: share(b.state.CombatXP, len(eligible), index),
 				CombatShare: exactShare(b.state.CombatXP, len(eligible))})
 		}
-		if result.CrewSaved == 2 && (outcome == Departed || b.state.Orchard == nil && !b.state.ReliefCrew) {
+		if b.state.Signature == nil && result.CrewSaved == 2 && (outcome == Departed || b.state.Orchard == nil && !b.state.ReliefCrew) {
 			GrantWestgateMissionXP(result.Awards)
 		}
 		result.Items = append(result.Items, b.state.BorneRewards...)
@@ -79,6 +82,11 @@ func (b *battle) finish(outcome Outcome) {
 	}
 	b.state.Active = ""
 	b.state.Result = result
+	if b.state.Signature != nil {
+		b.emit("expedition_finished", "", "", Point{}, result.CrewSaved,
+			fmt.Sprintf("People brought to safety: %d.", result.CrewSaved), "notification")
+		return
+	}
 	if b.state.Orchard != nil {
 		b.emit("expedition_finished", "", "", Point{}, result.CrewSaved,
 			fmt.Sprintf("Pruners safe: %d of 2. Spillway open: %t.", result.CrewSaved, result.CrossingOpen), "notification")

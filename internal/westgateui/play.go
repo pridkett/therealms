@@ -68,8 +68,12 @@ func Play(ctx context.Context, session *door.Session, client *world.Client, scop
 
 func playEncounter(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player, duel world.Duel) error {
 	assets, err := loadSceneArt(ctx, client, scope.WorldID, scene.ArtRevision)
-	if err == nil && scene.Site == world.OrchardSite {
-		assets, err = loadOrchardArt(assets)
+	if err == nil {
+		if scene.Site == world.OrchardSite {
+			assets, err = loadOrchardArt(assets)
+		} else if signaturePalette(scene.Site) != "" {
+			assets, err = loadSignatureArt(assets)
+		}
 	}
 	if err != nil {
 		return err
@@ -352,6 +356,8 @@ func (b *board) paintStatus() error {
 				message = "Move and act on your turn. Return to the duel menu to yield."
 			} else if b.data.Site == world.OrchardSite {
 				message = "Open the spillway and guide both pruners to the western shelter."
+			} else if site, ok := expedition.SignatureSiteByID(b.data.Site); ok {
+				message = site.Objective
 			} else if b.data.Approach == expedition.ApproachToll && b.data.Round == 1 {
 				message = "The toll collector wants safe passage. Focus on the collector to negotiate."
 			} else {
@@ -368,7 +374,14 @@ func (b *board) paintStatus() error {
 		message = warning + " " + message
 	}
 	if b.data.Threat != nil {
-		message = fmt.Sprintf("Drake shove aimed at %d,%d. %s", b.data.Threat.At.X, b.data.Threat.At.Y, message)
+		if b.data.Threat.Kind == "dragon-breath" {
+			message = "Dragon breath threatens the marked squares. Recesses shelter you."
+			if b.status != "" {
+				message = b.status + " " + message
+			}
+		} else {
+			message = fmt.Sprintf("Drake shove aimed at %d,%d. %s", b.data.Threat.At.X, b.data.Threat.At.Y, message)
+		}
 	}
 	var bar []string
 	for _, action := range b.buttons() {
@@ -657,11 +670,16 @@ func (b *board) order(order expedition.Command) error {
 
 func (b *board) startAnimation(events []expedition.Event) {
 	b.animation = nil
-	if b.reduced {
-		return
-	}
 	for _, event := range events {
+		if event.Kind == "troll_fell" || event.Kind == "troll_rose" {
+			b.status = event.Text
+		}
+		if b.reduced {
+			continue
+		}
 		switch event.Kind {
+		case "troll_rose":
+			b.animation = &animation{key: "troll-rise", actor: event.Actor, started: time.Now()}
 		case "drake_surfaces":
 			b.animation = &animation{key: "mooring-drake-rise", actor: event.Actor, started: time.Now()}
 		case "shove_windup":

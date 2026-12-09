@@ -9,6 +9,7 @@ import (
 
 type WestgateStart struct {
 	Scope
+	Site           string              `json:"site,omitempty"`
 	CommandID      string              `json:"command_id"`
 	Approach       expedition.Approach `json:"approach"`
 	PartySize      int                 `json:"party_size"`
@@ -19,6 +20,7 @@ type WestgateStart struct {
 
 type WestgateOrder struct {
 	Scope
+	Site         string             `json:"site,omitempty"`
 	CommandID    string             `json:"command_id"`
 	SiteRevision *int64             `json:"site_revision,omitempty"`
 	Revision     int64              `json:"revision"`
@@ -27,6 +29,7 @@ type WestgateOrder struct {
 
 type WestgatePreview struct {
 	Scope
+	Site     string           `json:"site,omitempty"`
 	Revision int64            `json:"revision"`
 	At       expedition.Point `json:"at"`
 }

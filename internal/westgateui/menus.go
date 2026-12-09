@@ -130,6 +130,8 @@ func chooseAction(session *door.Session, scene world.WestgateScene, orders []exp
 		title = terminalText(scene.Title) + " actions"
 	} else if scene.Site == world.DuelSite {
 		title = "Duel actions"
+	} else if signaturePalette(scene.Site) != "" {
+		title = scene.Title + " actions"
 	}
 	index, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
 		Title: title, Items: items, Default: 0, Theme: screen.Amber,
@@ -172,6 +174,12 @@ func showResult(session *door.Session, scene world.WestgateScene) error {
 	title := "Westgate expedition report"
 	if scene.Site == world.OrchardSite {
 		title, info = orchardResult(scene)
+	} else if signaturePalette(scene.Site) != "" {
+		title = scene.Title + " report"
+		info = []string{fmt.Sprintf("People brought to safety: %d", outcome.CrewSaved)}
+		if outcome.Outcome == expedition.Departed {
+			info = append(info, "The company completed its objective.")
+		}
 	} else if scene.ReliefCrew {
 		inspection := "Inspection lever still needs testing."
 		if scene.LeverTested {

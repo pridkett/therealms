@@ -41,6 +41,9 @@ var (
 )
 
 func TileAt(s State, p Point) Tile {
+	if s.Signature != nil {
+		return s.signatureTile(p)
+	}
 	if s.Duel {
 		return duelTile(p)
 	}
@@ -257,7 +260,7 @@ func previewMove(s State, at Point) (MovePreview, error) {
 		return MovePreview{}, illegal("the active adventurer cannot move")
 	}
 	path, found := findPaths(s, actor.At, actor.AP).to(at)
-	if !found {
+	if !found || s.Signature != nil && !s.knownSignatureRoute(path) {
 		return MovePreview{}, illegal("no legal route fits the remaining action points")
 	}
 	return path, nil

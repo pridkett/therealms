@@ -98,6 +98,15 @@ func (s *store) observations(ctx context.Context, scope world.Scope, site string
 		rows, err = tx.QueryContext(ctx, `
 			SELECT revision,events FROM orchard_observations WHERE world_id=? AND ruler_id=? AND revision>?
 			ORDER BY revision LIMIT ?`, scope.WorldID, scope.RulerID, cursor, limit+1)
+	} else if signatureRequestSite(site) != "" {
+		err = tx.QueryRowContext(ctx, `SELECT revision FROM signature_encounters WHERE world_id=? AND ruler_id=? AND site=?`,
+			scope.WorldID, scope.RulerID, site).Scan(&out.Revision)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return world.ObservedEvents{}, err
+		}
+		rows, err = tx.QueryContext(ctx, `
+			SELECT revision,events FROM signature_observations WHERE world_id=? AND ruler_id=? AND site=? AND revision>?
+			ORDER BY revision LIMIT ?`, scope.WorldID, scope.RulerID, site, cursor, limit+1)
 	} else {
 		current, loadErr := loadWestgate(ctx, tx, scope)
 		if loadErr != nil {
@@ -140,7 +149,7 @@ func (s *store) observations(ctx context.Context, scope world.Scope, site string
 		}
 		for i, event := range events {
 			id := fmt.Sprintf("%d:%d", part.Revision, i+1)
-			if site == world.OrchardSite {
+			if site != world.WestgateSite {
 				id = site + ":" + id
 			}
 			part.Events = append(part.Events, world.ObservedEvent{ID: id, Event: event})
