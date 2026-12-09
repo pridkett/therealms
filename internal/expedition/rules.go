@@ -1,0 +1,412 @@
+package expedition
+
+import (
+	"fmt"
+	"slices"
+)
+
+type weapon struct {
+	cost, reach, toHit, dice, bonus int
+	name                            string
+}
+
+func arm(kind string) weapon {
+	switch kind {
+	case "fighter":
+		return weapon{3, 1, 4, 8, 2, "sword"}
+	case "thief":
+		return weapon{3, 1, 4, 4, 2, "dagger"}
+	case "cleric":
+		return weapon{3, 1, 3, 6, 1, "mace"}
+	case "wizard":
+		return weapon{3, 6, 3, 6, 0, "spark"}
+	case "drake":
+		return weapon{3, 1, 3, 6, 0, "bite"}
+	case "slinger":
+		return weapon{4, 6, 2, 4, 0, "sling"}
+	default:
+		return weapon{3, 1, 2, 4, 0, "bite"}
+	}
+}
+
+func opponents(a, b Actor) bool { return (a.Team == Foes) != (b.Team == Foes) }
+
+func canStrike(s State, from Point, target Actor, w weapon) bool {
+	if target.Condition() != Conscious || target.Concealed || target.Escaped ||
+		distance(from, target.At) > w.reach {
+		return false
+	}
+	if w.reach == 1 {
+		return touch(s, from, target.At)
+	}
+	clear, _ := sightline(s, from, target.At)
+	return clear
+}
+
+func (b *battle) strike(source, target *Actor, w weapon) {
+	_, cover := sightline(b.state, source.At, target.At)
+	defense := target.Defense
+	if w.reach > 1 && cover {
+		defense += 2
+	}
+	if target.Defending {
+		defense += 2
+	}
+	test := b.roll(20)
+	if test == 1 || (test != 20 && test+w.toHit < defense) {
+		b.emit("miss", source.ID, target.ID, target.At, 0,
+			fmt.Sprintf("%s misses %s with %s.", source.Name, target.Name, w.name), "")
+		return
+	}
+	damage := b.roll(w.dice) + w.bonus
+	if test == 20 {
+		damage += b.roll(w.dice)
+	}
+	b.damage(source.ID, target, damage, fmt.Sprintf("%s hits %s with %s for %d.", source.Name, target.Name, w.name, damage))
+}
+
+func (b *battle) damage(source string, target *Actor, damage int, message string) {
+	target.HP -= damage
+	target.Stabilized = false
+	b.emit("hit", source, target.ID, target.At, damage, message, "hit")
+	if target.Condition() == Conscious {
+		return
+	}
+	target.GuardAP, target.AP = 0, 0
+	if b.state.Threat != nil && b.state.Threat.Actor == target.ID {
+		b.state.Threat = nil
+	}
+	switch target.Team {
+	case Foes:
+		if killer := b.actor(source); killer != nil && killer.Team == Party {
+			switch target.Kind {
+			case "drake":
+				b.state.CombatXP += 120
+			case "slinger":
+				b.state.CombatXP += 30
+				b.state.SlingHolder = source
+			default:
+				b.state.CombatXP += 15
+			}
+		}
+		b.emit("enemy_defeated", source, target.ID, target.At, 0, target.Name+" is defeated.", "")
+	case Crew:
+		target.Crew = Lost
+		b.emit("crew_lost", source, target.ID, target.At, 0, target.Name+" falls beside the channel.", "")
+	case Party:
+		b.emit("adventurer_downed", source, target.ID, target.At, 0,
+			fmt.Sprintf("%s is %s.", target.Name, target.Condition()), "")
+	}
+}
+
+func (b *battle) moveAlong(actor *Actor, path MovePreview) {
+	for _, to := range path.Steps {
+		from := actor.At
+		cost := stepCost(b.state, from, to)
+		if cost == 0 || cost > actor.AP || actor.Still {
+			return
+		}
+		actor.AP -= cost
+		actor.At = to
+		b.emit("move", actor.ID, "", to, cost, actor.Name+" moves.", "")
+		b.react(actor, from)
+		if actor.Condition() != Conscious {
+			return
+		}
+	}
+}
+
+func (b *battle) react(mover *Actor, from Point) {
+	for _, id := range b.state.Initiative {
+		guard := b.actor(id)
+		if guard == nil || guard.GuardAP == 0 || guard.Escaped || guard.Concealed ||
+			guard.Condition() != Conscious || !opponents(*guard, *mover) {
+			continue
+		}
+		w := arm(guard.Kind)
+		if w.reach != 1 || guard.GuardAP < w.cost || touch(b.state, guard.At, from) ||
+			!canStrike(b.state, guard.At, *mover, w) {
+			continue
+		}
+		guard.GuardAP -= w.cost
+		b.emit("guard_strike", guard.ID, mover.ID, mover.At, w.cost, guard.Name+" intercepts "+mover.Name+".", "")
+		b.strike(guard, mover, w)
+		if mover.Condition() != Conscious {
+			return
+		}
+	}
+}
+
+type intent struct {
+	target *Actor
+	at     Point
+	cost   int
+}
+
+func (b *battle) check(actor *Actor, command Command) (intent, error) {
+	var selected intent
+	target := b.actor(command.Target)
+	switch command.Kind {
+	case Attack:
+		w := arm(actor.Kind)
+		if target == nil || !opponents(*actor, *target) || !canStrike(b.state, actor.At, *target, w) {
+			return selected, illegal("target is outside the weapon's reach or sight")
+		}
+		selected = intent{target, target.At, w.cost}
+	case Guard:
+		w := arm(actor.Kind)
+		if w.reach != 1 {
+			return selected, illegal("Guard requires a melee weapon")
+		}
+		selected.cost = w.cost
+	case Defend, EndTurn:
+		return selected, nil
+	case WedgeChain:
+		if b.state.ChainWedged || b.state.PinFreed || !b.state.actorsDrakeConcealed() {
+			return selected, illegal("the submerged drake can no longer be held at the chain")
+		}
+		selected = intent{at: pinCell, cost: 3}
+	case FreePin:
+		if b.state.PinFreed {
+			return selected, illegal("the locking pin is already free")
+		}
+		selected = intent{at: pinCell, cost: 3}
+	case TurnWinch:
+		if !b.state.PinFreed || b.state.CrossingOpen {
+			return selected, illegal("free the locking pin before turning the winch")
+		}
+		selected = intent{at: winchCell, cost: 3}
+	case Escort:
+		if target == nil || target.Team != Crew || target.Crew != Waiting || target.Condition() != Conscious {
+			return selected, illegal("choose a waiting engineer")
+		}
+		selected = intent{target, target.At, 3}
+	case OpenLocker:
+		if b.state.LockerOpened {
+			return selected, illegal("the locker has already been claimed")
+		}
+		selected = intent{at: lockerCell, cost: 3}
+	case Bandage:
+		if target == nil || target.Team != Party || target.Condition() != Dying || target.Escaped {
+			return selected, illegal("choose a dying adventurer")
+		}
+		selected = intent{target, target.At, 3}
+	case Cure:
+		if actor.Cures == 0 || target == nil || target.Concealed || target.Escaped ||
+			target.Condition() == Dead || target.Condition() == Gone || target.HP == target.MaxHP {
+			return selected, illegal("choose a living wounded target when a cure is prepared")
+		}
+		selected = intent{target, target.At, 4}
+	case Bind:
+		if actor.Binds == 0 || target == nil || target.ID == actor.ID || !canStrike(b.state, actor.At, *target, weapon{reach: 6}) {
+			return selected, illegal("choose a visible target within six squares when binding is prepared")
+		}
+		selected = intent{target, target.At, 4}
+	case Leave, Retreat:
+		if command.Kind == Leave && (!b.state.CrossingOpen || b.state.savedCrew() != 2) {
+			return selected, illegal("the engineers and crossing still need attention")
+		}
+		exit, found := reachableExit(b.state, *actor)
+		if !found {
+			return selected, illegal("move to the loading doors or gallery stairs to withdraw")
+		}
+		selected = intent{at: exit, cost: 1}
+	default:
+		return selected, illegal("unknown action")
+	}
+	switch command.Kind {
+	case WedgeChain, FreePin, TurnWinch, Escort, OpenLocker, Bandage, Cure:
+		if !touch(b.state, actor.At, selected.at) {
+			return selected, illegal("move beside the selected object or figure first")
+		}
+	}
+	if actor.AP < selected.cost {
+		return selected, illegal("the active adventurer lacks action points")
+	}
+	return selected, nil
+}
+
+func (s State) savedCrew() int {
+	count := 0
+	for _, a := range s.Actors {
+		if a.Crew == Safe {
+			count++
+		}
+	}
+	return count
+}
+
+func (s State) actorsDrakeConcealed() bool {
+	drake, ok := s.Actor("mooring-drake")
+	return ok && drake.Concealed
+}
+
+func reachableExit(s State, a Actor) (Point, bool) {
+	for _, exits := range [][]Point{loadingExits, galleryExits} {
+		for _, exit := range exits {
+			if exit == a.At || (touch(s, a.At, exit) && occupant(s, exit) == nil) {
+				return exit, true
+			}
+		}
+	}
+	return Point{}, false
+}
+
+func Apply(s State, command Command) (State, []Event, error) {
+	if s.Result != nil {
+		return s, nil, illegal("the expedition has concluded")
+	}
+	b := battle{state: s}
+	b.state.Actors = slices.Clone(s.Actors)
+	actor := b.actor(s.Active)
+	if actor == nil || actor.Team != Party || actor.Condition() != Conscious || actor.Escaped ||
+		(command.Actor != "" && command.Actor != actor.ID) {
+		return s, nil, illegal("only the active adventurer can act")
+	}
+	if command.Kind == Move {
+		path, err := PreviewMove(s, command.At)
+		if err != nil {
+			return s, nil, err
+		}
+		b.moveAlong(actor, path)
+		if actor.Condition() != Conscious {
+			b.advance()
+		}
+		return b.state, b.events, nil
+	}
+	selected, err := b.check(actor, command)
+	if err != nil {
+		return s, nil, err
+	}
+	b.execute(actor, command.Kind, selected)
+	return b.state, b.events, nil
+}
+
+func (b *battle) execute(actor *Actor, action Action, selected intent) {
+	if action != Guard {
+		actor.AP -= selected.cost
+	}
+	switch action {
+	case Attack:
+		b.strike(actor, selected.target, arm(actor.Kind))
+	case Guard:
+		actor.GuardAP = actor.AP
+		b.emit("guard", actor.ID, "", actor.At, actor.AP, actor.Name+" guards the nearby squares.", "")
+		b.endTurn(actor)
+	case Defend:
+		actor.Defending = true
+		b.endTurn(actor)
+	case EndTurn:
+		b.endTurn(actor)
+	case WedgeChain:
+		b.state.ChainWedged = true
+		b.emit("chain_wedged", actor.ID, ChainID, pinCell, 0, "The wedge holds the chain below the channel.", "")
+	case FreePin:
+		b.state.PinFreed = true
+		b.emit("pin_freed", actor.ID, PinID, pinCell, 0, "The bent locking pin comes free.", "locking-pin")
+	case TurnWinch:
+		b.state.CrossingOpen = true
+		b.emit("crossing_opened", actor.ID, WinchID, winchCell, 0, "The winch turns and the crossing drains.", "gate-rush")
+		if !b.state.ChainWedged {
+			b.surface()
+		}
+	case Escort:
+		selected.target.Crew = Escorting
+		b.emit("escort_started", actor.ID, selected.target.ID, selected.at, 0,
+			selected.target.Name+" follows the route to the loading doors.", "")
+	case OpenLocker:
+		b.state.LockerOpened, b.state.LockerHolder = true, actor.ID
+		b.emit("locker_claimed", actor.ID, LockerID, lockerCell, 0, "You claim the millwright's hook.", "")
+	case Bandage:
+		selected.target.Stabilized = true
+		b.emit("stabilized", actor.ID, selected.target.ID, selected.at, 0, selected.target.Name+" is stable.", "")
+	case Cure:
+		actor.Cures--
+		target := selected.target
+		previous := target.HP
+		target.HP = min(target.MaxHP, target.HP+b.roll(8)+2)
+		b.emit("cure", actor.ID, target.ID, target.At, target.HP-previous, target.Name+" recovers health.", "spell")
+	case Bind:
+		actor.Binds--
+		target := selected.target
+		modifier := 0
+		if target.Kind == "drake" || target.Kind == "fighter" {
+			modifier = 2
+		}
+		if b.roll(20)+modifier < 12 {
+			target.Bound = true
+			b.emit("binding", actor.ID, target.ID, target.At, 0, target.Name+" cannot move during the next activation.", "spell")
+		} else {
+			b.emit("binding_resisted", actor.ID, target.ID, target.At, 0, target.Name+" resists the binding.", "spell")
+		}
+	case Leave, Retreat:
+		b.escape(actor, selected.at)
+	}
+}
+
+func (b *battle) surface() {
+	drake := b.actor("mooring-drake")
+	if drake == nil || !drake.Concealed {
+		return
+	}
+	// A hero can be standing over the submerged drake's usual square.
+	if occupant(b.state, drake.At) != nil {
+		origin := drake.At
+		nearest := Width + Height
+		for y := 1; y <= Height; y++ {
+			for x := 1; x <= Width; x++ {
+				candidate := Point{x, y}
+				d := distance(origin, candidate)
+				if d < nearest && TileAt(b.state, candidate).Passable && occupant(b.state, candidate) == nil {
+					drake.At, nearest = candidate, d
+				}
+			}
+		}
+	}
+	drake.Concealed = false
+	b.emit("drake_surfaces", drake.ID, "", drake.At, 0, "The mooring drake rises from the channel.", "chain-strain")
+}
+
+// Actions lists the same legal decisions accepted by Apply at this state.
+func Actions(s State) []Command {
+	b := battle{state: s}
+	actor := b.actor(s.Active)
+	if s.Result != nil || actor == nil || actor.Team != Party || actor.Escaped || actor.Condition() != Conscious {
+		return nil
+	}
+	var result []Command
+	addAction := func(kind Action, target string) {
+		command := Command{Kind: kind, Actor: actor.ID, Target: target}
+		if selected, err := b.check(actor, command); err == nil {
+			command.At = selected.at
+			result = append(result, command)
+		}
+	}
+
+	if actor.AP > 0 && !actor.Still {
+		reachable := findPaths(s, actor.At, actor.AP)
+		for y := 1; y <= Height; y++ {
+			for x := 1; x <= Width; x++ {
+				at := Point{x, y}
+				if cost := reachable.costs[at]; cost > 0 {
+					result = append(result, Command{Kind: Move, Actor: actor.ID, At: at})
+				}
+			}
+		}
+	}
+	for _, other := range s.Actors {
+		for _, kind := range []Action{Attack, Escort, Cure, Bind, Bandage} {
+			addAction(kind, other.ID)
+		}
+	}
+	addAction(WedgeChain, ChainID)
+	addAction(FreePin, PinID)
+	addAction(TurnWinch, WinchID)
+	addAction(OpenLocker, LockerID)
+	addAction(Guard, "")
+	addAction(Defend, "")
+	addAction(EndTurn, "")
+	addAction(Leave, "")
+	addAction(Retreat, "")
+	return result
+}

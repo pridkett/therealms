@@ -1,0 +1,104 @@
+package expedition
+
+import "fmt"
+
+func (b *battle) escape(actor *Actor, exit Point) {
+	actor.Escaped, actor.AP, actor.GuardAP = true, 0, 0
+	b.emit("adventurer_escaped", actor.ID, "", exit, 0, actor.Name+" leaves the pump house.", "")
+	b.carryCasualties()
+	b.advance()
+}
+
+func (b *battle) carryCasualties() {
+	for i := range b.state.Actors {
+		a := &b.state.Actors[i]
+		if a.Team == Party && !a.Escaped && a.Condition() != Conscious && a.Condition() != Gone {
+			a.Escaped = true
+			b.emit("casualty_carried", a.ID, "", a.At, 0, a.Name+" is carried out.", "")
+		}
+	}
+}
+
+func (b *battle) departure() Outcome {
+	if b.state.CrossingOpen && b.state.savedCrew() == 2 {
+		return Departed
+	}
+	return Withdrew
+}
+
+func (b *battle) finish(outcome Outcome) {
+	result := &Result{
+		Outcome: outcome, CrossingOpen: b.state.CrossingOpen, CrewSaved: b.state.savedCrew(),
+		DrakeDefeated: b.drakeDefeated(), Awards: make([]Award, 0), Items: make([]Item, 0),
+	}
+	var eligible []string
+	for _, a := range b.state.Actors {
+		if a.Crew == Lost {
+			result.CrewLost++
+		}
+		if a.Team == Party && a.Condition() == Conscious && a.Escaped {
+			eligible = append(eligible, a.ID)
+		}
+	}
+	result.FreightReady = result.CrossingOpen && result.CrewSaved == 2
+	if outcome == Defeated {
+		result.Reprieved = b.reprieve()
+	} else {
+		missionXP := 0
+		if result.CrewSaved == 2 {
+			missionXP = 120
+		}
+		for index, id := range eligible {
+			result.Awards = append(result.Awards, Award{
+				Actor: id, CombatXP: share(b.state.CombatXP, len(eligible), index),
+				MissionXP: share(missionXP, len(eligible), index),
+			})
+		}
+		if b.state.LockerHolder != "" {
+			result.Items = append(result.Items, Item{"millwright-hook", "Millwright's hook", b.state.LockerHolder})
+		}
+		if b.state.SlingHolder != "" && (outcome == Departed || result.DrakeDefeated) {
+			result.Items = append(result.Items, Item{"reed-sling", "Reed sling", b.state.SlingHolder})
+		}
+	}
+	b.state.Active = ""
+	b.state.Result = result
+	b.emit("expedition_finished", "", "", Point{}, result.CrewSaved,
+		fmt.Sprintf("Engineers safe: %d of 2. Crossing open: %t.", result.CrewSaved, result.CrossingOpen), "notification")
+}
+
+func share(pool, count, index int) int {
+	amount := pool / count
+	if index < pool%count {
+		amount++
+	}
+	return amount
+}
+
+func (b *battle) reprieve() string {
+	var casualties, dead []*Actor
+	for i := range b.state.Actors {
+		a := &b.state.Actors[i]
+		if a.Team != Party || a.Condition() == Gone {
+			continue
+		}
+		a.Escaped = true
+		switch a.Condition() {
+		case Unconscious, Dying:
+			a.Stabilized = true
+			casualties = append(casualties, a)
+		case Dead:
+			dead = append(dead, a)
+		}
+	}
+	if len(casualties) == 0 {
+		casualties = dead
+	}
+	if len(casualties) == 0 {
+		return ""
+	}
+	survivor := casualties[b.roll(len(casualties))-1]
+	survivor.HP, survivor.Stabilized = 1, false
+	b.emit("temple_reprieve", survivor.ID, "", survivor.At, 1, survivor.Name+" wakes at the town temple.", "")
+	return survivor.ID
+}
