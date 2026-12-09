@@ -131,6 +131,10 @@ func bestExitPath(s State, actor Actor, exits []Point) (MovePreview, bool) {
 }
 
 func (b *battle) enemyTurn(actor *Actor) {
+	if actor.Kind == "collector" && !b.state.ParleyClosed && b.state.Round == 1 {
+		b.emit("parley_offered", actor.ID, "", actor.At, 0, "The toll collector waits to hear terms.", "")
+		return
+	}
 	w := equippedWeapon(*actor)
 	target := b.enemyTarget(actor)
 	if actor.Kind == "slinger" && actor.HP <= 2 && b.drakeDefeated() {
@@ -194,6 +198,10 @@ func (b *battle) enemyTarget(actor *Actor) *Actor {
 		candidate := &b.state.Actors[i]
 		if !opponents(*actor, *candidate) || candidate.Condition() != Conscious || candidate.Escaped ||
 			(candidate.Team == Crew && candidate.Crew != Escorting) {
+			continue
+		}
+		visible, _ := sightline(b.state, actor.At, candidate.At)
+		if !visible || candidate.Concealed {
 			continue
 		}
 		d := distance(actor.At, candidate.At)

@@ -19,6 +19,7 @@ type Approach string
 const (
 	ApproachLoading Approach = "loading"
 	ApproachGallery Approach = "gallery"
+	ApproachToll    Approach = "toll"
 )
 
 type Point struct {
@@ -103,6 +104,8 @@ type Actor struct {
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
 	Kind       string     `json:"kind"`
+	Motive     string     `json:"motive,omitempty"`
+	Morale     string     `json:"morale,omitempty"`
 	Appearance int        `json:"appearance,omitempty"`
 	Team       Team       `json:"team"`
 	At         Point      `json:"at"`
@@ -180,6 +183,7 @@ type Result struct {
 }
 
 type State struct {
+	ParleyClosed  bool          `json:"parley_closed,omitempty"`
 	PackNamespace string        `json:"pack_namespace,omitempty"`
 	PackVersion   string        `json:"pack_version,omitempty"`
 	ArtRevision   string        `json:"art_revision,omitempty"`
@@ -302,8 +306,8 @@ func newEncounter(approach Approach, heroes []Actor, seed uint64) (State, error)
 }
 
 func newEncounterMode(approach Approach, heroes []Actor, seed uint64, exploring bool) (State, error) {
-	if approach != ApproachLoading && approach != ApproachGallery {
-		return State{}, illegal("choose the loading doors or gallery stairs")
+	if approach != ApproachLoading && approach != ApproachGallery && approach != ApproachToll {
+		return State{}, illegal("choose the loading doors, gallery stairs or toll approach")
 	}
 	positions := approachPositions(approach)
 	if len(heroes) < 1 || len(heroes) > len(positions) {
@@ -335,6 +339,11 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 	rilla := wildActor(pack, "engineer", "engineer-1", "Rilla", "engineer", Crew, Point{12, 8})
 	bram := wildActor(pack, "engineer", "engineer-2", "Bram", "engineer", Crew, Point{13, 8})
 	rilla.Crew, bram.Crew = Waiting, Waiting
+	if approach == ApproachToll {
+		collectorAt := Point{X: 10, Y: 3}
+		collector := wildActor(pack, "toll-collector", "toll-collector", "", "collector", Foes, collectorAt)
+		return tollEncounter(s, collector, rilla, bram), nil
+	}
 	s.Actors = append(s.Actors, drake, slinger)
 	if len(heroes) >= 5 {
 		second := wildActor(pack, "reed-slinger", "reed-slinger-2", "", "slinger", Foes, Point{14, 3})

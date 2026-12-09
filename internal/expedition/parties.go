@@ -74,7 +74,7 @@ func NewWithParties(parties []PartyInput, seed uint64) (State, error) {
 }
 
 func approachPositions(approach Approach) []Point {
-	if approach == ApproachGallery {
+	if approach == ApproachGallery || approach == ApproachToll {
 		return []Point{{11, 3}, {12, 3}, {11, 2}, {12, 2}, {13, 2}, {14, 2}}
 	}
 	return []Point{{3, 7}, {3, 8}, {2, 7}, {2, 8}, {3, 9}, {2, 9}}

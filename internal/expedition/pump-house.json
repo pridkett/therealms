@@ -39,6 +39,15 @@
       "introduction": "A silt runner lowers its head and darts toward the walkway.",
       "pieces": "westgate-pieces", "portrait": "runner-portrait"
     },
+    "toll-collector": {
+      "name": "Toll collector", "habitat": "River crossings",
+      "motive": "Obtain safe passage in exchange for releasing the engineers", "faction": "crossing-keepers",
+      "hp": 9, "defense": 12, "ap": 6, "morale": "will negotiate before violence",
+      "target_preferences": ["armed rivals approaching the gate"],
+      "actions": ["offer_safe_passage", "move", "attack"],
+      "introduction": "The toll collector raises an empty hand and waits for an offer.",
+      "pieces": "westgate-pieces"
+    },
     "engineer": {
       "name": "Engineer", "habitat": "The mill works",
       "motive": "Escape to the loading doors alive", "faction": "westgate",
@@ -61,8 +70,8 @@
   "encounters": {
     "pump-house": {
       "name": "Westgate Pump House", "map": "pump-house-tiles",
-      "approaches": ["loading", "gallery"],
-      "creatures": ["mooring-drake", "reed-slinger", "silt-runner", "engineer"],
+      "approaches": ["loading", "gallery", "toll"],
+      "creatures": ["mooring-drake", "reed-slinger", "silt-runner", "toll-collector", "engineer"],
       "interactions": ["chain", "locking-pin", "winch", "tool-locker"],
       "objectives": ["Open the crossing", "Escort both engineers to the loading doors"],
       "reward": "Recover the millwright's hook and unlock the freight route"

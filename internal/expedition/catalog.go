@@ -21,7 +21,7 @@ var pumpHouse = sync.OnceValues(func() (content.Pack, error) {
 func ValidateContent(data []byte) (content.Pack, error) {
 	pack, err := content.Load(data, art.WestgateAssets, content.Rules{
 		Version: "1.0.0", Width: Width, Height: Height,
-		Actions: map[string]bool{string(Move): true, string(Attack): true, string(Defend): true, "shove": true},
+		Actions: map[string]bool{string(Move): true, string(Attack): true, string(Defend): true, "shove": true, string(OfferSafePassage): true},
 		Interactions: map[string]string{
 			string(WedgeChain): ChainID, string(FreePin): PinID,
 			string(TurnWinch): WinchID, string(OpenLocker): LockerID,
@@ -36,7 +36,7 @@ func ValidateContent(data []byte) (content.Pack, error) {
 			return content.Pack{}, fmt.Errorf("pump-house encounter is missing required interaction %q", id)
 		}
 	}
-	for _, id := range []string{"mooring-drake", "reed-slinger", "engineer"} {
+	for _, id := range []string{"mooring-drake", "reed-slinger", "engineer", "toll-collector"} {
 		if pack.Creatures[id].Name == "" {
 			return content.Pack{}, fmt.Errorf("pump-house encounter is missing required creature %q", id)
 		}
@@ -65,6 +65,7 @@ func wildActor(pack content.Pack, definition, id, name, kind string, team Team, 
 	return Actor{
 		ID: id, Name: name, Kind: kind, Team: team, At: at,
 		HP: c.HP, MaxHP: c.HP, Defense: c.Defense, MaxAP: c.AP,
+		Motive: c.Motive, Morale: c.Morale,
 	}
 }
 

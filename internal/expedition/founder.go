@@ -14,6 +14,7 @@ type FounderLoadout struct {
 	Appearance       founder.Appearance `json:"appearance"`
 	KitID            string             `json:"kit_id"`
 	Weapon           founder.Weapon     `json:"weapon"`
+	Influence        int                `json:"influence,omitempty"`
 	Aim              int                `json:"aim"`
 	DamageBonus      int                `json:"damage_bonus"`
 	InitiativeDex    int                `json:"initiative_dexterity"`
@@ -61,7 +62,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 			Founder: &FounderLoadout{
 				Ancestry: hero.Ancestry, Appearance: hero.Appearance, KitID: hero.Gear.ID,
 				Weapon: hero.Gear.Weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
-				InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
+				Influence: sheet.Modifiers.Charisma, InitiativeDex: sheet.Modifiers.Dexterity, StrengthSave: sheet.Saves[founder.Strength],
 				DexteritySave: sheet.Saves[founder.Dexterity], ConstitutionSave: sheet.Saves[founder.Constitution],
 				WisdomSave: sheet.Saves[founder.Wisdom],
 			},

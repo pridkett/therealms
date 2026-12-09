@@ -19,7 +19,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
 			CommandID      string              `json:"command_id" jsonschema:"Stable ID for this entry request"`
-			Approach       expedition.Approach `json:"approach" jsonschema:"loading or gallery"`
+			Approach       expedition.Approach `json:"approach" jsonschema:"loading, gallery or toll"`
 			PartySize      int                 `json:"party_size,omitempty" jsonschema:"Sample novices from 1 to 4; omit when fielding the saved company"`
 			TravelRevision *int64              `json:"expected_travel_revision,omitempty" jsonschema:"Quoted location revision from get_overland"`
 			UseCompany     bool                `json:"use_company,omitempty" jsonschema:"Field the confirmed company in its saved marching order"`

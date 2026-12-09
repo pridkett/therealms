@@ -308,7 +308,11 @@ func (b *board) paintStatus() error {
 	if message == "" {
 		message = castStatus(b.data.Actors, b.data.Active)
 		if message == "" {
-			message = "Free the locking pin, drain the channel and bring both engineers out."
+			if b.data.Approach == expedition.ApproachToll && b.data.Round == 1 {
+				message = "The toll collector wants safe passage. Focus on the collector to negotiate."
+			} else {
+				message = "Free the locking pin, drain the channel and bring both engineers out."
+			}
 		}
 	}
 	if b.data.Exploring && b.data.Remaining == 0 {
