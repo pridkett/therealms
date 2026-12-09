@@ -11,6 +11,11 @@ import (
 )
 
 func (s *store) registerObservationTools(server *doormcp.Server) {
+	doormcp.AddTool(server, "get_westgate_records", "Read owned Westgate property and the site fixtures when the party is at Westgate.", false,
+		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.WestgateSiteStatus, error) {
+			status, err := s.siteStatus(ctx, mcpScope(caller, in.Session))
+			return status, mcpGameError(err)
+		})
 	doormcp.AddTool(server, "inspect_map", "Inspect the discovered Westgate map or a rectangular subset of it. Bounds are one-based and inclusive.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput

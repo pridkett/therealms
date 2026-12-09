@@ -32,7 +32,7 @@ func TestWestgateSpellPreviewAndReceiptSurviveHandoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture := savedWestgate{revision: 1, state: expedition.State{
+	fixture := savedWestgate{revision: 1, cycle: 1, state: expedition.State{
 		Actors: []expedition.Actor{
 			{ID: "wizard", Name: "Tovin", Kind: "wizard", Team: expedition.Party, At: expedition.Point{X: 7, Y: 8},
 				HP: 20, MaxHP: 20, AP: 8, MaxAP: 8, Spells: []expedition.SpellUse{{Spell: expedition.Fireball, Remaining: 1}}},

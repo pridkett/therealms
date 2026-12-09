@@ -212,6 +212,9 @@ func (s *store) catchUp(ctx context.Context, tx *sql.Tx) (world.Calendar, error)
 	if err := s.processCalendar(ctx, tx, &calendar, effective); err != nil {
 		return world.Calendar{}, err
 	}
+	if err := resetIdleSite(ctx, tx, s.worldID, calendar.CampaignTime); err != nil {
+		return world.Calendar{}, err
+	}
 	return calendar, nil
 }
 
