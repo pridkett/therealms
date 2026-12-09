@@ -174,12 +174,13 @@ func (e *founderEditor) pickAppearance(visual founder.VisualIdentity) (founder.A
 func paintIdentityPicker(size image.Point, rows []identityRow, title, heading, guidance, detail string, visual founder.VisualIdentity, images identityImages, focus door.Key) founderFrame {
 	p := newFounderPainter(size)
 	defer p.close()
+	paintFounderBackdrop(p)
 	pad := p.u(22)
 	work := image.Rect(pad, p.u(69), size.X-pad, size.Y-p.u(32))
 	list := image.Rect(work.Min.X, work.Min.Y, work.Min.X+work.Dx()*32/100, work.Max.Y)
 	preview := image.Rect(list.Max.X+p.u(13), work.Min.Y, work.Max.X, work.Max.Y)
 	p.write(image.Rect(pad, p.u(10), work.Max.X, work.Min.Y-p.u(9)), heading, 33, true, founderPaper, false)
-	p.fill(image.Rect(pad, work.Min.Y-p.u(5), work.Max.X, work.Min.Y-p.u(4)), founderLine)
+	paintFounderRule(p, pad, work.Max.X, work.Min.Y-p.u(5))
 
 	f := founderFrame{Image: p.NRGBA, text: []string{title, heading, guidance}}
 	step := min(p.u(53), list.Dy()/len(rows))
@@ -208,7 +209,7 @@ func paintIdentityPicker(size image.Point, rows []identityRow, title, heading, g
 		f.text = append(f.text, fmt.Sprintf("[%c] %s  %s", row.key, row.label, row.detail))
 	}
 
-	p.panel(preview, founderPanel, founderLine)
+	paintFounderPanel(p, preview)
 	in := preview.Inset(p.u(9))
 	caption := visual.Gender.Label() + " " + visual.Ancestry.Label() + " " + classLabel(visual.Class)
 	p.write(image.Rect(in.Min.X, in.Min.Y, in.Max.X, in.Min.Y+p.u(33)), caption, 22, true, founderGold, false)
@@ -234,8 +235,8 @@ func (p *founderPainter) paintIdentityArt(area image.Rectangle, images identityI
 		portrait = image.Rect(area.Min.X, area.Min.Y, area.Max.X, area.Min.Y+area.Dy()*77/100)
 		battle = image.Rect(area.Min.X, portrait.Max.Y+p.u(8), area.Max.X, area.Max.Y)
 	}
-	p.panel(portrait, founderWell, founderLine)
-	p.panel(battle, founderWell, founderLine)
+	paintFounderPanel(p, portrait)
+	paintFounderPanel(p, battle)
 	p.write(image.Rect(portrait.Min.X, portrait.Max.Y-p.u(24), portrait.Max.X, portrait.Max.Y), "PORTRAIT", 12, true, founderMuted, true)
 	p.illustration(image.Rect(portrait.Min.X+p.u(8), portrait.Min.Y+p.u(5), portrait.Max.X-p.u(8), portrait.Max.Y-p.u(25)), images.portrait, imagescale.ApproxBiLinear)
 
