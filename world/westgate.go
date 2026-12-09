@@ -30,6 +30,8 @@ type WestgatePreview struct {
 // WestgateScene is the visible projection of the saved encounter. The random
 // stream, hidden creatures and pending internal effects stay with the worker.
 type WestgateScene struct {
+	Site         string               `json:"site,omitempty"`
+	Initiative   []string             `json:"initiative,omitempty"`
 	Revision     int64                `json:"revision"`
 	Remaining    int                  `json:"remaining_movement"`
 	Active       string               `json:"active"`

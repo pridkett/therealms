@@ -1,0 +1,54 @@
+package worker
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/pridkett/doorgames-common/doormcp"
+	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/world"
+)
+
+func (s *store) registerObservationTools(server *doormcp.Server) {
+	doormcp.AddTool(server, "inspect_map", "Inspect the discovered Westgate map or a rectangular subset of it. Bounds are one-based and inclusive.", false,
+		func(ctx context.Context, caller doormcp.Caller, in struct {
+			mcpSessionInput
+			From *expedition.Point `json:"from,omitempty"`
+			To   *expedition.Point `json:"to,omitempty"`
+		}) (world.ObservedMap, error) {
+			scene, err := s.westgate(ctx, mcpScope(caller, in.Session))
+			if err != nil {
+				return world.ObservedMap{}, mcpExpeditionError(err)
+			}
+			out, err := observedMap(scene, in.From, in.To)
+			return out, mcpExpeditionError(err)
+		})
+	doormcp.AddTool(server, "inspect_figure", "Inspect a party member or another currently visible figure from the scene.", false,
+		func(ctx context.Context, caller doormcp.Caller, in struct {
+			mcpSessionInput
+			FigureID string `json:"figure_id"`
+		}) (expedition.Actor, error) {
+			scene, err := s.westgate(ctx, mcpScope(caller, in.Session))
+			if err != nil {
+				return expedition.Actor{}, mcpExpeditionError(err)
+			}
+			i := slices.IndexFunc(scene.Actors, func(actor expedition.Actor) bool { return actor.ID == in.FigureID })
+			if i < 0 {
+				return expedition.Actor{}, doormcp.Refuse("That figure is unavailable from this scene.")
+			}
+			return scene.Actors[i], nil
+		})
+	doormcp.AddTool(server, "read_events", "Read durable visible Westgate events after a scene revision. Resume with next_cursor until more is false.", false,
+		func(ctx context.Context, caller doormcp.Caller, in struct {
+			mcpSessionInput
+			Cursor int64 `json:"after_cursor,omitempty"`
+			Limit  int   `json:"limit,omitempty" jsonschema:"Maximum number of command batches, up to 100"`
+		}) (world.ObservedEvents, error) {
+			events, err := s.observations(ctx, mcpScope(caller, in.Session), in.Cursor, in.Limit)
+			if errors.Is(err, errFutureObservation) {
+				return world.ObservedEvents{}, doormcp.Refuse(err.Error())
+			}
+			return events, mcpExpeditionError(err)
+		})
+}
