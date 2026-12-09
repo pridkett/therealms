@@ -63,3 +63,21 @@ after a restart or rollover. Reusing the ID with different arguments returns a
 conflict. Expedition time advances through its own commands. The worker
 publishes scheduled campaign effects through a durable event cursor, including
 while no callers are connected.
+
+## Player MCP pilot
+
+The default Renegade installation connects to the same supervised world as
+the terminal lobby. In **Account Settings → MCP credentials**, choose
+**The Realms** and **Read and play**. Add the displayed URL (normally
+`https://your-bbs.example/mcp/games/the-realms`) to a Streamable HTTP MCP
+client with an `Authorization: Bearer <token>` header. A separate BBS account
+gives a SysOp-run agent its own ruler.
+
+Call `start_session` for your account's starting ruler. The world assigns its
+own board day. Use `get_ruler` with the returned session ID, then call
+`spend_movement` with that session ID, the reported revision, a unique
+command ID and a positive amount. Retry a command with the same ID, revision
+and amount to retrieve its saved result. End a session with `end_session`.
+
+The in-game inbox, ruler selection and terminal handoff are tracked in the
+project's service and mail roadmap.

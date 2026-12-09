@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/lobby"
 	"github.com/pridkett/therealms/internal/worker"
 	"github.com/pridkett/therealms/world"
@@ -29,7 +31,8 @@ func run(ctx context.Context, args []string) error {
 	const usage = `Usage:
   therealms serve --db PATH --socket PATH --world-id ID [--board-zone ZONE] [--board-reset HH:MM]
   therealms status --socket PATH --world-id ID
-  therealms door --socket PATH --world-id ID`
+  therealms door --socket PATH --world-id ID
+  therealms mcp --dir WORLD --mcp-socket PATH --mcp-world ID`
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -53,6 +56,21 @@ func run(ctx context.Context, args []string) error {
 		}
 		config.BoardZoneFallback = os.Getenv("RENEGADE_BOARD_ZONE")
 		return worker.Run(ctx, config)
+	case "mcp":
+		flags := flag.NewFlagSet("therealms mcp", flag.ContinueOnError)
+		var mcp doormcp.WorkerFlags
+		mcp.AddFlags(flags)
+		dir := flags.String("dir", ".", "installed world directory")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 {
+			return errors.New(usage)
+		}
+		return worker.Run(ctx, worker.Config{
+			Database: filepath.Join(*dir, "world.db"), Socket: mcp.Socket, WorldID: mcp.World,
+			BoardZoneFallback: os.Getenv("RENEGADE_BOARD_ZONE"),
+		})
 	case "status", "door":
 		flags := flag.NewFlagSet("therealms "+args[0], flag.ContinueOnError)
 		socketPath := flags.String("socket", "", "world worker Unix socket path")
