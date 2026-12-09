@@ -134,7 +134,9 @@ Open **Messages** after selecting a ruler. The account welcome is shared by
 your rulers. Each ruler sees their own notices. The first-entry choice and
 the **Renegade mailbox copies** setting apply to the whole account. Turning
 copies off cancels pending copies and leaves the in-game inbox available.
-Turning copies back on applies to new notices.
+Turning copies back on applies to new notices. A TAP-capable terminal plays a
+short cue after a message first appears. The sound setting in Westgate also
+applies to Messages for the current door connection.
 
 Renegade provisions the sender under **SysOp Menu → Doors → The Realms**.
 The world worker reports the current binding and sends pending messages

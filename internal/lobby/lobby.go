@@ -14,6 +14,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/art"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/world"
 	"golang.org/x/image/draw"
 )
@@ -40,6 +41,7 @@ func Run(ctx context.Context, session *door.Session, client *world.Client, world
 	if err != nil || status.WorldID != worldID {
 		return notice(session, workerUnavailable)
 	}
+	sound := doorsound.New(session)
 	for ctx.Err() == nil {
 		chooseRuler := false
 		err = screen.WithKitty(session, func(terminal *screen.KittyScreen) error {
@@ -50,7 +52,7 @@ func Run(ctx context.Context, session *door.Session, client *world.Client, world
 		if err != nil || !chooseRuler {
 			break
 		}
-		if err = runRulerMenu(ctx, session, client, worldID); err != nil {
+		if err = runRulerMenu(ctx, session, client, worldID, sound); err != nil {
 			break
 		}
 	}

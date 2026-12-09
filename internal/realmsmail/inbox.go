@@ -257,6 +257,7 @@ func (s *Store) ReadTx(ctx context.Context, tx *sql.Tx, req world.MailReadReques
 		_, err = tx.ExecContext(ctx, "UPDATE realm_mail_notices SET read_ns = ? WHERE number = ?",
 			s.now().UnixNano(), notice.Number)
 		notice.Unread = false
+		notice.FirstRead = err == nil
 	}
 	return notice, err
 }

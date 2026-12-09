@@ -8,12 +8,13 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/westgateui"
 	"github.com/pridkett/therealms/world"
 )
 
-func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, ruler world.Ruler) error {
+func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, ruler world.Ruler, sound *doorsound.Player) error {
 	var notice string
 	setupShown := false
 	for {
@@ -62,7 +63,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		}
 		switch items[selected].Key {
 		case 'M':
-			if err := runMessages(ctx, terminal, client, scope); err != nil {
+			if err := runMessages(ctx, terminal, client, scope, sound); err != nil {
 				return err
 			}
 			continue
@@ -88,7 +89,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			}
 			scene = result
 		}
-		if err := westgateui.Play(ctx, terminal, client, scope, scene); err != nil {
+		if err := westgateui.Play(ctx, terminal, client, scope, scene, sound); err != nil {
 			if !errors.Is(err, westgateui.ErrSmall) {
 				return err
 			}

@@ -42,6 +42,7 @@ type MailNotice struct {
 	Format     string        `json:"format"`
 	ReceivedAt time.Time     `json:"received_at"`
 	Unread     bool          `json:"unread"`
+	FirstRead  bool          `json:"first_read,omitempty"` // This read command marked the notice read.
 	CopyState  MailCopyState `json:"copy_state"`
 }
 

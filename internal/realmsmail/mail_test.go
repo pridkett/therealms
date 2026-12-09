@@ -83,8 +83,14 @@ func TestFirstEntryIsAccountWideAndRulerMessagesArePrivate(t *testing.T) {
 	read, err := within(ctx, db, func(tx *sql.Tx) (world.MailNotice, error) {
 		return mail.ReadTx(ctx, tx, world.MailReadRequest{Scope: west, Number: first})
 	})
-	if err != nil || read.Body != "Raise the bridge at dawn." || read.Unread {
+	if err != nil || read.Body != "Raise the bridge at dawn." || read.Unread || !read.FirstRead {
 		t.Fatalf("read notice = %+v, %v", read, err)
+	}
+	readAgain, err := within(ctx, db, func(tx *sql.Tx) (world.MailNotice, error) {
+		return mail.ReadTx(ctx, tx, world.MailReadRequest{Scope: west, Number: first})
+	})
+	if err != nil || readAgain.FirstRead || readAgain.Unread {
+		t.Fatalf("reopened notice = %+v, %v", readAgain, err)
 	}
 	if page := list(t, mail, world.MailListRequest{Scope: west}); page.Unread != 1 {
 		t.Fatalf("read state did not persist: %+v", page)
