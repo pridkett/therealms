@@ -47,7 +47,8 @@
     "mooring-drake.chain.windup-2",
     "mooring-drake.body.submerged",
     "mooring-drake.foam.1",
-    "mooring-drake.foam.2"
+    "mooring-drake.foam.2",
+    "fighter.shield"
   ],
   "frames": {
     "fighter-sword": {
@@ -504,6 +505,15 @@
         }
       ],
       "still": "mooring-drake-windup-2"
+    }
+  },
+  "equipment": {
+    "shield": {
+      "layer": "fighter.shield",
+      "grip": [
+        9,
+        18
+      ]
     }
   },
   "appearances": {

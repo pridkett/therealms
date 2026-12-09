@@ -34,6 +34,7 @@ func run(ctx context.Context, args []string) error {
   therealms admin status|backup|restore
   therealms mail status|check|retry|test --socket PATH --world-id ID
   therealms content check [--manifest PATH]
+  therealms art install|status|use-builtin --socket PATH --world-id ID
   therealms door --socket PATH --world-id ID
   therealms mcp --dir WORLD --mcp-socket PATH --mcp-world ID
   therealms ruler-limit --socket PATH --world-id ID --limit LIMIT`
@@ -80,6 +81,8 @@ func run(ctx context.Context, args []string) error {
 		})
 	case "content":
 		return checkContent(args[1:])
+	case "art":
+		return runArt(ctx, args[1:])
 	case "admin":
 		return runOperator(ctx, args[1:])
 	case "mail":

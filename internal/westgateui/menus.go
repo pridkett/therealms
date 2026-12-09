@@ -7,7 +7,6 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
-	"github.com/pridkett/therealms/art"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/world"
 )
@@ -17,11 +16,11 @@ func (b *board) inspect() error {
 		if actor.At != b.focus || actor.Escaped || actor.Destroyed {
 			continue
 		}
-		if path := b.assets.actorSpecs.Portraits[actor.Kind]; path != "" {
-			bitmap, err := art.WestgateAssets.ReadFile("tiles/westgate-actors/" + path)
-			if err != nil {
-				return err
-			}
+		bitmap, err := b.assets.portrait(actor.Kind)
+		if err != nil {
+			return err
+		}
+		if bitmap != nil {
 			splash := screen.Splash{PNG: bitmap, Caption: terminalText(actor.Name), Theme: screen.Amber}
 			if err := splash.Show(menuPort{b.port}, b.port.GetKey); !errors.Is(err, screen.ErrUnavailable) {
 				return err

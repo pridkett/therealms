@@ -85,6 +85,8 @@ installed world's connection status alongside the Westgate pump-house
 illustration. An unsupported terminal returns to the BBS before connecting to
 the world.
 
+Use [Westgate art packs](art/westgate-skins.md) to install artwork for future encounters while saved scenes retain their original revision.
+
 ## Worker client API
 
 The [world client package](world/client.go) connects trusted adapters under the

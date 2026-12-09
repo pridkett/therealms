@@ -35,6 +35,7 @@ type WestgatePreview struct {
 type WestgateScene struct {
 	SiteRevision int64                  `json:"site_revision"`
 	Site         string                 `json:"site,omitempty"`
+	ArtRevision  string                 `json:"art_revision,omitempty"`
 	Initiative   []string               `json:"initiative,omitempty"`
 	Revision     int64                  `json:"revision"`
 	Remaining    int                    `json:"remaining_movement"`

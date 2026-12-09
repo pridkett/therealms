@@ -24,8 +24,10 @@ type atlasLayout struct {
 }
 
 type atlas struct {
-	bitmap image.Image
-	cells  map[string]image.Point
+	bitmap    image.Image
+	cells     map[string]image.Point
+	overrides map[string]image.Image
+	dyes      map[string]map[uint32]bool
 }
 
 type roomArt struct {
@@ -58,6 +60,7 @@ type artwork struct {
 	pieces     atlas
 	decals     map[expedition.Point][]string
 	actorSpecs actorArt
+	portraits  map[string][]byte
 }
 
 func loadArt() (artwork, error) {
@@ -118,8 +121,13 @@ func loadAtlas(name string, layout atlasLayout) (atlas, error) {
 }
 
 func (a atlas) draw(dst draw.Image, key string, at image.Point) {
+	rect := image.Rect(0, 0, tileSize, tileSize).Add(at)
+	if replacement := a.overrides[key]; replacement != nil {
+		draw.Draw(dst, rect, replacement, replacement.Bounds().Min, draw.Over)
+		return
+	}
 	if src, ok := a.cells[key]; ok {
-		draw.Draw(dst, image.Rect(0, 0, tileSize, tileSize).Add(at), a.bitmap, src, draw.Over)
+		draw.Draw(dst, rect, a.bitmap, src, draw.Over)
 	}
 }
 
@@ -219,7 +227,7 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 		at := tileOffset(camera, actor.At)
 		if actor.Founder != nil {
 			look := actor.Founder
-			sprite := founderSprite(a.pieces, a.actorSpecs, founder.Class(actor.Kind), look.KitID, look.Appearance)
+			sprite := founderSprite(a.pieces, a.actorSpecs, founder.Class(actor.Kind), look.KitID, look.Weapon.ID, look.Appearance)
 			drawFounderAt(dst, at, sprite, look.Ancestry)
 			continue
 		}

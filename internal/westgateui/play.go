@@ -57,7 +57,7 @@ type animation struct {
 // Play opens the current encounter. The worker owns all commands and dice.
 // Closing this view leaves the saved action, turn and wounds in place.
 func Play(ctx context.Context, session *door.Session, client *world.Client, scope world.Scope, scene world.WestgateScene, sound *doorsound.Player) error {
-	assets, err := loadArt()
+	assets, err := loadSceneArt(ctx, client, scope.WorldID, scene.ArtRevision)
 	if err != nil {
 		return err
 	}

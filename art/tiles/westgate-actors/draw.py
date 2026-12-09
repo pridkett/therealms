@@ -54,10 +54,10 @@ def hand(x, y, color=SKIN, off=None):
     return image
 
 
-def thief(bow=False):
+def thief(bow=False, jacket=TEAL):
     image, draw = layer()
     boots(draw, 29, "#654c43", left=10, right=16)
-    shape(draw, ((10, 14), (17, 14), (20, 17), (19, 23), (9, 23), (8, 20)), TEAL)
+    shape(draw, ((10, 14), (17, 14), (20, 17), (19, 23), (9, 23), (8, 20)), jacket)
     draw.line((10, 17, 10, 21), "#72a595")
     draw.line((12, 21, 17, 21), "#c59159")
     face(draw, 11, 9)
@@ -66,11 +66,11 @@ def thief(bow=False):
     draw.line((10, 9, 14, 8), "#ba6c85")
     draw.line((12, 11, 12, 13, 14, 14), "#393044")
     if bow:
-        shape(draw, ((10, 16), (13, 14), (16, 13), (18, 14), (15, 17), (12, 18)), TEAL)
-        shape(draw, ((16, 15), (20, 13), (23, 13), (24, 15), (20, 17), (17, 18)), TEAL)
+        shape(draw, ((10, 16), (13, 14), (16, 13), (18, 14), (15, 17), (12, 18)), jacket)
+        shape(draw, ((16, 15), (20, 13), (23, 13), (24, 15), (20, 17), (17, 18)), jacket)
         draw.point((20, 14), "#86b39c")
     else:
-        shape(draw, ((15, 15), (18, 15), (21, 16), (21, 18), (18, 19), (15, 18)), TEAL)
+        shape(draw, ((15, 15), (18, 15), (21, 16), (21, 18), (18, 19), (15, 18)), jacket)
         draw.line((9, 16, 8, 19, 10, 20), "#70a090")
     return image
 
@@ -185,6 +185,17 @@ def weapon(kind, grip):
     return image
 
 
+def shield():
+    image, draw = layer()
+    shape(draw, ((5, 16), (10, 15), (14, 18), (14, 24), (10, 28), (6, 27), (3, 24), (3, 19)), STEEL)
+    shape(draw, ((5, 18), (9, 16), (13, 19), (13, 23), (10, 26), (6, 26), (4, 23), (4, 20)), LEATHER)
+    draw.line((6, 18, 6, 25), "#bd905e")
+    draw.line((11, 18, 11, 24), "#594637")
+    draw.ellipse((7, 19, 11, 23), "#85949d", outline=INK)
+    draw.point((8, 20), STEEL_LIGHT)
+    return image
+
+
 def slinger_body(windup):
     image, draw = layer()
     boots(draw, 29, "#725344", left=9, right=17)
@@ -197,11 +208,13 @@ def slinger_body(windup):
     return image
 
 
-def slinger_clothes(alternate, windup):
+def slinger_clothes(alternate, windup, palette=None):
     image, draw = layer()
     coat = "#8a554b" if alternate else "#426e72"
     trim = "#e5c18a" if alternate else "#81a494"
     hood = "#b98056" if alternate else "#af874a"
+    if palette is not None:
+        coat, trim, hood = palette
     hood_shape = ((8, 9), (9, 6), (14, 4), (17, 5), (19, 7), (20, 9), (16, 9),
                   (14, 11), (14, 13), (11, 13), (9, 12)) if alternate else (
         (7, 10), (8, 7), (6, 3), (11, 4), (16, 6), (19, 8), (18, 10), (16, 9), (13, 11), (12, 13), (9, 13)
@@ -386,6 +399,7 @@ def create_kit():
                                        ("mooring-drake-rise-3", 160)], "mooring-drake-rise-3")
     kit.animation("mooring-drake-shove", [("mooring-drake-windup-1", 130), ("mooring-drake-windup-2", 160)],
                   "mooring-drake-windup-2")
+    kit.add("fighter.shield", shield())
     return kit
 
 
@@ -435,6 +449,7 @@ def main():
         "atlas_tiles": list(kit.tiles),
         "frames": kit.frames,
         "animations": kit.animations,
+        "equipment": {"shield": {"layer": "fighter.shield", "grip": [9, 18]}},
         "appearances": {
             "reed-slinger": {
                 "seed_mask": 1,

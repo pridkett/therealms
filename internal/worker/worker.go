@@ -238,6 +238,7 @@ func (s *store) routes() http.Handler {
 	s.travelRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
+	s.artRoutes(mux)
 	mux.Handle("/mcp", s.playerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("world_id") != s.worldID {
