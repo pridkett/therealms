@@ -1,0 +1,244 @@
+package expedition
+
+import "fmt"
+
+func (b *battle) endTurn(actor *Actor) {
+	actor.AP = 0
+	b.advance()
+}
+
+func (b *battle) advance() {
+	b.state.Active = ""
+	for b.state.Result == nil {
+		if !b.partyStillFighting() {
+			if b.hasEscapee() {
+				b.carryCasualties()
+				b.finish(b.departure())
+			} else {
+				b.finish(Defeated)
+			}
+			return
+		}
+
+		b.state.Turn++
+		if b.state.Turn >= len(b.state.Initiative) {
+			b.state.Turn = 0
+			b.state.Round++
+		}
+		actor := b.actor(b.state.Initiative[b.state.Turn])
+		if actor == nil || actor.Escaped || actor.Concealed {
+			continue
+		}
+		if actor.Condition() == Dying {
+			actor.HP--
+			b.emit("bleeding", actor.ID, "", actor.At, 1,
+				fmt.Sprintf("%s is %s after losing blood.", actor.Name, actor.Condition()), "")
+			continue
+		}
+		if actor.Condition() != Conscious {
+			continue
+		}
+		actor.AP = actor.MaxAP
+		actor.GuardAP, actor.Defending = 0, false
+		actor.Still, actor.Bound = actor.Bound, false
+		switch actor.Team {
+		case Party:
+			b.state.Active = actor.ID
+			return
+		case Crew:
+			b.guideEngineer(actor)
+		case Foes:
+			b.enemyTurn(actor)
+		}
+		actor.AP = 0
+	}
+}
+
+func (b *battle) partyStillFighting() bool {
+	for _, a := range b.state.Actors {
+		if a.Team == Party && a.Condition() == Conscious && !a.Escaped {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *battle) hasEscapee() bool {
+	for _, a := range b.state.Actors {
+		if a.Team == Party && a.Escaped && a.Condition() == Conscious {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *battle) guideEngineer(actor *Actor) {
+	if actor.Crew != Escorting {
+		return
+	}
+	if path, ok := bestExitPath(b.state, *actor, loadingExits); ok {
+		b.moveAlong(actor, path)
+	}
+	if actor.Condition() == Conscious && TileAt(b.state, actor.At).Kind == Door {
+		actor.Crew, actor.Escaped = Safe, true
+		b.emit("crew_safe", actor.ID, "", actor.At, 0, actor.Name+" reaches safety at the loading doors.", "notification")
+	}
+}
+
+func bestExitPath(s State, actor Actor, exits []Point) (MovePreview, bool) {
+	paths := findPaths(s, actor.At, roomCostLimit)
+	var best MovePreview
+	found := false
+	for _, exit := range exits {
+		route, ok := paths.to(exit)
+		if ok && (!found || route.Cost < best.Cost) {
+			best, found = route, true
+		}
+	}
+	return best, found
+}
+
+func (b *battle) enemyTurn(actor *Actor) {
+	w := arm(actor.Kind)
+	target := b.enemyTarget(actor)
+	if actor.Kind == "slinger" && actor.HP <= 2 && b.drakeDefeated() {
+		if path, ok := bestExitPath(b.state, *actor, galleryExits); ok {
+			b.moveAlong(actor, path)
+			if actor.Condition() == Conscious && TileAt(b.state, actor.At).Kind == Stair {
+				actor.Escaped = true
+				b.emit("enemy_fled", actor.ID, "", actor.At, 0, actor.Name+" flees up the gallery stairs.", "")
+			}
+			return
+		}
+	}
+	if actor.Kind == "drake" && b.state.Threat != nil {
+		b.resolveShove(actor)
+		b.state.DrakeCanShove = false
+		target = b.enemyTarget(actor)
+	}
+	if target == nil {
+		return
+	}
+	if actor.Kind == "slinger" && !actor.Still {
+		if route, ok := shotPosition(b.state, *actor, *target, w); ok {
+			b.moveAlong(actor, route)
+		} else {
+			b.chase(actor, *target)
+		}
+	} else if !canStrike(b.state, actor.At, *target, w) && !actor.Still {
+		b.chase(actor, *target)
+	}
+	if actor.Condition() != Conscious {
+		return
+	}
+
+	target = b.enemyTarget(actor)
+	if target == nil {
+		return
+	}
+	if actor.Kind == "drake" && b.state.DrakeCanShove && actor.AP >= 4 && canStrike(b.state, actor.At, *target, w) {
+		actor.AP -= 4
+		b.state.Threat = &Threat{Actor: actor.ID, At: target.At}
+		b.emit("shove_windup", actor.ID, target.ID, target.At, 4,
+			"The drake raises its shoulder plates. Its mooring chain pulls taut.", "chain-strain")
+		return
+	}
+	for target != nil && actor.AP >= w.cost && canStrike(b.state, actor.At, *target, w) {
+		actor.AP -= w.cost
+		b.strike(actor, target, w)
+		target = b.enemyTarget(actor)
+	}
+	if actor.Kind == "drake" {
+		b.state.DrakeCanShove = true
+	}
+}
+
+func (b *battle) enemyTarget(actor *Actor) *Actor {
+	var best *Actor
+	bestDistance := Width + Height
+	bestCanStrike := false
+	w := arm(actor.Kind)
+	for i := range b.state.Actors {
+		candidate := &b.state.Actors[i]
+		if !opponents(*actor, *candidate) || candidate.Condition() != Conscious || candidate.Escaped ||
+			(candidate.Team == Crew && candidate.Crew != Escorting) {
+			continue
+		}
+		d := distance(actor.At, candidate.At)
+		legal := canStrike(b.state, actor.At, *candidate, w)
+		if best == nil || (legal && !bestCanStrike) || (legal == bestCanStrike && d < bestDistance) {
+			best, bestDistance, bestCanStrike = candidate, d, legal
+		}
+	}
+	return best
+}
+
+func (b *battle) chase(actor *Actor, target Actor) {
+	paths := findPaths(b.state, actor.At, roomCostLimit)
+	best := MovePreview{}
+	found := false
+	for _, direction := range steps {
+		at := add(target.At, direction)
+		if !touch(b.state, at, target.At) {
+			continue
+		}
+		path, ok := paths.to(at)
+		if ok && (!found || path.Cost < best.Cost) {
+			best, found = path, true
+		}
+	}
+	if found {
+		b.moveAlong(actor, best)
+	}
+}
+
+func shotPosition(s State, actor, target Actor, w weapon) (MovePreview, bool) {
+	if actor.AP < w.cost {
+		return MovePreview{}, false
+	}
+	paths := findPaths(s, actor.At, actor.AP-w.cost)
+	best := MovePreview{}
+	found, sheltered := false, false
+	for y := 1; y <= Height; y++ {
+		for x := 1; x <= Width; x++ {
+			at := Point{x, y}
+			path, ok := paths.to(at)
+			if !ok || !canStrike(s, at, target, w) {
+				continue
+			}
+			_, cover := sightline(s, target.At, at)
+			if !found || (cover && !sheltered) || (cover == sheltered && path.Cost < best.Cost) {
+				best, found, sheltered = path, true, cover
+			}
+		}
+	}
+	return best, found
+}
+
+func (b *battle) resolveShove(actor *Actor) {
+	threat := b.state.Threat
+	b.state.Threat = nil
+	if threat.Actor != actor.ID || !touch(b.state, actor.At, threat.At) {
+		return
+	}
+	mover := occupant(b.state, threat.At)
+	if mover == nil || mover.Condition() != Conscious || !opponents(*actor, *mover) {
+		b.emit("shove_missed", actor.ID, "", threat.At, 0, "The drake shoves at an empty square.", "")
+		return
+	}
+	to := add(mover.At, Point{sign(mover.At.X - actor.At.X), sign(mover.At.Y - actor.At.Y)})
+	if stepCost(b.state, mover.At, to) == 0 {
+		b.emit("shove_blocked", actor.ID, mover.ID, mover.At, 0,
+			"The terrain stops the drake's shove.", "")
+		return
+	}
+	from := mover.At
+	mover.At = to
+	b.emit("shoved", actor.ID, mover.ID, to, 0, mover.Name+" is shoved one square.", "")
+	b.react(mover, from)
+}
+
+func (b *battle) drakeDefeated() bool {
+	drake := b.actor("mooring-drake")
+	return drake != nil && drake.Condition() == Dead
+}
