@@ -21,24 +21,16 @@ type pendingCopy struct {
 // Run resumes pending BBS copies independently of terminal and MCP sessions.
 // The caller holds the world writer lock and waits for Run before closing db.
 func (s *Store) Run(ctx context.Context) {
-	tick := time.NewTicker(5 * time.Second)
-	defer tick.Stop()
-	for ctx.Err() == nil {
+	doormail.Poll(ctx, s.wake, func(ctx context.Context) error {
 		// No prior send is active when this loop starts another batch. Recover
 		// claims left by a restart or by a temporary failure saving a receipt.
-		err := s.recoverClaims(ctx)
-		if err == nil {
-			err = s.deliverBatch(ctx)
+		if err := s.recoverClaims(ctx); err != nil {
+			return err
 		}
-		if err != nil && ctx.Err() == nil {
-			slog.Error("Realms board mail dispatch failed", "world", s.worldID, "error", err)
-		}
-		select {
-		case <-ctx.Done():
-		case <-s.wake:
-		case <-tick.C:
-		}
-	}
+		return s.deliverBatch(ctx)
+	}, func(err error) {
+		slog.Error("Realms board mail dispatch failed", "world", s.worldID, "error", err)
+	})
 }
 
 func (s *Store) recoverClaims(ctx context.Context) error {
