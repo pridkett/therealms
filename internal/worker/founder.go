@@ -1,0 +1,58 @@
+package worker
+
+import (
+	"context"
+	"database/sql"
+
+	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/world"
+)
+
+const founderMigration = founder.Migration
+
+func (s *store) founderState(ctx context.Context, scope world.Scope) (world.FounderState, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return world.FounderState{}, err
+	}
+	defer tx.Rollback()
+	if err := s.resolveSession(ctx, tx, &scope, true); err != nil {
+		return world.FounderState{}, err
+	}
+	state, err := founder.Load(ctx, tx, founderRuler(scope))
+	if err != nil {
+		return world.FounderState{}, err
+	}
+	return state, tx.Commit()
+}
+
+func (s *store) orderFounder(ctx context.Context, request world.FounderOrder) (world.FounderReceipt, error) {
+	payload := struct {
+		world.FounderOrder
+		Family string `json:"family"`
+	}{request, "founder"}
+	return commitGameCommand(ctx, s, request.Scope, request.CommandID, payload,
+		func(tx *sql.Tx, scope world.Scope) (world.FounderReceipt, error) {
+			key := founderRuler(scope)
+			current, err := founder.Load(ctx, tx, key)
+			if err != nil {
+				return world.FounderReceipt{}, err
+			}
+			if current.Revision != request.Revision {
+				return world.FounderReceipt{}, founder.ErrRevision
+			}
+			next, err := founder.Apply(current, request.Order)
+			if err != nil {
+				return world.FounderReceipt{}, err
+			}
+			saved, err := founder.Save(ctx, tx, key, next)
+			if err != nil {
+				return world.FounderReceipt{}, err
+			}
+			return world.FounderReceipt{CommandID: request.CommandID, State: saved}, nil
+		})
+}
+
+func founderRuler(scope world.Scope) founder.Key {
+	return founder.Key{WorldID: scope.WorldID, RulerID: scope.RulerID}
+}

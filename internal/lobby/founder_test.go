@@ -1,0 +1,127 @@
+package lobby
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pridkett/therealms/internal/worker"
+	"github.com/pridkett/therealms/world"
+)
+
+func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
+	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Keeper","kitty_graphics":true}`)
+	client, ctx := founderTestWorker(t)
+	owner := world.OwnerRef{WorldID: "westgate", OwnerID: world.BBSOwnerID("board", 42)}
+	ruler, err := client.CreateRuler(ctx, world.CreateRuler{OwnerRef: owner, RequestID: "founder-pty", Name: "Millward"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	terminal := openTerminal(t, client)
+	landed := terminal.waitFor(t, 0, "\x1b_Ga=p,")
+	pressed := func(keys, want string) string {
+		t.Helper()
+		terminal.send(t, keys)
+		landed = terminal.waitFor(t, len(landed), want)
+		return landed
+	}
+	pressed("P", "Your rulers")
+	pressed("1", "Continue with Renegade mailbox copies")
+	pressed("N", "Choose your town")
+	pressed("1", "Found your company")
+	pressed("A", "Choose a class")
+	pressed("1", "Edit hero")
+	if !strings.Contains(landed, "Weapon +5 to hit, 1d8+3 damage, 3 AP.") {
+		t.Fatal("founder editor did not display the worked fighter sheet")
+	}
+	pressed("S", "Found your company")
+	pressed("A", "Choose a class")
+	pressed("1", "Edit hero")
+	pressed("N", "Hero name:")
+	pressed("\x15Sella\r", "Sella / Fighter")
+	pressed("K", "Starting kit")
+	pressed("2", "Edit hero")
+	pressed("H", "Appearance")
+	pressed("F", "Scarred")
+	pressed("4", "Appearance")
+	pressed("P", "Ember")
+	pressed("2", "Appearance")
+	pressed("B", "Edit hero")
+	pressed("B", "Movement remaining: 96")
+	pressed("B", "Your rulers")
+	pressed("B", "\x1b_Ga=p,")
+	terminal.send(t, "Q")
+	terminal.waitExit(t)
+
+	terminal = openTerminal(t, client)
+	landed = terminal.waitFor(t, 0, "\x1b_Ga=p,")
+	pressed("P", "Your rulers")
+	resumed := pressed("1", "Edit hero")
+	if !strings.Contains(resumed, "Sella / Fighter") {
+		t.Fatal("founder editor did not reopen the pending draft")
+	}
+	pressed("V", "\x1b_G")
+	pressed("\r", "Edit hero")
+	pressed("S", "Found your company")
+	pressed("O", "Formation")
+	pressed("2", "Move in marching order")
+	pressed("U", "Formation")
+	pressed("B", "Found your company")
+	pressed("C", "Confirm company?")
+	pressed("Y", "Movement remaining: 96")
+	pressed("P", "Your party")
+	pressed("B", "Movement remaining: 96")
+	pressed("W", "Loading doors")
+	pressed("B", "Movement remaining: 96")
+	pressed("B", "Your rulers")
+	pressed("B", "\x1b_Ga=p,")
+	terminal.send(t, "Q")
+	terminal.waitExit(t)
+
+	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := client.Founder(ctx, scope)
+	if err != nil || !state.Confirmed || len(state.Heroes) != 2 ||
+		state.Heroes[0].Name != "Sella" || state.Heroes[0].Gear.Weapon.ID != "axe" ||
+		state.Heroes[0].Appearance.Face != "scarred" || state.Heroes[0].Appearance.Palette != "ember" ||
+		state.Heroes[1].Name != "Ida" || state.Purse != 24 {
+		t.Fatalf("confirmed terminal lineup = %+v, %v", state, err)
+	}
+}
+
+func founderTestWorker(t *testing.T) (*world.Client, context.Context) {
+	t.Helper()
+	root, err := os.MkdirTemp("/tmp", "rlm-found-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	config := worker.Config{WorldID: "westgate", Socket: filepath.Join(root, "w.sock"), Database: filepath.Join(root, "world.db")}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- worker.Run(ctx, config) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	})
+	client := world.NewClient(config.Socket)
+	t.Cleanup(client.Close)
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if _, err := client.Status(ctx, config.WorldID); err == nil {
+			return client, ctx
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("worker did not start")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

@@ -15,7 +15,19 @@ import (
 
 func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, ruler world.Ruler) error {
 	var notice string
+	setupShown := false
 	for {
+		company, err := client.Founder(ctx, scope)
+		if err != nil {
+			return err
+		}
+		if !setupShown && !company.Confirmed {
+			setupShown = true
+			if err := runFounder(ctx, terminal, client, scope, company); err != nil {
+				return err
+			}
+			continue
+		}
 		scene, err := client.Westgate(ctx, scope)
 		if err != nil {
 			return err
@@ -31,21 +43,31 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		if notice != "" {
 			info = append(info, notice)
 		}
+		partyLabel := "Party"
+		if !company.Confirmed {
+			partyLabel = "Continue founding"
+		}
+		items := []screen.Item{
+			{Key: 'W', Label: label},
+			{Key: 'M', Label: "Messages"},
+			{Key: 'P', Label: partyLabel},
+			{Key: 'B', Label: "Back to your rulers"},
+		}
 		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 			Title: terminalText(ruler.Name), Subtitle: "Board day " + scope.BoardDay,
-			Info: info, Theme: screen.Amber,
-			Items: []screen.Item{
-				{Key: 'W', Label: label},
-				{Key: 'M', Label: "Messages"},
-				{Key: 'B', Label: "Back to your rulers"},
-			},
-			Default: 0,
+			Info: info, Theme: screen.Amber, Items: items, Default: 0,
 		})
-		if err != nil || selected < 0 || selected == 2 {
+		if err != nil || selected < 0 || items[selected].Key == 'B' {
 			return err
 		}
-		if selected == 1 {
+		switch items[selected].Key {
+		case 'M':
 			if err := runMessages(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
+		case 'P':
+			if err := runFounder(ctx, terminal, client, scope, company); err != nil {
 				return err
 			}
 			continue
