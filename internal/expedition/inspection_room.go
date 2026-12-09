@@ -12,8 +12,9 @@ var (
 )
 
 type InspectionRoom struct {
-	Open     bool `json:"open"`
-	Observed bool `json:"observed"`
+	Open     bool       `json:"open"`
+	Observed bool       `json:"observed"`
+	Trap     *TrapState `json:"trap,omitempty"`
 }
 
 func (s State) inspectionTile(at Point) (Tile, bool) {
@@ -25,7 +26,12 @@ func (s State) inspectionTile(at Point) (Tile, bool) {
 		return Tile{Kind: Door, Object: InspectionDoorID, Passable: s.Inspection.Open,
 			Opaque: !s.Inspection.Open, Cost: 1, Cover: !s.Inspection.Open}, true
 	case inspectionRack:
-		return Tile{Kind: Floor, Object: InspectionRackID, Passable: true, Cost: 1}, true
+		tile := Tile{Kind: Floor, Object: InspectionRackID, Passable: true, Cost: 1}
+		if s.Inspection.Trap != nil && s.Inspection.Trap.Found {
+			trap := s.Inspection.Trap.Physical
+			tile.Trap, tile.TrapDifficulty = trap.Condition, trap.Difficulty
+		}
+		return tile, true
 	case Point{X: 2, Y: 10}, Point{X: 4, Y: 10}, Point{X: 2, Y: 11}, Point{X: 4, Y: 11}:
 		return Tile{Kind: Wall, Opaque: true}, true
 	default:

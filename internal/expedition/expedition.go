@@ -65,13 +65,14 @@ type Command struct {
 }
 
 type Event struct {
-	Kind   string `json:"kind"`
-	Actor  string `json:"actor,omitempty"`
-	Target string `json:"target,omitempty"`
-	At     Point  `json:"at"`
-	Amount int    `json:"amount,omitempty"`
-	Text   string `json:"text"`
-	Cue    string `json:"cue,omitempty"`
+	Kind   string      `json:"kind"`
+	Actor  string      `json:"actor,omitempty"`
+	Target string      `json:"target,omitempty"`
+	At     Point       `json:"at"`
+	Amount int         `json:"amount,omitempty"`
+	Text   string      `json:"text"`
+	Cue    string      `json:"cue,omitempty"`
+	Check  *SkillCheck `json:"check,omitempty"`
 }
 
 type Team string
@@ -286,7 +287,7 @@ func (b *battle) actor(id string) *Actor {
 }
 
 func (b *battle) emit(kind string, actor, target string, at Point, amount int, text, cue string) {
-	b.events = append(b.events, Event{kind, actor, target, at, amount, text, cue})
+	b.events = append(b.events, Event{Kind: kind, Actor: actor, Target: target, At: at, Amount: amount, Text: text, Cue: cue})
 }
 
 // roll uses SplitMix64. Its one-word state is persisted with combat, so replay

@@ -119,10 +119,13 @@ func projectEncounter(s expedition.State, revision int64, remaining int, recent 
 		}
 	}
 	actions := expedition.Actions(s)
-	if s.Exploration != nil && remaining <= 0 {
-		actions = slices.DeleteFunc(actions, func(a expedition.Command) bool { return a.Kind == expedition.Move || a.Kind == expedition.OpenDoor })
+	if s.Exploration != nil {
+		actions = slices.DeleteFunc(actions, func(a expedition.Command) bool {
+			cost, err := explorationMovement(s, a)
+			return err != nil || cost > remaining
+		})
 	}
-	return world.WestgateScene{
+	scene := world.WestgateScene{
 		Site: s.SiteID(), Initiative: s.VisibleInitiative(),
 		ReliefCrew: s.ReliefCrew, LeverTested: s.LeverTested,
 		ArtRevision:   artRevision,
@@ -133,6 +136,10 @@ func projectEncounter(s expedition.State, revision int64, remaining int, recent 
 		Areas:  s.VisibleAreas(),
 		Recent: recent, Result: s.Result,
 	}
+	if s.Exploration != nil {
+		scene.Searching, scene.ExplorationTime = s.Exploration.Searching, s.Exploration.Elapsed
+	}
+	return scene
 }
 
 func (from savedWestgate) save(ctx context.Context, tx *sql.Tx, scope world.Scope) error {

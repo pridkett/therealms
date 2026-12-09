@@ -35,6 +35,8 @@ type WestgatePreview struct {
 // stream, hidden creatures and pending internal effects stay with the worker.
 type WestgateScene struct {
 	Exploring        bool                     `json:"exploring,omitempty"`
+	Searching        bool                     `json:"searching,omitempty"`
+	ExplorationTime  int                      `json:"exploration_time,omitempty"`
 	ReliefCrew       bool                     `json:"relief_crew,omitempty"`
 	LeverTested      bool                     `json:"lever_tested,omitempty"`
 	SiteRevision     int64                    `json:"site_revision"`

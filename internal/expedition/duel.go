@@ -119,7 +119,7 @@ func duelTile(p Point) Tile {
 
 func duelSiteOrder(action Action) bool {
 	switch action {
-	case WedgeChain, FreePin, TurnWinch, TestLever, Escort, OpenLocker, OpenDoor, Leave, Retreat,
+	case WedgeChain, FreePin, TurnWinch, TestLever, Escort, OpenLocker, OpenDoor, SearchMode, DisarmTrap, Leave, Retreat,
 		OfferSafePassage, Bluff, Intimidate:
 		return true
 	default:

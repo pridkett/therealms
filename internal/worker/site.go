@@ -67,6 +67,12 @@ const dungeonMigration = `
 	ORDER BY world_id, ruler_id;
 `
 
+const westgateTrapMigration = `
+	ALTER TABLE westgate_site ADD COLUMN inspection_trap_difficulty INTEGER NOT NULL DEFAULT 14 CHECK (inspection_trap_difficulty>=14);
+	ALTER TABLE westgate_site ADD COLUMN inspection_trap_condition TEXT NOT NULL DEFAULT 'armed'
+		CHECK (inspection_trap_condition IN ('armed','disarmed','sprung'));
+`
+
 const defaultSiteIdleDays = 7
 
 var errSiteRevision = errors.New("another party changed the pump house; refresh the scene before acting")
@@ -77,15 +83,16 @@ type siteState struct {
 	pin, crossing   bool
 	chain, locker   bool
 	freight         bool
+	inspectionTrap  expedition.TrapPhysical
 }
 
 func readSite(ctx context.Context, tx *sql.Tx, worldID string) (siteState, error) {
-	site := siteState{cycle: 1}
+	site := siteState{cycle: 1, inspectionTrap: expedition.NewInspectionTrap()}
 	err := tx.QueryRowContext(ctx, `
 		SELECT cycle, revision, last_action_ns, idle_until_ns, pin_freed, crossing_open,
-		chain_wedged, locker_opened, freight_ready FROM westgate_site WHERE world_id = ?`,
+		chain_wedged, locker_opened, freight_ready, inspection_trap_difficulty, inspection_trap_condition FROM westgate_site WHERE world_id = ?`,
 		worldID).Scan(&site.cycle, &site.revision, &site.last, &site.due, &site.pin, &site.crossing,
-		&site.chain, &site.locker, &site.freight)
+		&site.chain, &site.locker, &site.freight, &site.inspectionTrap.Difficulty, &site.inspectionTrap.Condition)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}
@@ -97,6 +104,13 @@ func (site siteState) withFixtures(state expedition.State) expedition.State {
 	state.CrossingOpen = state.CrossingOpen || site.crossing
 	state.ChainWedged = state.ChainWedged || site.chain
 	state.LockerOpened = state.LockerOpened || site.locker
+	if state.Inspection != nil && state.Inspection.Trap != nil && site.inspectionTrap.Difficulty > 0 {
+		room := *state.Inspection
+		trap := *room.Trap
+		trap.Physical = site.inspectionTrap
+		room.Trap = &trap
+		state.Inspection = &room
+	}
 	return state
 }
 
@@ -145,11 +159,17 @@ func writeSiteAction(ctx context.Context, tx *sql.Tx, scope world.Scope, from si
 	}
 	next := from
 	next.pin, next.crossing, next.chain, next.locker = state.PinFreed, state.CrossingOpen, state.ChainWedged, state.LockerOpened
+	if state.Inspection != nil && state.Inspection.Trap != nil {
+		next.inspectionTrap = state.Inspection.Trap.Physical
+	}
+	if next.inspectionTrap.Difficulty == 0 {
+		next.inspectionTrap = expedition.NewInspectionTrap()
+	}
 	if state.Result != nil {
 		next.freight = next.freight || state.Result.FreightReady
 	}
 	if from.revision == 0 || from.pin != next.pin || from.crossing != next.crossing || from.chain != next.chain ||
-		from.locker != next.locker || from.freight != next.freight {
+		from.locker != next.locker || from.freight != next.freight || from.inspectionTrap != next.inspectionTrap {
 		next.revision++
 	}
 	days, err := siteIdleDays(ctx, tx, scope.WorldID)
@@ -159,13 +179,14 @@ func writeSiteAction(ctx context.Context, tx *sql.Tx, scope world.Scope, from si
 	next.last, next.due = at, at+int64(time.Duration(days)*24*time.Hour)
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO westgate_site(world_id, cycle, revision, last_action_ns, idle_until_ns,
-		pin_freed, crossing_open, chain_wedged, locker_opened, freight_ready)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		pin_freed, crossing_open, chain_wedged, locker_opened, freight_ready, inspection_trap_difficulty, inspection_trap_condition)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(world_id) DO UPDATE SET revision=excluded.revision, last_action_ns=excluded.last_action_ns,
 		idle_until_ns=excluded.idle_until_ns, pin_freed=excluded.pin_freed, crossing_open=excluded.crossing_open,
-		chain_wedged=excluded.chain_wedged, locker_opened=excluded.locker_opened, freight_ready=excluded.freight_ready`,
+		chain_wedged=excluded.chain_wedged, locker_opened=excluded.locker_opened, freight_ready=excluded.freight_ready,
+		inspection_trap_difficulty=excluded.inspection_trap_difficulty, inspection_trap_condition=excluded.inspection_trap_condition`,
 		scope.WorldID, next.cycle, next.revision, next.last, next.due, next.pin,
-		next.crossing, next.chain, next.locker, next.freight)
+		next.crossing, next.chain, next.locker, next.freight, next.inspectionTrap.Difficulty, next.inspectionTrap.Condition)
 	return next, err
 }
 
@@ -174,7 +195,8 @@ func resetIdleSite(ctx context.Context, tx *sql.Tx, worldID string, now time.Tim
 	// The unresolved encounter check is in the write to protect all parties.
 	_, err := tx.ExecContext(ctx, `
 		UPDATE westgate_site SET cycle=cycle+1, revision=revision+1, idle_until_ns=0,
-			pin_freed=0, crossing_open=0, chain_wedged=0, locker_opened=0
+			pin_freed=0, crossing_open=0, chain_wedged=0, locker_opened=0,
+			inspection_trap_difficulty=14, inspection_trap_condition='armed'
 		WHERE world_id=? AND idle_until_ns>0 AND idle_until_ns<=?
 		AND NOT EXISTS (
 			SELECT 1 FROM westgate_encounters e

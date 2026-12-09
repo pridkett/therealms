@@ -20,14 +20,16 @@ const (
 )
 
 type Tile struct {
-	Kind       TileKind `json:"kind"`
-	Cost       int      `json:"cost"`
-	Passable   bool     `json:"passable"`
-	Opaque     bool     `json:"opaque"`
-	Cover      bool     `json:"cover"`
-	Exit       bool     `json:"exit"`
-	Object     string   `json:"object,omitempty"`
-	Remembered bool     `json:"remembered,omitempty"`
+	Kind           TileKind      `json:"kind"`
+	Cost           int           `json:"cost"`
+	Passable       bool          `json:"passable"`
+	Opaque         bool          `json:"opaque"`
+	Cover          bool          `json:"cover"`
+	Exit           bool          `json:"exit"`
+	Object         string        `json:"object,omitempty"`
+	Remembered     bool          `json:"remembered,omitempty"`
+	Trap           TrapCondition `json:"trap,omitempty"`
+	TrapDifficulty int           `json:"trap_difficulty,omitempty"`
 }
 
 var (
