@@ -89,6 +89,8 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("A", "Retinue and formations")
 	pressed("F", "Field battles")
 	pressed("X", "Retinue and formations")
+	pressed("S", "Sieges and holdings")
+	pressed("X", "Retinue and formations")
 	pressed("B", "Party purse  24 gold")
 	pressed("F", "Temple infirmary")
 	pressed("1", "The governor has entered your order.")

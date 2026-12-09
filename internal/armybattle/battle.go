@@ -153,6 +153,7 @@ type Event struct {
 }
 
 type State struct {
+	Assault  *Assault            `json:"assault_objective,omitempty"`
 	Terrain  string              `json:"terrain"`
 	Board    [Height][Width]Tile `json:"tiles"`
 	Pieces   []Piece             `json:"pieces"`
@@ -249,6 +250,10 @@ func (s *State) roll(faces int) int {
 
 func (s State) applyCopy() State {
 	s.Pieces, s.Events = slices.Clone(s.Pieces), slices.Clone(s.Events)
+	if s.Assault != nil {
+		scene := *s.Assault
+		s.Assault = &scene
+	}
 	for i := range s.Pieces {
 		if s.Pieces[i].Hero != nil {
 			h := *s.Pieces[i].Hero
@@ -267,14 +272,24 @@ func Apply(s State, commander string, order Order) (State, error) {
 	case End:
 		next.endSide()
 	case Retreat:
+		if next.Assault != nil && next.Active == Defender {
+			next.Assault.Withdrawn = true
+			next.endSide()
+			return next, nil
+		}
 		next.Winner = next.Active.Other()
 		next.emit(Event{Text: fmt.Sprintf("The %s withdraws.", next.Active)})
 	default:
 		unit := next.actor(order.Actor)
-		if unit == nil || unit.Owner != commander || unit.HP <= 0 || unit.Casting != nil {
+		if unit == nil || unit.Owner != commander || unit.HP <= 0 || unit.Casting != nil ||
+			(next.Assault != nil && next.Assault.Withdrawn && unit.Side == Defender) {
 			return s, ErrOrder
 		}
 		switch order.Action {
+		case OpenGate:
+			if err := next.openGate(unit); err != nil {
+				return s, err
+			}
 		case Move:
 			if err := next.move(unit, order.To); err != nil {
 				return s, err
@@ -311,6 +326,9 @@ func (s *State) checkVictory() {
 		return
 	}
 	for _, side := range []Side{Attacker, Defender} {
+		if s.Assault != nil && side == Defender {
+			continue
+		}
 		if !slices.ContainsFunc(s.Pieces, func(p Piece) bool { return p.Side == side && p.HP > 0 }) {
 			s.Winner = side.Other()
 			s.emit(Event{Text: fmt.Sprintf("The %s holds the field.", s.Winner)})
@@ -320,6 +338,10 @@ func (s *State) checkVictory() {
 }
 
 func (s *State) endSide() {
+	s.checkAssaultEnd()
+	if s.Winner != "" {
+		return
+	}
 	for i := range s.Pieces {
 		unit := &s.Pieces[i]
 		if unit.Side == Defender && unit.HP > 0 && unit.At.X >= 5 && unit.At.X <= 7 && unit.At.Y == 4 {
@@ -359,13 +381,16 @@ func (p Piece) reach() int {
 
 func (s *State) move(p *Piece, at Point) error {
 	if p.AP < 1 || !at.Valid() || distance(p.At, at) != 1 || s.Board[at.Y][at.X].Blocked ||
-		slices.ContainsFunc(s.Pieces, func(q Piece) bool { return q.HP > 0 && q.At == at }) {
+		slices.ContainsFunc(s.Pieces, func(q Piece) bool {
+			return q.HP > 0 && q.At == at && (s.Assault == nil || !s.Assault.Withdrawn || q.Side != Defender)
+		}) {
 		return ErrTile
 	}
 	p.At, p.AP = at, p.AP-1
 	for i := range s.Pieces {
 		enemy := &s.Pieces[i]
-		if p.HP > 0 && enemy.HP > 0 && enemy.Side != p.Side && enemy.Guard >= enemy.attackCost() {
+		if p.HP > 0 && enemy.HP > 0 && enemy.Side != p.Side && enemy.Guard >= enemy.attackCost() &&
+			(s.Assault == nil || !s.Assault.Withdrawn || enemy.Side != Defender) {
 			_ = s.attack(enemy, p, true)
 		}
 	}
@@ -391,7 +416,7 @@ func (s State) visible(from, to Point) bool {
 }
 
 func (s *State) attack(a, t *Piece, guarded bool) error {
-	if t == nil || t.HP <= 0 || a.Side == t.Side || distance(a.At, t.At) > a.reach() || !s.visible(a.At, t.At) {
+	if t == nil || t.HP <= 0 || (s.Assault != nil && s.Assault.Withdrawn && t.Side == Defender) || a.Side == t.Side || distance(a.At, t.At) > a.reach() || !s.visible(a.At, t.At) {
 		return ErrTarget
 	}
 	cost := a.attackCost()

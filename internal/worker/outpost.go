@@ -274,6 +274,14 @@ func (s *store) completeOutpostCrossing(ctx context.Context, tx *sql.Tx, ledger 
 		return false, nil
 	}
 	switch v.Purpose {
+	case outpost.SiegeSupply:
+		if !arrived {
+			return true, nil
+		}
+		if err := s.receiveSiegeSupply(ctx, tx, wagon, at); err != nil {
+			return true, err
+		}
+		return true, returnOutpostWagon(wagon, region, at)
 	case outpost.Return:
 		if !arrived {
 			return true, nil

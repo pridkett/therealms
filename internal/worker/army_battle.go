@@ -208,6 +208,9 @@ func (s *store) startFieldBattle(ctx context.Context, request world.FieldBattleS
 		if err != nil {
 			return world.FieldBattleReceipt{}, err
 		}
+		if err := s.attachSiegeRelief(ctx, tx, lead.WorldID, &field); err != nil {
+			return world.FieldBattleReceipt{}, err
+		}
 		return world.FieldBattleReceipt{CommandID: request.CommandID, Battle: field.view(lead.RulerID)}, nil
 	})
 }
@@ -322,7 +325,7 @@ func (s *store) orderFieldBattle(ctx context.Context, request world.FieldBattleO
 		if err != nil {
 			return world.FieldBattleReceipt{}, err
 		}
-		if field.Wagon != "" && next.Active != field.Scene.Active {
+		if (field.Wagon != "" || field.Siege != "") && next.Active != field.Scene.Active {
 			field.Decision = cal.CampaignTime.Add(convoyDecisionTime)
 		}
 		if field.Wagon != "" && next.Round > 12 && next.Winner == "" {
@@ -335,6 +338,11 @@ func (s *store) orderFieldBattle(ctx context.Context, request world.FieldBattleO
 			}
 			if field.Wagon != "" {
 				if err := s.settleConvoy(ctx, tx, field, cal.CampaignTime); err != nil {
+					return world.FieldBattleReceipt{}, err
+				}
+			}
+			if field.Siege != "" {
+				if err := s.settleSiegeBattle(ctx, tx, field, cal.CampaignTime); err != nil {
 					return world.FieldBattleReceipt{}, err
 				}
 			}

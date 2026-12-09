@@ -26,10 +26,11 @@ var (
 type Purpose string
 
 const (
-	Found  Purpose = "settle"
-	Wander Purpose = "find_and_settle"
-	Supply Purpose = "supply"
-	Return Purpose = "return_settlers"
+	Found       Purpose = "settle"
+	Wander      Purpose = "find_and_settle"
+	Supply      Purpose = "supply"
+	SiegeSupply Purpose = "siege_supply"
+	Return      Purpose = "return_settlers"
 )
 
 type Voyage struct {

@@ -10,6 +10,7 @@ import (
 )
 
 type FieldBattle struct {
+	Siege     string           `json:"siege_id,omitempty"`
 	Wagon     string           `json:"contested_wagon,omitempty"`
 	Decision  time.Time        `json:"decision_due,omitempty"`
 	ID        string           `json:"id"`

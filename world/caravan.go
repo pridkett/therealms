@@ -47,6 +47,7 @@ type TradeView struct {
 }
 
 type TradeCommand struct {
+	Grain      int           `json:"grain,omitempty"`
 	Directive  string        `json:"directive"`
 	Target     string        `json:"target_ruler_id,omitempty"`
 	Wagon      string        `json:"wagon_id,omitempty"`

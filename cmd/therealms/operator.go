@@ -18,6 +18,7 @@ const operatorUsage = `Usage:
   therealms admin status --socket PATH --world-id ID [--json]
   therealms admin movement --socket PATH --world-id ID --ratio N --hexes N
   therealms admin dungeon --socket PATH --world-id ID --idle-days N
+  therealms admin siege --socket PATH --world-id ID --days N
   therealms admin backup --db PATH --backup PATH --world-id ID
   therealms admin restore --backup PATH --db PATH --world-id ID`
 
@@ -84,6 +85,22 @@ func runOperator(ctx context.Context, args []string) error {
 		client := world.NewClient(*socket)
 		defer client.Close()
 		settings, err := client.SetDungeonIdle(ctx, world.DungeonSettings{WorldID: *worldID, IdleDays: *days})
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(settings)
+	case "siege":
+		socket := fs.String("socket", "", "private world worker socket")
+		days := fs.Int("days", 0, "supplied days required for new sieges")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 || *socket == "" || *worldID == "" || *days < 1 || *days > 30 {
+			return errors.New("admin siege requires --socket, --world-id and --days between 1 and 30")
+		}
+		client := world.NewClient(*socket)
+		defer client.Close()
+		settings, err := client.SetSiegeDuration(ctx, world.SiegeSettings{WorldID: *worldID, Days: *days})
 		if err != nil {
 			return err
 		}

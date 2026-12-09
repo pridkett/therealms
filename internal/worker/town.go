@@ -122,6 +122,13 @@ func (s *store) inspectTown(ctx context.Context, scope world.Scope) (world.TownV
 		return world.TownView{}, err
 	}
 	key := founderRuler(scope)
+	controller, err := settlementController(ctx, tx, key.WorldID, key.RulerID)
+	if err != nil {
+		return world.TownView{}, err
+	}
+	if controller != scope.RulerID {
+		return world.TownView{}, errTownOccupied
+	}
 	state, err := loadTown(ctx, tx, key)
 	if err != nil {
 		return world.TownView{}, err
@@ -141,6 +148,13 @@ func (s *store) orderTown(ctx context.Context, in world.TownOrder) (world.TownRe
 	return commitGameCommand(ctx, s, in.Scope, in.CommandID, payload,
 		func(tx *sql.Tx, scope world.Scope) (world.TownReceipt, error) {
 			key := founderRuler(scope)
+			controller, err := settlementController(ctx, tx, key.WorldID, key.RulerID)
+			if err != nil {
+				return world.TownReceipt{}, err
+			}
+			if controller != scope.RulerID {
+				return world.TownReceipt{}, errTownOccupied
+			}
 			state, err := loadTown(ctx, tx, key)
 			if err != nil {
 				return world.TownReceipt{}, err
@@ -203,7 +217,11 @@ func (s *store) runTownProduction(ctx context.Context, tx *sql.Tx, until time.Ti
 }
 
 func (s *store) recordTownEvent(ctx context.Context, tx *sql.Tx, key founder.Key, state town.State, event town.Event) error {
-	notice := realmsmail.NoticeInput{RulerID: key.RulerID, Kind: "campaign", Sender: "Town Governor", Format: doormail.Plain,
+	controller, err := settlementController(ctx, tx, key.WorldID, key.RulerID)
+	if err != nil {
+		return err
+	}
+	notice := realmsmail.NoticeInput{RulerID: controller, Kind: "campaign", Sender: "Town Governor", Format: doormail.Plain,
 		EventKey: fmt.Sprintf("town:%s:%s:%d", event.Kind, event.Project, event.At.UnixNano()), AllowBBSCopy: true}
 	switch event.Kind {
 	case "project-completed":

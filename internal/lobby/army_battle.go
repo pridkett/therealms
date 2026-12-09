@@ -187,6 +187,7 @@ func chooseFieldPiece(terminal *door.Session, scene armybattle.State, ruler stri
 		return armybattle.Order{}, err
 	}
 	options := []screen.Item{{Key: 'M', Label: "Move one square"}, {Key: 'A', Label: "Attack"},
+		{Key: 'O', Label: "Open the town gate", Disabled: scene.Assault == nil || scene.Assault.Opened || piece.Side != armybattle.Attacker},
 		{Key: 'G', Label: "Guard with remaining AP"},
 		{Key: 'F', Label: "Prepare Fireball", Disabled: piece.Hero == nil || piece.Hero.Fires == 0},
 		{Key: 'C', Label: "Cure one ally", Disabled: piece.Hero == nil || piece.Hero.Cures == 0},
@@ -201,6 +202,8 @@ func chooseFieldPiece(terminal *door.Session, scene armybattle.State, ruler stri
 	switch options[i].Key {
 	case 'G':
 		out.Action = armybattle.Guard
+	case 'O':
+		out.Action = armybattle.OpenGate
 	case 'A', 'C':
 		friend := options[i].Key == 'C'
 		var choices []armybattle.Piece
