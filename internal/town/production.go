@@ -5,6 +5,7 @@ package town
 import (
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/pridkett/therealms/internal/founder"
@@ -147,6 +148,15 @@ func (s *State) Fund(id string, now time.Time) error {
 	if !ok || slices.Contains(s.Completed, id) || slices.ContainsFunc(s.Queue, func(p FundedProject) bool { return p.Project.ID == id }) {
 		return ErrProject
 	}
+	return s.enqueue(project, now)
+}
+
+// FundMuster puts one already-validated military job on the same labor queue.
+func (s *State) FundMuster(project Project, now time.Time) error {
+	return s.enqueue(project, now)
+}
+
+func (s *State) enqueue(project Project, now time.Time) error {
 	if s.Shortage || !s.Stores.funds(project.Cost, s.Reserves) {
 		return ErrStock
 	}
@@ -197,7 +207,9 @@ func (s *State) Step(at time.Time) []Event {
 			job := &s.Queue[0]
 			job.WorkLeft -= s.Households + s.Citizens
 			if job.WorkLeft <= 0 {
-				s.Completed = append(s.Completed, job.Project.ID)
+				if !strings.HasPrefix(job.Project.ID, "muster:") {
+					s.Completed = append(s.Completed, job.Project.ID)
+				}
 				events = append(events, Event{Kind: "project-completed", Project: job.Project.ID, At: at})
 				s.Queue = s.Queue[1:]
 			}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/pridkett/doorgames-common/doormail"
@@ -204,6 +205,12 @@ func (s *store) runTownProduction(ctx context.Context, tx *sql.Tx, until time.Ti
 func (s *store) recordTownEvent(ctx context.Context, tx *sql.Tx, key founder.Key, state town.State, event town.Event) error {
 	notice := realmsmail.NoticeInput{RulerID: key.RulerID, Kind: "campaign", Sender: "Town Governor", Format: doormail.Plain,
 		EventKey: fmt.Sprintf("town:%s:%s:%d", event.Kind, event.Project, event.At.UnixNano()), AllowBBSCopy: true}
+	switch event.Kind {
+	case "project-completed":
+		if unit, muster := strings.CutPrefix(event.Project, "muster:"); muster {
+			return s.completeMuster(ctx, tx, key, unit, event.At)
+		}
+	}
 	switch event.Kind {
 	case "grain-shortage":
 		notice.Subject = "Grain shortage"

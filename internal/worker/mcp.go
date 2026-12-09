@@ -7,6 +7,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/formation"
 	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/world"
@@ -79,6 +80,7 @@ func (s *store) playerMCP() http.Handler {
 	s.registerTempleTools(server)
 	s.registerTownTools(server)
 	s.registerTradeTools(server)
+	s.registerArmyTools(server)
 	if s.mail != nil {
 		s.registerMailTools(server, s.mail)
 	}
@@ -91,6 +93,9 @@ func mcpGameError(err error) error {
 		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay),
 		errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
 		errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded):
+		return doormcp.Refuse(err.Error())
+	case errors.Is(err, errArmyRevision), errors.Is(err, formation.ErrBarracks), errors.Is(err, formation.ErrPasture),
+		errors.Is(err, formation.ErrUnit), errors.Is(err, formation.ErrOrders), errors.Is(err, formation.ErrSupplies), errors.Is(err, formation.ErrRoute):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, caravan.ErrRoute), errors.Is(err, caravan.ErrTerms), errors.Is(err, caravan.ErrVehicle),
 		errors.Is(err, caravan.ErrCapture), errors.Is(err, caravan.ErrCargo),
