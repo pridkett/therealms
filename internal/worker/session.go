@@ -162,16 +162,20 @@ func (s *store) advanceExpedition(ctx context.Context, command world.AdvanceExpe
 			receipt.Outcome = world.RevisionConflict
 			return nil
 		}
-		if command.Seconds > math.MaxInt64-snapshot.ExpeditionSeconds {
-			return errInput
-		}
 		receipt.Outcome = world.ExpeditionAdvanced
-		snapshot.ExpeditionRevision++
-		snapshot.ExpeditionSeconds += command.Seconds
-		_, err := tx.ExecContext(ctx, `
-			INSERT INTO expedition_time (world_id, ruler_id, revision, seconds) VALUES (?, ?, ?, ?)
-			ON CONFLICT(world_id, ruler_id) DO UPDATE SET revision = excluded.revision, seconds = excluded.seconds`,
-			snapshot.WorldID, snapshot.RulerID, snapshot.ExpeditionRevision, snapshot.ExpeditionSeconds)
-		return err
+		return recordExpeditionAdvance(ctx, tx, snapshot, command.Seconds)
 	})
+}
+
+func recordExpeditionAdvance(ctx context.Context, tx *sql.Tx, snapshot *world.Snapshot, seconds int64) error {
+	if seconds > math.MaxInt64-snapshot.ExpeditionSeconds {
+		return errInput
+	}
+	snapshot.ExpeditionRevision++
+	snapshot.ExpeditionSeconds += seconds
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO expedition_time (world_id, ruler_id, revision, seconds) VALUES (?, ?, ?, ?)
+		ON CONFLICT(world_id, ruler_id) DO UPDATE SET revision = excluded.revision, seconds = excluded.seconds`,
+		snapshot.WorldID, snapshot.RulerID, snapshot.ExpeditionRevision, snapshot.ExpeditionSeconds)
+	return err
 }

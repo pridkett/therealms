@@ -51,6 +51,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		items := []screen.Item{
 			{Key: 'W', Label: label},
 			{Key: 'T', Label: "Overland map"},
+			{Key: 'R', Label: "Camp"},
 			{Key: 'C', Label: "Westgate records"},
 			{Key: 'M', Label: "Messages"},
 			{Key: 'P', Label: partyLabel},
@@ -74,6 +75,18 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 				return err
 			}
 			continue
+		case 'R':
+			battle, err := runCamp(ctx, terminal, client, scope, sound)
+			if err != nil {
+				return err
+			}
+			if !battle {
+				continue
+			}
+			scene, err = client.Westgate(ctx, scope)
+			if err != nil {
+				return err
+			}
 		case 'M':
 			if err := runMessages(ctx, terminal, client, scope, sound); err != nil {
 				return err
