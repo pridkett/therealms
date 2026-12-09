@@ -265,6 +265,8 @@ Generate additional adventurers close to the current party’s level. The highes
 
 Only generate a wilderness recruitment encounter when the party has a free slot and may change its lineup. Check capacity and the level ceiling again when the recruit joins, since the roster can change after first contact. Expose the same choices through both the door and MCP, including the guildhall reroll and the wilderness invitation.
 
+Open Recruitment from the ruler menu at a home or allied guildhall. Eligible roadside contacts also appear on the overland map. The same ruler can reopen a hall’s pending applicant after traveling or changing controllers. The board-day rerolls are shared across those halls. Applicants who leave the road after invitation or refusal cannot be invited twice.
+
 Starting equipment is modest. A wilderness recruit arrives ready to perform their role. A ranger brings a serviceable bow and arrows, and a shield-bearing fighter has a weapon and shield. At very high levels a plain magical bow may be appropriate. Use a small class-and-level equipment list for recruits, with ammunition included where needed. Reserve exceptional equipment and distinctive powers for adventuring rewards. When balancing a recruit’s kit, check both its use by the new adventurer and what a ruler could gain by repeatedly hiring recruits and stripping it.
 
 ### Locating and evacuating reserves

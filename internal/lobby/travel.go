@@ -32,15 +32,31 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		for i, near := range view.Neighbors {
 			items = append(items, screen.Item{Key: byte('1' + i), Label: near.Name, Detail: near.Terrain})
 		}
-		items = append(items, screen.Item{Key: 'V', Label: "View surveyed terrain"}, screen.Item{Key: 'B', Label: "Back to your ruler"})
+		items = append(items, screen.Item{Key: 'V', Label: "View surveyed terrain"})
+		if view.Location.Interior == "" {
+			recruitment, err := client.Recruitment(ctx, scope)
+			if err != nil {
+				return err
+			}
+			if offer := recruitment.Offer; offer != nil && offer.Source == "wilderness" {
+				items = append(items, screen.Item{Key: 'H', Label: "Speak to " + terminalText(offer.Hero.Name), Detail: "A wandering adventurer"})
+			}
+		}
+		items = append(items, screen.Item{Key: 'B', Label: "Back to your ruler"})
 		selected, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 			Title: "Westgate overland map", Subtitle: view.Location.Hex.Name,
 			Info: info, Items: items, Theme: screen.Amber,
 		})
-		if err != nil || selected < 0 || selected > len(view.Neighbors) {
+		if err != nil || selected < 0 || items[selected].Key == 'B' {
 			return err
 		}
-		if selected == len(view.Neighbors) {
+		switch items[selected].Key {
+		case 'H':
+			if err := runRecruitment(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
+		case 'V':
 			survey, err := client.SurveyFrontier(ctx, scope)
 			if err != nil {
 				return err

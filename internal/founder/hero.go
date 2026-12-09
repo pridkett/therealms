@@ -245,6 +245,10 @@ func Presets() []Draft {
 // RollScores makes an editable suggestion. Six 4d6-drop-low rolls are
 // adjusted to the founder's fixed budget before they are assigned by class.
 func RollScores(class Class, seed uint64) (Scores, error) {
+	return rollScores(class, seed, true)
+}
+
+func rollScores(class Class, seed uint64, normalize bool) (Scores, error) {
 	var priority [6]int
 	switch class {
 	case Fighter:
@@ -273,7 +277,7 @@ func RollScores(class Class, seed uint64) (Scores, error) {
 		rolled[index] = sum - lowest
 		total += rolled[index]
 	}
-	for total != ScoreBudget {
+	for normalize && total != ScoreBudget {
 		change := 1
 		if total > ScoreBudget {
 			change = -1

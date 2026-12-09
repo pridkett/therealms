@@ -60,6 +60,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			{Key: 'J', Label: "Expedition rendezvous"},
 			{Key: 'D', Label: "Relief commander"},
 			{Key: 'Y', Label: "Home temple"},
+			{Key: 'H', Label: "Recruitment"},
 			{Key: 'N', Label: "Town governor"},
 			{Key: 'P', Label: partyLabel},
 			{Key: 'B', Label: "Back to your rulers"},
@@ -101,6 +102,11 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			continue
 		case 'Y':
 			if err := visitTemple(ctx, terminal, client, scope, ""); err != nil {
+				return err
+			}
+			continue
+		case 'H':
+			if err := runRecruitment(ctx, terminal, client, scope); err != nil {
 				return err
 			}
 			continue

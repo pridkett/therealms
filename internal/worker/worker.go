@@ -265,6 +265,7 @@ func (s *store) routes() http.Handler {
 	s.fieldBattleRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
+	s.recruitmentRoutes(mux)
 	s.artRoutes(mux)
 	s.contentRoutes(mux)
 	s.campRoutes(mux)
@@ -367,6 +368,14 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "pact_changed", err.Error()
 		case errors.Is(err, errFoundingSurvey):
 			status, code, message = http.StatusConflict, "founding_survey_changed", err.Error()
+		case errors.Is(err, errRecruitVenue):
+			status, code, message = http.StatusConflict, "recruitment_location", err.Error()
+		case errors.Is(err, errRecruitLimit):
+			status, code, message = http.StatusConflict, "recruitment_roster", err.Error()
+		case errors.Is(err, errRecruitOffer):
+			status, code, message = http.StatusConflict, "recruitment_changed", err.Error()
+		case errors.Is(err, errRecruitRolls):
+			status, code, message = http.StatusConflict, "recruitment_rerolls", err.Error()
 		case errors.Is(err, errContentInvalid):
 			status, code, message = http.StatusBadRequest, "content_invalid", err.Error()
 		case errors.Is(err, errContentVersion):
