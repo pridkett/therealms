@@ -5,6 +5,7 @@ import (
 	"database/sql"
 
 	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -56,6 +57,15 @@ func (s *store) orderFounder(ctx context.Context, request world.FounderOrder) (w
 			saved, err := founder.Save(ctx, tx, key, next)
 			if err != nil {
 				return world.FounderReceipt{}, err
+			}
+			if saved.Confirmed && !current.Confirmed && saved.Town != nil {
+				cal, err := s.loadCalendar(ctx, tx)
+				if err != nil {
+					return world.FounderReceipt{}, err
+				}
+				if err := saveTown(ctx, tx, key, town.New(*saved.Town, cal.CampaignTime)); err != nil {
+					return world.FounderReceipt{}, err
+				}
 			}
 			return world.FounderReceipt{CommandID: request.CommandID, State: saved}, nil
 		})

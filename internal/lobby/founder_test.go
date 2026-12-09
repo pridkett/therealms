@@ -85,6 +85,10 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 	pressed("F", "Choose your company's approach")
 	pressed("G", "[E End turn]")
 	pressed("Q", "Resume Westgate Pump House")
+	pressed("N", "Party purse  24 gold")
+	pressed("F", "Temple infirmary")
+	pressed("1", "The governor has entered your order.")
+	pressed("B", "Resume Westgate Pump House")
 	pressed("B", "Your rulers")
 	pressed("B", "\x1b_Ga=p,")
 	terminal.send(t, "Q")
@@ -100,6 +104,10 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 		state.Heroes[0].Appearance.Face != "scarred" || state.Heroes[0].Appearance.Palette != "ember" ||
 		state.Heroes[1].Name != "Ida" || state.Purse != 24 || state.Heroes[0].Location != "westgate-pump-house" {
 		t.Fatalf("confirmed terminal lineup = %+v, %v", state, err)
+	}
+	ledger, err := client.Town(ctx, scope)
+	if err != nil || len(ledger.State.Queue) != 1 || ledger.State.Queue[0].Project.ID != "infirmary" || ledger.Purse != 24 {
+		t.Fatalf("town order from the hosted dungeon = %+v, %v", ledger, err)
 	}
 }
 

@@ -57,6 +57,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			{Key: 'U', Label: "Contacts"},
 			{Key: 'J', Label: "Expedition rendezvous"},
 			{Key: 'Y', Label: "Home temple"},
+			{Key: 'N', Label: "Town governor"},
 			{Key: 'P', Label: partyLabel},
 			{Key: 'B', Label: "Back to your rulers"},
 		}
@@ -70,6 +71,11 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		switch items[selected].Key {
 		case 'J':
 			if err := runRendezvous(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
+		case 'N':
+			if err := manageTown(ctx, terminal, client, scope); err != nil {
 				return err
 			}
 			continue
