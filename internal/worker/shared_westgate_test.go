@@ -78,49 +78,7 @@ func startSharedWestgateFixture(t *testing.T) (sharedWestgateFixture, world.Scop
 
 func TestSharedWestgateSettlementChargesAndAwardsActualOwners(t *testing.T) {
 	f, leader, guest := startSharedWestgateFixture(t)
-	var leaderHolder, finisher string
-	editCampFixture(t, f.config, func(ctx context.Context, tx *sql.Tx) error {
-		saved, err := loadWestgate(ctx, tx, guest)
-		if err != nil {
-			return err
-		}
-		if saved.leader != leader.RulerID {
-			t.Fatalf("guest loaded a separate encounter: %+v", saved)
-		}
-		for i := range saved.state.Actors {
-			actor := &saved.state.Actors[i]
-			switch actor.Team {
-			case expedition.Foes:
-				actor.HP = 0
-			case expedition.Crew:
-				actor.Crew, actor.Escaped = expedition.Safe, true
-			case expedition.Party:
-				actor.HP, actor.Escaped = actor.MaxHP, true
-				if leaderHolder == "" && actor.RulerID == leader.RulerID {
-					leaderHolder, actor.HP = actor.ID, 2
-				}
-				if finisher == "" && actor.RulerID == guest.RulerID {
-					actor.At, actor.AP, actor.Escaped = expedition.Point{X: 2, Y: 7}, 8, false
-					finisher = actor.ID
-				}
-			}
-		}
-		saved.state.Active = finisher
-		saved.state.Turn = slices.Index(saved.state.Initiative, finisher)
-		saved.state.CombatXP = 24
-		saved.state.CrossingOpen, saved.state.PinFreed, saved.state.LockerOpened = true, true, true
-		saved.state.LockerHolder = leaderHolder
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO westgate_property(world_id, cycle, item, ruler_id, holder) VALUES (?, ?, 'millwright-hook', ?, ?)`,
-			leader.WorldID, saved.cycle, leader.RulerID, leaderHolder); err != nil {
-			return err
-		}
-		saved.site, err = writeSiteAction(ctx, tx, leader, saved.site, saved.state)
-		if err != nil {
-			return err
-		}
-		return saved.save(ctx, tx, guest)
-	})
+	leaderHolder, finisher := stageSharedWestgateCompletion(t, f.config, leader, guest)
 
 	client, _, ctx := runTimedWorld(t, f.config)
 	leader, err := client.StartSession(ctx, f.leader)
@@ -171,6 +129,54 @@ func TestSharedWestgateSettlementChargesAndAwardsActualOwners(t *testing.T) {
 			t.Fatalf("company did not leave the finished encounter: %+v, %v", at, err)
 		}
 	}
+}
+
+func stageSharedWestgateCompletion(t *testing.T, config Config, leader, guest world.Scope) (string, string) {
+	t.Helper()
+	var leaderHolder, finisher string
+	editCampFixture(t, config, func(ctx context.Context, tx *sql.Tx) error {
+		saved, err := loadWestgate(ctx, tx, guest)
+		if err != nil {
+			return err
+		}
+		if saved.leader != leader.RulerID {
+			t.Fatalf("guest loaded a separate encounter: %+v", saved)
+		}
+		for i := range saved.state.Actors {
+			actor := &saved.state.Actors[i]
+			switch actor.Team {
+			case expedition.Foes:
+				actor.HP = 0
+			case expedition.Crew:
+				actor.Crew, actor.Escaped = expedition.Safe, true
+			case expedition.Party:
+				actor.HP, actor.Escaped = actor.MaxHP, true
+				if leaderHolder == "" && actor.RulerID == leader.RulerID {
+					leaderHolder, actor.HP = actor.ID, 2
+				}
+				if finisher == "" && actor.RulerID == guest.RulerID {
+					actor.At, actor.AP, actor.Escaped = expedition.Point{X: 2, Y: 7}, 8, false
+					finisher = actor.ID
+				}
+			}
+		}
+		saved.state.Active = finisher
+		saved.state.Turn = slices.Index(saved.state.Initiative, finisher)
+		saved.state.CombatXP = 24
+		saved.state.CrossingOpen, saved.state.PinFreed, saved.state.LockerOpened = true, true, true
+		saved.state.LockerHolder = leaderHolder
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO westgate_property(world_id, cycle, item, ruler_id, holder) VALUES (?, ?, 'millwright-hook', ?, ?)`,
+			leader.WorldID, saved.cycle, leader.RulerID, leaderHolder); err != nil {
+			return err
+		}
+		saved.site, err = writeSiteAction(ctx, tx, leader, saved.site, saved.state)
+		if err != nil {
+			return err
+		}
+		return saved.save(ctx, tx, guest)
+	})
+	return leaderHolder, finisher
 }
 
 func arrangeSharedControlTrial(t *testing.T, fixture sharedWestgateFixture, lead, ally world.Scope, spell expedition.Spell) (caster, healer string) {
