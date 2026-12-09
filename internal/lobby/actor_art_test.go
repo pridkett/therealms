@@ -113,7 +113,7 @@ func TestHostedSlingerCostumesAndStillDrakeTellSurviveReplay(t *testing.T) {
 	press("P", "Your rulers")
 	press("1", "Continue with Renegade mailbox copies")
 	press("N", "Resume Westgate Pump House")
-	initialMap := uploadedPNG(t, press("W", "[E End turn]"), image.Pt(512, 384))
+	initialMap := uploadedPNG(t, press("W", "[E End turn]"), image.Pt(640, 480))
 	assertSlingerColors(t, initialMap, replay.Scene)
 	turn := press("M", "[E End turn]")
 	if !strings.Contains(turn, "Reduced motion on.") {
@@ -125,7 +125,7 @@ func TestHostedSlingerCostumesAndStillDrakeTellSurviveReplay(t *testing.T) {
 	if !strings.Contains(turn, "Drake shove aimed") {
 		t.Fatal("the drake did not telegraph a shove")
 	}
-	warning := uploadedPNG(t, turn, image.Pt(512, 384))
+	warning := uploadedPNG(t, turn, image.Pt(640, 480))
 	press("Q", "Resume Westgate Pump House")
 	leaveActorTestDoor(t, term, press)
 
@@ -145,7 +145,7 @@ func TestHostedSlingerCostumesAndStillDrakeTellSurviveReplay(t *testing.T) {
 	press = actorTestPress(t, term, &output)
 	press("P", "Your rulers")
 	press("1", "Resume Westgate Pump House")
-	redrawn := uploadedPNG(t, press("W", "[E End turn]"), image.Pt(512, 384))
+	redrawn := uploadedPNG(t, press("W", "[E End turn]"), image.Pt(640, 480))
 	assertStaticDrakeTell(t, redrawn, resumed)
 	assertSlingerColors(t, redrawn, resumed)
 	press("Q", "Resume Westgate Pump House")
@@ -282,11 +282,11 @@ func assertSlingerColors(t *testing.T, rendered image.Image, scene world.Westgat
 		if actor.Appearance&1 == 1 {
 			coat = color.NRGBA{R: 0x8a, G: 0x55, B: 0x4b, A: 255}
 		}
-		base := image.Pt((actor.At.X-1)*32, (actor.At.Y-1)*32)
 		found := false
 		for y := 14; y < 23; y++ {
 			for x := 8; x < 21; x++ {
-				found = found || color.NRGBAModel.Convert(rendered.At(base.X+x, base.Y+y)) == coat
+				at := tacticalMapPixel(rendered, actor.At, x, y)
+				found = found || color.NRGBAModel.Convert(rendered.At(at.X, at.Y)) == coat
 			}
 		}
 		if !found {
@@ -300,7 +300,7 @@ func assertStaticDrakeTell(t *testing.T, rendered image.Image, scene world.Westg
 	if scene.Threat == nil {
 		t.Fatal("missing pending drake tell")
 	}
-	target := image.Pt((scene.Threat.At.X-1)*32+4, (scene.Threat.At.Y-1)*32+4)
+	target := tacticalMapPixel(rendered, scene.Threat.At, 4, 4)
 	if got := color.NRGBAModel.Convert(rendered.At(target.X, target.Y)); got != (color.NRGBA{R: 0xff, G: 0xd2, B: 0xaa, A: 255}) {
 		t.Fatalf("terminal omitted the threat outline at %v: got %v", scene.Threat.At, got)
 	}
@@ -348,7 +348,8 @@ func assertStaticDrakeTell(t *testing.T, rendered image.Image, scene world.Westg
 					continue
 				}
 				want := color.NRGBAModel.Convert(atlas.At(x+x0, y+y0)).(color.NRGBA)
-				got := color.NRGBAModel.Convert(rendered.At((at.X-1)*32+x, (at.Y-1)*32+y))
+				point := tacticalMapPixel(rendered, at, x, y)
+				got := color.NRGBAModel.Convert(rendered.At(point.X, point.Y))
 				matched = matched || want.A == 255 && want == got
 			}
 		}
@@ -356,4 +357,9 @@ func assertStaticDrakeTell(t *testing.T, rendered image.Image, scene world.Westg
 			t.Fatalf("terminal omitted %s from the drake at %v", key, at)
 		}
 	}
+}
+
+func tacticalMapPixel(rendered image.Image, at expedition.Point, x, y int) image.Point {
+	size := rendered.Bounds().Dx() / expedition.Width
+	return image.Pt((at.X-1)*size+(2*x+1)*size/64, (at.Y-1)*size+(2*y+1)*size/64)
 }

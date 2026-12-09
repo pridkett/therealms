@@ -185,36 +185,3 @@ func dyeFounderClothing(portrait *image.NRGBA, face image.Rectangle, accent colo
 		}
 	}
 }
-
-func founderIdentitySprite(atlas atlas, spec actorArt, look founder.VisualIdentity) *image.RGBA {
-	sprite := founderSprite(atlas, spec, look.Class, look.KitID, look.WeaponID, look.Appearance, look.WeaponSeed)
-	master, err := masterFor(look)
-	if err != nil {
-		return sprite
-	}
-	// The atlas weapons occupy the sides. Replace the face above the collar
-	// while retaining its class clothing, dyes, hands, and equipment.
-	draw.Draw(sprite, image.Rect(9, 0, 22, 13), image.Transparent, image.Point{}, draw.Src)
-	head := master.head
-	width := 13 * faceWidth(look.Appearance.FaceShape()) / 100
-	height := 12
-	switch look.Ancestry {
-	case founder.Dwarf, founder.HalfOrc:
-		width++
-	case founder.Gnome:
-		width++
-		height--
-	case founder.Elf, founder.HalfElf:
-		width--
-	}
-	target := image.Rect(0, 0, width, height).Add(image.Pt(15-width/2, 13-height))
-	if look.Appearance.HasScar() {
-		changed := image.NewNRGBA(head)
-		draw.Draw(changed, head, master.bust, head.Min, draw.Src)
-		drawFounderScar(changed, head)
-		draw.ApproxBiLinear.Scale(sprite, target, changed, head, draw.Over, nil)
-	} else {
-		draw.ApproxBiLinear.Scale(sprite, target, master.bust, head, draw.Over, nil)
-	}
-	return sprite
-}

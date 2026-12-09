@@ -31,30 +31,18 @@ func EquipmentPortrait(hero founder.Hero, weapon string, seed int64) ([]byte, er
 	return FounderSpritePortrait(look)
 }
 
-// FounderSpritePortrait displays the same composed figure the battle map draws.
-func FounderSpritePortrait(look founder.VisualIdentity) ([]byte, error) {
-	sprite, err := previewIdentitySprite(look)
-	if err != nil {
-		return nil, err
-	}
-	width, height := founderSize(look.Ancestry)
-	portrait := image.NewRGBA(image.Rect(0, 0, 120, 120))
-	draw.Draw(portrait, portrait.Bounds(), image.NewUniform(color.RGBA{R: 22, G: 27, B: 35, A: 255}), image.Point{}, draw.Src)
-	origin := image.Pt((portrait.Bounds().Dx()-width)/2, 109-height)
-	draw.NearestNeighbor.Scale(portrait, image.Rect(0, 0, width, height).Add(origin), sprite, sprite.Bounds(), draw.Over, nil)
-	return encodeFounderPortrait(portrait)
+// FounderBattleIcon renders the transparent native figure used on the battlefield.
+func FounderBattleIcon(look founder.VisualIdentity) (image.Image, error) {
+	return renderBattleIcon(look), nil
 }
 
-func previewIdentitySprite(look founder.VisualIdentity) (*image.RGBA, error) {
-	var art actorArt
-	if err := readManifest("tiles/westgate-actors/pieces.json", &art); err != nil {
-		return nil, err
-	}
-	atlas, err := loadAtlas("tiles/westgate-actors/pieces.png", art.atlasLayout)
-	if err != nil {
-		return nil, err
-	}
-	return founderIdentitySprite(atlas, art, look), nil
+// FounderSpritePortrait displays the battle figure on the legacy preview backdrop.
+func FounderSpritePortrait(look founder.VisualIdentity) ([]byte, error) {
+	sprite := renderBattleIcon(look)
+	portrait := image.NewRGBA(image.Rect(0, 0, 120, 120))
+	draw.Draw(portrait, portrait.Bounds(), image.NewUniform(color.RGBA{R: 22, G: 27, B: 35, A: 255}), image.Point{}, draw.Src)
+	draw.ApproxBiLinear.Scale(portrait, portrait.Bounds(), sprite, sprite.Bounds(), draw.Over, nil)
+	return encodeFounderPortrait(portrait)
 }
 
 func encodeFounderPortrait(portrait image.Image) ([]byte, error) {
@@ -74,7 +62,7 @@ func founderKit(class founder.Class, id string) founder.Kit {
 	return founder.Kit{}
 }
 
-func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon string, appearance founder.Appearance, seed ...int64) *image.RGBA {
+func legacyFounderFrame(class founder.Class, weapon string) string {
 	frame := map[founder.Class]string{
 		founder.Fighter: "fighter-sword", founder.Thief: "thief-dagger", founder.Cleric: "cleric-mace",
 		founder.Wizard: "wizard-staff", founder.Ranger: "thief-bow",
@@ -85,12 +73,42 @@ func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon s
 		"mace": "cleric-mace", "spark": "wizard-staff", "shortbow": "thief-bow",
 	}[weapon]
 	if weaponFrame != "" {
-		frame = weaponFrame
+		return weaponFrame
 	}
+	return frame
+}
+
+func hasPinnedFounderArt(atlas atlas, art actorArt, look founder.VisualIdentity) bool {
+	for _, layer := range art.Frames[legacyFounderFrame(look.Class, look.WeaponID)].Layers {
+		if atlas.overrides[layer] != nil {
+			return true
+		}
+	}
+	return founderKit(look.Class, look.KitID).Shield && atlas.overrides["fighter.shield"] != nil
+}
+
+func founderIdentitySprite(atlas atlas, art actorArt, look founder.VisualIdentity) *image.RGBA {
+	if !hasPinnedFounderArt(atlas, art, look) {
+		return renderBattleIcon(look)
+	}
+	// Pinned 32-pixel packs keep their authored body and equipment. The
+	// independently painted face follows the same saved identity.
+	sprite := founderSprite(atlas, art, look.Class, look.KitID, look.WeaponID, look.Appearance, look.WeaponSeed)
+	fig := newBattleFigure(look)
+	fig.sx, fig.sy = 1, 1
+	fig.head()
+	bounds := image.Rect(8, 0, 23, 15)
+	draw.Draw(sprite, bounds, image.Transparent, image.Point{}, draw.Src)
+	draw.ApproxBiLinear.Scale(sprite, bounds, fig.canvas, image.Rect(33, 3, 94, 64), draw.Over, nil)
+	return sprite
+}
+
+func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon string, appearance founder.Appearance, seed ...int64) *image.RGBA {
+	frame := legacyFounderFrame(class, weapon)
 	sprite := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
 	for _, layer := range art.Frames[frame].Layers {
 		if strings.Contains(layer, ".held-") {
-			if _, recovered := founder.RecoveredEquipment(weapon); recovered || weaponFrame == "" {
+			if _, recovered := founder.RecoveredEquipment(weapon); recovered || !legacyAtlasWeapon(weapon) {
 				continue
 			}
 			if weapon == "axe" {
@@ -122,6 +140,15 @@ func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon s
 	}
 	drawFaceDetail(sprite, class, appearance.Face)
 	return sprite
+}
+
+func legacyAtlasWeapon(weapon string) bool {
+	switch weapon {
+	case "sword", "axe", "dagger", "mace", "spark", "shortbow":
+		return true
+	default:
+		return false
+	}
 }
 
 func drawStartingWeapon(sprite *image.RGBA, weapon string) {

@@ -16,6 +16,7 @@ import (
 	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/world"
+	imagescale "golang.org/x/image/draw"
 )
 
 type menuPort struct{ *door.Session }
@@ -220,7 +221,7 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 		if b.firstPerson {
 			b.projection = b.assets.firstPerson(b.data, sceneFocus(b.data), b.facing, overrides)
 		} else {
-			b.background = b.assets.scene(b.data, b.layout.camera, overrides)
+			b.background = b.assets.sceneAt(b.data, b.layout.camera, overrides, b.layout.tilePixels)
 		}
 		if b.layout != b.placedView {
 			b.port.Print("\x1b[0m\x1b[2J")
@@ -265,14 +266,16 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 	camera := b.layout.camera
 	frame := image.NewRGBA(b.background.Bounds())
 	draw.Draw(frame, frame.Bounds(), b.background, image.Point{}, draw.Src)
+	overlay := image.NewRGBA(image.Rect(0, 0, camera.Dx()*tileSize, camera.Dy()*tileSize))
 	for _, p := range b.path.Steps {
 		if p != b.focus && image.Pt(p.X, p.Y).In(camera) {
 			at := tileOffset(camera, p)
-			drawRouteDot(frame, at.Add(image.Pt(16, 16)))
+			drawRouteDot(overlay, at.Add(image.Pt(16, 16)))
 		}
 	}
-	outlineAim(frame, camera, b.spell.Cells)
-	b.assets.room.draw(frame, "focus", tileOffset(camera, b.focus))
+	outlineAim(overlay, camera, b.spell.Cells)
+	b.assets.room.draw(overlay, "focus", tileOffset(camera, b.focus))
+	imagescale.NearestNeighbor.Scale(frame, frame.Bounds(), overlay, overlay.Bounds(), draw.Over, nil)
 	return b.drawMap(terminal, frame)
 }
 

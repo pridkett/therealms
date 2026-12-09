@@ -25,7 +25,7 @@ A later commission can scale down the master, crop it, composite it with other a
 | Surface | Camera and scale | Readability test |
 | --- | --- | --- |
 | Encounter introduction | Landscape illustration composed for 320 × 200 logical pixels. Show the creature in its habitat. | The distinguishing feature survives the crop. A still communicates the encounter before the first command. |
-| Party battlefield | Overhead square terrain with side-on or slightly turned figures. Use a 32 × 32 logical tile and foot registration. | Recognize the particular thief, their readied weapon, the occupied square and an adjacent target on stone and grass. |
+| Party battlefield | Overhead square terrain with side-on or slightly turned figures. Use a 32 × 32 logical tile and foot registration. Paint player icons at 128 × 128 and composite at the displayed tile size. | Recognize the particular thief, their readied weapon, the occupied square and an adjacent target on stone and grass. |
 | Army battlefield | Pull back. A stand of spears occupies a tile, as does a single hero. A copse can cover ground that one tactical tree would fill at party scale. | Infantry, hero, wagon, ford and impassable bank read at playing size. Hero identity survives the scale change. |
 | Regional map | Hex terrain with connected waterways and roads. A settlement marker has a recognizable skyline at each stage. | Follow a road over a river through three neighboring hexes without losing the bridge or mistaking a mine for a cave. |
 | Dungeon exploration | Illustrated eye-level view into the same space represented on the tactical grid. Reuse materials, fixtures and states. | An open sluice, a barred doorway and a dry walkway agree with the battle view. |

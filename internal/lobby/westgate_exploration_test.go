@@ -42,7 +42,7 @@ func TestWestgateExplorationDetourResizesBeforeContact(t *testing.T) {
 	press("\x1b[<35;77;21M", "4,8  floor / Move 1 movement")
 	press("\x1b[<0;77;21M", "58 movement left")
 	contact := press("\r", "Initiative")
-	uploadedPNG(t, contact, image.Pt(512, 384))
+	uploadedPNG(t, contact, image.Pt(784, 588))
 	press("Q", "Resume Westgate Pump House")
 	leaveActorTestDoor(t, term, press)
 
