@@ -24,7 +24,7 @@ func (g *campGround) apply(ctx context.Context, tx *sql.Tx, scope world.Scope, p
 		}
 		if ambush {
 			var err error
-			next, events, err = expedition.CampAmbush(next, revision, rest.Text)
+			next, events, err = expedition.CampAmbush(expedition.WithCompanyPerception(next, g.company.Heroes), revision, rest.Text)
 			if err != nil {
 				return err
 			}

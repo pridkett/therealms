@@ -1,6 +1,7 @@
 package expedition
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/pridkett/therealms/internal/founder"
@@ -46,6 +47,7 @@ func companyActors(heroes []founder.Hero) ([]Actor, error) {
 		actor := Actor{
 			ID: hero.ID, Name: hero.Name, Kind: string(hero.Class), Team: Party,
 			HP: hero.HP, MaxHP: hero.MaxHP, Defense: sheet.Defense, MaxAP: sheet.ActionPoints,
+			Perception: 10 + sheet.Skills[founder.Perception],
 			Founder: &FounderLoadout{
 				Ancestry: hero.Ancestry, Appearance: hero.Appearance, KitID: hero.Gear.ID,
 				Weapon: hero.Gear.Weapon, Aim: sheet.Aim, DamageBonus: sheet.DamageBonus,
@@ -111,4 +113,23 @@ func bindingSave(actor Actor) int {
 		return 2
 	}
 	return 0
+}
+
+// WithCompanyPerception fills encounter sheets created before passive
+// Perception was stored. It keeps the rest of each actor's battle state.
+func WithCompanyPerception(s State, heroes []founder.Hero) State {
+	s.Actors = slices.Clone(s.Actors)
+	for i := range s.Actors {
+		a := &s.Actors[i]
+		if a.Founder == nil || a.Perception != 0 {
+			continue
+		}
+		for _, hero := range heroes {
+			if hero.ID == a.ID {
+				a.Perception = 10 + hero.Sheet().Skills[founder.Perception]
+				break
+			}
+		}
+	}
+	return s
 }

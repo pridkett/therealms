@@ -92,7 +92,8 @@ func ApplyCamp(s State, party []camp.Member) State {
 }
 
 // CampAmbush brings the patrol onto the actual battle map. Its opening
-// activation precedes the adventurer whose turn was suspended by camp.
+// activation precedes the adventurer whose turn was suspended by camp
+// when the party fails to spot it.
 func CampAmbush(s State, revision int64, text string) (State, []Event, error) {
 	active, ok := s.Actor(s.Active)
 	if !ok || s.Turn < 0 || s.Turn >= len(s.Initiative) {
@@ -107,17 +108,24 @@ func CampAmbush(s State, revision int64, text string) (State, []Event, error) {
 		return s, nil, err
 	}
 	id := fmt.Sprintf("camp-patrol-%d", revision)
+	if _, present := s.Actor(id); present {
+		return s, nil, illegal("that patrol is already in the encounter")
+	}
 	patrol := wildActor(pack, "reed-slinger", id, "Reed patrol", "slinger", Foes, spot)
 	b := battle{state: s}
 	b.state.Actors = append(slices.Clone(s.Actors), patrol)
 	b.cloneSpellState()
-	b.state.Initiative = slices.Insert(slices.Clone(s.Initiative), s.Turn, id)
-	b.state.Turn++
+	b.joinInitiative(patrol)
 	b.emit("camp_ambush", id, active.ID, spot, 0, text, "notification")
-	prowler := b.actor(id)
-	prowler.AP = prowler.MaxAP
-	b.enemyTurn(prowler)
-	prowler.AP = 0
+	if lookout, noticed := patrolLookout(b.state, patrol); noticed {
+		b.emit("ambush_detected", lookout.ID, id, spot, 0,
+			lookout.Name+" warns the company in time. The patrol rolls into normal initiative.", "")
+		return b.state, b.events, nil
+	}
+
+	b.emit("ambush_surprise", id, active.ID, spot, 0, "The reed patrol acts before the company can respond.", "")
+	b.state.EarlyTurns = append(slices.Clone(b.state.EarlyTurns), id)
+	b.takeTurn(b.actor(id))
 	if leader := b.actor(active.ID); leader.Condition() != Conscious {
 		b.advance()
 	}

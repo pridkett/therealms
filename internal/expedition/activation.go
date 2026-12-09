@@ -1,6 +1,9 @@
 package expedition
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 func (b *battle) endTurn(actor *Actor) {
 	actor.AP = 0
@@ -24,45 +27,52 @@ func (b *battle) advance() {
 		if b.state.Turn >= len(b.state.Initiative) {
 			b.state.Turn = 0
 			b.state.Round++
+			b.state.EarlyTurns = nil
 		}
-		actor := b.actor(b.state.Initiative[b.state.Turn])
-		if actor == nil {
+		id := b.state.Initiative[b.state.Turn]
+		if slices.Contains(b.state.EarlyTurns, id) {
 			continue
 		}
-		b.spellOpportunity(actor.ID)
-		b.advanceAreas(actor.ID)
-		if actor.Escaped || actor.Concealed {
-			continue
-		}
-		if actor.Condition() == Dying {
-			actor.HP--
-			b.emit("bleeding", actor.ID, "", actor.At, 1,
-				fmt.Sprintf("%s is %s after losing blood.", actor.Name, actor.Condition()), "")
-			continue
-		}
-		if actor.Condition() != Conscious {
-			continue
-		}
-		actor.AP = max(0, actor.MaxAP-actor.SpellPenalty)
-		actor.SpellPenalty = 0
-		actor.GuardAP, actor.Defending = 0, false
-		actor.Still, actor.Bound = actor.Bound, false
-		b.expose(actor)
-		if actor.Condition() != Conscious || !b.castingTurn(actor) {
-			actor.AP = 0
-			continue
-		}
-		switch actor.Team {
-		case Party:
-			b.state.Active = actor.ID
+		if actor := b.actor(id); actor != nil && b.takeTurn(actor) {
 			return
-		case Crew:
-			b.guideEngineer(actor)
-		case Foes:
-			b.enemyTurn(actor)
 		}
-		actor.AP = 0
 	}
+}
+
+func (b *battle) takeTurn(actor *Actor) bool {
+	b.spellOpportunity(actor.ID)
+	b.advanceAreas(actor.ID)
+	if actor.Escaped || actor.Concealed {
+		return false
+	}
+	if actor.Condition() == Dying {
+		actor.HP--
+		b.emit("bleeding", actor.ID, "", actor.At, 1,
+			fmt.Sprintf("%s is %s after losing blood.", actor.Name, actor.Condition()), "")
+	}
+	if actor.Condition() != Conscious {
+		return false
+	}
+	actor.AP = max(0, actor.MaxAP-actor.SpellPenalty)
+	actor.SpellPenalty = 0
+	actor.GuardAP, actor.Defending = 0, false
+	actor.Still, actor.Bound = actor.Bound, false
+	b.expose(actor)
+	if actor.Condition() != Conscious || !b.castingTurn(actor) {
+		actor.AP = 0
+		return false
+	}
+	switch actor.Team {
+	case Party:
+		b.state.Active = actor.ID
+		return true
+	case Crew:
+		b.guideEngineer(actor)
+	case Foes:
+		b.enemyTurn(actor)
+	}
+	actor.AP = 0
+	return false
 }
 
 func (b *battle) partyStillFighting() bool {
