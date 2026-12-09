@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
@@ -255,21 +256,28 @@ func claimSiteProperty(ctx context.Context, tx *sql.Tx, scope world.Scope, site 
 	}
 	kept := next.Result.Items[:0]
 	for _, item := range next.Result.Items {
-		result, err := tx.ExecContext(ctx, `
+		var cycle int64
+		err := tx.QueryRowContext(ctx, `
 			UPDATE westgate_property SET recovered=1 WHERE world_id=?
-			AND (cycle=? OR (cycle<0 AND recovered=0))
-			AND item=? AND ruler_id=? AND holder=?`,
-			scope.WorldID, site.cycle, item.ID, westgatePropertyOwner(*next, item.Holder, scope.RulerID), item.Holder)
+			AND cycle=(SELECT cycle FROM westgate_property WHERE world_id=?
+				AND (cycle=? OR cycle<0) AND recovered=0 AND item=? AND ruler_id=? AND holder=?
+				ORDER BY cycle DESC LIMIT 1)
+			AND item=? RETURNING cycle`,
+			scope.WorldID, scope.WorldID, site.cycle, item.ID, westgatePropertyOwner(*next, item.Holder, scope.RulerID), item.Holder,
+			item.ID).Scan(&cycle)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
-		n, err := result.RowsAffected()
-		if err != nil {
+		if err := recoverWestgateEquipment(ctx, tx, scope, cycle, item, *next); err != nil {
 			return err
 		}
-		if n != 0 {
-			kept = append(kept, item)
+		if _, known := founder.RecoveredEquipment(item.ID); known {
+			item.Instance, item.Seed = westgateEquipmentID(cycle, item.ID), cycle
 		}
+		kept = append(kept, item)
 	}
 	next.Result.Items = kept
 	return nil

@@ -31,22 +31,23 @@ type Point struct {
 type Action string
 
 const (
-	Move       Action = "move"
-	Attack     Action = "attack"
-	Guard      Action = "guard"
-	Defend     Action = "defend"
-	EndTurn    Action = "end_turn"
-	WedgeChain Action = "wedge_chain"
-	FreePin    Action = "free_pin"
-	TurnWinch  Action = "turn_winch"
-	TestLever  Action = "test_inspection_lever"
-	Escort     Action = "escort"
-	OpenLocker Action = "open_locker"
-	Cure       Action = "cure"
-	Bind       Action = "bind"
-	Bandage    Action = "bandage"
-	Retreat    Action = "retreat"
-	Leave      Action = "leave"
+	Move        Action = "move"
+	Attack      Action = "attack"
+	FlamingShot Action = "flaming_shot"
+	Guard       Action = "guard"
+	Defend      Action = "defend"
+	EndTurn     Action = "end_turn"
+	WedgeChain  Action = "wedge_chain"
+	FreePin     Action = "free_pin"
+	TurnWinch   Action = "turn_winch"
+	TestLever   Action = "test_inspection_lever"
+	Escort      Action = "escort"
+	OpenLocker  Action = "open_locker"
+	Cure        Action = "cure"
+	Bind        Action = "bind"
+	Bandage     Action = "bandage"
+	Retreat     Action = "retreat"
+	Leave       Action = "leave"
 )
 
 const (
@@ -133,6 +134,7 @@ type Actor struct {
 
 	Founder    *FounderLoadout `json:"founder,omitempty"`
 	Ammunition int             `json:"ammunition,omitempty"`
+	Kindled    bool            `json:"kindled,omitempty"`
 	DuelSide   Team            `json:"duel_side,omitempty"`
 	RulerID    string          `json:"ruler_id,omitempty"`
 	HeroID     string          `json:"hero_id,omitempty"`
@@ -172,9 +174,11 @@ type Award struct {
 }
 
 type Item struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Holder string `json:"holder"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Holder   string `json:"holder"`
+	Instance string `json:"instance,omitempty"`
+	Seed     int64  `json:"appearance_seed,omitempty"`
 }
 
 type Result struct {
@@ -387,7 +391,7 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 	if support > 0 {
 		second := wildActor(pack, "reed-slinger", "reed-slinger-2", "", "slinger", Foes, Point{14, 3})
 		second.Appearance = slinger.Appearance ^ 1
-		second.Carried = &CarriedItem{ID: "lamplighters-bow", Name: "Lamplighter’s bow"}
+		second.Carried = &CarriedItem{ID: founder.LamplightersBow, Name: "Lamplighter's bow"}
 		s.Actors = append(s.Actors, second)
 	}
 	if support == 3 {

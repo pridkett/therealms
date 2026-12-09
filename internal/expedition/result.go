@@ -68,13 +68,13 @@ func (b *battle) finish(outcome Outcome) {
 		result.Items = append(result.Items, b.state.BorneRewards...)
 		if b.state.LockerHolder != "" {
 			if b.state.Orchard != nil {
-				result.Items = append(result.Items, Item{"brass-pruning-hook", "Brass pruning hook", b.state.LockerHolder})
+				result.Items = append(result.Items, Item{ID: "brass-pruning-hook", Name: "Brass pruning hook", Holder: b.state.LockerHolder})
 			} else {
-				result.Items = append(result.Items, Item{"millwright-hook", "Millwright's hook", b.state.LockerHolder})
+				result.Items = append(result.Items, Item{ID: "millwright-hook", Name: "Millwright's hook", Holder: b.state.LockerHolder})
 			}
 		}
 		if b.state.SlingHolder != "" && (outcome == Departed || result.DrakeDefeated) {
-			result.Items = append(result.Items, Item{"reed-sling", "Reed sling", b.state.SlingHolder})
+			result.Items = append(result.Items, Item{ID: "reed-sling", Name: "Reed sling", Holder: b.state.SlingHolder})
 		}
 	}
 	b.state.Active = ""

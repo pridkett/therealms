@@ -107,7 +107,7 @@ func (e *founderEditor) chooseTown() (bool, error) {
 func (e *founderEditor) roster() (bool, error) {
 	var items []screen.Item
 	for i, hero := range e.state.Heroes {
-		detail := fmt.Sprintf("%d/%d HP, %s. %s.", hero.HP, hero.MaxHP, hero.Condition(), hero.Gear.Name)
+		detail := fmt.Sprintf("%d/%d HP, %s. %s.", hero.HP, hero.MaxHP, hero.Condition(), hero.EquippedWeapon().Name)
 		if hero.ReadyToTrain() {
 			detail = "Ready to train. " + detail
 		}

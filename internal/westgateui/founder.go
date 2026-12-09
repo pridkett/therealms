@@ -23,6 +23,14 @@ func terminalText(value string) string {
 // draws. Appearance and equipped weapon change the preview without changing
 // the shared atlas.
 func FounderPortrait(class founder.Class, ancestry founder.Ancestry, kit string, appearance founder.Appearance) ([]byte, error) {
+	return equipmentPortrait(class, ancestry, kit, founderKit(class, kit).Weapon.ID, appearance, 0)
+}
+
+func EquipmentPortrait(hero founder.Hero, weapon string, seed int64) ([]byte, error) {
+	return equipmentPortrait(hero.Class, hero.Ancestry, hero.Gear.ID, weapon, hero.Appearance, seed)
+}
+
+func equipmentPortrait(class founder.Class, ancestry founder.Ancestry, kit, weapon string, appearance founder.Appearance, seed int64) ([]byte, error) {
 	var art actorArt
 	if err := readManifest("tiles/westgate-actors/pieces.json", &art); err != nil {
 		return nil, err
@@ -31,7 +39,7 @@ func FounderPortrait(class founder.Class, ancestry founder.Ancestry, kit string,
 	if err != nil {
 		return nil, err
 	}
-	sprite := founderSprite(atlas, art, class, kit, founderKit(class, kit).Weapon.ID, appearance)
+	sprite := founderSprite(atlas, art, class, kit, weapon, appearance, seed)
 	width, height := founderSize(ancestry)
 	portrait := image.NewRGBA(image.Rect(0, 0, 120, 120))
 	draw.Draw(portrait, portrait.Bounds(), image.NewUniform(color.RGBA{R: 22, G: 27, B: 35, A: 255}), image.Point{}, draw.Src)
@@ -53,7 +61,7 @@ func founderKit(class founder.Class, id string) founder.Kit {
 	return founder.Kit{}
 }
 
-func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon string, appearance founder.Appearance) *image.RGBA {
+func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon string, appearance founder.Appearance, seed ...int64) *image.RGBA {
 	frame := map[founder.Class]string{
 		founder.Fighter: "fighter-sword", founder.Thief: "thief-dagger", founder.Cleric: "cleric-mace",
 		founder.Wizard: "wizard-staff", founder.Ranger: "thief-bow",
@@ -68,7 +76,7 @@ func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon s
 	sprite := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
 	for _, layer := range art.Frames[frame].Layers {
 		if strings.Contains(layer, ".held-") {
-			if weaponFrame == "" {
+			if _, recovered := founder.RecoveredEquipment(weapon); recovered || weaponFrame == "" {
 				continue
 			}
 			if weapon == "axe" {
@@ -89,7 +97,12 @@ func founderSprite(atlas atlas, art actorArt, class founder.Class, kit, weapon s
 		}
 		atlas.draw(sprite, layer, image.Point{})
 	}
-	if founderKit(class, kit).Shield {
+	var equipmentSeed int64
+	if len(seed) > 0 {
+		equipmentSeed = seed[0]
+	}
+	drawRecoveredWeapon(sprite, image.Point{}, weapon, equipmentSeed)
+	if founderKit(class, kit).Shield && weapon != founder.LamplightersBow {
 		atlas.draw(sprite, "fighter.shield", image.Point{})
 	}
 	drawFaceDetail(sprite, class, appearance.Face)
@@ -180,5 +193,41 @@ func drawFaceDetail(sprite *image.RGBA, class founder.Class, face string) {
 		sprite.SetRGBA(x, y-1, light)
 		sprite.SetRGBA(x+1, y, cloth)
 		sprite.SetRGBA(x+2, y+1, light)
+	}
+}
+
+// Draw the same recovered weapon on its encounter bearer and its eventual owner.
+func drawRecoveredWeapon(dst draw.Image, at image.Point, weapon string, seed int64) {
+	wood := color.RGBA{R: 146, G: 95, B: 54, A: 255}
+	metal := color.RGBA{R: 206, G: 224, B: 226, A: 255}
+	binding := color.RGBA{R: 239, G: 175, B: 70, A: 255}
+	if seed&1 != 0 {
+		binding = color.RGBA{R: 156, G: 195, B: 222, A: 255}
+	}
+	switch weapon {
+	case founder.MillwrightHook:
+		for row := 9; row < 25; row++ {
+			dst.Set(at.X+26-(row-9)/3, at.Y+row, wood)
+		}
+		for _, p := range []image.Point{{25, 9}, {26, 8}, {26, 7}, {27, 6}, {28, 6}, {29, 6}, {30, 7}, {30, 8}, {29, 9}} {
+			dst.Set(at.X+p.X, at.Y+p.Y, metal)
+		}
+		dst.Set(at.X+24, at.Y+15, binding)
+		dst.Set(at.X+24, at.Y+16, binding)
+	case founder.LamplightersBow:
+		for row := 7; row <= 25; row++ {
+			limb := 26 + min(row-7, 25-row)/2
+			dst.Set(at.X+limb, at.Y+row, wood)
+			dst.Set(at.X+26, at.Y+row, metal)
+		}
+		for _, row := range []int{7, 15, 16, 17, 25} {
+			limb := 26 + min(row-7, 25-row)/2
+			dst.Set(at.X+limb, at.Y+row, binding)
+		}
+	case founder.ReedSling:
+		for _, p := range []image.Point{{23, 18}, {24, 16}, {25, 14}, {26, 12}, {27, 10}, {28, 9}} {
+			dst.Set(at.X+p.X, at.Y+p.Y, wood)
+		}
+		draw.Draw(dst, image.Rect(27, 7, 31, 10).Add(at), image.NewUniform(binding), image.Point{}, draw.Over)
 	}
 }

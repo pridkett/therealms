@@ -271,6 +271,7 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
+			pinWestgateEquipment(&state, site.cycle)
 			current = savedWestgate{revision: current.revision + 1, cycle: site.cycle, site: site, state: state,
 				leader: scope.RulerID, viewer: scope.RulerID}
 			if err := current.save(ctx, tx, scope); err != nil {

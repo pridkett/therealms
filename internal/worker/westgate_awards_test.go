@@ -61,7 +61,17 @@ func TestWestgateSharedExperienceIncludesNonkillersAndOneBowOwner(t *testing.T) 
 	if err != nil || !reflect.DeepEqual(replay, fin) {
 		t.Fatalf("settlement replay changed the receipt: %+v, %v", replay, err)
 	}
+	bowReward := fin.Scene.Result.Items[0]
 	for _, scope := range []world.Scope{lead, guest} {
+		gear := readEquipmentView(t, ctx, client, scope)
+		if scope.RulerID == lead.RulerID {
+			if len(gear.Items) != 1 || gear.Items[0].ID != bowReward.Instance || gear.Items[0].Seed != bowReward.Seed ||
+				gear.Items[0].Definition != founder.LamplightersBow {
+				t.Fatalf("the bearer’s bow did not persist as the awarded instance: %+v", gear.Items)
+			}
+		} else if len(gear.Items) != 0 {
+			t.Fatalf("another company received the named bow: %+v", gear.Items)
+		}
 		company, err := client.Founder(ctx, scope)
 		if err != nil {
 			t.Fatal(err)

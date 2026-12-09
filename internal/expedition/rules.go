@@ -164,7 +164,9 @@ func (b *battle) react(mover *Actor, from Point) {
 			continue
 		}
 		w := equippedWeapon(*guard)
-		if w.reach != 1 || guard.GuardAP < w.cost || touch(b.state, guard.At, from) ||
+		previous := *mover
+		previous.At = from
+		if !canGuard(*guard, w) || guard.GuardAP < w.cost || canStrike(b.state, guard.At, previous, w) ||
 			!canStrike(b.state, guard.At, *mover, w) {
 			continue
 		}
@@ -226,8 +228,12 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 			return selected, illegal("there is no one within reach who will listen to that offer")
 		}
 		selected = intent{target: target, at: target.At}
-	case Attack:
+	case Attack, FlamingShot:
 		w := equippedWeapon(*actor)
+		if command.Kind == FlamingShot && (actor.Kindled || actor.Founder == nil ||
+			actor.Founder.Weapon.ID != founder.LamplightersBow) {
+			return selected, illegal("the Lamplighter's bow can kindle one shot per encounter")
+		}
 		if outOfAmmunition(*actor) {
 			return selected, illegal("the readied weapon has no ammunition")
 		}
@@ -237,7 +243,7 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		selected = intent{target: target, at: target.At, cost: w.cost}
 	case Guard:
 		w := equippedWeapon(*actor)
-		if w.reach != 1 {
+		if !canGuard(*actor, w) {
 			return selected, illegal("Guard requires a melee weapon")
 		}
 		selected.cost = w.cost
@@ -433,11 +439,18 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 	switch action {
 	case OfferSafePassage, Bluff, Intimidate:
 		b.settleParley(actor, selected.target, action)
-	case Attack:
+	case Attack, FlamingShot:
 		if selected.target.Kind == "collector" || selected.target.Kind == "orchard-keeper" {
 			b.state.ParleyClosed = true
 		}
-		b.weaponAttack(actor, selected.target, equippedWeapon(*actor))
+		w := equippedWeapon(*actor)
+		if action == FlamingShot {
+			actor.Kindled = true
+			w.bonus += 3
+			w.name = "a kindled arrow"
+			b.emit("flaming_shot", actor.ID, selected.target.ID, selected.at, 0, actor.Name+" kindles an arrow.", "")
+		}
+		b.weaponAttack(actor, selected.target, w)
 	case Guard:
 		actor.GuardAP = actor.AP
 		b.emit("guard", actor.ID, "", actor.At, actor.AP, actor.Name+" guards the nearby squares.", "")
@@ -586,7 +599,7 @@ func actions(s State) []Command {
 		}
 	}
 	for _, other := range s.Actors {
-		for _, kind := range []Action{Attack, Escort, Cure, Bind, Bandage, OfferSafePassage, Bluff, Intimidate} {
+		for _, kind := range []Action{Attack, FlamingShot, Escort, Cure, Bind, Bandage, OfferSafePassage, Bluff, Intimidate} {
 			addAction(kind, other.ID)
 		}
 	}
