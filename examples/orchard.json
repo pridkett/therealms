@@ -1,0 +1,212 @@
+{
+  "format": "realms.design-fixture.v1",
+  "id": "orchard.drowned-steps",
+  "revision": 1,
+  "rights": "Original encounter and art directions for The Realms",
+  "world_need": "orchard.irrigation_interrupted",
+  "site_tags": [
+    "orchard",
+    "dyke",
+    "two_banks"
+  ],
+  "coordinates": "zero-based x,y; x increases east and y south",
+  "legend": {
+    "#": "opaque wall",
+    ".": "walkable ground",
+    "~": "impassable water",
+    "T": "toll crossing",
+    "R": "blocked maintenance stair"
+  },
+  "terrain": [
+    "#############",
+    "#.....~.....#",
+    "#.....T.....#",
+    "#.....~.....#",
+    "#.....~.....#",
+    "#.....~.....#",
+    "#.....R.....#",
+    "#.....~.....#",
+    "#############"
+  ],
+  "spawn": {
+    "west_entry": [
+      1,
+      4
+    ],
+    "retreat": [
+      1,
+      4
+    ],
+    "north_keeper": [
+      5,
+      2
+    ],
+    "pruners": [
+      [
+        10,
+        2
+      ],
+      [
+        10,
+        6
+      ]
+    ],
+    "spillway": [
+      8,
+      4
+    ],
+    "shelter": [
+      2,
+      4
+    ]
+  },
+  "gates": [
+    {
+      "id": "upper",
+      "xy": [
+        6,
+        2
+      ],
+      "starts": "closed",
+      "actions": [
+        {
+          "verb": "parley",
+          "approach": "Give the keeper three grain for the workers’ passage",
+          "cost": {
+            "grain": 3
+          },
+          "check": "willing_if_paid",
+          "opens": "upper"
+        },
+        {
+          "verb": "parley",
+          "approach": "Point to the high-water mark beneath the keeper’s cottage",
+          "cost": {},
+          "check": "persuasion_13_if_hesitant",
+          "opens": "upper"
+        },
+        {
+          "verb": "defeat_watch",
+          "check": "opposition_defeated",
+          "opens": "upper"
+        }
+      ]
+    },
+    {
+      "id": "lower",
+      "xy": [
+        6,
+        6
+      ],
+      "starts": "closed",
+      "actions": [
+        {
+          "verb": "clear_rubble",
+          "cost": {
+            "combat_ap": 3,
+            "or_exploration_moves": 1
+          },
+          "check": "adjacent_actor",
+          "opens": "lower"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "verb": "open_spillway",
+      "xy": [
+        8,
+        4
+      ],
+      "cost": {
+        "combat_ap": 3,
+        "or_exploration_moves": 1
+      },
+      "effect": "spillway_open"
+    },
+    {
+      "verb": "guide_workers",
+      "cost": {
+        "combat_ap": 3,
+        "or_exploration_moves": 1
+      },
+      "effect": "one_worker_follows",
+      "target": "adjacent_worker"
+    },
+    {
+      "verb": "inspect_lining",
+      "xy": [
+        8,
+        4
+      ],
+      "cost": {
+        "combat_ap": 3,
+        "or_exploration_moves": 1
+      },
+      "effect": "lining_checked"
+    }
+  ],
+  "variants": [
+    {
+      "id": "first_water",
+      "when": "regional_spillway_closed",
+      "requires": [
+        "spillway_open",
+        "both_workers_safe"
+      ],
+      "world_effect": "resume_harvest",
+      "receipt": "Cleared the drowned steps and guided the pruners home."
+    },
+    {
+      "id": "return_water",
+      "when": "regional_spillway_open",
+      "requires": [
+        "lining_checked",
+        "both_relief_workers_safe"
+      ],
+      "world_effect": "record_inspection",
+      "receipt": "Checked the reopened spillway and brought the relief crew back."
+    }
+  ],
+  "reward": {
+    "mission_xp_per_ruler": 120,
+    "qualifier": "occurrence_id+ruler_id",
+    "regional_effect_key": "region_id+flood_event_id+resume_harvest",
+    "cargo": "next scheduled harvest",
+    "salvage": "one site-revision claim for the brass pruning hook"
+  },
+  "offered_complications": [
+    {
+      "id": "toll_watch",
+      "enemy_family": "orchard_watch",
+      "visible_cue": "A rope bell rings at the upper crossing.",
+      "placement": "upper"
+    },
+    {
+      "id": "boar_in_brush",
+      "enemy_family": "reed_boar",
+      "visible_cue": "Rushes shake beside the maintenance stair.",
+      "placement": "lower"
+    },
+    {
+      "id": "rain_marks",
+      "enemy_family": "none",
+      "visible_cue": "The keeper has chalked the rising water on her door.",
+      "placement": "upper"
+    }
+  ],
+  "art_brief": {
+    "entry": "Drowned orchard rows, keeper’s high-water chalk and the dark line of the stone stair.",
+    "keeper": "Side-view wool cloak, reed staff and brass bell; raised hand and open-palm parley poses.",
+    "reed_boar": "Low, dark shoulder and pale reed stems caught in the mane; lower the head before charging.",
+    "layers": [
+      "foot_anchor",
+      "body",
+      "garment",
+      "armament",
+      "observed_status"
+    ],
+    "delivery": "Art directions for an authoring trial. Illustrations, sprites and animation frames have yet to be produced."
+  }
+}

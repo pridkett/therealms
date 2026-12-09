@@ -1,0 +1,357 @@
+{
+  "format": 1,
+  "purpose": "Commission independent, high-detail reference masters for visual consistency. Review them at full size. Later jobs may scale, crop, composite or generate from the approved revision and review the result at its destination size.",
+  "families": [
+    {
+      "family": "hero.ancestry",
+      "subjects": [
+        "human",
+        "elf",
+        "dwarf",
+        "tiefling",
+        "half-elf",
+        "half-orc",
+        "halfling"
+      ],
+      "brief": "Female and male references for every ancestry. Establish face, proportions and grips."
+    },
+    {
+      "family": "hero.base-kit",
+      "subjects": [
+        "fighter",
+        "ranger",
+        "paladin",
+        "wizard",
+        "cleric",
+        "thief",
+        "bard"
+      ],
+      "brief": "Garment, posture and equipment at rest."
+    },
+    {
+      "family": "hero.school-kit",
+      "subjects": [
+        "illusionist",
+        "abjurer",
+        "conjurer",
+        "necromancer",
+        "assassin",
+        "trap-specialist",
+        "brawler",
+        "dark-cleric"
+      ],
+      "brief": "Proposed school silhouettes and insignia; gameplay roster comes from the rules pack."
+    },
+    {
+      "family": "creature.humanoid",
+      "subjects": [
+        "kobold",
+        "orc",
+        "lizardfolk",
+        "enemy-human",
+        "dark-elf",
+        "reed-slinger"
+      ],
+      "brief": "Distinct grip and encounter costume; vary compatible garments per individual."
+    },
+    {
+      "family": "creature.undead",
+      "subjects": [
+        "zombie",
+        "skeleton",
+        "wight",
+        "ghoul",
+        "wraith",
+        "vampire"
+      ],
+      "brief": "Distinguish locomotion, mass and observable action cue."
+    },
+    {
+      "family": "creature.wild",
+      "subjects": [
+        "giant-rat",
+        "bear",
+        "owlbear",
+        "hippogriff",
+        "troll",
+        "shambling-mound",
+        "displacer-beast",
+        "wyvern",
+        "harpy",
+        "siren",
+        "kraken",
+        "mooring-drake",
+        "silt-runner"
+      ],
+      "brief": "Habitat, distinguishing anatomy and observable action cue."
+    },
+    {
+      "family": "creature.dragon",
+      "subjects": [
+        "black",
+        "blue",
+        "green",
+        "red",
+        "white",
+        "brass",
+        "bronze",
+        "copper",
+        "gold",
+        "silver"
+      ],
+      "brief": "Distinct head and wing silhouette per lineage; age changes anatomy and scale."
+    },
+    {
+      "family": "creature.outsider",
+      "subjects": [
+        "demon",
+        "efreet"
+      ],
+      "brief": "Body plan, material and action cue; expand demon families by encounter."
+    },
+    {
+      "family": "settlement.stage",
+      "subjects": [
+        "outpost",
+        "town",
+        "city",
+        "citadel"
+      ],
+      "brief": "World-hex marker and settlement illustration; growth changes silhouette."
+    },
+    {
+      "family": "settlement.style",
+      "subjects": [
+        "westgate-river-ward",
+        "upland-slate",
+        "sun-baked-courtyard"
+      ],
+      "brief": "Material, roofline, construction joint and common street furniture."
+    },
+    {
+      "family": "settlement.building",
+      "subjects": [
+        "inn",
+        "tavern",
+        "guildhall",
+        "master-school",
+        "armorer",
+        "palace",
+        "jail",
+        "temple",
+        "house",
+        "pump-house"
+      ],
+      "brief": "Independent building and regional style references; several houses per style."
+    },
+    {
+      "family": "party-map.surface",
+      "subjects": [
+        "flagstone",
+        "plank-floor",
+        "mud",
+        "shallow-water",
+        "deep-water",
+        "grass",
+        "path"
+      ],
+      "brief": "Quiet repeating square floor with fixture-free center."
+    },
+    {
+      "family": "party-map.fixture",
+      "subjects": [
+        "wall",
+        "corner",
+        "doorway",
+        "door",
+        "torch",
+        "chest",
+        "tree",
+        "statue",
+        "rock",
+        "bridge",
+        "railing",
+        "winch",
+        "locking-pin",
+        "bollard"
+      ],
+      "brief": "Separate footprint, state and foreground occlusion where applicable."
+    },
+    {
+      "family": "party-map.decal",
+      "subjects": [
+        "blood-splatter",
+        "moss",
+        "damp-stone"
+      ],
+      "brief": "Transparent low-contrast variants."
+    },
+    {
+      "family": "army-map.terrain",
+      "subjects": [
+        "river",
+        "stream",
+        "copse",
+        "forest",
+        "path",
+        "road",
+        "ford",
+        "bridge",
+        "ridge",
+        "mine-entrance"
+      ],
+      "brief": "Army-scale terrain with legible crossings and blocking edges."
+    },
+    {
+      "family": "army-map.piece",
+      "subjects": [
+        "spearmen",
+        "archers",
+        "cavalry",
+        "hero",
+        "caravan"
+      ],
+      "brief": "Distinct standard or wagon profile; an individual hero occupies their own tile."
+    },
+    {
+      "family": "world.hex",
+      "subjects": [
+        "woods",
+        "river",
+        "ocean",
+        "coast",
+        "lake",
+        "mountain",
+        "hills",
+        "plains",
+        "farmland",
+        "road",
+        "path",
+        "cave",
+        "mine"
+      ],
+      "brief": "Hex-edge joins for routes and water; separate land, infrastructure and landmark."
+    },
+    {
+      "family": "event.plate",
+      "subjects": [
+        "level-up",
+        "hero-died",
+        "hero-recruited",
+        "outpost-founded",
+        "outpost-grown",
+        "city-under-siege",
+        "city-razed",
+        "quest-completed"
+      ],
+      "brief": "Single narrative beat and safe caption area."
+    },
+    {
+      "family": "item.stock",
+      "subjects": [
+        "dagger",
+        "bow",
+        "pike",
+        "sword",
+        "shield",
+        "leather-armor",
+        "mail",
+        "plate-armor",
+        "staff",
+        "potion",
+        "ale",
+        "treasure-chest",
+        "millwright-hook"
+      ],
+      "brief": "Shop silhouette and compatible held/worn layer for equippable stock."
+    },
+    {
+      "family": "effect.cue",
+      "subjects": [
+        "guard",
+        "casting",
+        "interrupted-cast",
+        "charmed",
+        "dominated",
+        "healing",
+        "fire",
+        "lightning",
+        "stinking-cloud"
+      ],
+      "brief": "Static shape cue with optional short animation."
+    }
+  ],
+  "pilot_jobs": [
+    {
+      "id": "ref.halfling-thief",
+      "subject": "hero.base-kit.thief",
+      "traits": [
+        "halfling",
+        "female",
+        "dagger"
+      ],
+      "revision": 1,
+      "role": "generation reference",
+      "status": "candidate",
+      "source": "Original brief for The Realms",
+      "inputs": [],
+      "file": "art/references/halfling-thief-v1.png",
+      "dimensions": [
+        1199,
+        1312
+      ],
+      "tool": "Built-in image generation",
+      "prompt": "One independent art-direction reference for The Realms, an original colorful 1990s tactical CRPG. Entire subject isolated on true transparent background, no ground or shadow puddle, no labels, no typography, no border, no UI. A veteran female halfling thief in side-on three-quarter elevation facing right, steady watchful standing posture, heavy short legs, lively expressive adult face, dark curls, cropped mulberry hood pushed back, faded turquoise work jacket, rich umber trousers. In her near hand a single gleaming broad steel dagger held out away from her torso, visible negative space. Tiny ochre stitch details, compact readable silhouette. Hand placed feeling chunky pixel clusters, deliberate stair-step edges, selective deep outlines, broad two to four value color planes per material. As if authored at around 110 pixels tall then enlarged nearest-neighbor. Whole body including feet, margin all sides. Strong warm upper left light, cool colored shadows, no blur, no smooth painted gradients, no photo, no chibi, no collage. This is an anatomy/costume exemplar, not an assembled tactical tile.",
+      "review": "Use the hood cut, dark curls, worn teal jacket and broad steel dagger to identify this thief across poses. Preserve the garment construction for close views."
+    },
+    {
+      "id": "ref.river-ward-pump-house",
+      "subject": "settlement.building.pump-house",
+      "traits": [
+        "westgate-river-ward"
+      ],
+      "revision": 1,
+      "role": "generation reference",
+      "status": "candidate",
+      "source": "Original brief for The Realms",
+      "inputs": [],
+      "file": "art/references/river-ward-pump-house-v1.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "tool": "Built-in image generation",
+      "prompt": "One independent architectural reference for The Realms, an original 1990s fantasy computer RPG. A full isolated building on transparent background, small-frontier-river-town pump house. Sturdy limestone flood piers, whitewashed plaster between deep brown timber braces, a bold red clay roof with mossy edges, a blue-painted sluice wheel attached to the side, a simple brass winch and an ochre plank door people could actually enter. Small wet green reeds at the foot. Show front elevation and a little right wall and roof, as in a hand-illustrated settlement vignette. No diamond base, no sky, river scene, people, labels, lettering or framing. Structural shapes legible at a glance. Rich full-color pixel painting on a deliberately coarse grid with broad crisp color clusters and stair-step edges, warm upper left light, cool lilac stone shadows, as if drawn at 160px wide and enlarged nearest-neighbor. Practical architecture, weathering just around wet timber. A game artist's building illustration; no photorealism, blurry brush or 3D render. Entire roof, piers, and wheel visible with a margin.",
+      "review": "Preserve the blue wheel and red roof when depicting this pump house. Use the pale flood piers, timber joints and waterline weathering as regional references for other buildings."
+    }
+  ],
+  "next_jobs": [
+    {
+      "id": "ref.mooring-drake",
+      "subject": "creature.wild.mooring-drake",
+      "brief": "One full body with legible shoulder plates, lateral shove posture and a heavy mooring chain. Keep head and tail readable against water.",
+      "inputs": [
+        "PUMP-HOUSE.md"
+      ],
+      "output": "One transparent original concept PNG. Derive the introduction portrait and shove cue after review."
+    },
+    {
+      "id": "ref.river-ward-house",
+      "subject": "settlement.building.house",
+      "brief": "Small fisher's house on flood piers. Carry over pump house joinery and waterline. Give it a domestic roofline and hanging drying rack.",
+      "inputs": [
+        "ref.river-ward-pump-house"
+      ],
+      "output": "One isolated building concept. Follow with a narrow attached house and larger courtyard house."
+    },
+    {
+      "id": "rig.halfling-thief.idle-dagger",
+      "subject": "hero.base-kit.thief",
+      "brief": "Translate the chosen thief to the 32-pixel party grid. Preserve hood outline, hair, jacket and dagger gap. Deliver a body and separate dagger with grip anchor.",
+      "inputs": [
+        "ref.halfling-thief"
+      ],
+      "output": "Aligned transparent PNG layers, pose anchors and assembled preview on wet stone."
+    }
+  ]
+}
