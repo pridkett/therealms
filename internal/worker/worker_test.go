@@ -28,7 +28,7 @@ func TestRestartAfterLostReply(t *testing.T) {
 	waitForStatus(t, ctx, client, config.WorldID)
 
 	command := world.SpendMovement{
-		Scope: testScope(config.WorldID), CommandID: "lost-receipt",
+		Scope: testSession(t, ctx, client, config.WorldID), CommandID: "lost-receipt",
 		Amount: 12,
 	}
 	// Send the command without reading its reply. A separate connection
@@ -74,9 +74,11 @@ func TestRestartAfterLostReply(t *testing.T) {
 	if receipt, err := client.SpendMovement(ctx, next); err != nil || receipt.Outcome != world.Spent || receipt.EventCursor != 2 {
 		t.Fatalf("next command = %+v, %v", receipt, err)
 	}
+	assigned := command.Scope
+	assigned.SessionID = ""
 	want := world.Receipt{
 		CommandID: command.CommandID, Outcome: world.Spent, EventCursor: 1,
-		Snapshot: world.Snapshot{Scope: command.Scope, Revision: 1, RemainingMovement: 84},
+		Snapshot: world.Snapshot{Scope: assigned, Revision: 1, RemainingMovement: 84},
 	}
 	if receipt, err := client.SpendMovement(ctx, command); err != nil || receipt != want {
 		t.Fatalf("replayed command = %+v, %v; want %+v", receipt, err, want)
@@ -143,11 +145,13 @@ func TestSpendsAndReceiptsAcrossCallers(t *testing.T) {
 	waitForStatus(t, requestCtx, client, config.WorldID)
 
 	command := world.SpendMovement{
-		Scope: testScope(config.WorldID), CommandID: "concurrent", Amount: 12,
+		Scope: testSession(t, requestCtx, client, config.WorldID), CommandID: "concurrent", Amount: 12,
 	}
+	assigned := command.Scope
+	assigned.SessionID = ""
 	want := world.Receipt{
 		CommandID: command.CommandID, Outcome: world.Spent, EventCursor: 1,
-		Snapshot: world.Snapshot{Scope: command.Scope, Revision: 1, RemainingMovement: 84},
+		Snapshot: world.Snapshot{Scope: assigned, Revision: 1, RemainingMovement: 84},
 	}
 	var callers sync.WaitGroup
 	for range 16 {
@@ -179,13 +183,6 @@ func TestSpendsAndReceiptsAcrossCallers(t *testing.T) {
 	short.Amount = 85
 	if receipt, err := client.SpendMovement(requestCtx, short); err != nil || receipt.Outcome != world.InsufficientMovement {
 		t.Fatalf("over-budget command = %+v, %v", receipt, err)
-	}
-
-	dayTwo := command.Scope
-	dayTwo.BoardDay = "2026-12-10"
-	snapshot, err := client.Snapshot(requestCtx, dayTwo)
-	if err != nil || snapshot.Revision != 0 || snapshot.RemainingMovement != initialMovement {
-		t.Fatalf("next-day snapshot = %+v, %v", snapshot, err)
 	}
 
 	claimed := config
@@ -227,8 +224,13 @@ func testConfig(t *testing.T) Config {
 	return Config{Socket: filepath.Join(root, "w.sock"), Database: filepath.Join(root, "world.db"), WorldID: "westgate"}
 }
 
-func testScope(worldID string) world.Scope {
-	return world.Scope{WorldID: worldID, OwnerID: "42", RulerID: "ruler-1", BoardDay: "2026-12-09"}
+func testSession(t *testing.T, ctx context.Context, client *world.Client, worldID string) world.Scope {
+	t.Helper()
+	scope, err := client.StartSession(ctx, world.RulerRef{WorldID: worldID, OwnerID: "42", RulerID: "ruler-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scope
 }
 
 func waitForStatus(t *testing.T, ctx context.Context, client *world.Client, worldID string) {

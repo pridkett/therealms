@@ -27,7 +27,7 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	const usage = `Usage:
-  therealms serve --db PATH --socket PATH --world-id ID
+  therealms serve --db PATH --socket PATH --world-id ID [--board-zone ZONE] [--board-reset HH:MM]
   therealms status --socket PATH --world-id ID
   therealms door --socket PATH --world-id ID`
 	if len(args) == 0 {
@@ -43,12 +43,15 @@ func run(ctx context.Context, args []string) error {
 		flags.StringVar(&config.Database, "db", "", "world SQLite database path")
 		flags.StringVar(&config.Socket, "socket", "", "world worker Unix socket path")
 		flags.StringVar(&config.WorldID, "world-id", "", "stable installation world ID")
+		flags.StringVar(&config.BoardZone, "board-zone", "", "IANA timezone for a new world (defaults to the Renegade board zone or UTC)")
+		flags.StringVar(&config.BoardReset, "board-reset", "", "HH:MM local rollover for a new world (default 00:00)")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
 		if flags.NArg() != 0 {
 			return errors.New(usage)
 		}
+		config.BoardZoneFallback = os.Getenv("RENEGADE_BOARD_ZONE")
 		return worker.Run(ctx, config)
 	case "status", "door":
 		flags := flag.NewFlagSet("therealms "+args[0], flag.ContinueOnError)
