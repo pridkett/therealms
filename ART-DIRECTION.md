@@ -50,9 +50,36 @@ Use habitat, creature type and group role to find gaps in the bestiary. The Mons
 
 Develop regional building kits around local materials and construction. Westgate's river ward uses flood piers, timber braces and a visible high-water mark. Upland settlements can use low slate roofs, dry stone and deep doorways. A hot river plain can have sun-baked courtyard walls, shaded arcades and glazed tiles. For each inhabited style, start with three different house plans, such as a narrow street house, a cottage with a work yard and an attached pair. Then vary roof repairs, shutters, gardens and occupancy. A street of recolored copies will still look like one house. Reuse the civic buildings' common joints, roof pitch and stonework to make each street belong to the same town.
 
+### Westgate River Ward and Upland Slate
+
+Westgate's raised oak sills sit on battered limestone flood piers. Whitewashed infill fits between diagonal braces. Steep red clay roofs shed rain, and olive water staining belongs low on the stone. The Upland Slate inn sets a different construction pattern. A continuous foundation supports thick dry-stone walls with corner stones, heavy lintels and deep entrances. A low slate roof keeps the building close to the ridge.
+
+| Reference | Plan and identifying detail |
+| --- | --- |
+| [Westgate street house](art/references/river-ward-street-house-v1.png) | One narrow bay runs deep from the lane. A tall front gable stacks a shuttered window over a single stepped entrance. |
+| [Westgate fisher's cottage](art/references/river-ward-fishers-cottage-v1.png) | One broad story lies under a ridge running along the front. An eave shelters the work porch, with net loops and a drying rack at one end. |
+| [Westgate attached houses](art/references/river-ward-attached-houses-v1.png) | Two households fill a double lot. A pale stone firebreak parts the uneven gables, and each household has its own stair and door. |
+| [Westgate pump house](art/references/river-ward-pump-house-v1.png) | This civic waterworks puts a blue sluice wheel and brass winch beside the main bay. Keep those fittings with the pump house. |
+| [Upland Slate inn](art/references/upland-slate-inn-v1.png) | A broad, low building has a stone bench in the sheltered doorway and a horseshoe above the inn entrance. |
+
+Use these features for settlement silhouettes at each stage.
+
+| Stage | Westgate River Ward | Upland Slate |
+| --- | --- | --- |
+| Outpost | Raised storehouse and two separate steep-roof dwellings near a timber landing. | Low dry-stone store and two compact dwellings around a sheltered yard. |
+| Town | Joined street houses, a market shelter on piers and a civic waterworks at the bank. | Slate-roofed rows on broad stone terraces, with an inn and walled market court at the lane junction. |
+| City | A stone quay ties together several red-roof wards, market sheds and a high floodgate. | Stone retaining walls support multiple terraces, with a civic hall widening the low roofline. |
+| Citadel | A raised masonry gate and lookout over the quay shelter red-roofed inner ranges. | A broad stepped gate and low, thick-walled towers follow the ridge above clustered slate roofs. |
+
+The PNGs are full-resolution generation references. Derive separate regional map markers and settlement illustrations once their scale and camera are known.
+
+### Settlement growth and map layers
+
 Derive settlement growth from construction. An outpost gains storage and dwellings before the town earns a market or fortified skyline. Keep occupation banners, siege works, smoke and razing damage separate so an occupied half-burned town can change hands without springing back to life. Give each razing stage a permanent visible loss, such as a missing roof or collapsed gate. A razed site retains its terrain.
 
 Build floor, fixture, decal and foreground cover as independent party-map layers. Author a door open and shut on the same jamb. Give torch flame and spill separate overlays. In army art, design both banks of the ford and its approaches as one crossing specification. On the world map, number the six hex edges clockwise from a documented first edge in the pack. Neighboring bits must agree at the shared edge. Test ends, bends, junctions, confluences, coastlines and road-over-water crossings. Rotate geometry where possible, then restore the lighting direction. A seamless texture still needs a legal crossing under the rules.
+
+### Stock and event illustrations
 
 For items, start from a recognizable object. The millwright's hook has a broad crook for reaching across a railing. Preserve it in the shop illustration, loot icon and miniature held layer. Express a socket or enchantment through a change on the object, such as wire winding around its grip, with a second shape cue at small sizes. Keep effect previews and critical weapon edges visible over ornamental light.
 
