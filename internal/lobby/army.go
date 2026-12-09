@@ -22,7 +22,7 @@ func manageArmy(ctx context.Context, terminal *door.Session, client *world.Clien
 			return err
 		}
 		items := []screen.Item{{Key: 'M', Label: "Muster at the barracks", Disabled: !view.Barracks},
-			{Key: 'A', Label: "Assemble formations"}, {Key: 'B', Label: "Back"}}
+			{Key: 'A', Label: "Assemble formations"}, {Key: 'F', Label: "Field battles"}, {Key: 'B', Label: "Back"}}
 		var notes []string
 		if !view.Barracks {
 			notes = append(notes, "Fund a barracks before mustering troops.")
@@ -55,6 +55,11 @@ func manageArmy(ctx context.Context, terminal *door.Session, client *world.Clien
 		}
 		var order world.ArmyCommand
 		switch items[i].Key {
+		case 'F':
+			if err := fieldBattleMenu(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'M':
 			order, err = chooseMuster(terminal, view)
 		case 'A':
@@ -81,7 +86,7 @@ func manageArmy(ctx context.Context, terminal *door.Session, client *world.Clien
 		switch {
 		case err == nil:
 			notice = "The order is recorded."
-		case errors.As(err, &refused) && (refused.Code == "army_order_unavailable" || refused.Code == "town_order_unavailable"):
+		case errors.As(err, &refused) && (refused.Code == "army_order_unavailable" || refused.Code == "town_order_unavailable" || refused.Code == "field_order_unavailable"):
 			notice = terminalText(refused.Message)
 		default:
 			return err
@@ -118,6 +123,8 @@ func chooseArmyTask(terminal *door.Session, group world.ArmyGroup) (world.ArmyCo
 		{Key: 'G', Label: "Garrison the current hex"},
 		{Key: 'S', Label: "Draw grain from your town"},
 		{Key: 'E', Label: "Escort a wagon at this hex"},
+		{Key: 'D', Label: "Commit your company to local defense", Disabled: group.CompanyDefense},
+		{Key: 'C', Label: "Release your company from defense", Disabled: !group.CompanyDefense},
 		{Key: 'B', Label: "Back"},
 	}
 	info := []string{fmt.Sprintf("%d formations · %d grain in the train", len(group.Units), group.Grain)}
@@ -144,6 +151,10 @@ func chooseArmyTask(terminal *door.Session, group world.ArmyGroup) (world.ArmyCo
 		order.Directive = "withdraw"
 	case 'G':
 		order.Directive = "garrison"
+	case 'D':
+		order.Directive = "commit_company"
+	case 'C':
+		order.Directive = "release_company"
 	case 'S':
 		raw, saved, err := editField(terminal, "Transfer grain", []string{"The formations must be at home."}, 6)
 		if err != nil || !saved {

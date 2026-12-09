@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/pridkett/therealms/internal/armybattle"
 	"github.com/pridkett/therealms/internal/camp"
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/expedition"
@@ -261,6 +262,7 @@ func (s *store) routes() http.Handler {
 	s.townRoutes(mux)
 	s.tradeRoutes(mux)
 	s.armyRoutes(mux)
+	s.fieldBattleRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.artRoutes(mux)
@@ -346,6 +348,9 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "following", err.Error()
 		case errors.Is(err, errNoTemple), errors.Is(err, errTemplePrice), errors.Is(err, temple.ErrTreatment):
 			status, code, message = http.StatusConflict, "temple_unavailable", err.Error()
+		case errors.Is(err, errFieldSite), errors.Is(err, errFieldUnavailable), errors.Is(err, errFieldRevision),
+			errors.Is(err, armybattle.ErrOrder), errors.Is(err, armybattle.ErrTile), errors.Is(err, armybattle.ErrTarget):
+			status, code, message = http.StatusConflict, "field_order_unavailable", err.Error()
 		case errors.Is(err, errArmyRevision), errors.Is(err, formation.ErrBarracks), errors.Is(err, formation.ErrPasture),
 			errors.Is(err, formation.ErrUnit), errors.Is(err, formation.ErrOrders), errors.Is(err, formation.ErrSupplies), errors.Is(err, formation.ErrRoute):
 			status, code, message = http.StatusConflict, "army_order_unavailable", err.Error()
