@@ -98,7 +98,11 @@ func (s *store) alliedAccess(ctx context.Context, query world.RulerQueryScope) (
 // townAccess checks location and the live pact in the same transaction as a
 // visit or custody change. A signed invitation is never a substitute.
 func townAccess(ctx context.Context, tx *sql.Tx, scope world.Scope, host string) (world.FacilityAccess, error) {
-	ruler, err := contact(ctx, tx, scope.WorldID, host)
+	controller, err := settlementController(ctx, tx, scope.WorldID, host)
+	if err != nil {
+		return world.FacilityAccess{}, err
+	}
+	ruler, err := contact(ctx, tx, scope.WorldID, controller)
 	if err != nil {
 		return world.FacilityAccess{}, err
 	}
@@ -108,10 +112,13 @@ func townAccess(ctx context.Context, tx *sql.Tx, scope world.Scope, host string)
 		return out, err
 	}
 	var allowed, chest bool
-	if host == scope.RulerID {
+	if host == scope.RulerID && controller != host {
+		return out, nil
+	}
+	if controller == scope.RulerID {
 		allowed, chest = true, true
 	} else {
-		a, b := min(host, scope.RulerID), max(host, scope.RulerID)
+		a, b := min(controller, scope.RulerID), max(controller, scope.RulerID)
 		err := tx.QueryRowContext(ctx, `
 			SELECT chest FROM ruler_pacts WHERE world_id=? AND a=? AND b=? AND status='active'`,
 			scope.WorldID, a, b).Scan(&chest)

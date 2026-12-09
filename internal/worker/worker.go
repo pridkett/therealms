@@ -21,6 +21,7 @@ import (
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/internal/realmsmail"
+	"github.com/pridkett/therealms/internal/siege"
 	"github.com/pridkett/therealms/internal/temple"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
@@ -265,6 +266,7 @@ func (s *store) routes() http.Handler {
 	s.tradeRoutes(mux)
 	s.armyRoutes(mux)
 	s.fieldBattleRoutes(mux)
+	s.siegeRoutes(mux)
 	mux.HandleFunc("POST /v1/frontier/survey", westgateHandler(s.frontierSurvey))
 	s.founderRoutes(mux)
 	s.recruitmentRoutes(mux)
@@ -353,6 +355,8 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "following", err.Error()
 		case errors.Is(err, errNoTemple), errors.Is(err, errTemplePrice), errors.Is(err, temple.ErrTreatment):
 			status, code, message = http.StatusConflict, "temple_unavailable", err.Error()
+		case errors.Is(err, siege.ErrSite), errors.Is(err, siege.ErrClock), errors.Is(err, siege.ErrEnded), errors.Is(err, siege.ErrWagon), errors.Is(err, siege.ErrDuration):
+			status, code, message = http.StatusConflict, "siege_order_unavailable", err.Error()
 		case errors.Is(err, errFieldSite), errors.Is(err, errFieldUnavailable), errors.Is(err, errFieldRevision),
 			errors.Is(err, armybattle.ErrOrder), errors.Is(err, armybattle.ErrTile), errors.Is(err, armybattle.ErrTarget):
 			status, code, message = http.StatusConflict, "field_order_unavailable", err.Error()
@@ -365,7 +369,7 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "trade_order_unavailable", err.Error()
 		case errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
 			errors.Is(err, town.ErrGuildPrerequisite), errors.Is(err, town.ErrSchoolSlots),
-			errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded):
+			errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrUnfounded), errors.Is(err, errTownOccupied):
 			status, code, message = http.StatusConflict, "town_order_unavailable", err.Error()
 		case errors.Is(err, errPactAccess):
 			status, code, message = http.StatusNotFound, "pact_unavailable", err.Error()

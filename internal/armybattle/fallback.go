@@ -8,6 +8,9 @@ import (
 // threshold. It uses the same validation, rolls and casualty rules as a ruler.
 func Fallback(state State, withdrawPercent int) (State, error) {
 	owner := state.Controller()
+	if state.Assault != nil && state.Assault.Withdrawn && state.Active == Defender {
+		return Apply(state, owner, Order{Action: End})
+	}
 	hp, full := 0, 0
 	for _, p := range state.Pieces {
 		if p.Owner == owner {
@@ -45,6 +48,20 @@ func fallbackAction(state State, p Piece) (State, bool) {
 	for _, other := range state.Pieces {
 		if other.Side != p.Side && other.HP > 0 {
 			targets = append(targets, other)
+		}
+	}
+	if state.Assault != nil && p.Side == Attacker {
+		if next, err := Apply(state, p.Owner, Order{Action: OpenGate, Actor: p.ID}); err == nil {
+			return next, true
+		}
+		objective := state.Assault.Gate
+		if state.Assault.Opened {
+			objective = state.Assault.Square
+		}
+		if len(targets) == 0 || state.Assault.Withdrawn {
+			targets = []Piece{{At: objective}}
+		} else {
+			targets = append(targets, Piece{At: objective})
 		}
 	}
 	if len(targets) == 0 {

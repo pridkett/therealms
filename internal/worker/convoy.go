@@ -220,7 +220,7 @@ func (s *store) interceptConvoy(ctx context.Context, tx *sql.Tx, state *tradeCom
 }
 
 func convoyDeadline(ctx context.Context, tx *sql.Tx, worldID string, field savedFieldBattle) error {
-	if field.Wagon == "" {
+	if field.Wagon == "" && field.Siege == "" {
 		return nil
 	}
 	if field.Scene.Winner != "" {
@@ -267,8 +267,15 @@ func (s *store) advanceConvoyDecision(ctx context.Context, tx *sql.Tx, id, ruler
 		if err := s.settleFieldBattleAt(ctx, tx, field, due); err != nil {
 			return err
 		}
-		if err := s.settleConvoy(ctx, tx, field, due); err != nil {
-			return err
+		if field.Wagon != "" {
+			if err := s.settleConvoy(ctx, tx, field, due); err != nil {
+				return err
+			}
+		}
+		if field.Siege != "" {
+			if err := s.settleSiegeBattle(ctx, tx, field, due); err != nil {
+				return err
+			}
 		}
 	}
 	return saveFieldBattle(ctx, tx, s.worldID, field)
@@ -341,6 +348,19 @@ func (s *store) runConvoyOperations(ctx context.Context, tx *sql.Tx, until time.
 		id, ruler, due, err := s.nextConvoyDecision(ctx, tx, until)
 		if err != nil {
 			return err
+		}
+		siegeID, siegeAt, err := s.nextSiegeDay(ctx, tx, until)
+		if err != nil {
+			return err
+		}
+		if siegeID != "" && (id == "" || !siegeAt.After(due)) {
+			if err := s.runCaravans(ctx, tx, siegeAt); err != nil {
+				return err
+			}
+			if err := s.advanceSiege(ctx, tx, siegeID, siegeAt); err != nil {
+				return err
+			}
+			continue
 		}
 		if id == "" {
 			return s.runCaravans(ctx, tx, until)

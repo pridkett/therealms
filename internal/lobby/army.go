@@ -22,7 +22,7 @@ func manageArmy(ctx context.Context, terminal *door.Session, client *world.Clien
 			return err
 		}
 		items := []screen.Item{{Key: 'M', Label: "Muster at the barracks", Disabled: !view.Barracks},
-			{Key: 'A', Label: "Assemble formations"}, {Key: 'F', Label: "Field battles"}, {Key: 'B', Label: "Back"}}
+			{Key: 'A', Label: "Assemble formations"}, {Key: 'F', Label: "Field battles"}, {Key: 'S', Label: "Sieges and holdings"}, {Key: 'B', Label: "Back"}}
 		var notes []string
 		if !view.Barracks {
 			notes = append(notes, "Fund a barracks before mustering troops.")
@@ -55,6 +55,11 @@ func manageArmy(ctx context.Context, terminal *door.Session, client *world.Clien
 		}
 		var order world.ArmyCommand
 		switch items[i].Key {
+		case 'S':
+			if err := manageSieges(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'F':
 			if err := fieldBattleMenu(ctx, terminal, client, scope); err != nil {
 				return err

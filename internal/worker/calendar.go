@@ -231,10 +231,10 @@ func (s *store) processCalendar(ctx context.Context, tx *sql.Tx, calendar *world
 	}
 	orderArrivals(due)
 	for _, effect := range due {
-		if err := s.runConvoyOperations(ctx, tx, effect.EffectiveAt); err != nil {
+		if err := s.processRollovers(ctx, tx, calendar, effect.EffectiveAt); err != nil {
 			return err
 		}
-		if err := s.processRollovers(ctx, tx, calendar, effect.EffectiveAt); err != nil {
+		if err := s.runConvoyOperations(ctx, tx, effect.EffectiveAt); err != nil {
 			return err
 		}
 		if err := recordCampaignEvent(ctx, tx, effect); err != nil {
@@ -244,10 +244,10 @@ func (s *store) processCalendar(ctx context.Context, tx *sql.Tx, calendar *world
 			return err
 		}
 	}
-	if err := s.runConvoyOperations(ctx, tx, effective); err != nil {
+	if err := s.processRollovers(ctx, tx, calendar, effective); err != nil {
 		return err
 	}
-	if err := s.processRollovers(ctx, tx, calendar, effective); err != nil {
+	if err := s.runConvoyOperations(ctx, tx, effective); err != nil {
 		return err
 	}
 	if !effective.After(calendar.CampaignTime) {
@@ -270,6 +270,9 @@ func (s *store) processRollovers(ctx context.Context, tx *sql.Tx, calendar *worl
 		return err
 	}
 	for !calendar.NextRollover.After(until) {
+		if err := s.runConvoyOperations(ctx, tx, calendar.NextRollover); err != nil {
+			return err
+		}
 		day = day.AddDate(0, 0, 1)
 		calendar.BoardDay = day.Format(time.DateOnly)
 		calendar.LastRollover = calendar.NextRollover
@@ -278,6 +281,9 @@ func (s *store) processRollovers(ctx context.Context, tx *sql.Tx, calendar *worl
 			if err := s.mail.PublishRolloverTx(ctx, tx, calendar.LastRollover); err != nil {
 				return err
 			}
+		}
+		if err := s.siegeRollover(ctx, tx, calendar.BoardDay, calendar.LastRollover); err != nil {
+			return err
 		}
 		if err := recordCampaignEvent(ctx, tx, world.CampaignEffect{
 			WorldID: s.worldID, ID: "rollover:" + calendar.BoardDay,

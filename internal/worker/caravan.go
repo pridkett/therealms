@@ -268,7 +268,18 @@ func (s *store) applyTrade(ctx context.Context, tx *sql.Tx, state *tradeCommandS
 	ledger, ruler := state.ledger, state.scope.RulerID
 	wagon, owned := ledger.Wagons[in.Wagon]
 	sale, open := ledger.Offers[in.Sale]
+	if in.Directive == "purchase" || in.Directive == "ship" || in.Directive == "supply_siege" || in.Directive == "unload" {
+		controller, err := settlementController(ctx, tx, state.scope.WorldID, ruler)
+		if err != nil {
+			return err
+		}
+		if controller != ruler {
+			return errTownOccupied
+		}
+	}
 	switch in.Directive {
+	case "supply_siege":
+		return s.siegeSupplyOrder(ctx, tx, state, in)
 	case "guard_wagon", "release_wagon":
 		return watchConvoy(ctx, tx, state, in)
 	case "settle", "seek_outpost", "stand_supply", "stop_supply", "supply_outpost":
@@ -696,7 +707,11 @@ func (s *store) completeTradeLeg(ctx context.Context, tx *sql.Tx, ledger *tradeL
 		if err != nil {
 			return err
 		}
-		if destination != wagon.At {
+		controller, err := settlementController(ctx, tx, s.worldID, sale.Buyer)
+		if err != nil {
+			return err
+		}
+		if destination != wagon.At || controller != sale.Buyer {
 			wagon.Stop(caravan.Stopped)
 			return s.tradeNotice(ctx, tx, sale.Seller, "trade:"+sale.ID+":halt", "Destination unavailable",
 				"The cargo and purchase payment are still held. Recall the wagon to return them.", at)
@@ -750,7 +765,7 @@ func (s *store) registerTradeTools(server *doormcp.Server) {
 			view, err := s.tradeView(ctx, mcpScope(c, in.Session))
 			return view, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "route_order", "Give a physical wagon or purchase order: scout, wander, purchase, ship, return, cancel_purchase, intercept, unload, settle, seek_outpost, supply_outpost, stand_supply, stop_supply, guard_wagon or release_wagon.", true,
+	doormcp.AddTool(server, "route_order", "Give a physical wagon or purchase order: scout, wander, purchase, ship, return, cancel_purchase, intercept, unload, settle, seek_outpost, supply_outpost, stand_supply, stop_supply, guard_wagon, release_wagon or supply_siege.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			mcpSessionInput
 			ID    string             `json:"command_id"`

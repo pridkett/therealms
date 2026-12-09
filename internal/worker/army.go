@@ -73,6 +73,7 @@ func saveArmy(ctx context.Context, tx *sql.Tx, key founder.Key, state formation.
 }
 
 type armyPlanning struct {
+	ControlsTown bool
 	formation.State
 	Town   town.State
 	Home   travel.Hex
@@ -96,6 +97,11 @@ func (s *store) armyPlan(ctx context.Context, tx *sql.Tx, scope world.Scope) (ar
 	if plan.Region, err = loadRegion(ctx, tx, scope.WorldID); err != nil {
 		return plan, err
 	}
+	controller, err := settlementController(ctx, tx, scope.WorldID, scope.RulerID)
+	if err != nil {
+		return plan, err
+	}
+	plan.ControlsTown = controller == scope.RulerID
 	cal, err := s.loadCalendar(ctx, tx)
 	plan.Now = cal.CampaignTime
 	return plan, err
@@ -112,7 +118,7 @@ func (p armyPlanning) hasPasture() bool {
 
 func (p armyPlanning) view() world.ArmyView {
 	view := world.ArmyView{Revision: p.Revision, Home: p.Home, Catalog: formation.Catalog(),
-		Barracks: slices.Contains(p.Town.Completed, "barracks"), Pasture: p.hasPasture(), AsOf: p.Now,
+		Barracks: p.ControlsTown && slices.Contains(p.Town.Completed, "barracks"), Pasture: p.hasPasture(), AsOf: p.Now,
 		Units: []world.ArmyUnit{}, Groups: []world.ArmyGroup{}}
 	for _, unit := range p.Units {
 		rules, _ := formation.Rules(unit.Kind)
@@ -189,7 +195,7 @@ func applyArmyOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, p *armyP
 	if !found {
 		return formation.ErrUnit
 	}
-	if group.Engagement != "" {
+	if group.Engagement != "" || group.Task == formation.Besiege {
 		return formation.ErrOrders
 	}
 	previous := group.Task
@@ -211,7 +217,7 @@ func applyArmyOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, p *armyP
 			return err
 		}
 	case "resupply":
-		if group.At != p.Home || order.Grain < 1 || order.Grain > 1000 {
+		if !p.ControlsTown || group.At != p.Home || order.Grain < 1 || order.Grain > 1000 {
 			return formation.ErrSupplies
 		}
 		if err := p.Town.Debit(town.Goods{Grain: order.Grain}); err != nil {
@@ -238,7 +244,7 @@ func applyArmyOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, p *armyP
 }
 
 func (p *armyPlanning) muster(order world.ArmyCommand) error {
-	if !slices.Contains(p.Town.Completed, "barracks") {
+	if !p.ControlsTown || !slices.Contains(p.Town.Completed, "barracks") {
 		return formation.ErrBarracks
 	}
 	def, ok := formation.Rules(order.Kind)
@@ -384,6 +390,10 @@ func (s *store) advanceArmy(ctx context.Context, tx *sql.Tx, ruler string, at ti
 	if err != nil {
 		return err
 	}
+	controller, err := settlementController(ctx, tx, s.worldID, ruler)
+	if err != nil {
+		return err
+	}
 	townAtStart := stores.Revision
 	var units []string
 	for id, unit := range state.Units {
@@ -395,8 +405,10 @@ func (s *store) advanceArmy(ctx context.Context, tx *sql.Tx, ruler string, at ti
 	for _, id := range units {
 		unit := state.Units[id]
 		unit.PayOwed++
-		if err := stores.Debit(town.Goods{Gold: unit.PayOwed}); err == nil {
-			unit.PayOwed = 0
+		if controller == ruler {
+			if err := stores.Debit(town.Goods{Gold: unit.PayOwed}); err == nil {
+				unit.PayOwed = 0
+			}
 		}
 		unit.Quiet(unit.Group == "" || (state.Groups[unit.Group].Task == formation.Garrison && state.Groups[unit.Group].Engagement == ""), at)
 		unit.NextPay = at.Add(town.Day)
