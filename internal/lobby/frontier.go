@@ -50,7 +50,7 @@ func paintSurvey(tiles []frontier.Tile, center travel.Hex) ([]byte, error) {
 	p := newFounderPainter(image.Pt(640, 440))
 	defer p.close()
 	frame := overlandFrame{chart: p.NRGBA.Bounds()}
-	chart.paintTerrain(p, atlas, &frame, overlandCursor{hex: center, wide: true}, nil)
+	chart.paintTerrain(p, atlas, &frame, overlandCursor{hex: center, scale: overlandSurveyed}, nil)
 	var result bytes.Buffer
 	if err := png.Encode(&result, p.NRGBA); err != nil {
 		return nil, err

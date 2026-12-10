@@ -142,3 +142,54 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 		view = step.View
 	}
 }
+
+func TestOpenWildernessBuildsEncounterChanceAcrossSteps(t *testing.T) {
+	config := testConfig(t)
+	config.Seed = "143"
+	client, _, ctx := runTimedWorld(t, config)
+	_, scope := createWestgateFounder(t, ctx, client, config.WorldID)
+	buildWestgateCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
+	view, err := client.Travel(ctx, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	walk := func(to travel.Hex) world.TravelReceipt {
+		t.Helper()
+		receipt, err := client.MoveOverland(ctx, world.TravelMove{
+			Scope: scope, CommandID: fmt.Sprintf("wilderness-%d", view.Location.Revision),
+			Revision: view.Location.Revision, To: to,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		view = receipt.View
+		return receipt
+	}
+
+	region := frontier.Region{Seed: 143}
+	var open travel.Hex
+	for q := 1; q <= 10 && open == (travel.Hex{}); q++ {
+		if ambush := walk(travel.Hex{Q: q}).Ambush; ambush != nil {
+			t.Fatal("the March road triggered an ambush")
+		}
+		for _, near := range view.Neighbors {
+			if wildernessExposure(region.At(near.At)) == 1 {
+				open = near.At
+				break
+			}
+		}
+	}
+	if open == (travel.Hex{}) {
+		t.Fatal("fixture has no exposed open ground")
+	}
+	road := view.Location.Hex.At
+	for range ambushExposureLimit {
+		if walk(open).Ambush != nil {
+			return
+		}
+		if walk(road).Ambush != nil {
+			t.Fatal("returning to the road triggered an ambush")
+		}
+	}
+	t.Fatal("the daily encounter never arrived after repeated eligible wilderness steps")
+}

@@ -72,11 +72,14 @@ func (r Region) At(at travel.Hex) Tile {
 		return Tile{At: at, Passable: true, Terrain: terrain, Road: true, Landmark: known.Name}
 	}
 	number := r.value(at)
-	tile := Tile{At: at, Passable: true, Road: at.Q%4 == 0 || at.R%4 == 0}
+	tile := Tile{At: at, Passable: true, Road: establishedRoad(at)}
+	// Keep the original ground on former roads so existing locations and
+	// surveyed routes stay traversable when the road network changes.
+	stableGround := tile.Road || at.Q%4 == 0 || at.R%4 == 0
 	switch {
-	case number%13 == 0 && !tile.Road:
+	case number%13 == 0 && !stableGround:
 		tile.Terrain, tile.Passable = "mountain", false
-	case number%17 == 0 && !tile.Road:
+	case number%17 == 0 && !stableGround:
 		tile.Terrain, tile.Passable = "water", false
 		tile.Water = true
 	case number%5 == 0:
@@ -90,6 +93,13 @@ func (r Region) At(at travel.Hex) Tile {
 		tile.Terrain = "plains"
 	}
 	return tile
+}
+
+// The March road connects market hubs. Short spurs reach the temples and the
+// old river road reaches Stoneford.
+func establishedRoad(at travel.Hex) bool {
+	return at.R == 0 || at.Q == 0 && at.R > 0 && at.R <= Stoneford.R ||
+		at.Q >= 12 && at.Q%12 == 0 && at.R == 1
 }
 
 func (r Region) value(at travel.Hex) uint64 {
