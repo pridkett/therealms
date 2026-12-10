@@ -222,9 +222,9 @@ func (m *adventureMenu) paint(size image.Point) adventureMenuFrame {
 	focus := m.focusedItem()
 	paintFounderPanel(p, panelBox)
 	inset := image.Rect(panelBox.Min.X+p.u(14), panelBox.Min.Y+p.u(11), panelBox.Max.X-p.u(14), panelBox.Max.Y-p.u(10))
-	notes := adventureMenuNotes(m.Menu, focus)
-	if focus.Label != "" {
-		p.write(image.Rect(inset.Min.X, inset.Min.Y, inset.Max.X, inset.Min.Y+p.u(30)), adventureLabel(focus.Label), 22, true, founderGold, false)
+	heading, notes := m.preview(focus)
+	if heading != "" {
+		p.write(image.Rect(inset.Min.X, inset.Min.Y, inset.Max.X, inset.Min.Y+p.u(30)), adventureLabel(heading), 22, true, founderGold, false)
 		inset.Min.Y += p.u(32)
 	}
 	lineHeight := p.u(20)
@@ -259,6 +259,19 @@ func (m *adventureMenu) paint(size image.Point) adventureMenuFrame {
 	frame.text = adventureMenuProjection(m.Menu)
 	return frame
 }
+
+// preview is the details panel's heading and notes for the focused item. A
+// menu that opens with nothing focused (a permanent choice that a stray Enter
+// must not make) explains its empty preview instead of leaving it blank.
+func (m *adventureMenu) preview(focus screen.Item) (string, []string) {
+	notes := adventureMenuNotes(m.Menu, focus)
+	if m.focused < 0 && len(m.visible) > 0 {
+		return "Nothing selected", append([]string{unfocusedHint}, notes...)
+	}
+	return focus.Label, notes
+}
+
+const unfocusedHint = "Hover or use the arrows to preview a choice, then press its key, Enter or click to choose."
 
 func (m *adventureMenu) focusedItem() screen.Item {
 	if m.focused < 0 {

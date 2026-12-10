@@ -2,6 +2,7 @@ package lobby
 
 import (
 	"image"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,5 +47,34 @@ func TestAdventureMenuPreservesTimedMenuChoices(t *testing.T) {
 	menu.read(door.KeyDown, viewport, frame)
 	if index, done, _ := menu.read(door.KeyEnter, viewport, frame); index != 3 || !done {
 		t.Fatalf("Enter resolved to index %d, accepted %t, after passing the disabled row", index, done)
+	}
+}
+
+func TestAdventureMenuExplainsUnfocusedPreview(t *testing.T) {
+	menu := adventureMenu{
+		Menu: screen.Menu{
+			Title: "Choose your town",
+			Info:  []string{"A ruler’s town is permanent: it can’t be changed later."},
+			Items: []screen.Item{
+				{Key: '1', Label: "Westgate Ford (stone)", Detail: "farmland, 4 hexes to a market."},
+				{Key: 'B', Label: "Back"},
+			},
+		},
+		visible: []int{0, 1},
+		focused: -1,
+	}
+	heading, notes := menu.preview(menu.focusedItem())
+	if heading != "Nothing selected" || len(notes) != 2 || notes[0] != unfocusedHint || !strings.Contains(notes[1], "permanent") {
+		t.Fatalf("unfocused preview = %q %q", heading, notes)
+	}
+	menu.focused = 0
+	heading, notes = menu.preview(menu.focusedItem())
+	if heading != "Westgate Ford (stone)" || notes[0] != "farmland, 4 hexes to a market." || slices.Contains(notes, unfocusedHint) {
+		t.Fatalf("focused preview = %q %q", heading, notes)
+	}
+	// The unfocused preview still paints at the smallest Kitty layout.
+	menu.focused = -1
+	if frame := menu.paint(image.Pt(440, 300)); frame.Image == nil {
+		t.Fatal("no frame")
 	}
 }
