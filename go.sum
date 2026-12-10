@@ -46,12 +46,12 @@ github.com/muesli/cancelreader v0.2.2 h1:3I4Kt4BQjOR54NavqnDogx/MIoWBFa0StPA8ELU
 github.com/muesli/cancelreader v0.2.2/go.mod h1:3XuTXfFS2VjM+HTLZY9Ak0l6eUKfijIfMUZ4EgX0QYo=
 github.com/ncruces/go-strftime v1.1.0 h1:vtPmPWMkb539RGV9WpWT9EwJGvrOCKvMNI4obWL47Hk=
 github.com/ncruces/go-strftime v1.1.0/go.mod h1:yVaq7iwCN09vHRrKBrrflXT0M9tTMG2KmZ9Fj7xeG/g=
-github.com/pridkett/agentterm v0.0.0-20261210201202-a7f066873843 h1:Bv9TamPhtzLSEoNoPvCC/slK7lAN0CA6jDicYf04Ubo=
-github.com/pridkett/agentterm v0.0.0-20261210201202-a7f066873843/go.mod h1:L2YwNPmgNLukXYNPI0/Apur+JVdxc4aztp4Jq+V3org=
+github.com/pridkett/agentterm v0.0.0-20261210230733-7b62d19f5f73 h1:nK//puILbKXe4eJsTG02DQt05dFX5QKpduiqV+pV5EM=
+github.com/pridkett/agentterm v0.0.0-20261210230733-7b62d19f5f73/go.mod h1:Ug2jbpdZVNBkKCdWrliHx35T9hqxPrOidEvSWoVMwaA=
 github.com/pridkett/bbs-common v0.7.1-0.20261210230112-86572476c48d h1:QTAylLoOtIjE6aV9WXCH5uobzNaeoTmihsd3R20wsj8=
 github.com/pridkett/bbs-common v0.7.1-0.20261210230112-86572476c48d/go.mod h1:qbMjiEChrJ2/dJzq5tHBJlQyF6dl390TSh2o7SlGDBk=
-github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261210230232-461cb2a22797 h1:bfpcRhO3P521/24CTkBohk6vUaAyQXyeiqmuQQdJkxU=
-github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261210230232-461cb2a22797/go.mod h1:nzI3A9Fuo3SmP8VbQQoRNjaJ3/NNbx3p5Sg43mm1jb4=
+github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261210230943-3a0c7b8b276d h1:bcX1KvvF8sXBM63VLeAc84NJAVE+AfRg0HiGu8gPp1c=
+github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261210230943-3a0c7b8b276d/go.mod h1:M0DQHOyEcIjXNXH0sbrnRRHbACQQtZdU8A7VIaZCF3Y=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec/go.mod h1:qqbHyh8v60DhA7CoWK5oRCqLrMHRGoxYCSS9EjAz6Eo=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=
