@@ -201,7 +201,7 @@ func (b *board) dialogKey(key door.Key) (bool, error) {
 func (b *board) closeActions() {
 	b.menu, b.menuKind, b.focusDirty = nil, "", true
 	if !b.layout.decorated() {
-		b.port.Print("\x1b[2J")
+		b.clear()
 	}
 }
 
@@ -226,7 +226,7 @@ func (b *board) paintDialogText() error {
 		if row < len(lines) {
 			line = fit(lines[row], cols-1)
 		}
-		b.port.Print(fmt.Sprintf("\x1b[%d;1H\x1b[0m\x1b[2K%s", row+1, line))
+		b.text.Set(1, row+1, line)
 	}
-	return b.port.Flush()
+	return b.flushText()
 }

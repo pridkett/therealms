@@ -12,7 +12,7 @@ import (
 func showAdventureLetter(terminal *door.Session, document screen.Document, onVisible func()) error {
 	pager := screen.NewDocumentPager(document)
 	return screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
-		canvas := ks.Canvas()
+		canvas := newFounderCanvas(ks)
 		defer func() { err = errors.Join(err, canvas.Close()) }()
 		for {
 			view := canvas.Viewport()
@@ -32,6 +32,7 @@ func showAdventureLetter(terminal *door.Session, document screen.Document, onVis
 					return err
 				}
 				if key == screen.Redraw || key == door.KeyResize || view != canvas.Viewport() {
+					canvas.redraw()
 					break
 				}
 				if _, _, hover := key.MouseHover(); hover {

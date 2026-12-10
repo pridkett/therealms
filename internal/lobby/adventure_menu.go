@@ -40,7 +40,7 @@ func chooseAdventureWorkspace(terminal *door.Session, next func() (door.Key, err
 	}
 	selected := -1
 	err := screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
-		canvas := ks.Canvas()
+		canvas := newFounderCanvas(ks)
 		defer func() { err = errors.Join(err, canvas.Close()) }()
 		for {
 			view := canvas.Viewport()
@@ -59,6 +59,7 @@ func chooseAdventureWorkspace(terminal *door.Session, next func() (door.Key, err
 					return err
 				}
 				if key == door.KeyResize || key == screen.Redraw || view != canvas.Viewport() {
+					canvas.redraw()
 					break
 				}
 				index, done, redraw := state.read(key, view, frame)

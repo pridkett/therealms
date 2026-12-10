@@ -24,7 +24,7 @@ var landingWordmark = sync.OnceValues(func() (image.Image, error) {
 
 func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, subtitle, cover string) (key door.Key, err error) {
 	operator := operatorAllowed(session.Ctx)
-	canvas := terminal.Canvas()
+	canvas := newFounderCanvas(terminal)
 	defer func() { err = errors.Join(err, canvas.Close()) }()
 	var advanceAt time.Time
 	for ctx.Err() == nil {
@@ -59,6 +59,7 @@ func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Sessi
 				continue
 			}
 			if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
+				canvas.redraw()
 				break
 			}
 			if action := landingAction(key, operator, viewport, frame); action != 0 {

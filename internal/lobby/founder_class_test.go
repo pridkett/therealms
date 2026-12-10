@@ -3,7 +3,6 @@ package lobby
 import (
 	"fmt"
 	"image"
-	"strings"
 	"testing"
 
 	"github.com/pridkett/therealms/internal/founder"
@@ -44,11 +43,8 @@ func pressFounderFrame(t *testing.T, term *terminalHarness, output *string, pres
 	t.Helper()
 	start := len(*output)
 	press(keys, want)
-	const final = "\x1b_Gm=0;"
-	*output = term.waitFor(t, start, final)
-	marker := strings.Index((*output)[start:], final)
-	*output = term.waitFor(t, start+marker+len(final), "\x1b\\")
-	return uploadedPNG(t, (*output)[start:], size)
+	*output = term.waitUpload(t, start)
+	return term.screenPNG(t, start, size)
 }
 
 func differsInFounderPane(a, b image.Image, pane image.Rectangle) bool {

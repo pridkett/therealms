@@ -195,13 +195,9 @@ func TestHostedOverlandChartRetainsSelectionOnResizeAndTravelsByMouse(t *testing
 	}
 	term := openSharedDoorCaller(t, client, 42)
 	waitFrame := func(start int, marker string, size image.Point) {
-		out := term.waitFor(t, start, marker)
-		start += strings.Index(out[start:], marker) + len(marker)
-		const final = "\x1b_Gm=0;"
-		out = term.waitFor(t, start, final)
-		end := start + strings.Index(out[start:], final) + len(final)
-		out = term.waitFor(t, end, "\x1b\\")
-		uploadedPNG(t, out[start:], size)
+		term.waitFor(t, start, marker)
+		term.waitUpload(t, start)
+		term.screenPNG(t, start, size)
 	}
 	press := func(keys, marker string, size image.Point) {
 		start := len(term.output.String())

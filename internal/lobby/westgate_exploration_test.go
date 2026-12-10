@@ -87,8 +87,12 @@ func TestHostedKittyOpensAndRemembersTheInspectionRoom(t *testing.T) {
 	press("\x1b[B", "3,9")
 	press("\r", "84 movement left")
 	press("\x1b[B", "Open door (1 movement)")
-	after := press("\r", "83 movement left")
-	uploadedPNG(t, after, image.Pt(512, 320))
+	opened := len(output)
+	press("\r", "83 movement left")
+	output = term.waitUpload(t, opened)
+	if term.screen.Errors() != 0 {
+		t.Fatal("the terminal rejected the opened room's Kitty update")
+	}
 	press("\x1b[B", "inspection rack")
 	press("Q", "Resume Westgate Pump House")
 	leaveActorTestDoor(t, term, press)

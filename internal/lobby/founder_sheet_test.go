@@ -25,7 +25,9 @@ func TestHostedCharacterSheetAdjustsRollsAndKeepsTheDraft(t *testing.T) {
 	press("A", "Choose a class")
 	size := image.Pt(640, 384)
 	pressFounderFrame(t, term, &output, press, "1", "Strength 16 (+3)", size)
-	press("A", "Ability scores")
+	// Ability scores are already shown; A moves focus to them.
+	term.send(t, "A")
+	output = term.settle(t)
 	press("+", "Check the score bounds and available points.")
 	press("-", "Strength 15 (+2)")
 
@@ -50,15 +52,18 @@ func TestHostedCharacterSheetAdjustsRollsAndKeepsTheDraft(t *testing.T) {
 	}
 	x, y := (dexterityPlus.Min.X+dexterityPlus.Max.X)/16+1, (dexterityPlus.Min.Y+dexterityPlus.Max.Y)/32+1
 	adjusted := press(fmt.Sprintf("\x1b[<0;%d;%dM", x, y), "Dexterity 13 (+1)")
-	if !strings.Contains(adjusted, "72/72 points allocated") || !strings.Contains(adjusted, "Weapon +4 to hit, 1d8+2 damage") || strings.Contains(adjusted, "\x1b[?1049l") {
+	shown := term.screenText()
+	if !strings.Contains(shown, "72/72 points allocated") || !strings.Contains(shown, "Weapon +4 to hit, 1d8+2 damage") || strings.Contains(adjusted, "\x1b[?1049l") {
 		t.Fatal("the graphic sheet did not recalculate combat statistics and point budget")
 	}
 	press("X", "Half-Orc")
 	ancestry := press("6", "Strength 15 (+2)")
+	ancestry += term.screenText()
 	if !strings.Contains(ancestry, "Gnome") || !strings.Contains(ancestry, "Dexterity 13 (+1)") {
 		t.Fatal("changing ancestry did not keep the inline adjustments")
 	}
 	rolled := press("R", "Rolled a suggested build.")
+	rolled = term.settle(t)[len(output)-len(rolled):] + term.screenText()
 	if !strings.Contains(rolled, "72/72 points allocated") {
 		t.Fatal("the dice did not propose a full build")
 	}
