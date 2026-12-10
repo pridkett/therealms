@@ -5,9 +5,9 @@ go 1.26.5
 require (
 	github.com/creack/pty v1.1.24
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/pridkett/agentterm v0.0.0-20261210201202-a7f066873843
+	github.com/pridkett/agentterm v0.0.0-20261210230733-7b62d19f5f73
 	github.com/pridkett/bbs-common v0.7.1-0.20261210230112-86572476c48d
-	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261210230232-461cb2a22797
+	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261210230943-3a0c7b8b276d
 	go.starlark.net v0.0.0-20261204002516-d911e04ae551
 	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
