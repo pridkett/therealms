@@ -11,13 +11,11 @@ import (
 
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
-	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
 // The Orchard path branches from the river bend. Entry pays the remaining
 // road cost to that landmark and one dungeon square on the existing scale.
-var orchardGrounds = travel.Hex{Q: 2}
 
 func (s *store) orchardRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/orchard/scene", westgateHandler(s.orchard))
@@ -99,7 +97,7 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
-		cost := expeditionEntryCost(region, from.Hex.At, orchardGrounds, rules.UnitsPerHex)
+		cost := expeditionEntryCost(region, from.Hex.At, expedition.OrchardGrounds, rules.UnitsPerHex)
 		if cost == 0 || player.RemainingMovement < cost {
 			return world.WestgateReceipt{}, errTravelBudget
 		}
@@ -135,7 +133,7 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		if err := spendTravel(ctx, tx, &player, cost); err != nil {
 			return world.WestgateReceipt{}, err
 		}
-		if _, err := saveLocation(ctx, tx, scope, from, orchardGrounds, world.OrchardSite); err != nil {
+		if _, err := saveLocation(ctx, tx, scope, from, expedition.OrchardGrounds, world.OrchardSite); err != nil {
 			return world.WestgateReceipt{}, err
 		}
 		current = savedOrchard{revision: current.revision + 1, state: next, recent: []expedition.Event{orchardArrival(next)}}
@@ -201,7 +199,7 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 			if err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			to := orchardGrounds
+			to := expedition.OrchardGrounds
 			if next.Result.Reprieved != "" {
 				to, err = settledAt(ctx, tx, scope)
 				if err != nil {

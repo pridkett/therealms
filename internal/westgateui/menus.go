@@ -177,6 +177,16 @@ func showResult(session *door.Session, scene world.WestgateScene) error {
 	title := "Westgate expedition report"
 	if scene.Site == world.OrchardSite {
 		title, info = orchardResult(scene)
+	} else if scene.Site == expedition.AmbushSite {
+		title = scene.Title + " report"
+		switch outcome.Outcome {
+		case expedition.Departed:
+			info = []string{"The attackers are down. The trail is clear."}
+		case expedition.Defeated:
+			info = []string{"The attackers overran the company."}
+		default:
+			info = []string{"The company broke away from the attackers."}
+		}
 	} else if signaturePalette(scene.Site) != "" {
 		title = scene.Title + " report"
 		info = []string{fmt.Sprintf("People brought to safety: %d", outcome.CrewSaved)}

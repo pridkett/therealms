@@ -8,10 +8,11 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/world"
 )
 
-func runMissionBoard(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+func runMissionBoard(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, sound *doorsound.Player) error {
 	var message string
 	for {
 		board, err := client.MissionBoard(ctx, scope)
@@ -35,7 +36,7 @@ func runMissionBoard(ctx context.Context, terminal *door.Session, client *world.
 		if err != nil || selected < 0 || selected >= len(board.Offers) {
 			return err
 		}
-		message, err = showMissionOffer(ctx, terminal, client, scope, board.Offers[selected])
+		message, err = showMissionOffer(ctx, terminal, client, scope, board.Offers[selected], sound)
 		if err != nil {
 			return err
 		}
@@ -61,7 +62,7 @@ func missionStatus(status string) string {
 	}
 }
 
-func showMissionOffer(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, offer world.MissionEntry) (string, error) {
+func showMissionOffer(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, offer world.MissionEntry, sound *doorsound.Player) (string, error) {
 	info := []string{offer.Rumor, offer.Objective, offer.Reward}
 	info = append(info, offer.Approaches...)
 	info = append(info, offer.Availability)
@@ -94,7 +95,7 @@ func showMissionOffer(ctx context.Context, terminal *door.Session, client *world
 		}
 		return "Accepted " + terminalText(entry.Title) + ".", nil
 	case 'T':
-		return "", runTravel(ctx, terminal, client, scope)
+		return "", runTravel(ctx, terminal, client, scope, sound)
 	default:
 		return "", nil
 	}

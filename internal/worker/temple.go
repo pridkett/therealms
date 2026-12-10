@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	errNoTemple    = errors.New("travel to your home temple or an allied temple before requesting treatment")
+	errNoTemple    = errors.New("travel to your home temple, an allied temple, or a public temple before requesting treatment")
 	errTemplePrice = errors.New("the company cannot pay for that treatment")
 )
 
@@ -28,24 +28,11 @@ func templeAt(ctx context.Context, tx *sql.Tx, scope world.Scope, target string)
 	if target == "" {
 		target = scope.RulerID
 	}
-	if target == world.LanternAbbey {
-		at, err := loadLocation(ctx, tx, scope)
-		if err != nil {
-			return templeAdmission{}, err
+	if target == world.LanternAbbey || target == world.LocalTemple {
+		admission, found, err := publicTempleAt(ctx, tx, scope, target)
+		if found || err != nil {
+			return admission, err
 		}
-		if at.Interior != "" || at.Hex.At != frontier.Temple {
-			return templeAdmission{}, errNoTemple
-		}
-		visitor, err := founder.Load(ctx, tx, founderRuler(scope))
-		if err != nil {
-			return templeAdmission{}, err
-		}
-		if !visitor.Confirmed {
-			return templeAdmission{}, errNoTemple
-		}
-		name := "Lantern Abbey"
-		return templeAdmission{visitor: visitor, host: world.PublicRuler{ID: target, Name: name},
-			name: name, rites: []string{"temple"}}, nil
 	}
 	var origin string
 	var err error
@@ -83,6 +70,37 @@ func templeAt(ctx context.Context, tx *sql.Tx, scope world.Scope, target string)
 		return templeAdmission{}, errNoTemple
 	}
 	return templeAdmission{visitor: visitor, host: access.Host, name: host.Town.Name, rites: host.Town.Services}, nil
+}
+
+func publicTempleAt(ctx context.Context, tx *sql.Tx, scope world.Scope, target string) (templeAdmission, bool, error) {
+	location, err := loadLocation(ctx, tx, scope)
+	if err != nil {
+		return templeAdmission{}, false, err
+	}
+	if location.Interior != "" || (target == world.LanternAbbey && location.Hex.At != frontier.Temple) {
+		return templeAdmission{}, false, errNoTemple
+	}
+	region, err := loadRegion(ctx, tx, scope.WorldID)
+	if err != nil {
+		return templeAdmission{}, false, err
+	}
+	tile := region.At(location.Hex.At)
+	if tile.Service != "temple" {
+		return templeAdmission{}, false, nil
+	}
+	visitor, err := founder.Load(ctx, tx, founderRuler(scope))
+	if err != nil {
+		return templeAdmission{}, true, err
+	}
+	if !visitor.Confirmed {
+		return templeAdmission{}, true, errNoTemple
+	}
+	id := location.Hex.ID
+	if tile.At == frontier.Temple {
+		id = world.LanternAbbey
+	}
+	return templeAdmission{visitor: visitor, host: world.PublicRuler{ID: id, Name: tile.Landmark},
+		name: tile.Landmark, rites: []string{"temple"}}, true, nil
 }
 
 func (a templeAdmission) view() world.TempleView {

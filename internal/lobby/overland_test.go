@@ -8,7 +8,9 @@ import (
 	"testing"
 
 	"github.com/creack/pty"
+	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
@@ -48,7 +50,7 @@ func TestOverlandChartRoutesAndHitTargets(t *testing.T) {
 	cursor := overlandCursor{hex: river, focused: true}
 	for _, size := range []image.Point{image.Pt(640, 400), image.Pt(640, 688)} {
 		frame := paintOverland(size, atlas, chart, cursor)
-		if len(frame.cells) != 19 {
+		if len(frame.cells) <= 19 {
 			t.Fatalf("local chart drew %d cells at %v", len(frame.cells), size)
 		}
 		positions := map[travel.Hex]image.Point{}
@@ -69,14 +71,14 @@ func TestOverlandChartRoutesAndHitTargets(t *testing.T) {
 			t.Fatalf("travel next hex requested %v instead of the first step", key)
 		}
 	}
-	road, _ := chart.overlandEdges(atlas, chart.terrain[causeway], cursor)
+	road, _ := chart.overlandEdges(atlas, chart.terrain[causeway])
 	if road != 1<<2|1<<5 {
 		t.Fatalf("causeway did not connect to both matching road edges: %06b", road)
 	}
 	if key, redraw := chart.activate(&cursor, 'V'); key != 0 || !redraw || !cursor.wide {
 		t.Fatal("survey shortcut triggered travel or failed to zoom")
 	}
-	if frame := paintOverland(image.Pt(640, 400), atlas, chart, cursor); len(frame.cells) != 91 {
+	if frame := paintOverland(image.Pt(640, 400), atlas, chart, cursor); len(frame.cells) <= 91 {
 		t.Fatalf("wider chart drew %d cells", len(frame.cells))
 	}
 	chart.view.Remaining = 1
@@ -152,7 +154,8 @@ func TestOverlandPotentialSiteMarkerStaysDistinctFromTownAndParty(t *testing.T) 
 			area := image.Rectangle{Min: cell.center.Sub(image.Pt(22, 12)), Max: cell.center.Add(image.Pt(4, 12))}
 			for x := area.Min.X; x < area.Max.X; x++ {
 				for y := area.Min.Y; y < area.Max.Y; y++ {
-					flag = flag || frame.At(x, y) == overlandPotential
+					pt := image.Pt(x, y)
+					flag = flag || overlandContains(cell.outline, pt) && frame.At(x, y) == overlandPotential
 				}
 			}
 			if flag != (cell.at == potential.At) {
@@ -262,4 +265,74 @@ func TestHostedTravelShowsStonefordAndKeepsWestgateAsHome(t *testing.T) {
 	pressSharedDoor(t, term, "B", "Your rulers")
 	term.send(t, "Q")
 	term.waitExit(t)
+}
+
+func TestSurveyPansToRememberedGroundWithoutRevealingFog(t *testing.T) {
+	home, distant, unseen := travel.Hex{}, travel.Hex{R: -10}, travel.Hex{R: -9}
+	chart := newOverlandMap(world.TravelView{Location: world.Location{Hex: travel.Landmark{At: home}}},
+		screen.Menu{}, []frontier.Tile{
+			{At: home, Terrain: "plains", Passable: true},
+			{At: travel.Hex{R: -3}, Terrain: "woods", Passable: true},
+			{At: distant, Terrain: "mountain", Landmark: "Old range"},
+		}, "")
+	atlas, err := loadRegionalAtlas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cursor overlandCursor
+	cursor.recenter(home)
+	size := image.Pt(640, 384)
+	frame := paintOverland(size, atlas, chart, cursor)
+	hasHex := func(at travel.Hex) bool {
+		return slices.ContainsFunc(frame.cells, func(cell overlandCell) bool { return cell.at == at })
+	}
+	if !hasHex(travel.Hex{R: -3}) {
+		t.Fatal("local chart dropped remembered terrain three hexes away")
+	}
+	chart.zoom(&cursor, true)
+	for cursor.hex != distant {
+		frame = paintOverland(size, atlas, chart, cursor)
+		if !chart.moveFocus(&cursor, frame, door.KeyUp) {
+			t.Fatal("survey could not pan to the old range")
+		}
+	}
+	frame = paintOverland(size, atlas, chart, cursor)
+	if !hasHex(distant) || !hasHex(unseen) || !strings.Contains(strings.Join(frame.text, "\n"), "Old range") {
+		t.Fatal("the panned survey lost the saved landmark or the nearby fog")
+	}
+	cursor.focus(unseen)
+	frame = paintOverland(size, atlas, chart, cursor)
+	if !strings.Contains(strings.Join(frame.text, "\n"), "Unsurveyed") {
+		t.Fatal("panning revealed unexplored terrain")
+	}
+	chart.input(screen.CanvasViewport{}, frame, &cursor, door.KeyHome)
+	if cursor.hex != home || cursor.chartCenter(home) != home {
+		t.Fatal("Home did not center the chart on the company")
+	}
+}
+
+func TestHostedOverlandOpensTanneryBattleFromTheCauseway(t *testing.T) {
+	client, ctx := founderTestWorker(t)
+	scope := makeSharedDoorRuler(t, ctx, client, 42, "Mara")
+	foundSharedDoorParty(t, ctx, client, scope)
+	term := openSharedDoorCaller(t, client, 42)
+	pressSharedDoor(t, term, "T", "Nearby encounter · Cinder Tannery")
+	pressSharedDoor(t, term, "1", "[A] Investigate here")
+	pressSharedDoor(t, term, "A", "Vat passage")
+	pressSharedDoor(t, term, "N", "[E End turn]")
+	pressSharedDoor(t, term, "Q", "In an encounter near")
+	pressSharedDoor(t, term, "B", "Party at")
+	pressSharedDoor(t, term, "B", "Your rulers")
+	term.send(t, "Q")
+	term.waitExit(t)
+
+	ref := world.RulerRef{WorldID: scope.WorldID, OwnerID: scope.OwnerID, RulerID: scope.RulerID}
+	scope, err := client.StartSession(ctx, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scene, err := client.Signature(ctx, world.SiteScope{Scope: scope, Site: expedition.TannerySite})
+	if err != nil || scene.Revision == 0 || scene.Active == "" || scene.Remaining != 93 {
+		t.Fatalf("chart did not open saved tactical initiative for the normal cost: %+v, %v", scene, err)
+	}
 }

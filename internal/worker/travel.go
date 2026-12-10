@@ -151,6 +151,9 @@ func travelProjection(region frontier.Region, location world.Location, remaining
 	view := world.TravelView{Location: location, Remaining: remaining, Rules: rules}
 	if location.Interior == "" {
 		from := region.At(location.Hex.At)
+		if from.Service == "temple" {
+			view.PublicTemple = from.Landmark
+		}
 		view.ThresholdCost = expeditionEntryCost(region, from.At, travel.PumpHouse, rules.UnitsPerHex)
 		for _, near := range frontier.Neighborhood(from.At) {
 			cost := frontier.TravelCost(rules.UnitsPerHex, from, region.At(near))
@@ -271,7 +274,11 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err != nil {
 				return world.TravelReceipt{}, err
 			}
-			return world.TravelReceipt{CommandID: req.CommandID, Cost: cost, View: view}, nil
+			ambush, err := s.arrivalAmbush(ctx, tx, scope, region.At(req.To), &view)
+			if err != nil {
+				return world.TravelReceipt{}, err
+			}
+			return world.TravelReceipt{CommandID: req.CommandID, Cost: cost, View: view, Ambush: ambush}, nil
 		})
 }
 

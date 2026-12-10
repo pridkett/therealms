@@ -347,7 +347,10 @@ func adventureDescription(item screen.Item, companyReady bool) string {
 	case 'K':
 		return "Browse local encounters, scout their objectives, and choose a site to enter."
 	case 'T':
-		return "Survey the hex map, see nearby locations, and spend movement to travel."
+		if item.Label == "Resume roadside ambush" {
+			return "Return to the tactical battle where travel was interrupted."
+		}
+		return "Follow roads, discover encounter sites, and travel across surveyed terrain."
 	case 'I':
 		return "See who controls this settlement and which local facilities your company can visit."
 	case 'O':

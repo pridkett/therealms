@@ -2,6 +2,7 @@ package expedition
 
 import (
 	"fmt"
+	"github.com/pridkett/therealms/internal/travel"
 	"slices"
 
 	"github.com/pridkett/therealms/internal/founder"
@@ -177,9 +178,14 @@ func (p OrchardPack) validateRoutes() error {
 	return nil
 }
 
+var OrchardGrounds = travel.Hex{Q: 2}
+
 func (s State) rescueComplete() bool {
 	if s.Signature != nil {
 		layout, _ := signatureLayoutFor(s.Signature.Site)
+		if layout.ID == AmbushSite {
+			return !slices.ContainsFunc(s.Actors, activeAmbusher)
+		}
 		return s.savedCrew() == len(layout.crew) && (layout.ID != LibrarySite || s.Signature.Ledger)
 	}
 	if s.Orchard != nil {

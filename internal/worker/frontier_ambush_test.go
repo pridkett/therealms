@@ -1,0 +1,144 @@
+package worker
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/travel"
+	"github.com/pridkett/therealms/world"
+)
+
+func TestMarchTempleOffersThePublicHealingServiceOnArrival(t *testing.T) {
+	config := testConfig(t)
+	client, _, ctx := runTimedWorld(t, config)
+	_, scope := createWestgateFounder(t, ctx, client, config.WorldID)
+	buildWestgateCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
+	view, err := client.Travel(ctx, scope)
+	if err != nil || view.PublicTemple != "" {
+		t.Fatalf("home view = %+v, %v", view, err)
+	}
+	path := make([]travel.Hex, 0, 14)
+	for q := 1; q <= 12; q++ {
+		path = append(path, travel.Hex{Q: q})
+	}
+	path = append(path, travel.Hex{Q: 12, R: 1}, travel.Hex{Q: 12, R: 2})
+	for i, at := range path {
+		move, err := client.MoveOverland(ctx, world.TravelMove{
+			Scope: scope, CommandID: fmt.Sprintf("east-road-%d", i), Revision: view.Location.Revision, To: at,
+		})
+		if err != nil || move.Ambush != nil {
+			t.Fatalf("road to the March temple, step %d = %+v, %v", i, move, err)
+		}
+		view = move.View
+	}
+	query := world.RulerQueryScope{Scope: scope, Target: world.LocalTemple}
+	temple, err := client.Temple(ctx, query)
+	if err != nil || view.PublicTemple != "March Temple 2" || temple.Town != view.PublicTemple || len(temple.Patients) != 1 {
+		t.Fatalf("temple at %+v = %+v, %v", view, temple, err)
+	}
+	query.Target = world.LanternAbbey
+	_, err = client.Temple(ctx, query)
+	checkRemoteError(t, err, "temple_unavailable")
+}
+
+func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
+	config := testConfig(t)
+	config.Seed = "143"
+	client, stop, ctx := runTimedWorld(t, config)
+	ref, scope := createWestgateFounder(t, ctx, client, config.WorldID)
+	buildWestgateCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
+	view, err := client.Travel(ctx, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	region := frontier.Region{Seed: 143}
+	var ambushReq world.TravelMove
+	for q := 1; q <= 12 && ambushReq.CommandID == ""; q++ {
+		at := travel.Hex{Q: q}
+		road, err := client.MoveOverland(ctx, world.TravelMove{
+			Scope: scope, CommandID: fmt.Sprintf("road-%d", q), Revision: view.Location.Revision, To: at,
+		})
+		if err != nil || road.Ambush != nil {
+			t.Fatalf("safe road step %d = %+v, %v", q, road, err)
+		}
+		view = road.View
+		if q < 7 {
+			continue
+		}
+		for _, neighbor := range view.Neighbors {
+			tile := region.At(neighbor.At)
+			if !tile.Road && (tile.Terrain == "woods" || tile.Terrain == "hills") {
+				ambushReq = world.TravelMove{Scope: scope, CommandID: "step-into-cover", Revision: view.Location.Revision, To: tile.At}
+				break
+			}
+		}
+	}
+	if ambushReq.CommandID == "" {
+		t.Fatal("the route never reached ambush terrain")
+	}
+	road := view.Location.Hex.At
+	move, err := client.MoveOverland(ctx, ambushReq)
+	if err != nil || move.Ambush == nil || move.Ambush.Site != expedition.AmbushSite || move.Ambush.Active == "" ||
+		move.View.Location.Interior != expedition.AmbushSite || move.View.Location.Revision != view.Location.Revision+1 ||
+		len(move.View.Neighbors) != 0 || move.View.Remaining != view.Remaining-move.Cost {
+		t.Fatalf("ambush step = %+v, %v", move, err)
+	}
+	stop()
+
+	client, _, ctx = runTimedWorld(t, config)
+	scope, err = client.StartSession(ctx, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ambushReq.Scope = scope
+	if replay, err := client.MoveOverland(ctx, ambushReq); err != nil || !reflect.DeepEqual(replay, move) {
+		t.Fatalf("ambush receipt changed after restart: %+v, %v", replay, err)
+	}
+	view, err = client.Travel(ctx, scope)
+	if err != nil || !reflect.DeepEqual(view, move.View) {
+		t.Fatalf("ambush location changed after restart: %+v, %v", view, err)
+	}
+	_, err = client.MoveOverland(ctx, world.TravelMove{
+		Scope: scope, CommandID: "walk-out-of-fight", Revision: view.Location.Revision, To: road,
+	})
+	checkRemoteError(t, err, "travel_in_expedition")
+	scene, err := client.Signature(ctx, world.SiteScope{Scope: scope, Site: expedition.AmbushSite})
+	if err != nil || !reflect.DeepEqual(scene, *move.Ambush) {
+		t.Fatalf("ambush scene changed after restart: %+v, %v", scene, err)
+	}
+	order := func(id string, order expedition.Command) world.WestgateScene {
+		t.Helper()
+		receipt, err := client.OrderSignature(ctx, world.WestgateOrder{
+			Scope: scope, Site: expedition.AmbushSite, CommandID: id, Revision: scene.Revision, Order: order,
+		})
+		if err != nil {
+			t.Fatalf("ambush order %s: %v", id, err)
+		}
+		return receipt.Scene
+	}
+	if !slices.ContainsFunc(scene.Actions, func(c expedition.Command) bool { return c.Kind == expedition.Retreat }) {
+		scene = order("move-to-retreat", expedition.Command{Kind: expedition.Move, At: expedition.Point{X: 2, Y: 3}})
+	}
+	scene = order("retreat", expedition.Command{Kind: expedition.Retreat})
+	if scene.Result == nil || scene.Result.Outcome != expedition.Withdrew {
+		t.Fatalf("retreat result = %+v", scene.Result)
+	}
+	view, err = client.Travel(ctx, scope)
+	if err != nil || view.Location.Interior != "" || view.Location.Hex.At != ambushReq.To {
+		t.Fatalf("travel after retreat = %+v, %v", view, err)
+	}
+	for i, at := range []travel.Hex{road, ambushReq.To} {
+		step, err := client.MoveOverland(ctx, world.TravelMove{
+			Scope: scope, CommandID: fmt.Sprintf("revisit-%d", i), Revision: view.Location.Revision, To: at,
+		})
+		if err != nil || step.Ambush != nil {
+			t.Fatalf("same-day revisit = %+v, %v", step, err)
+		}
+		view = step.View
+	}
+}

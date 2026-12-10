@@ -12,6 +12,7 @@ const (
 	LibrarySite = "lantern-archive"
 	FerrySite   = "bellwater-fort"
 	CastleSite  = "sunbreak-hall"
+	AmbushSite  = "roadside-ambush"
 
 	SignatureNorth   Approach = "north"
 	SignatureSouth   Approach = "south"
@@ -130,6 +131,31 @@ var signatureLayouts = [...]signatureLayout{
 	},
 }
 
+var roadsideAmbush = signatureLayout{
+	SignatureSite: SignatureSite{ID: AmbushSite, Name: "Roadside ambush",
+		Objective: "Drive off the attackers or fall back to the western edge.",
+		Arrival:   "A hunting pack rushes from cover. Fight it off or withdraw to the west."},
+	terrain: [Height]string{
+		"################",
+		"#..............#",
+		"....,..........#",
+		"#......##......#",
+		"#....,,##..,,..#",
+		"#..............#",
+		"#..............#",
+		"#..,......##...#",
+		"#.........##...#",
+		"....,,.........#",
+		"#..............#",
+		"################",
+	},
+	exits: [2]Point{{1, 3}, {1, 10}},
+	foes: []Actor{
+		signatureFoe("brush-runner", "Brush runner", "runner", Point{7, 3}, 6, 10, 5),
+		signatureFoe("ridge-runner", "Ridge runner", "runner", Point{7, 7}, 6, 10, 5),
+	},
+}
+
 func signatureCivilian(id, name string, at Point, hp int) Actor {
 	return Actor{ID: id, Name: name, Kind: "engineer", Team: Crew, At: at,
 		HP: hp, MaxHP: 7, Defense: 10, MaxAP: 5, Crew: Waiting}
@@ -141,6 +167,9 @@ func signatureFoe(id, name, kind string, at Point, hp, defense, ap int) Actor {
 }
 
 func signatureLayoutFor(id string) (signatureLayout, bool) {
+	if id == AmbushSite {
+		return roadsideAmbush, true
+	}
 	for _, layout := range signatureLayouts {
 		if layout.ID == id {
 			return layout, true

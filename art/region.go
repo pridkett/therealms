@@ -2,7 +2,7 @@ package art
 
 import "embed"
 
-// RegionalAssets holds the native 49-by-43 terrain and road tiles.
+// RegionalAssets holds the the painted chart and its axial geometry.
 //
-//go:embed tiles/regional-terrain/tiles.png tiles/regional-terrain/manifest.json
+//go:embed tiles/regional-terrain/painted-terrain.png tiles/regional-terrain/painted-materials.png tiles/regional-terrain/ambush-terrain.png tiles/regional-terrain/manifest.json
 var RegionalAssets embed.FS

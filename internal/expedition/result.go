@@ -1,6 +1,9 @@
 package expedition
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 func (b *battle) escape(actor *Actor, exit Point) {
 	actor.Escaped, actor.AP, actor.GuardAP = true, 0, 0
@@ -37,6 +40,25 @@ func (b *battle) departure() Outcome {
 		return Departed
 	}
 	return Withdrew
+}
+
+func activeAmbusher(actor Actor) bool {
+	return actor.Team == Foes && actor.Condition() == Conscious && !actor.Escaped
+}
+
+func (b *battle) finishAmbushIfWon() {
+	if b.state.Result != nil || b.state.Signature == nil || b.state.Signature.Site != AmbushSite ||
+		slices.ContainsFunc(b.state.Actors, activeAmbusher) || !b.partyStillFighting() {
+		return
+	}
+	for i := range b.state.Actors {
+		actor := &b.state.Actors[i]
+		if actor.Team == Party && actor.Condition() == Conscious {
+			actor.Escaped = true
+		}
+	}
+	b.carryCasualties()
+	b.finish(Departed)
 }
 
 func (b *battle) finish(outcome Outcome) {
@@ -82,6 +104,16 @@ func (b *battle) finish(outcome Outcome) {
 	}
 	b.state.Active = ""
 	b.state.Result = result
+	if b.state.Signature != nil && b.state.Signature.Site == AmbushSite {
+		message := "The company breaks away from the attackers."
+		if outcome == Departed {
+			message = "The attackers are down. The trail is clear."
+		} else if outcome == Defeated {
+			message = "The attackers overrun the company."
+		}
+		b.emit("expedition_finished", "", "", Point{}, 0, message, "notification")
+		return
+	}
 	if b.state.Signature != nil {
 		b.emit("expedition_finished", "", "", Point{}, result.CrewSaved,
 			fmt.Sprintf("People brought to safety: %d.", result.CrewSaved), "notification")

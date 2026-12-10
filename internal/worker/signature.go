@@ -58,6 +58,9 @@ func (s *store) startSignature(ctx context.Context, req world.WestgateStart) (wo
 		if current.revision != 0 && current.state.Result == nil {
 			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
 		}
+		if req.Site == expedition.AmbushSite {
+			return world.WestgateReceipt{}, errSignatureMissing
+		}
 		from, err := loadLocation(ctx, tx, scope)
 		if err != nil {
 			return world.WestgateReceipt{}, err

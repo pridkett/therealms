@@ -8,11 +8,15 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
+	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/travel"
+	"github.com/pridkett/therealms/internal/westgateui"
 	"github.com/pridkett/therealms/world"
 )
 
-func runTravel(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+func runTravel(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, sound *doorsound.Player) error {
 	var notice string
 	var cursor overlandCursor
 	for {
@@ -25,10 +29,11 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		if notice != "" {
 			info = append(info, notice)
 		}
+		sites := overlandSites(view.Location.Hex.At)
 		if view.Location.Interior != "" {
 			info = append(info, partyLocationLabel(view.Location)+".")
 		} else if view.ThresholdCost == 1 {
-			info = append(info, "Choose Westgate Pump House from the ruler menu to enter here for one movement.")
+			info = append(info, "Investigate Westgate Pump House here for one movement.")
 		}
 		var items []screen.Item
 		for i, near := range view.Neighbors {
@@ -36,7 +41,16 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			items = append(items, screen.Item{Key: byte('1' + i), Label: near.Name, Detail: detail})
 		}
 		items = append(items, screen.Item{Key: 'V', Label: "View surveyed terrain"})
+		if view.Location.Interior == expedition.AmbushSite {
+			items = append(items, screen.Item{Key: 'A', Label: "Resume ambush"})
+		}
 		if view.Location.Interior == "" {
+			if len(sites) > 0 {
+				items = append(items, screen.Item{Key: 'A', Label: "Investigate here"})
+			}
+			if view.PublicTemple != "" {
+				items = append(items, screen.Item{Key: 'Y', Label: "Visit temple", Detail: "Treatment and recovery"})
+			}
 			if view.Settlement != nil {
 				status := settlementTitle(*view.Settlement)
 				label := "Inspect settlement"
@@ -53,8 +67,6 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			switch view.Location.Hex.At {
 			case frontier.Market:
 				items = append(items, screen.Item{Key: 'M', Label: "Market and shipping routes"})
-			case frontier.Temple:
-				items = append(items, screen.Item{Key: 'Y', Label: "Visit Lantern Abbey"})
 			}
 			recruitment, err := client.Recruitment(ctx, scope)
 			if err != nil {
@@ -77,6 +89,17 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			return err
 		}
 		switch items[selected].Key {
+		case 'A':
+			if view.Location.Interior == expedition.AmbushSite {
+				err = resumeOverlandAmbush(ctx, terminal, client, scope, sound)
+			} else {
+				err = investigateOverland(ctx, terminal, client, scope, sites, sound)
+			}
+			if notice, err = overlandActionResult(err); err != nil {
+				return err
+			}
+			cursor = overlandCursor{wide: cursor.wide}
+			continue
 		case 'I':
 			if err := inspectLocalSettlement(ctx, terminal, client, scope); err != nil {
 				return err
@@ -88,7 +111,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			}
 			continue
 		case 'Y':
-			if err := visitTemple(ctx, terminal, client, scope, world.LanternAbbey); err != nil {
+			if err := visitTemple(ctx, terminal, client, scope, world.LocalTemple); err != nil {
 				return err
 			}
 			continue
@@ -118,10 +141,100 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			notice = terminalText(refusal.Message)
 			continue
 		}
-		cursor.focus(receipt.View.Location.Hex.At)
+		cursor.recenter(receipt.View.Location.Hex.At)
 		notice = ""
+		if receipt.Ambush != nil {
+			if notice, err = overlandActionResult(playCampaignEncounter(ctx, terminal, client, scope, *receipt.Ambush, sound)); err != nil {
+				return err
+			}
+			cursor = overlandCursor{wide: cursor.wide}
+			continue
+		}
 		if receipt.View.Settlement != nil {
 			notice = settlementArrival(*receipt.View.Settlement)
 		}
+	}
+}
+
+func overlandSites(at travel.Hex) []expedition.SignatureSite {
+	var result []expedition.SignatureSite
+	switch at {
+	case travel.PumpHouse:
+		result = append(result, expedition.SignatureSite{ID: world.WestgateSite, Name: "Westgate Pump House",
+			Objective: "Explore the flooded works and rescue the mill crew."})
+	case expedition.OrchardGrounds:
+		result = append(result, expedition.SignatureSite{ID: world.OrchardSite, Name: "Drowned Orchard",
+			Objective: "Open the spillway and lead the pruners to safety."})
+	}
+	for _, site := range expedition.SignatureSites() {
+		if at.Q == site.Hex[0] && at.R == site.Hex[1] {
+			result = append(result, site)
+		}
+	}
+	return result
+}
+
+func investigateOverland(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope,
+	sites []expedition.SignatureSite, sound *doorsound.Player) error {
+	if len(sites) == 0 {
+		return nil
+	}
+	site := sites[0]
+	if len(sites) > 1 {
+		items := make([]screen.Item, 0, len(sites)+1)
+		for i, option := range sites {
+			items = append(items, screen.Item{Key: byte('1' + i), Label: option.Name, Detail: option.Objective})
+		}
+		items = append(items, screen.Item{Key: 'B', Label: "Back"})
+		chosen, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
+			Title: "Investigate here", Items: items, Theme: screen.Amber,
+		})
+		if err != nil || chosen < 0 || chosen >= len(sites) {
+			return err
+		}
+		site = sites[chosen]
+	}
+	company, err := client.Founder(ctx, scope)
+	if err != nil {
+		return err
+	}
+	switch site.ID {
+	case world.WestgateSite:
+		scene, err := client.Westgate(ctx, scope)
+		if err != nil {
+			return err
+		}
+		if scene.Revision == 0 {
+			var entered bool
+			scene, entered, err = enterWestgate(ctx, terminal, client, scope, company)
+			if err != nil || !entered {
+				return err
+			}
+		}
+		return playCampaignEncounter(ctx, terminal, client, scope, scene, sound)
+	case world.OrchardSite:
+		return runOrchard(ctx, terminal, client, scope, company.Confirmed, sound)
+	default:
+		return runSignatureSite(ctx, terminal, client, scope, site, company.Confirmed, sound)
+	}
+}
+
+func resumeOverlandAmbush(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, sound *doorsound.Player) error {
+	scene, err := client.Signature(ctx, world.SiteScope{Scope: scope, Site: expedition.AmbushSite})
+	if err != nil {
+		return err
+	}
+	return playCampaignEncounter(ctx, terminal, client, scope, scene, sound)
+}
+
+func overlandActionResult(err error) (string, error) {
+	var remote *world.RemoteError
+	switch {
+	case errors.As(err, &remote):
+		return terminalText(remote.Message), nil
+	case errors.Is(err, westgateui.ErrSmall):
+		return "Enlarge the terminal to at least 20 columns and 9 rows.", nil
+	default:
+		return "", err
 	}
 }

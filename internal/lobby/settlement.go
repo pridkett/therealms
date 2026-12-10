@@ -10,6 +10,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/art"
+	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/world"
 )
@@ -34,6 +35,8 @@ func partyLocationLabel(location world.Location) string {
 		return "Inside Westgate Pump House"
 	case world.OrchardSite:
 		return "Inside Drowned Orchard"
+	case expedition.AmbushSite:
+		return "Ambushed near " + name
 	case world.DuelSite:
 		return "In the duel yard near " + name
 	case "":
