@@ -183,9 +183,10 @@ maximum and daily allowance from **Administration → Set movement policy**
 or with `therealms admin movement --ratio N --hexes N`.
 
 The action menu shows where the company is and lists the home seat separately.
-At a settlement, open **Inspect settlement** from the map or **Local settlement**
-from the action menu to check control, access, and services. A founding site
-such as unclaimed Stoneford Rise has no town facilities yet.
+On the map, an outlined survey flag marks a potential town site such as an
+unclaimed Stoneford Rise. Towns use a building marker. On arrival at a potential
+site, open **Founding guide** for the steps to send a settler caravan and supply
+the outpost. In a town, **Inspect settlement** shows control and local services.
 
 Choose **Westgate Pump House → Explore Westgate** to enter in first person.
 Use `[` and `]` to turn, `V` to change views, and the arrows or mouse to select

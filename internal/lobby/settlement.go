@@ -2,6 +2,7 @@ package lobby
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"strings"
@@ -9,8 +10,22 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/art"
+	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/world"
 )
+
+const (
+	potentialTownSite = "Potential town site"
+	foundingSiteHint  = "Start with Settler stores in Town governor."
+)
+
+func unclaimedTownSite(site world.Settlement) bool {
+	return site.Kind == world.SettlementFounding && site.Relation == world.SettlementUnclaimed
+}
+
+func controlsHomeSeat(view world.TravelView) bool {
+	return view.Home != nil && view.Home.Relation == world.SettlementControlled
+}
 
 func partyLocationLabel(location world.Location) string {
 	name := adventureLabel(location.Hex.Name)
@@ -34,14 +49,11 @@ func settlementTitle(site world.Settlement) string {
 		if site.Relation == world.SettlementReserved {
 			return "Reserved founding site"
 		}
-		return "Unclaimed founding site"
+		return potentialTownSite
 	case world.SettlementRuins:
 		return "Ruined town"
 	case world.SettlementOutpost:
-		if site.Developing {
-			return "Developing outpost"
-		}
-		return "Established outpost"
+		return "Developing outpost"
 	}
 	if site.PrimarySeat && site.Relation == world.SettlementControlled {
 		return "Your home seat"
@@ -87,7 +99,7 @@ func settlementNotes(site world.Settlement) []string {
 		if site.Relation == world.SettlementReserved {
 			notes = append(notes, "A charter claim reserves this site while its ruler founds their company.")
 		} else {
-			notes = append(notes, "Open country. A ruler can choose this site during founding while it remains available.")
+			notes = append(notes, "Unclaimed land. Settlers can establish an outpost here.")
 		}
 		notes = append(notes, "There are no town services here.")
 	case world.SettlementRuins:
@@ -97,8 +109,10 @@ func settlementNotes(site world.Settlement) []string {
 	case world.SettlementTown:
 		if len(site.Services) > 0 {
 			notes = append(notes, "Town facilities · "+strings.Join(site.Services, ", "))
+		} else if !site.Chest {
+			notes = append(notes, "There are no town services here.")
 		}
-		if site.Relation == world.SettlementNeutral {
+		if site.Relation == world.SettlementNeutral && len(site.Services) > 0 {
 			notes = append(notes, "Your company can travel through. Local temple, guild and chest access require a pact.")
 		}
 	}
@@ -115,6 +129,9 @@ func inspectLocalSettlement(ctx context.Context, terminal *door.Session, client 
 			return err
 		}
 		site := *view.Settlement
+		if unclaimedTownSite(site) {
+			return showFoundingGuide(terminal, site, controlsHomeSeat(view))
+		}
 		var items []screen.Item
 		if site.Temple {
 			items = append(items, screen.Item{Key: 'T', Label: "Visit the temple", Detail: "Review treatment for your company here."})
@@ -158,6 +175,63 @@ func inspectLocalSettlement(ctx context.Context, terminal *door.Session, client 
 			return err
 		}
 	}
+}
+
+func showFoundingGuide(terminal *door.Session, site world.Settlement, hasHome bool) error {
+	name := adventureLabel(site.Name)
+	notes := []string{"Unclaimed land. There are no town services here."}
+	if hasHome {
+		notes = append(notes,
+			"1. Fund Settler stores in Town governor and wait for the project to finish.",
+			fmt.Sprintf("2. In Routes and caravans, select this site and choose Send settlers. You need a ready wagon at home, %d households, and a surveyed route.", outpost.Households),
+			fmt.Sprintf("3. Keep the outpost supplied for %d development days to make it a town.", outpost.RequiredDays))
+	} else {
+		notes = append(notes, "To settle a first town, choose a site offered during ruler founding. A landless ruler can check resettlement in Court and reserves.")
+	}
+	_, _, err := founderGraphicChoice(terminal, 'B', func(size image.Point, _ door.Key) (founderFrame, error) {
+		return paintFoundingGuide(size, name, notes), nil
+	}, nil, nil)
+	if errors.Is(err, screen.ErrUnavailable) {
+		_, err = screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+			Title: name, Subtitle: potentialTownSite, Info: notes, Theme: screen.Amber,
+			Items: []screen.Item{{Key: 'B', Label: "Back"}},
+		})
+	}
+	return err
+}
+
+func paintFoundingGuide(size image.Point, name string, notes []string) founderFrame {
+	p := newFounderPainter(size)
+	defer p.close()
+	paintFounderBackdrop(p)
+	width, inset := min(size.X-p.u(32), p.u(556)), p.u(18)
+	lines := wrapAdventureNotes(p, notes, width-2*inset)
+	row := p.u(20)
+	height := 2*inset + p.u(107) + row*len(lines)
+	panel := image.Rect(0, 0, width, height).Add(image.Pt((size.X-width)/2, (size.Y-height)/2))
+	p.fill(panel, founderWell)
+	paintFounderPanel(p, panel)
+	inside := panel.Inset(inset)
+	band := func(y, height int) image.Rectangle {
+		top := inside.Min.Y + p.u(y)
+		return image.Rect(inside.Min.X, top, inside.Max.X, top+p.u(height))
+	}
+	p.write(band(0, 35), name, 27, true, founderPaper, false)
+	paintOverlandSiteFlag(p, image.Pt(inside.Min.X+p.u(8), band(35, 25).Min.Y+p.u(12)), false)
+	status := band(35, 25)
+	status.Min.X += p.u(23)
+	p.write(status, potentialTownSite, 15, true, overlandPotential, false)
+	paintFounderRule(p, inside.Min.X, inside.Max.X, band(61, 1).Min.Y)
+	y := band(67, 1).Min.Y
+	for _, line := range lines {
+		p.write(image.Rect(inside.Min.X, y, inside.Max.X, y+row), line, 15, false, founderPaper, false)
+		y += row
+	}
+	frame := founderFrame{Image: p.NRGBA, text: append([]string{name, potentialTownSite}, notes...)}
+	button := image.Rect(inside.Max.X-p.u(122), inside.Max.Y-p.u(34), inside.Max.X, inside.Max.Y)
+	p.sheetButton(&frame, button, 'B', 'B', "Back")
+	frame.text = append(frame.text, "[B] Back")
+	return frame
 }
 
 func settlementIllustration(site world.Settlement) image.Image {
