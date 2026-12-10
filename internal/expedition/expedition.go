@@ -37,6 +37,7 @@ const (
 	Guard       Action = "guard"
 	Defend      Action = "defend"
 	EndTurn     Action = "end_turn"
+	Delay       Action = "delay"
 	WedgeChain  Action = "wedge_chain"
 	FreePin     Action = "free_pin"
 	TurnWinch   Action = "turn_winch"
@@ -226,7 +227,8 @@ type State struct {
 
 	InitiativeRolls []InitiativeRoll `json:"initiative_rolls,omitempty"`
 	// EarlyTurns records actors who already took their activation for this round.
-	EarlyTurns []string `json:"early_turns,omitempty"`
+	EarlyTurns    []string `json:"early_turns,omitempty"`
+	DeferredTurns []string `json:"deferred_turns,omitempty"`
 
 	Seed          uint64 `json:"seed"`
 	Turn          int    `json:"turn"`

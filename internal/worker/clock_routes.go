@@ -14,17 +14,25 @@ func (s *store) clockRoutes(mux *http.ServeMux) {
 			writeResponse(w, nil, err)
 			return
 		}
-		scope, err := s.startSession(r.Context(), ruler)
+		scope, err := s.openSession(r.Context(), ruler)
 		writeResponse(w, scope, err)
 	})
 	mux.HandleFunc("POST /v1/sessions/end", func(w http.ResponseWriter, r *http.Request) {
-		var scope world.Scope
-		if err := decode(w, r, &scope); err != nil {
+		var exit world.SessionExit
+		if err := decode(w, r, &exit); err != nil {
 			writeResponse(w, nil, err)
 			return
 		}
-		err := s.endSession(r.Context(), scope)
+		err := s.leaveSession(r.Context(), exit)
 		writeResponse(w, struct{}{}, err)
+	})
+	mux.HandleFunc("POST /v1/sessions/view", func(w http.ResponseWriter, r *http.Request) {
+		var checkpoint world.SessionCheckpoint
+		if err := decode(w, r, &checkpoint); err != nil {
+			writeResponse(w, nil, err)
+			return
+		}
+		writeResponse(w, struct{}{}, s.saveSessionView(r.Context(), checkpoint))
 	})
 	mux.HandleFunc("GET /v1/calendar", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("world_id") != s.worldID {

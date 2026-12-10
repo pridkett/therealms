@@ -5,7 +5,7 @@ import "slices"
 // VisibleInitiative preserves the engine order while omitting unrevealed figures.
 func (s State) VisibleInitiative() []string {
 	var visible []string
-	for _, id := range s.Initiative {
+	for _, id := range s.visibleTurnOrder() {
 		if actor, ok := s.Actor(id); ok && !actor.Concealed && !actor.Escaped &&
 			!actor.Destroyed && actor.Condition() == Conscious && actor.Team != Crew &&
 			(s.Signature == nil || actor.Team == Party || s.signatureSight(actor.At)) {
@@ -126,4 +126,20 @@ func (s State) VisibleThreatFor(rulerID string) *Threat {
 		return s.Threat
 	}
 	return nil
+}
+
+func (s State) visibleTurnOrder() []string {
+	if len(s.DeferredTurns) == 0 && s.Turn < len(s.Initiative) {
+		return s.Initiative
+	}
+	order := make([]string, 0, len(s.Initiative))
+	for _, id := range s.Initiative {
+		if !slices.Contains(s.DeferredTurns, id) && !(s.Turn >= len(s.Initiative) && id == s.Active) {
+			order = append(order, id)
+		}
+	}
+	if s.Turn >= len(s.Initiative) && s.Active != "" {
+		order = append(order, s.Active)
+	}
+	return append(order, s.DeferredTurns...)
 }

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
+	"time"
 	"unicode"
 
 	"github.com/pridkett/doorgames-common/door"
@@ -74,8 +76,14 @@ func DecodeRealms(raw string) ([]Realm, error) {
 
 func browseRealms(ctx context.Context, session *door.Session, realms []Realm, action door.Key, sound *doorsound.Player) error {
 	operator := operatorAllowed(session.Ctx)
-	menu := realmMenu(realms, operator, action)
+	selected := 0
+	var notice string
 	for ctx.Err() == nil {
+		menu := realmMenu(realms, operator, action)
+		menu.Default, menu.Subtitle = selected, notice
+		if action != 'A' {
+			decorateRealmMenu(ctx, session, realms, &menu)
+		}
 		i, err := chooseAdventure(session, session.GetKey, menu)
 		if err != nil {
 			return err
@@ -88,11 +96,11 @@ func browseRealms(ctx context.Context, session *door.Session, realms []Realm, ac
 		}
 
 		realm := realms[i]
-		menu.Default = i
+		selected = i
 		client := world.NewClient(realm.Socket)
 		if !realmReady(ctx, client, realm.ID) {
 			client.Close()
-			menu.Subtitle = realm.Name + " is currently unavailable."
+			notice = realm.Name + " is currently unavailable."
 			continue
 		}
 		err = enterRealm(ctx, session, client, realm.ID, realm.Name, action, true, sound)
@@ -100,7 +108,7 @@ func browseRealms(ctx context.Context, session *door.Session, realms []Realm, ac
 		if err != nil {
 			return err
 		}
-		menu.Subtitle = ""
+		notice = ""
 	}
 	return nil
 }
@@ -130,4 +138,70 @@ func realmMenu(realms []Realm, operator bool, action door.Key) screen.Menu {
 		Info:  []string{detail},
 		Theme: screen.Amber,
 	}
+}
+
+func decorateRealmMenu(ctx context.Context, terminal *door.Session, realms []Realm, menu *screen.Menu) {
+	if terminal.Ctx.BoardID == "" || terminal.Ctx.PlayerID < 1 {
+		return
+	}
+	ownerID := world.BBSOwnerID(terminal.Ctx.BoardID, terminal.Ctx.PlayerID)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var group sync.WaitGroup
+	for i, realm := range realms {
+		group.Go(func() {
+			client := world.NewClient(realm.Socket)
+			defer client.Close()
+			page, err := client.ListRulers(ctx, world.RulerQuery{
+				OwnerRef: world.OwnerRef{WorldID: realm.ID, OwnerID: ownerID}, Limit: 1,
+			})
+			if err != nil {
+				menu.Items[i].Detail = "Status unavailable"
+				return
+			}
+			if page.Activity != nil {
+				label, detail := realmActivity(*page.Activity)
+				if label != "" {
+					menu.Items[i].Label += " · " + label
+				}
+				menu.Items[i].Detail = detail
+			}
+		})
+	}
+	group.Wait()
+}
+
+func controllerNotice(controller string) string {
+	switch controller {
+	case world.TerminalController:
+		return "Your terminal session is active in this realm."
+	case world.MCPController:
+		return "Your MCP agent is active in this realm."
+	default:
+		return ""
+	}
+}
+
+func realmActivity(activity world.RealmActivity) (label, detail string) {
+	switch {
+	case activity.Controller == world.TerminalController:
+		label, detail = "Terminal active", controllerNotice(activity.Controller)
+	case activity.Controller == world.MCPController:
+		label, detail = "MCP agent active", controllerNotice(activity.Controller)
+	case activity.Interior != "":
+		label, detail = "Encounter saved", "Continue your saved encounter."
+	case activity.Overland:
+		label, detail = "Overland saved", "Continue on the overland map."
+	case activity.Interrupted && activity.PlayedToday:
+		label, detail = "Disconnected", "Your progress for this day is saved."
+	case activity.PlayedToday:
+		label, detail = "Played today", "Your progress for this day is saved."
+	}
+	if !activity.LastConnected.IsZero() {
+		if detail != "" {
+			detail += " "
+		}
+		detail += "Last connected " + activity.LastConnected.UTC().Format("Jan 2, 2006 at 15:04 UTC") + "."
+	}
+	return label, detail
 }

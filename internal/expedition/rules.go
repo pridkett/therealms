@@ -275,6 +275,11 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 			return selected, illegal("Guard requires a melee weapon")
 		}
 		selected.cost = w.cost
+	case Delay:
+		if actor.AP == 0 || b.state.Turn >= len(b.state.Initiative)-1 {
+			return selected, illegal("there is no remaining activation to wait for")
+		}
+		return selected, nil
 	case Defend, EndTurn:
 		return selected, nil
 	case StartSpell:
@@ -503,6 +508,8 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		b.endTurn(actor)
 	case EndTurn:
 		b.endTurn(actor)
+	case Delay:
+		b.delayTurn(actor)
 	case StartSpell:
 		b.beginSpell(actor, selected.spell)
 	case CastControl:
@@ -681,6 +688,7 @@ func actions(s State) []Command {
 	}
 	addAction(Guard, "")
 	addAction(Defend, "")
+	addAction(Delay, "")
 	addAction(EndTurn, "")
 	addAction(Leave, "")
 	addAction(Retreat, "")

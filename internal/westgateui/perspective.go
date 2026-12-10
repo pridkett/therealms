@@ -76,8 +76,13 @@ type wallHit struct {
 	texX  int
 }
 
+func outdoorSite(site string) bool {
+	return site == expedition.AmbushSite || site == world.OrchardSite ||
+		site == world.DuelSite || site == expedition.FerrySite
+}
+
 // trace crosses square boundaries in the same one-based grid as TileAt.
-func trace(data world.WestgateScene, origin, ray direction) wallHit {
+func trace(data world.WestgateScene, origin, ray direction, outdoors bool) wallHit {
 	cell := expedition.Point{X: int(origin.x), Y: int(origin.y)}
 	xStep, yStep := 1, 1
 	xEdge, yEdge := float64(cell.X+1)-origin.x, float64(cell.Y+1)-origin.y
@@ -100,6 +105,14 @@ func trace(data world.WestgateScene, origin, ray direction) wallHit {
 			yNext += dy
 		}
 		tile := sceneTile(data, cell)
+		if outdoors {
+			if !inRoom(cell) {
+				break
+			}
+			if tile.Kind == "" {
+				continue
+			}
+		}
 		if tile.Opaque || tile.Kind == "" {
 			return wallHit{cell, depth, int((u - math.Floor(u)) * tileSize)}
 		}
@@ -109,11 +122,14 @@ func trace(data world.WestgateScene, origin, ray direction) wallHit {
 
 func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, facing int, overrides map[string]string) *perspective {
 	view := &perspective{RGBA: image.NewRGBA(image.Rect(0, 0, viewWidth, viewHeight))}
-	ambient := color.RGBA{R: 24, G: 29, B: 34, A: 255}
-	if data.Site == world.OrchardSite {
-		ambient = color.RGBA{R: 85, G: 106, B: 111, A: 255}
+	outdoors := outdoorSite(data.Site)
+	palette := signaturePalette(data.Site)
+	if outdoors {
+		paintOutdoorHorizon(view.RGBA, facing)
+	} else {
+		ambient := color.RGBA{R: 24, G: 29, B: 34, A: 255}
+		draw.Draw(view.RGBA, view.Bounds(), image.NewUniform(ambient), image.Point{}, draw.Src)
 	}
-	draw.Draw(view.RGBA, view.Bounds(), image.NewUniform(ambient), image.Point{}, draw.Src)
 	origin := direction{float64(eye.X) + .5, float64(eye.Y) + .5}
 	forward := headings[facing]
 	right := forward.right()
@@ -121,15 +137,22 @@ func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, fac
 	for x := range viewWidth {
 		xOnPlane := (float64(x) + .5 - viewCenter) / viewFocal
 		ray := direction{forward.x + right.x*xOnPlane, forward.y + right.y*xOnPlane}
-		wall := trace(data, origin, ray)
+		wall := trace(data, origin, ray, outdoors)
 		walls[x] = wall
 		for y := range viewHeight {
 			up := (viewHorizon - float64(y) - .5) / viewFocal
 			height := eyeHeight + wall.depth*up
+			if data.Site == expedition.AmbushSite {
+				a.paintAmbushRay(view, data, origin, ray, wall, x, y, up, height)
+				continue
+			}
 			if wall.depth < viewFar && height >= 0 && height <= wallHeight {
 				if sceneTile(data, wall.point).Kind != "" {
 					ty := min(tileSize-1, int((1-height/wallHeight)*tileSize))
 					surface := a.room.sample("wall", wall.texX, ty)
+					if palette != "" {
+						surface = a.signature.sample(palette+"-wall", wall.texX, ty)
+					}
 					if sceneTile(data, wall.point).Kind == expedition.Door {
 						if door := a.room.sample("door-closed", wall.texX, ty); door.A > 0 {
 							surface = door
@@ -145,7 +168,7 @@ func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, fac
 			depth := -eyeHeight / up
 			ceiling := up > 0
 			if ceiling {
-				if data.Site == world.OrchardSite {
+				if outdoors {
 					continue
 				}
 				depth = (wallHeight - eyeHeight) / up
@@ -166,7 +189,14 @@ func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, fac
 				view.set(x, y, boards, expedition.Point{})
 				continue
 			}
-			view.set(x, y, shade(a.room.sample(floor, tx, ty), depth), p)
+			surface := a.room.sample(floor, tx, ty)
+			if palette != "" {
+				surface = a.signature.sample(palette+"-floor", tx, ty)
+			}
+			if outdoors && tile.Remembered {
+				surface = mixAmbushColor(surface, view.RGBAAt(x, y), 128)
+			}
+			view.set(x, y, shade(surface, depth), p)
 		}
 	}
 	a.perspectiveFigures(view, data, eye, forward, walls, overrides)
@@ -208,7 +238,7 @@ func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene,
 	for y, row := range data.Tiles {
 		for x, tile := range row {
 			p := expedition.Point{X: x + 1, Y: y + 1}
-			if tile.Kind == expedition.Door || tile.Kind == expedition.Rail {
+			if data.Site == expedition.AmbushSite || tile.Kind == expedition.Door || tile.Kind == expedition.Rail {
 				continue
 			}
 			if _, feature := terrain(tile, p, data); feature != "" {

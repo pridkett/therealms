@@ -40,7 +40,7 @@ func (s *store) playerMCP() http.Handler {
 			ruler, err := s.createRuler(ctx, world.CreateRuler{OwnerRef: mcpOwner(c), RequestID: in.RequestID, Name: in.Name})
 			return ruler, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "start_session", "Take control of an owned ruler for the current day. If a session already controls that ruler, this request replaces it.", true,
+	doormcp.AddTool(server, "start_session", "Start or resume an owned ruler for the current day. An active terminal or MCP controller in this world must finish first.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			RulerID   string `json:"ruler_id,omitempty" jsonschema:"Stable ID from list_players; optional only when exactly one ruler qualifies"`
 			CopyToBBS *bool  `json:"copy_to_bbs,omitempty" jsonschema:"Welcome and notice copies to the Renegade mailbox; defaults on at first entry"`
@@ -106,6 +106,7 @@ func mcpGameError(err error) error {
 	}
 	switch {
 	case errors.Is(err, errInput), errors.Is(err, errCommandID), errors.Is(err, errNoRuler),
+		errors.Is(err, errTerminalController), errors.Is(err, errMCPController),
 		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay),
 		errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
 		errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrPriority), errors.Is(err, town.ErrUnfounded), errors.Is(err, errTownOccupied):

@@ -68,7 +68,11 @@ func TestRulerOwnershipAndControllerHandoff(t *testing.T) {
 	if agentOrder.Snapshot.RemainingMovement != 72 || agentOrder.Snapshot.RulerID != first.ID {
 		t.Fatalf("agent order = %+v", agentOrder)
 	}
-	lone, err := client.StartSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: second.ID})
+	ref := world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: second.ID, PresenceLease: true}
+	_, err = client.StartSession(ctx, ref)
+	checkRemoteError(t, err, "active_mcp")
+	callRulerMCP(t, ctx, agentClient, "end_session", map[string]any{"session_id": agent.SessionID}, nil, false)
+	lone, err := client.StartSession(ctx, ref)
 	if err != nil {
 		t.Fatal(err)
 	}

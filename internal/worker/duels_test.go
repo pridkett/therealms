@@ -164,6 +164,7 @@ func TestDuelConsentSpellControlAndEscrowThroughNativeAndMCP(t *testing.T) {
 	if err != nil || leadCompany.Purse != founder.FoundingPurse-5 {
 		t.Fatalf("escrow reserve = %+v, %v", leadCompany, err)
 	}
+	callRulerMCP(t, ctx, mcp, "end_session", map[string]any{"session_id": agent.SessionID}, nil, false)
 	stop()
 	wizard, charmed, dominated, spare := stagedDuelPositions(t, f, lead, offer.ID)
 	client, stop, ctx = runTimedWorld(t, f.config)
@@ -224,6 +225,7 @@ func TestDuelConsentSpellControlAndEscrowThroughNativeAndMCP(t *testing.T) {
 		finished.Duel.Recap.Restored || len(finished.Duel.Recap.Company) != 3 || !reflect.DeepEqual(replay, finished) {
 		t.Fatalf("concession or durable receipt = %+v, replay %+v", finished.Duel, replay.Duel)
 	}
+	callRulerMCP(t, ctx, mcp, "end_session", map[string]any{"session_id": agent.SessionID}, nil, false)
 	stop()
 	client, _, ctx = runTimedWorld(t, f.config)
 	match, err = client.Duel(ctx, world.DuelQuery{Scope: lead, ID: offer.ID})

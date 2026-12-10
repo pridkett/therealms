@@ -347,6 +347,10 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusForbidden, "wrong_owner", err.Error()
 		case errors.Is(err, errSession):
 			status, code, message = http.StatusForbidden, "invalid_session", err.Error()
+		case errors.Is(err, errTerminalController):
+			status, code, message = http.StatusConflict, "active_terminal", err.Error()
+		case errors.Is(err, errMCPController):
+			status, code, message = http.StatusConflict, "active_mcp", err.Error()
 		case errors.Is(err, errNoRuler):
 			status, code, message = http.StatusConflict, "no_ruler", err.Error()
 		case errors.Is(err, errSelectRuler):

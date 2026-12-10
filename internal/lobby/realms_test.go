@@ -165,11 +165,13 @@ func fixtureRealm(t *testing.T, id, name, ruler string) (Realm, *realmCalls) {
 		_ = json.NewEncoder(w).Encode(world.Status{WorldID: id, SchemaVersion: 1})
 	})
 	mux.HandleFunc("POST /v1/rulers/list", func(w http.ResponseWriter, request *http.Request) {
-		calls.list.Add(1)
 		var query world.RulerQuery
 		if err := json.NewDecoder(request.Body).Decode(&query); err != nil || query.WorldID != id ||
 			query.OwnerID != world.BBSOwnerID("board", 42) {
 			t.Errorf("worker %s received invalid ruler query %#v (%v)", id, query, err)
+		}
+		if query.IncludePreview {
+			calls.list.Add(1)
 		}
 		_ = json.NewEncoder(w).Encode(world.RulerPage{Rulers: []world.Ruler{{ID: "first", Name: ruler}}})
 	})

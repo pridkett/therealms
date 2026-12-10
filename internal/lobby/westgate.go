@@ -15,6 +15,9 @@ import (
 )
 
 func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, ruler world.Ruler, sound *doorsound.Player) error {
+	if err := client.SaveSessionView(ctx, world.SessionCheckpoint{Scope: scope, View: world.ViewRuler}); err != nil {
+		return err
+	}
 	var notice string
 	setupShown := false
 	focus := door.Key('W')
@@ -138,13 +141,6 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			}
 			continue
 		case 'T':
-			if position.Location.Interior == expedition.AmbushSite {
-				notice, err = overlandActionResult(resumeOverlandAmbush(ctx, terminal, client, scope, sound))
-				if err != nil {
-					return err
-				}
-				continue
-			}
 			if err := runTravel(ctx, terminal, client, scope, sound); err != nil {
 				return err
 			}

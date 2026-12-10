@@ -240,3 +240,25 @@ func TestExistingCompanyCanUseSavedPerceptionOnItsNextAmbush(t *testing.T) {
 		t.Fatalf("saved lookout missed the patrol: %+v, %v", events, err)
 	}
 }
+
+func TestDelayPreservesPartialActivationUntilEndOfRoundAfterReload(t *testing.T) {
+	start := patrolTestState()
+	start.Actors[0].AP = 3
+	waiting, _ := playInitiativeAction(t, start, Command{Kind: Delay})
+	if waiting.Active != "lookout" || waiting.Round != start.Round || !slices.Equal(waiting.DeferredTurns, []string{"leader"}) {
+		t.Fatalf("delay did not pass the turn to the lookout: %+v", waiting)
+	}
+	waiting = roundTrip(t, waiting)
+	resumed, _ := playInitiativeAction(t, waiting, Command{Kind: EndTurn})
+	leader, _ := resumed.Actor("leader")
+	if resumed.Active != "leader" || resumed.Round != start.Round || leader.AP != 3 {
+		t.Fatalf("resumed activation was changed: active %q, round %d, AP %d", resumed.Active, resumed.Round, leader.AP)
+	}
+	if slices.ContainsFunc(Actions(resumed), func(c Command) bool { return c.Kind == Delay }) {
+		t.Fatal("an already deferred activation can be delayed again")
+	}
+	next, _ := playInitiativeAction(t, resumed, Command{Kind: EndTurn})
+	if next.Round != start.Round+1 {
+		t.Fatalf("finishing a deferred activation did not begin the next round: %d", next.Round)
+	}
+}

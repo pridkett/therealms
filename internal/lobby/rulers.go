@@ -31,6 +31,11 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 		if err != nil {
 			return err
 		}
+		if page.Activity != nil {
+			if busy := controllerNotice(page.Activity.Controller); busy != "" {
+				return showBusyRealm(session, realmName, busy)
+			}
+		}
 		items := make([]screen.Item, 0, len(page.Rulers)+5)
 		for i, ruler := range page.Rulers {
 			label := ruler.Name
@@ -64,13 +69,16 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 			return errReturnToBBS
 		}
 		message = ""
+		var ruler world.Ruler
 		switch items[selected].Key {
 		case 'N':
 			previous = append(previous, query.After)
 			query.After = page.Next
+			continue
 		case 'P':
 			query.After = previous[len(previous)-1]
 			previous = previous[:len(previous)-1]
+			continue
 		case 'B':
 			return nil
 		case 'Q':
@@ -83,7 +91,7 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 			if name == "" {
 				continue
 			}
-			ruler, err := client.CreateRuler(ctx, world.CreateRuler{OwnerRef: owner, RequestID: rand.Text(), Name: name})
+			ruler, err = client.CreateRuler(ctx, world.CreateRuler{OwnerRef: owner, RequestID: rand.Text(), Name: name})
 			if err != nil {
 				var remote *world.RemoteError
 				if !errors.As(err, &remote) {
@@ -92,24 +100,18 @@ func runRulerMenu(ctx context.Context, session *door.Session, client *world.Clie
 				message = remote.Message
 				continue
 			}
-			if err := openRuler(ctx, session, client, owner, ruler, sound); err != nil {
-				return err
-			}
 		default:
-			ruler := page.Rulers[selected]
-			if ruler.Occupied {
-				replace, err := confirmAdventure(session, session.GetKey,
-					"Take control?", "End the other controller session for this ruler?", false)
-				if err != nil {
-					return err
-				}
-				if !replace {
-					continue
-				}
+			ruler = page.Rulers[selected]
+		}
+		if err := openRuler(ctx, session, client, owner, ruler, sound); err != nil {
+			var remote *world.RemoteError
+			if errors.As(err, &remote) && (remote.Code == "active_terminal" || remote.Code == "active_mcp") {
+				return showBusyRealm(session, realmName, remote.Message)
 			}
-			if err := openRuler(ctx, session, client, owner, ruler, sound); err != nil {
-				return err
+			if errors.As(err, &remote) && remote.Code == "invalid_session" {
+				return showRealmMessage(session, realmName, "Your play session ended. Rejoin to continue.", "Back")
 			}
+			return err
 		}
 	}
 }
@@ -122,25 +124,31 @@ func askRulerName(session *door.Session) (string, error) {
 	return name, nil
 }
 
-func openRuler(ctx context.Context, terminal *door.Session, client *world.Client, owner world.OwnerRef, ruler world.Ruler, sound *doorsound.Player) error {
+func openRuler(ctx context.Context, terminal *door.Session, client *world.Client, owner world.OwnerRef, ruler world.Ruler, sound *doorsound.Player) (playErr error) {
 	entry, err := prepareMailEntry(ctx, terminal, client, owner)
 	if err != nil || entry == nil {
 		return err
 	}
-	scope, err := client.StartSession(ctx, world.RulerRef{
+	start, err := client.OpenSession(ctx, world.RulerRef{
 		WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID, MailEntry: entry, PresenceLease: true,
 	})
 	if err != nil {
 		return err
 	}
+	scope := start.Scope
 	defer func() {
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 		defer cancel()
-		_ = client.EndSession(closeCtx, scope)
+		_ = client.LeaveSession(closeCtx, world.SessionExit{
+			Scope: scope, Interrupted: playErr != nil || ctx.Err() != nil,
+		})
 	}()
 	presence, cancelPresence := context.WithCancel(ctx)
 	defer cancelPresence()
 	go keepRulerPresent(presence, client, scope)
+	if err := resumeWorld(ctx, terminal, client, scope, start.Resume, sound); err != nil {
+		return err
+	}
 	return rulerWorld(ctx, terminal, client, scope, ruler, sound)
 }
 

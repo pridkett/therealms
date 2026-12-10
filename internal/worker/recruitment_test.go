@@ -14,7 +14,7 @@ import (
 )
 
 func TestTwoGuildsShareOneRerollBalanceAcrossControllerSwitchAndBoardReset(t *testing.T) {
-	config, clock := timedConfig(t, instant("2026-12-09T12:00:00Z"))
+	config, clock := timedConfig(t, instant("2026-12-10T06:59:30Z"))
 	client, _, ctx := runTimedWorld(t, config)
 	controller := doormcp.Caller{BoardID: "board", PlayerID: 51, World: config.WorldID, Grant: "recruitment-test", Play: true}
 	ruler, lead := foundRecruitTown(t, ctx, client, mcpOwner(controller), "Mara", "westgate-ford", 5)
@@ -96,6 +96,7 @@ func TestTwoGuildsShareOneRerollBalanceAcrossControllerSwitchAndBoardReset(t *te
 	if spent.Rerolls != 0 {
 		t.Fatal("a pinned old-day controller received the new allowance")
 	}
+	callRulerMCP(t, ctx, agent, "end_session", map[string]any{"session_id": controlled.SessionID}, nil, false)
 	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &controlled, false)
 	callRulerMCP(t, ctx, agent, "get_recruitment", map[string]any{"session_id": controlled.SessionID}, &spent, false)
 	if spent.Rerolls != 10 || spent.RerollDay == lead.BoardDay || !reflect.DeepEqual(spent.Offer, result.View.Offer) {

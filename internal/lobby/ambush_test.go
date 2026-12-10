@@ -3,6 +3,7 @@ package lobby
 import (
 	"fmt"
 	"image"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -76,7 +77,21 @@ func TestHostedRoadsideAmbushShowsBriefingThenResumesTheTacticalDashboard(t *tes
 		t.Fatal("resuming the fight replayed the arrival illustration")
 	}
 
-	press("Q", "Resume ambush")
-	press("B", "Resume roadside ambush")
+	start = len(output)
+	press("V", "Facing East")
+	waitTacticalPNG(t, term, &output, start, "Facing East", image.Pt(640, 384))
+	press("\x1b[B\x1b[B\r", "moves.")
+	start = len(output)
+	actions := press("A", "Retreat")
+	match := regexp.MustCompile(`\[([1-9A-Z])\] Retreat`).FindStringSubmatch(actions)
+	if len(match) != 2 {
+		t.Fatal("the Kitty action dialog did not expose the retreat shortcut")
+	}
+	waitTacticalPNG(t, term, &output, start, match[0], image.Pt(640, 384))
+	start = len(output)
+	press(match[1], "Continue overland")
+	waitTacticalPNG(t, term, &output, start, "Continue overland", image.Pt(640, 384))
+	press("\r", "Westgate overland map")
+	press("B", "Movement remaining:")
 	leaveActorTestDoor(t, term, press)
 }

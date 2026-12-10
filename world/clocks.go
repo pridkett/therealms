@@ -19,6 +19,34 @@ type RulerRef struct {
 	MailEntry       *MailEntryOptions `json:"mail_entry,omitempty"`
 }
 
+// SessionStart reports the scope and any saved play available on entry.
+type SessionStart struct {
+	Scope
+	Resume *SessionResume `json:"resume,omitempty"`
+}
+
+// SessionResume reports the previous terminal's navigation checkpoint for this board day.
+type SessionResume struct {
+	View        string `json:"view,omitempty"`
+	Interrupted bool   `json:"interrupted,omitempty"`
+}
+
+const (
+	ViewRuler        = "ruler"
+	ViewOverland     = "overland"
+	ViewAmbushReport = "ambush_report"
+)
+
+type SessionExit struct {
+	Scope
+	Interrupted bool `json:"interrupted,omitempty"`
+}
+
+type SessionCheckpoint struct {
+	Scope
+	View string `json:"view"`
+}
+
 type Calendar struct {
 	WorldID      string    `json:"world_id"`
 	BoardZone    string    `json:"board_zone"`
@@ -62,14 +90,28 @@ type AdvanceExpedition struct {
 
 // StartSession pins the current board day before returning the command scope.
 func (c *Client) StartSession(ctx context.Context, ruler RulerRef) (Scope, error) {
-	var scope Scope
-	err := c.call(ctx, http.MethodPost, "/v1/sessions/start", ruler, &scope)
-	return scope, err
+	start, err := c.OpenSession(ctx, ruler)
+	return start.Scope, err
+}
+
+func (c *Client) OpenSession(ctx context.Context, ruler RulerRef) (SessionStart, error) {
+	var start SessionStart
+	err := c.call(ctx, http.MethodPost, "/v1/sessions/start", ruler, &start)
+	return start, err
 }
 
 func (c *Client) EndSession(ctx context.Context, scope Scope) error {
+	return c.LeaveSession(ctx, SessionExit{Scope: scope})
+}
+
+func (c *Client) LeaveSession(ctx context.Context, exit SessionExit) error {
 	var response struct{}
-	return c.call(ctx, http.MethodPost, "/v1/sessions/end", scope, &response)
+	return c.call(ctx, http.MethodPost, "/v1/sessions/end", exit, &response)
+}
+
+func (c *Client) SaveSessionView(ctx context.Context, checkpoint SessionCheckpoint) error {
+	var response struct{}
+	return c.call(ctx, http.MethodPost, "/v1/sessions/view", checkpoint, &response)
 }
 
 func (c *Client) Calendar(ctx context.Context, worldID string) (Calendar, error) {

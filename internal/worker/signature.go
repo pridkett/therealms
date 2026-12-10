@@ -164,6 +164,12 @@ func (s *store) orderSignature(ctx context.Context, req world.WestgateOrder) (wo
 			if _, err := saveLocation(ctx, tx, scope, from, to, ""); err != nil {
 				return world.WestgateReceipt{}, err
 			}
+			if req.Site == expedition.AmbushSite {
+				if _, err := tx.ExecContext(ctx, `UPDATE sessions SET play_view = ? WHERE world_id = ? AND session_id = ?`,
+					world.ViewAmbushReport, scope.WorldID, scope.SessionID); err != nil {
+					return world.WestgateReceipt{}, err
+				}
+			}
 		}
 		if err := saveCompanyConsequences(ctx, tx, scope, current.state, next); err != nil {
 			return world.WestgateReceipt{}, err

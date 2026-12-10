@@ -222,7 +222,7 @@ func rulerBattlePresence(ctx context.Context, tx *sql.Tx, member world.Scope, no
 		return true, ended, nil
 	}
 	ended = sql.NullInt64{Int64: last + int64(battlePresenceTimeout), Valid: true}
-	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET ended_ns = ? WHERE world_id = ? AND session_id = ? AND ended_ns IS NULL",
+	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET ended_ns = ?, interrupted = 1 WHERE world_id = ? AND session_id = ? AND ended_ns IS NULL",
 		ended.Int64, member.WorldID, session); err != nil {
 		return false, ended, err
 	}
