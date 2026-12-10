@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/draw"
 	"slices"
 	"strings"
 	"time"
@@ -89,9 +88,8 @@ func readGraphicalField(session *door.Session, input *graphicalFieldInput, minim
 	paint func(image.Point) (founderFrame, image.Rectangle, [2]image.Rectangle),
 ) (saved bool, err error) {
 	err = screen.WithKitty(menuPort{session}, func(ks *screen.KittyScreen) (err error) {
-		canvas := ks.Canvas()
+		canvas := newFounderCanvas(ks)
 		defer func() { err = errors.Join(err, canvas.Close()) }()
-		var painted screen.CanvasViewport
 		for {
 			view := canvas.Viewport()
 			if view.Cells.X < minimum.X || view.Cells.Y < minimum.Y {
@@ -101,22 +99,14 @@ func readGraphicalField(session *door.Session, input *graphicalFieldInput, minim
 			if frame.Image == nil {
 				return screen.ErrUnavailable
 			}
-			if view != painted {
-				err = paintFounderFrame(session, canvas, view, frame)
-			} else {
-				// Rewriting the backing rows would erase Kitty cells outside this
-				// patch in Renegade. Keep typing updates confined to the field art.
-				damage := field.Union(buttons[0]).Union(buttons[1])
-				err = canvas.Overlay(view, damage, func(dst draw.Image) {
-					draw.Draw(dst, dst.Bounds(), frame.Image, dst.Bounds().Min, draw.Src)
-				})
-			}
+			// The shared frame resends only the field cells and any text row
+			// that typing rewrote.
+			err = paintFounderFrame(session, canvas, view, frame)
 			if errors.Is(err, screen.ErrRedraw) {
 				continue
 			} else if err != nil {
 				return err
 			}
-			painted = view
 			var redrawBy time.Time
 			for {
 				var key door.Key
@@ -139,7 +129,8 @@ func readGraphicalField(session *door.Session, input *graphicalFieldInput, minim
 					return err
 				}
 				if key == door.KeyResize || key == screen.Redraw || view != canvas.Viewport() {
-					painted = screen.CanvasViewport{}
+					canvas.redraw()
+
 					break
 				}
 				if col, row, wheel, click := key.Mouse(); click {

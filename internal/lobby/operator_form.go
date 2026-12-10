@@ -175,7 +175,7 @@ func editOperatorForm(session *door.Session, backdrop func(image.Point) image.Im
 
 func readKittyOperatorForm(session *door.Session, backdrop func(image.Point) image.Image, input *operatorFormInput) (saved bool, err error) {
 	err = screen.WithKitty(menuPort{session}, func(ks *screen.KittyScreen) (err error) {
-		canvas := ks.Canvas()
+		canvas := newFounderCanvas(ks)
 		defer func() { err = errors.Join(err, canvas.Close()) }()
 		var drawn screen.CanvasViewport
 		var background image.Image
@@ -196,15 +196,8 @@ func readKittyOperatorForm(session *door.Session, backdrop func(image.Point) ima
 			if projectText {
 				err = paintFounderFrame(session, canvas, view, frame.founderFrame)
 			} else {
-				// Keep the dashboard intact as Kitty replaces the editable region.
-				// Use whole rows to keep the host's patch edge at the viewport edge.
-				band := image.Rect(0, frame.box.Min.Y, view.Pixels.X, frame.box.Max.Y)
-				err = canvas.Overlay(view, band, func(dst draw.Image) {
-					// Patches extend to cell boundaries, so fill the margin too.
-					draw.Draw(dst, dst.Bounds(), background, dst.Bounds().Min, draw.Src)
-					region := dst.Bounds().Intersect(frame.box)
-					draw.Draw(dst, region, frame.Image, region.Min, draw.Src)
-				})
+				// The shared frame sends only the form cells that changed.
+				err = canvas.present(view, frame.Image)
 			}
 			if errors.Is(err, screen.ErrRedraw) {
 				continue
@@ -232,6 +225,7 @@ func readKittyOperatorForm(session *door.Session, backdrop func(image.Point) ima
 					return err
 				}
 				if key == door.KeyResize || key == screen.Redraw {
+					canvas.redraw()
 					drawn = screen.CanvasViewport{}
 					break
 				}

@@ -82,16 +82,12 @@ func TestHostedAdventureHubPreviewsArtAndKeepsShortcuts(t *testing.T) {
 	}
 	start := len(output)
 	const placement = "c=80,r=43,z=10"
-	const final = "\x1b_Gm=0;"
 	output = term.waitFor(t, start, placement)
-	if !strings.Contains(output[start:], "Choose a home town and finish creating") {
+	output = term.waitUpload(t, start)
+	if !strings.Contains(term.screenText(), "Choose a home town and finish creating") {
 		t.Fatal("resizing changed the selected group or destination")
 	}
-	upload := start + strings.Index(output[start:], placement) + len(placement)
-	output = term.waitFor(t, upload, final)
-	end := upload + strings.Index(output[upload:], final) + len(final)
-	output = term.waitFor(t, end, "\x1b\\")
-	_ = uploadedPNG(t, output[start:], image.Pt(640, 688))
+	_ = term.screenPNG(t, start, image.Pt(640, 688))
 	press("q", "The company has no recovered weapons.")
 	press("B", "Review recovered weapons")
 	leaveActorTestDoor(t, term, press)

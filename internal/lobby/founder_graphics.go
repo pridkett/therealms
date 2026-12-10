@@ -2,7 +2,6 @@ package lobby
 
 import (
 	"errors"
-	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -59,7 +58,7 @@ func chooseFounderCanvas(terminal *door.Session, start door.Key, minimum image.P
 	shortcut func(key, focus door.Key) door.Key, retain func(action, focus door.Key) (door.Key, bool, error)) (chosen, lastFocus door.Key, err error) {
 	lastFocus = start
 	err = screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
-		canvas := ks.Canvas()
+		canvas := newFounderCanvas(ks)
 		defer func() { err = errors.Join(err, canvas.Close()) }()
 		for {
 			viewport := canvas.Viewport()
@@ -100,7 +99,7 @@ func chooseFounderCanvas(terminal *door.Session, start door.Key, minimum image.P
 	return chosen, lastFocus, err
 }
 
-func readFounderFrame(terminal *door.Session, canvas *screen.KittyCanvas, viewport screen.CanvasViewport, view founderFrame, focus door.Key,
+func readFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport screen.CanvasViewport, view founderFrame, focus door.Key,
 	shortcut func(key, focus door.Key) door.Key) (door.Key, door.Key, error) {
 	for {
 		key, err := terminal.GetKey()
@@ -108,6 +107,7 @@ func readFounderFrame(terminal *door.Session, canvas *screen.KittyCanvas, viewpo
 			return 0, focus, err
 		}
 		if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
+			canvas.redraw()
 			return 0, focus, nil
 		}
 		if x, y, hover := key.MouseHover(); hover {
@@ -154,25 +154,64 @@ func readFounderFrame(terminal *door.Session, canvas *screen.KittyCanvas, viewpo
 	}
 }
 
-func paintFounderFrame(terminal *door.Session, canvas *screen.KittyCanvas, viewport screen.CanvasViewport, frame founderFrame) error {
-	// Render the text backing first so its line erases leave the Kitty frame intact.
-	if err := founderTextProjection(terminal, viewport, frame.text); err != nil {
-		return err
-	}
-	return canvas.Paint(viewport, frame.Image)
+// founderCanvas presents founder-style frames through the shared Kitty
+// frame, so each update sends only the cells that changed.
+type founderCanvas struct {
+	*screen.KittyCanvas
+	text  realmspaint.TextRows
+	shown screen.CanvasViewport
+	buf   *image.NRGBA
 }
 
-// Give text-mode capture and terminal assistive tools the same current content
-// underneath the opaque canvas. The graphical controls are the pointer targets.
-func founderTextProjection(terminal *door.Session, view screen.CanvasViewport, lines []string) error {
-	var out strings.Builder
-	for i, line := range lines[:min(len(lines), view.Cells.Y)] {
-		fmt.Fprintf(&out, "\x1b[%d;1H\x1b[2K%s", i+1, clip(line, view.Cells.X-1))
+func newFounderCanvas(ks *screen.KittyScreen) *founderCanvas {
+	return &founderCanvas{KittyCanvas: ks.Canvas()}
+}
+
+func paintFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport screen.CanvasViewport, frame founderFrame) error {
+	// Give text-mode capture and terminal assistive tools the same current
+	// content underneath the opaque canvas. The graphical controls are the
+	// pointer targets.
+	if viewport != canvas.shown {
+		canvas.text.Forget()
+		canvas.shown = viewport
 	}
-	if _, err := terminal.Write([]byte(out.String())); err != nil {
+	for row := 1; row <= viewport.Cells.Y; row++ {
+		line := ""
+		if row <= len(frame.text) {
+			line = clip(frame.text[row-1], viewport.Cells.X-1)
+		}
+		canvas.text.Set(1, row, line)
+	}
+	if err := canvas.writeText(terminal, viewport); err != nil {
 		return err
 	}
+	return canvas.present(viewport, frame.Image)
+}
+
+func (c *founderCanvas) writeText(terminal *door.Session, viewport screen.CanvasViewport) error {
+	out, erased := c.text.Take(viewport.Cells.X)
+	if out == "" {
+		return nil
+	}
+	if _, err := terminal.Write([]byte(out)); err != nil {
+		return err
+	}
+	c.Refresh(realmspaint.CellPixels(erased, image.Rect(1, 1, viewport.Cells.X+1, viewport.Cells.Y+1), viewport.Pixels)...)
 	return terminal.Flush()
+}
+
+// redraw resends the whole frame and its text after the terminal was
+// resized or the host drew over the screen.
+func (c *founderCanvas) redraw() {
+	c.Invalidate()
+	c.text.Forget()
+}
+
+// present sends the cells of art that differ from the last frame.
+func (c *founderCanvas) present(viewport screen.CanvasViewport, art image.Image) error {
+	c.buf = realmspaint.NRGBA(art, c.buf)
+	_, err := c.Present(viewport, c.buf, nil)
+	return err
 }
 
 type founderType struct {

@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"github.com/pridkett/bbs-common/cells"
+	"github.com/pridkett/bbs-common/kitty"
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/realmspaint"
 	"github.com/pridkett/therealms/world"
 	imagescale "golang.org/x/image/draw"
 )
@@ -39,7 +41,10 @@ type board struct {
 	spell          expedition.SpellPreview
 	layout         viewport
 	placedView     viewport
-	base           screen.ImageID
+	frame          kitty.Frame
+	text           realmspaint.TextRows
+	raster         *image.NRGBA
+	where          kitty.FramePlacement
 	background     *image.RGBA
 	repaint        bool
 	statusDirty    bool
@@ -107,12 +112,11 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 			}
 			if b.data.Site == expedition.AmbushSite {
 				b.menuKind = "report"
-				b.base, b.repaint, b.focusDirty = 0, true, true
+				b.repaint, b.focusDirty = true, true
 				return screen.WithKitty(session, b.run)
 			}
 			return showResult(session, b.data)
 		}
-		b.base = 0
 		b.repaint, b.focusDirty = true, true
 		b.menu, b.menuKind = nil, ""
 		if err := screen.WithKitty(session, b.run); err != nil {
@@ -155,8 +159,10 @@ func sceneFocus(scene world.WestgateScene) expedition.Point {
 	return expedition.Point{X: 8, Y: 6}
 }
 
-func (b *board) run(terminal *screen.KittyScreen) error {
-	b.port.Print("\x1b[0m\x1b[2J")
+func (b *board) run(terminal *screen.KittyScreen) (err error) {
+	defer func() { err = errors.Join(err, b.frame.Close(b.send)) }()
+	b.raster = nil
+	b.clear()
 	discardPointer := false
 	for b.ctx.Err() == nil {
 		if err := b.refreshShared(); err != nil {
@@ -229,7 +235,7 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 			b.background = b.assets.sceneAt(b.data, b.layout.camera, overrides, b.layout.tilePixels)
 		}
 		if b.layout != b.placedView {
-			b.port.Print("\x1b[0m\x1b[2J")
+			b.clear()
 		}
 		b.lastFrame = frame
 		b.repaint, b.focusDirty = false, true
@@ -302,17 +308,55 @@ func (b *board) drawMap(terminal *screen.KittyScreen, frame image.Image) error {
 		g := b.layout.geometry
 		placement = screen.Placement{Col: 1, Row: 1, Cols: g.Cells.X, Rows: g.Cells.Y}
 	}
-	encoded, err := pngBytes(frame)
-	if err != nil {
+	g := b.layout.geometry
+	var measured image.Point
+	if g.Measured {
+		measured = g.Pixels
+	}
+	cells := image.Rect(placement.Col, placement.Row, placement.Col+placement.Cols, placement.Row+placement.Rows)
+	where, ok := kitty.NewViewport(g.Cells, measured).FramePlacement(cells, placement.Z)
+	if !ok {
+		return errors.New("Kitty placement is outside the current terminal")
+	}
+	b.raster = realmspaint.NRGBA(frame, b.raster)
+	// The shared frame sends only the cells that changed since the last
+	// presentation, or a complete image when the placement moved.
+	if _, err := b.frame.Present(b.raster, where, nil, b.send); err != nil {
 		return err
 	}
-	next, err := terminal.Draw(encoded, placement)
-	if err != nil {
-		return err
+	b.where = where
+	return nil
+}
+
+// send writes Kitty output and flushes it to the caller.
+func (b *board) send(output string) error {
+	b.port.Print(output)
+	return b.port.Flush()
+}
+
+// clear erases the screen. ESC [2J also removes Kitty placements, so the
+// next frame is sent whole.
+func (b *board) clear() {
+	b.port.Print("\x1b[0m\x1b[2J")
+	b.frame.Invalidate()
+	b.text.Cleared()
+}
+
+// flushText writes the text rows that changed. Clients that keep one image
+// per cell lose the art under them, so those cells are sent again with the
+// next frame.
+func (b *board) flushText() error {
+	out, erased := b.text.Take(b.layout.geometry.Cells.X)
+	if out == "" {
+		return nil
 	}
-	old := b.base
-	b.base = next
-	return terminal.Release(old)
+	b.port.Print(out)
+	if b.raster != nil {
+		w := b.where
+		area := image.Rect(w.Col, w.Row, w.Col+w.Cols, w.Row+w.Rows)
+		b.frame.Refresh(realmspaint.CellPixels(erased, area, b.raster.Bounds().Size())...)
+	}
+	return b.port.Flush()
 }
 
 type button struct {
@@ -439,7 +483,14 @@ func (b *board) readout() battleReadout {
 	return battleReadout{title: title, turn: turn, header: header, message: message}
 }
 
-func (b *board) paintStatus() error { return b.paintStatusText(b.readout()) }
+func (b *board) paintStatus() error {
+	if err := b.paintStatusText(b.readout()); err != nil || b.raster == nil {
+		return err
+	}
+	// Restore any art that the status text displaced.
+	_, err := b.frame.Present(b.raster, b.where, nil, b.send)
+	return err
+}
 
 func (b *board) paintStatusText(readout battleReadout) error {
 	b.statusDirty = false
@@ -449,7 +500,7 @@ func (b *board) paintStatusText(readout battleReadout) error {
 		bar = append(bar, "["+action.label+"]")
 	}
 	paint := func(row int, value string) {
-		b.port.Print(fmt.Sprintf("\x1b[%d;1H\x1b[0m\x1b[2K%s", row, fit(value, cols-1)))
+		b.text.Set(1, row, fit(value, cols-1))
 	}
 	paint(1, readout.header)
 	focus := b.focusText()
@@ -469,7 +520,7 @@ func (b *board) paintStatusText(readout battleReadout) error {
 	} else if b.layout.turnStrip {
 		paint(2, b.initiativeStrip())
 	}
-	return b.port.Flush()
+	return b.flushText()
 }
 
 func (b *board) hit(col, row int) (expedition.Point, bool) {

@@ -216,7 +216,8 @@ func actorTestPress(t *testing.T, term *terminalHarness, output *string) func(st
 		offset := len(*output)
 		term.send(t, keys)
 		*output = term.waitFor(t, offset, want)
-		return (*output)[offset:]
+		// Unchanged rows are not sent again; include what the screen shows.
+		return (*output)[offset:] + "\n" + term.screenText()
 	}
 }
 
@@ -266,12 +267,9 @@ func uploadedPNG(t *testing.T, output string, size image.Point) image.Image {
 // A composed battle projects accessible text before transmitting the image.
 func waitTacticalPNG(t *testing.T, term *terminalHarness, output *string, start int, marker string, size image.Point) image.Image {
 	t.Helper()
-	text := term.waitFor(t, start, marker)
-	afterText := start + strings.Index(text[start:], marker) + len(marker)
-	data := term.waitFor(t, afterText, "m=0;")
-	final := afterText + strings.Index(data[afterText:], "m=0;") + len("m=0;")
-	*output = term.waitFor(t, final, "\x1b\\")
-	return uploadedPNG(t, (*output)[afterText:], size)
+	term.waitFor(t, start, marker)
+	*output = term.waitUpload(t, start)
+	return term.screenPNG(t, start, size)
 }
 
 func slingerLooks(t *testing.T, scene world.WestgateScene) map[string]int {

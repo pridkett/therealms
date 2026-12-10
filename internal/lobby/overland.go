@@ -78,7 +78,7 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 	base screen.Menu, notice string, cursor *overlandCursor) (selected int, err error) {
 	selected = -1
 	err = screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
-		canvas := ks.Canvas()
+		canvas := newFounderCanvas(ks)
 		defer canvas.WatchMouseDrag()()
 		defer func() { err = errors.Join(err, canvas.Close()) }()
 		survey, err := client.SurveyFrontier(ctx, scope)
@@ -111,6 +111,7 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 					return err
 				}
 				if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
+					canvas.redraw()
 					cursor.drag = nil
 					break
 				}

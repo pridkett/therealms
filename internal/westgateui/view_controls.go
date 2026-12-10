@@ -1,7 +1,6 @@
 package westgateui
 
 import (
-	"fmt"
 	"image"
 	"image/color"
 	"slices"
@@ -25,7 +24,7 @@ func drawRemembered(dst *image.RGBA, at image.Point) {
 
 func (b *board) paintInitiative(col, end, width int) {
 	paint := func(row int, text string) {
-		b.port.Print(fmt.Sprintf("\x1b[%d;%dH\x1b[K%s", row, col, fit(text, width)))
+		b.text.Set(col, row, fit(text, width))
 	}
 	names := b.initiativeNames()
 	if len(names) > 0 {

@@ -20,8 +20,9 @@ func chooseRulerPage(session *door.Session, rulers []world.Ruler, items []screen
 	if len(rulers) == 0 {
 		preview = -1
 	}
-	err := screen.WithKitty(session, func(terminal *screen.KittyScreen) error {
+	err := screen.WithKitty(session, func(terminal *screen.KittyScreen) (err error) {
 		canvas := terminal.Canvas()
+		defer func() { err = errors.Join(err, canvas.Close()) }()
 		pictures := make(map[int]image.Image, len(rulers)+1)
 		previewArt := func() (*world.Ruler, image.Image, error) {
 			var ruler *world.Ruler
@@ -42,31 +43,30 @@ func chooseRulerPage(session *door.Session, rulers []world.Ruler, items []screen
 		var current screen.CanvasViewport
 		var view rulerPickerLayout
 		var base image.Image
-		var damage image.Rectangle
+		var frame *image.NRGBA
 		paintedFocus, paintedPreview := -1, -1
 		for {
 			viewport := canvas.Viewport()
 			if viewport != current {
 				view = layoutRulerPicker(viewport, len(rulers), len(items))
+				// The full text backing starts with ESC [2J, which removes Kitty
+				// placements, so the next frame is sent in full.
 				if err := paintRulerText(session, view, rulers, items, preview, page, message, realmName, true); err != nil {
 					return err
 				}
+				canvas.Invalidate()
 				base = paintRulerBase(view, items, page, message, realmName)
-				frame := base
-				damage = image.Rectangle{}
+				frame = image.NewNRGBA(image.Rectangle{Max: base.Bounds().Size()})
+				draw.Draw(frame, frame.Rect, base, base.Bounds().Min, draw.Src)
 				if view.usable {
 					ruler, picture, err := previewArt()
 					if err != nil {
 						return err
 					}
-					composed := image.NewNRGBA(view.canvas)
-					draw.Draw(composed, composed.Bounds(), base, image.Point{}, draw.Src)
-					paintRulerAction(composed, view, focus, items[focus], true)
-					paintRulerPreview(composed, view, ruler, picture)
-					frame = composed
-					damage = view.actions[focus].Union(view.preview)
+					paintRulerAction(frame, view, focus, items[focus], true)
+					paintRulerPreview(frame, view, ruler, picture)
 				}
-				if err := canvas.Paint(viewport, frame); errors.Is(err, screen.ErrRedraw) {
+				if _, err := canvas.Present(viewport, frame, nil); errors.Is(err, screen.ErrRedraw) {
 					continue
 				} else if err != nil {
 					return err
@@ -82,14 +82,17 @@ func chooseRulerPage(session *door.Session, rulers []world.Ruler, items []screen
 					if err := paintRulerText(session, view, rulers, items, preview, page, message, realmName, false); err != nil {
 						return err
 					}
+					// The card text sits under the preview art.
+					canvas.Refresh(view.preview)
 				}
-				damage = damage.Union(view.actions[focus]).Union(view.preview)
-				err = canvas.Overlay(viewport, damage, func(dst draw.Image) {
-					// Restore the previous hot spot before drawing its replacement.
-					draw.Draw(dst, dst.Bounds(), base, dst.Bounds().Min, draw.Src)
-					paintRulerAction(dst, view, focus, items[focus], true)
-					paintRulerPreview(dst, view, ruler, picture)
-				})
+				// Restore the previous hot spot before drawing its replacement.
+				damage := []image.Rectangle{view.actions[paintedFocus], view.actions[focus], view.preview}
+				for _, box := range damage {
+					draw.Draw(frame, box, base, box.Min, draw.Src)
+				}
+				paintRulerAction(frame, view, focus, items[focus], true)
+				paintRulerPreview(frame, view, ruler, picture)
+				_, err = canvas.Present(viewport, frame, damage)
 				if errors.Is(err, screen.ErrRedraw) {
 					current = screen.CanvasViewport{}
 					continue
@@ -108,6 +111,7 @@ func chooseRulerPage(session *door.Session, rulers []world.Ruler, items []screen
 				return nil
 			}
 			if key == door.KeyResize || key == screen.Redraw || key == 12 || canvas.Viewport() != viewport {
+				canvas.Invalidate()
 				current = screen.CanvasViewport{}
 				continue
 			}

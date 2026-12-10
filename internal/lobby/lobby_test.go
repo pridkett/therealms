@@ -18,6 +18,7 @@ import (
 	"github.com/creack/pty"
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/kittytest"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -198,6 +199,7 @@ type terminalHarness struct {
 	master *os.File
 	chunks chan string
 	output strings.Builder
+	screen *kittytest.Screen
 	done   chan struct{}
 	err    error
 }
@@ -275,23 +277,126 @@ func openLobbyTerminal(t *testing.T, run func(context.Context, *door.Session) er
 	return h
 }
 
+// waitFor returns once the output after offset contains fragment. Screens
+// that rewrite only the rows that changed may show new plain text without
+// sending a whole row, so once the door answers, text on the settled screen
+// also satisfies it.
 func (h *terminalHarness) waitFor(t *testing.T, offset int, fragment string) string {
 	t.Helper()
 	timeout := time.NewTimer(5 * time.Second)
 	defer timeout.Stop()
+	// Text that is already on screen may stay unchanged, so wait longer for
+	// the door to finish answering before trusting the screen.
+	plain := !strings.ContainsAny(fragment, "\x1b\r\n")
+	pause := 40 * time.Millisecond
+	if strings.Contains(h.screenText(), fragment) {
+		pause = 200 * time.Millisecond
+	}
+	var quiet <-chan time.Time
 	for !strings.Contains(h.output.String()[offset:], fragment) {
+		if quiet == nil && plain && h.output.Len() > offset {
+			quiet = time.After(pause)
+		}
 		select {
 		case chunk, ok := <-h.chunks:
 			if !ok {
 				t.Fatalf("PTY closed waiting for %q", fragment)
 			}
-			h.output.WriteString(chunk)
+			h.record(chunk)
+			quiet = nil
+		case <-quiet:
+			if strings.Contains(h.screenText(), fragment) {
+				return h.output.String()
+			}
+			quiet = make(chan time.Time) // Wait for more output.
 		case <-timeout.C:
 			output := h.output.String()
 			t.Fatalf("PTY did not produce %q; tail: %q", fragment, output[max(0, len(output)-550):])
 		}
 	}
 	return h.output.String()
+}
+
+// settle reads output until the door has been quiet briefly.
+func (h *terminalHarness) settle(t *testing.T) string {
+	t.Helper()
+	timeout := time.NewTimer(5 * time.Second)
+	defer timeout.Stop()
+	for {
+		select {
+		case chunk, ok := <-h.chunks:
+			if !ok {
+				return h.output.String()
+			}
+			h.record(chunk)
+		case <-time.After(60 * time.Millisecond):
+			return h.output.String()
+		case <-timeout.C:
+			t.Fatal("door output did not settle")
+		}
+	}
+}
+
+func (h *terminalHarness) record(chunk string) {
+	h.output.WriteString(chunk)
+	if size, err := pty.GetsizeFull(h.master); err == nil && size.Cols > 0 && size.Rows > 0 {
+		cell := image.Pt(8, 16)
+		if size.X > 0 && size.Y > 0 {
+			cell = image.Pt(int(size.X)/int(size.Cols), int(size.Y)/int(size.Rows))
+		}
+		if h.screen == nil {
+			h.screen = kittytest.New(int(size.Cols), int(size.Rows), cell)
+		}
+		h.screen.Resize(int(size.Cols), int(size.Rows), cell)
+	}
+	if h.screen != nil {
+		h.screen.Write(chunk)
+	}
+}
+
+func (h *terminalHarness) screenText() string {
+	if h.screen == nil {
+		return ""
+	}
+	return h.screen.Text()
+}
+
+// screenPNG renders what a Kitty terminal shows after the output so far,
+// once output[since:] has delivered an image or patch of the given size.
+func (h *terminalHarness) screenPNG(t *testing.T, since int, size image.Point) image.Image {
+	t.Helper()
+	output := h.output.String()
+	if !kittytest.Uploaded(output[since:]) {
+		t.Fatalf("terminal did not update its %v Kitty frame", size)
+	}
+	if h.screen == nil || h.screen.Errors() != 0 {
+		t.Fatal("the terminal rejected a Kitty command")
+	}
+	img := h.screen.Image()
+	if img.Bounds().Size() != size {
+		t.Fatalf("screen is %v, want %v", img.Bounds().Size(), size)
+	}
+	return img
+}
+
+// waitUpload waits for a complete Kitty upload after offset and the rest of
+// that presentation.
+func (h *terminalHarness) waitUpload(t *testing.T, offset int) string {
+	t.Helper()
+	timeout := time.NewTimer(5 * time.Second)
+	defer timeout.Stop()
+	for kittytest.UploadEnd(h.output.String()[offset:]) < 0 {
+		select {
+		case chunk, ok := <-h.chunks:
+			if !ok {
+				t.Fatal("PTY closed waiting for a Kitty upload")
+			}
+			h.record(chunk)
+		case <-timeout.C:
+			t.Fatal("terminal did not receive a Kitty upload")
+		}
+	}
+	return h.settle(t)
 }
 
 func (h *terminalHarness) send(t *testing.T, data string) {
@@ -319,7 +424,7 @@ func (h *terminalHarness) waitExit(t *testing.T) {
 				chunks = nil
 				continue
 			}
-			h.output.WriteString(chunk)
+			h.record(chunk)
 		case <-timer.C:
 			t.Fatal("door did not exit")
 		}
