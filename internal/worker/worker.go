@@ -107,6 +107,7 @@ func Run(ctx context.Context, config Config) error {
 	slog.Info("Realms world worker ready", "world", config.WorldID, "database", dbPath, "socket", config.Socket)
 
 	server := &http.Server{
+		BaseContext:       func(net.Listener) context.Context { return ctx },
 		Handler:           s.routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,

@@ -1,8 +1,10 @@
 package worker
 
 import (
+	"context"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/pridkett/therealms/world"
 )
@@ -14,8 +16,13 @@ func (s *store) clockRoutes(mux *http.ServeMux) {
 			writeResponse(w, nil, err)
 			return
 		}
-		scope, err := s.openSession(r.Context(), ruler)
-		writeResponse(w, scope, err)
+		terminal := r.URL.Query().Get("terminal") == "1"
+		ruler.PresenceLease = ruler.PresenceLease || terminal
+		start, err := s.openSession(r.Context(), ruler)
+		writeResponse(w, start, err)
+		if err == nil && terminal {
+			s.watchTerminalPresence(w, r, start.Scope)
+		}
 	})
 	mux.HandleFunc("POST /v1/sessions/end", func(w http.ResponseWriter, r *http.Request) {
 		var exit world.SessionExit
@@ -73,4 +80,28 @@ func (s *store) clockRoutes(mux *http.ServeMux) {
 		receipt, err := s.advanceExpedition(r.Context(), command)
 		writeResponse(w, receipt, err)
 	})
+}
+
+func (s *store) watchTerminalPresence(w http.ResponseWriter, r *http.Request, scope world.Scope) {
+	ctx := r.Context()
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		_ = s.leaveSession(closeCtx, world.SessionExit{Scope: scope, Interrupted: true})
+	}()
+	if err := http.NewResponseController(w).Flush(); err != nil {
+		return
+	}
+	heartbeat := time.NewTicker(30 * time.Second)
+	defer heartbeat.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-heartbeat.C:
+			if _, err := s.snapshot(ctx, scope); err != nil {
+				return
+			}
+		}
+	}
 }

@@ -90,3 +90,51 @@ func TestRealmControllerLeaseAndSavedPlay(t *testing.T) {
 		t.Fatalf("new board day = %+v, %v", newDay, err)
 	}
 }
+
+func TestTerminalConnectionDropReleasesWorldWithoutWaitingForExpiry(t *testing.T) {
+	config, _ := timedConfig(t, instant("2026-12-10T06:50:00Z"))
+	client, _, ctx := runTimedWorld(t, config)
+	owner := world.OwnerRef{WorldID: config.WorldID, OwnerID: "terminal-owner"}
+	ruler := createTestRuler(t, ctx, client, owner, "Mara")
+	ref := world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID}
+	start, presence, err := client.OpenTerminalSession(ctx, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = presence.Close() })
+	if err := client.SaveSessionView(ctx, world.SessionCheckpoint{Scope: start.Scope, View: world.ViewOverland}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.OpenSession(ctx, ref)
+	checkRemoteError(t, err, "active_terminal")
+
+	// Closing the underlying connection simulates a process killed before
+	// it can send an end request. The frozen clock rules out lease expiry.
+	_ = presence.Close()
+	deadline := time.After(2 * time.Second)
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		restored, connection, err := client.OpenTerminalSession(ctx, ref)
+		if err == nil {
+			defer connection.Close()
+			if restored.Resume == nil || !restored.Resume.Interrupted || restored.Resume.View != world.ViewOverland {
+				t.Fatalf("rejoined without saved overland state: %+v", restored.Resume)
+			}
+			if err := client.EndSession(ctx, restored.Scope); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+		checkRemoteError(t, err, "active_terminal")
+		select {
+		case <-deadline:
+			t.Fatal("the terminal controller remained active after closing its live connection")
+		case <-ticker.C:
+		}
+	}
+	page, err := client.ListRulers(ctx, world.RulerQuery{OwnerRef: owner})
+	if err != nil || page.Activity == nil || page.Activity.Interrupted || page.Activity.Controller != "" {
+		t.Fatalf("a normal end was recorded as interrupted: %+v, %v", page.Activity, err)
+	}
+}

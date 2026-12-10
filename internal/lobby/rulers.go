@@ -129,13 +129,14 @@ func openRuler(ctx context.Context, terminal *door.Session, client *world.Client
 	if err != nil || entry == nil {
 		return err
 	}
-	start, err := client.OpenSession(ctx, world.RulerRef{
-		WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID, MailEntry: entry, PresenceLease: true,
+	start, presence, err := client.OpenTerminalSession(ctx, world.RulerRef{
+		WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID, MailEntry: entry,
 	})
 	if err != nil {
 		return err
 	}
 	scope := start.Scope
+	defer presence.Close()
 	defer func() {
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 		defer cancel()
@@ -143,24 +144,8 @@ func openRuler(ctx context.Context, terminal *door.Session, client *world.Client
 			Scope: scope, Interrupted: playErr != nil || ctx.Err() != nil,
 		})
 	}()
-	presence, cancelPresence := context.WithCancel(ctx)
-	defer cancelPresence()
-	go keepRulerPresent(presence, client, scope)
 	if err := resumeWorld(ctx, terminal, client, scope, start.Resume, sound); err != nil {
 		return err
 	}
 	return rulerWorld(ctx, terminal, client, scope, ruler, sound)
-}
-
-func keepRulerPresent(ctx context.Context, client *world.Client, scope world.Scope) {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			_, _ = client.Snapshot(ctx, scope)
-		}
-	}
 }

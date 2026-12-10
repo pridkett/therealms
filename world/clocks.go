@@ -3,6 +3,7 @@ package world
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -98,6 +99,42 @@ func (c *Client) OpenSession(ctx context.Context, ruler RulerRef) (SessionStart,
 	var start SessionStart
 	err := c.call(ctx, http.MethodPost, "/v1/sessions/start", ruler, &start)
 	return start, err
+}
+
+// OpenTerminalSession ties presence to the worker connection. The caller
+// closes it after leaving the world.
+func (c *Client) OpenTerminalSession(ctx context.Context, ruler RulerRef) (SessionStart, io.Closer, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	timer := time.AfterFunc(c.http.Timeout, cancel)
+	defer timer.Stop()
+	req, err := worldRequest(ctx, http.MethodPost, "/v1/sessions/start?terminal=1", ruler)
+	if err != nil {
+		cancel()
+		return SessionStart{}, nil, err
+	}
+	client := http.Client{Transport: c.http.Transport}
+	res, err := client.Do(req)
+	if err != nil {
+		cancel()
+		return SessionStart{}, nil, err
+	}
+	connection := terminalPresence{ReadCloser: res.Body, cancel: cancel}
+	var start SessionStart
+	if err := decodeResponse(res, &start); err != nil {
+		_ = connection.Close()
+		return SessionStart{}, nil, err
+	}
+	return start, connection, nil
+}
+
+type terminalPresence struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (p terminalPresence) Close() error {
+	p.cancel()
+	return p.ReadCloser.Close()
 }
 
 func (c *Client) EndSession(ctx context.Context, scope Scope) error {
