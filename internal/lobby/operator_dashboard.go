@@ -64,7 +64,8 @@ func paintOperatorAction(p *founderPainter, box image.Rectangle, item screen.Ite
 		paper, border, ink = founderFocus, founderGold, founderGold
 	}
 	p.panel(box, paper, border)
-	badge := image.Rect(box.Min.X+p.u(6), box.Min.Y+p.u(6), box.Min.X+p.u(30), box.Max.Y-p.u(6))
+	badgeInset := min(p.u(6), max(p.u(1), (box.Dy()-p.u(18))/2))
+	badge := image.Rect(box.Min.X+p.u(6), box.Min.Y+badgeInset, box.Min.X+p.u(30), box.Max.Y-badgeInset)
 	p.panel(badge, founderWell, border)
 	p.write(badge, string(item.Key), 14, true, ink, true)
 	label := image.Rect(badge.Max.X+p.u(8), box.Min.Y, box.Max.X-p.u(7), box.Max.Y)

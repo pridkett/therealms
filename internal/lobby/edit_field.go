@@ -216,13 +216,15 @@ func paintGraphicalFieldValue(p *founderPainter, field image.Rectangle, model gr
 		edge = founderGold
 	}
 	p.panel(field, founderWell, edge)
-	textBox := field.Inset(p.u(9))
 	face := p.face(21, false)
+	metrics := face.Metrics()
+	horizontal := p.u(9)
+	vertical := min(horizontal, max(0, (field.Dy()-metrics.Height.Ceil())/2))
+	textBox := image.Rect(field.Min.X+horizontal, field.Min.Y+vertical, field.Max.X-horizontal, field.Max.Y-vertical)
 	start := 0
 	for start < model.cursor && font.MeasureString(face, string(model.name[start:model.cursor])).Ceil() > textBox.Dx()-p.u(5) {
 		start++
 	}
-	metrics := face.Metrics()
 	writer := font.Drawer{Dst: p.NRGBA.SubImage(textBox.Intersect(p.Bounds())).(*image.NRGBA), Src: image.NewUniform(founderPaper),
 		Face: face, Dot: fixed.P(textBox.Min.X, textBox.Min.Y+(textBox.Dy()-metrics.Height.Ceil())/2+metrics.Ascent.Ceil())}
 	writer.DrawString(string(model.name[start:]))
