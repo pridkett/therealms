@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/creack/pty"
+	"github.com/pridkett/bbs-common/input"
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/expedition"
@@ -78,7 +79,7 @@ func TestOverlandChartRoutesAndHitTargets(t *testing.T) {
 	if road != 1<<2|1<<5 {
 		t.Fatalf("causeway did not connect to both matching road edges: %06b", road)
 	}
-	if key, redraw := chart.activate(&cursor, 'V'); key != 0 || !redraw || !cursor.wide {
+	if key, redraw := chart.activate(&cursor, 'V'); key != 0 || !redraw || cursor.scale != overlandSurveyed {
 		t.Fatal("survey shortcut triggered travel or failed to zoom")
 	}
 	if frame := paintOverland(image.Pt(640, 400), atlas, chart, cursor); len(frame.cells) <= 91 {
@@ -147,8 +148,8 @@ func TestOverlandPotentialSiteMarkerStaysDistinctFromTownAndParty(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, wide := range []bool{false, true} {
-		frame := paintOverland(image.Pt(640, 400), atlas, chart, overlandCursor{hex: potential.At, focused: true, wide: wide})
+	for _, scale := range []overlandScale{overlandLocal, overlandSurveyed} {
+		frame := paintOverland(image.Pt(640, 400), atlas, chart, overlandCursor{hex: potential.At, focused: true, scale: scale})
 		for _, cell := range frame.cells {
 			if cell.at != home.At && cell.at != potential.At {
 				continue
@@ -162,7 +163,7 @@ func TestOverlandPotentialSiteMarkerStaysDistinctFromTownAndParty(t *testing.T) 
 				}
 			}
 			if flag != (cell.at == potential.At) {
-				t.Fatalf("survey flag on %v = %v in wide view %v", cell.at, flag, wide)
+				t.Fatalf("survey flag on %v = %v in wide view %v", cell.at, flag, scale)
 			}
 		}
 		for _, want := range []string{potentialTownSite, foundingSiteHint, "Unclaimed land · no town services", "Map key: Town · Potential site"} {
@@ -292,7 +293,7 @@ func TestSurveyPansToRememberedGroundWithoutRevealingFog(t *testing.T) {
 	if !hasHex(travel.Hex{R: -3}) {
 		t.Fatal("local chart dropped remembered terrain three hexes away")
 	}
-	chart.zoom(&cursor, true)
+	chart.zoom(&cursor, overlandSurveyed)
 	for cursor.hex != distant {
 		frame = paintOverland(size, atlas, chart, cursor)
 		if !chart.moveFocus(&cursor, frame, door.KeyUp) {
@@ -350,11 +351,11 @@ func TestOverlandFillsAndClipsTheChartViewport(t *testing.T) {
 	view := world.TravelView{Location: world.Location{Hex: travel.Landmark{At: origin}}}
 	chart := newOverlandMap(view, screen.Menu{}, []frontier.Tile{{At: water, Terrain: "water", Passable: true}}, "")
 	for _, size := range []image.Point{image.Pt(640, 400), image.Pt(640, 688), image.Pt(1100, 400)} {
-		for _, wide := range []bool{false, true} {
+		for _, scale := range []overlandScale{overlandLocal, overlandSurveyed} {
 			p := newFounderPainter(size)
 			panel := image.Rect(22, 65, size.X*2/3, size.Y-34)
 			frame := overlandFrame{chart: panel}
-			cursor := overlandCursor{hex: origin, focused: true, wide: wide}
+			cursor := overlandCursor{hex: origin, focused: true, scale: scale}
 			chart.paintTerrain(p, atlas, &frame, cursor, nil)
 
 			partial := map[travel.Hex]bool{}
@@ -367,7 +368,7 @@ func TestOverlandFillsAndClipsTheChartViewport(t *testing.T) {
 				if cell.at == water {
 					c := p.NRGBAAt(cell.center.X, cell.center.Y)
 					if c.G < c.R+20 || c.B < c.R+20 {
-						t.Fatalf("water lost its teal color at %v (wide %v): %v", size, wide, c)
+						t.Fatalf("water lost its teal color at %v (scale %v): %v", size, scale, c)
 					}
 				}
 			}
@@ -375,7 +376,7 @@ func TestOverlandFillsAndClipsTheChartViewport(t *testing.T) {
 				t.Helper()
 				at, hit := frame.hexAt(pt)
 				if !hit {
-					t.Fatalf("pixel %v did not hit the map at %v (wide %v)", pt, size, wide)
+					t.Fatalf("pixel %v did not hit the map at %v (scale %v)", pt, size, scale)
 				}
 				c := p.NRGBAAt(pt.X, pt.Y)
 				if c.R != c.G || c.G != c.B || c.R < 25 {
@@ -393,7 +394,7 @@ func TestOverlandFillsAndClipsTheChartViewport(t *testing.T) {
 				right = checkEdge(image.Pt(panel.Max.X-1, y)) || right
 			}
 			if !top || !bottom || !left || !right {
-				t.Fatalf("viewport lacked partial hexes at %v (wide %v): top %v bottom %v left %v right %v", size, wide, top, bottom, left, right)
+				t.Fatalf("viewport lacked partial hexes at %v (scale %v): top %v bottom %v left %v right %v", size, scale, top, bottom, left, right)
 			}
 
 			edge := image.Pt(panel.Min.X, (panel.Min.Y+panel.Max.Y)/2)
@@ -411,5 +412,83 @@ func TestOverlandFillsAndClipsTheChartViewport(t *testing.T) {
 			}
 			p.close()
 		}
+	}
+}
+
+func TestWorldOverviewFindsDistantHomeAndPansWithoutTravel(t *testing.T) {
+	home := world.Settlement{At: travel.Home, Name: "Westgate Ford", Kind: world.SettlementTown}
+	town := world.Settlement{At: travel.Hex{Q: 18}, Name: "Riverside", Kind: world.SettlementTown}
+	party := travel.Hex{Q: 40}
+	view := world.TravelView{
+		Location:  world.Location{Hex: travel.Landmark{At: party}},
+		Neighbors: []travel.Landmark{{At: travel.Hex{Q: 39}, Cost: 1}},
+		Rules:     world.MovementRules{UnitsPerHex: 3, DailyHexes: 8}, Home: &home,
+	}
+	var known []frontier.Tile
+	for q := 0; q <= party.Q; q++ {
+		known = append(known, frontier.Tile{At: travel.Hex{Q: q}, Terrain: "plains", Road: true, Passable: true})
+	}
+	menu := screen.Menu{Title: "Westgate overland map", Items: []screen.Item{{Key: '1', Label: "West"}}}
+	chart := newOverlandMap(view, menu, known, "", town)
+	var cursor overlandCursor
+	cursor.recenter(party)
+	if action, redraw := chart.activate(&cursor, 'F'); action != 0 || !redraw || cursor.scale != overlandOverview ||
+		cursor.hex != home.At || !cursor.homeward {
+		t.Fatalf("find town did not select the home route: %+v", cursor)
+	}
+	atlas, err := loadRegionalAtlas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	size := image.Pt(640, 384)
+	viewport := screen.CanvasViewport{Cells: image.Pt(80, 24), Pixels: size}
+	frame := paintOverland(size, atlas, chart, cursor)
+	for _, label := range []string{"World overview", "Your home town", "Selected: Westgate Ford", "Cheapest route 40", "[F] Find town"} {
+		if !strings.Contains(strings.Join(frame.text, "\n"), label) {
+			t.Errorf("overview omitted %q", label)
+		}
+	}
+	cell := frame.projection.point
+	for _, at := range []travel.Hex{home.At, town.At, party} {
+		point := cell(at)
+		if got, hit := frame.hexAt(point); !hit || got != at {
+			t.Fatalf("overview at %v pointed to %v (%v)", at, got, hit)
+		}
+	}
+	if action, _ := chart.activate(&cursor, 'G'); action != 0 {
+		t.Fatal("previewing the home route spent movement")
+	}
+	chart.view.Remaining = 12
+	if action, _ := chart.activate(&cursor, 'G'); action != '1' {
+		t.Fatal("the home route did not offer the first step")
+	}
+	cursor.partyMoved(view.Neighbors[0].At)
+	if cursor.hex != home.At {
+		t.Fatal("taking a step dropped the selected home town")
+	}
+	// Clicking the overview navigates to that part of the map. It never
+	// spends movement, even within one hex of the party.
+	point := cell(town.At)
+	chart.input(viewport, frame, &cursor, input.MouseKey(0, point.X/8+1, point.Y/16+1))
+	if cursor.scale != overlandSurveyed || overlandDistance(cursor.center, town.At) > 1 {
+		t.Fatalf("overview click did not zoom to Riverside: %+v", cursor)
+	}
+	center := cursor.center
+	frame = paintOverland(size, atlas, chart, cursor)
+	point = frame.chart.Min.Add(frame.chart.Size().Div(2))
+	col, row := point.X/8+1, point.Y/16+1
+	chart.input(viewport, frame, &cursor, input.MouseKey(0, col, row))
+	if action, redraw := chart.input(viewport, frame, &cursor, input.MouseKey(32, col+7, row)); action != 0 || !redraw || cursor.center.Q >= center.Q {
+		t.Fatalf("dragging right did not pan west: %+v", cursor)
+	}
+	event, ok := input.ParseSGRMouse([]byte(fmt.Sprintf("[<0;%d;%dm", col+7, row)))
+	if !ok {
+		t.Fatal("invalid release fixture")
+	}
+	if action, _ := chart.input(viewport, frame, &cursor, event.Key()); action != 0 || cursor.drag != nil {
+		t.Fatal("releasing a drag attempted travel or left a drag active")
+	}
+	if action, _ := chart.input(viewport, frame, &cursor, input.MouseKey(65, col, row)); action != 0 || cursor.scale != overlandOverview {
+		t.Fatal("scrolling down did not zoom out to the overview")
 	}
 }

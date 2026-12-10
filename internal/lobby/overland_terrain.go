@@ -196,6 +196,10 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 		y := math.Floor(float64(pt.Y*panel.Dy()) / float64(nativeSize.Y))
 		return panel.Min.Add(image.Pt(int(x), int(y)))
 	}
+	frame.projection = overlandProjection{
+		stepX: float64(overlandStrideX*panel.Dx()) / float64(nativeSize.X),
+		stepY: float64(overlandStrideY*panel.Dy()) / float64(nativeSize.Y),
+	}
 	start := nativeSize.Sub(atlas.size).Div(2)
 	// Include intersecting hexes outside the first and last full rows and columns.
 	qLimit := (nativeSize.X + atlas.size.X) / (2 * overlandStrideX)

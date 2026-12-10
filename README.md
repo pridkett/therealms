@@ -204,11 +204,20 @@ Open **Overland map** to inspect adjacent steps and the cheapest surveyed route.
 The board grants 96 movement by default, with a maximum step cost of 12.
 An open plain costs 6, a connected plains road costs 2, and a passable swamp
 or mountain costs 12. Travel commits one hex at a time. Previously surveyed
-ground stays visible as you travel. Fog covers the rest. Open **Survey** to
-zoom out, pan with the arrow keys, and press **Home** to return to your
-company. Inspection and panning spend no movement. Operators can change the
-maximum and daily allowance from **Administration → Set movement policy**
-or with `therealms admin movement --ratio N --hexes N`.
+ground stays visible as you travel. Fog covers the rest. Use the wheel or
+**+** and **−** to zoom. In **Surveyed region**, drag the map or pan with the
+arrow keys. **Overview** fits the explored world, and clicking it zooms in on
+that area. **Party** centers on the company. **Find town** shows your home
+town and selects the cheapest surveyed route there. Press **G** to travel one
+hex at a time along that route when you have movement. Inspection and panning
+spend no movement. Operators can change the allowance from **Administration →
+Set movement policy** or with `therealms admin movement --ratio N --hexes N`.
+
+The March road links the markets, with spurs to temples and a river road to
+Stoneford. Eligible solo off-road travel can draw an ambush. Woods and hills
+are especially risky, and the chance builds over a day of wilderness travel.
+Roads, the starting valley, and the immediate surroundings of occupied
+settlements offer safer passage.
 
 The action menu shows where the company is and lists the home seat separately.
 On the map, an outlined survey flag marks a potential town site such as an

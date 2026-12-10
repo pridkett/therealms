@@ -113,7 +113,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			if err != nil {
 				return err
 			}
-			cursor = overlandCursor{wide: cursor.wide}
+			cursor.focused, cursor.drag = false, nil
 			continue
 		case 'I':
 			if err := inspectLocalSettlement(ctx, terminal, client, scope); err != nil {
@@ -156,7 +156,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			notice = refusal.Message
 			continue
 		}
-		cursor.recenter(receipt.View.Location.Hex.At)
+		cursor.partyMoved(receipt.View.Location.Hex.At)
 		notice = ""
 		if receipt.Ambush != nil {
 			if err := showRoadsideAmbush(terminal); err != nil {
@@ -165,7 +165,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			if notice, err = resumeAmbushOnMap(ctx, terminal, client, scope, sound); err != nil {
 				return err
 			}
-			cursor = overlandCursor{wide: cursor.wide}
+			cursor.focused, cursor.drag = false, nil
 			continue
 		}
 		if receipt.View.Settlement != nil {

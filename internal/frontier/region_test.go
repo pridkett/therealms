@@ -46,3 +46,22 @@ func TestSeedReplaysAndSettlementPressureExtendsTheRoad(t *testing.T) {
 		t.Fatal("crowding failed to grow the region or regenerated old land")
 	}
 }
+
+func TestRegionalRoadNetworkKeepsCorridorsAndRemovesTheGrid(t *testing.T) {
+	region := Region{Seed: 143}
+	for q := 0; q <= 36; q++ {
+		if tile := region.At(travel.Hex{Q: q}); !tile.Road || !tile.Passable {
+			t.Fatalf("the March road breaks at %+v", tile)
+		}
+	}
+	for _, at := range []travel.Hex{{R: 1}, {R: 3}, Stoneford, {Q: 12, R: 1}, {Q: 12, R: 2}} {
+		if tile := region.At(at); !tile.Road || !tile.Passable {
+			t.Fatalf("a town or temple spur breaks at %+v", tile)
+		}
+	}
+	for _, at := range []travel.Hex{{Q: 8, R: 4}, {Q: 4, R: 8}, {Q: 16, R: -4}, {Q: 9, R: 4}} {
+		if tile := region.At(at); tile.Road || !tile.Passable {
+			t.Fatalf("a former grid tile should be roadless and remain walkable: %+v", tile)
+		}
+	}
+}

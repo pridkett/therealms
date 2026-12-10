@@ -13,11 +13,27 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
+type overlandScale uint8
+
+const (
+	overlandLocal overlandScale = iota
+	overlandSurveyed
+	overlandOverview
+)
+
 type overlandCursor struct {
-	hex, center   travel.Hex
-	centered      bool
-	key           door.Key
-	focused, wide bool
+	hex, center travel.Hex
+	scale       overlandScale
+	key         door.Key
+	focused     bool
+	homeward    bool
+	drag        *overlandDrag
+}
+
+type overlandDrag struct {
+	start  image.Point
+	center travel.Hex
+	moved  bool
 }
 
 type overlandMap struct {
@@ -40,6 +56,9 @@ func newOverlandMap(view world.TravelView, base screen.Menu, tiles []frontier.Ti
 	for _, site := range sites {
 		m.sites[site.At] = site
 	}
+	if view.Home != nil {
+		m.sites[view.Home.At] = *view.Home
+	}
 	for _, tile := range tiles {
 		m.terrain[tile.At] = tile
 	}
@@ -60,6 +79,7 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 	selected = -1
 	err = screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
 		canvas := ks.Canvas()
+		defer canvas.WatchMouseDrag()()
 		defer func() { err = errors.Join(err, canvas.Close()) }()
 		survey, err := client.SurveyFrontier(ctx, scope)
 		if err != nil {
@@ -70,10 +90,10 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 			return err
 		}
 		chart := newOverlandMap(view, base, survey.Known, notice, survey.Settlements...)
-		origin := view.Location.Hex.At
 		if !cursor.focused {
-			cursor.recenter(origin)
+			cursor.recenter(view.Location.Hex.At)
 		}
+		chart.updateDestination(cursor)
 		for {
 			viewport := canvas.Viewport()
 			if viewport.Cells.X < 48 || viewport.Cells.Y < 16 {
@@ -91,6 +111,7 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 					return err
 				}
 				if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
+					cursor.drag = nil
 					break
 				}
 				action, redraw := chart.input(viewport, frame, cursor, key)
@@ -108,19 +129,19 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 }
 
 func (c *overlandCursor) radius() int {
-	if c.wide {
+	if c.scale != overlandLocal {
 		return overlandSurveyRadius
 	}
 	return overlandLocalRadius
 }
 
 func (c *overlandCursor) recenter(at travel.Hex) {
-	c.center, c.centered = at, true
+	c.center = at
 	c.focus(at)
 }
 
 func (c overlandCursor) chartCenter(origin travel.Hex) travel.Hex {
-	if c.wide && c.centered {
+	if c.scale != overlandLocal && c.focused {
 		return c.center
 	}
 	return origin
@@ -131,6 +152,9 @@ func (c *overlandCursor) focus(at travel.Hex) {
 }
 
 func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, cursor *overlandCursor, key door.Key) (door.Key, bool) {
+	if action, redraw, handled := m.dragInput(viewport, frame, cursor, key); handled {
+		return action, redraw
+	}
 	x, y, hover := key.MouseHover()
 	if hover {
 		pt, ok := viewport.Point(x, y)
@@ -140,6 +164,9 @@ func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, 
 		if control, hit := frame.hit(pt); hit {
 			if index := int(control.focus - '1'); index >= 0 && index < len(m.view.Neighbors) {
 				at := m.view.Neighbors[index].At
+				if cursor.homeward {
+					return 0, false
+				}
 				if cursor.hex != at || cursor.key != 0 {
 					cursor.focus(at)
 					return 0, true
@@ -150,7 +177,7 @@ func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, 
 			cursor.key = control.focus
 			return 0, changed
 		}
-		if at, hit := frame.hexAt(pt); hit && (cursor.hex != at || cursor.key != 0) {
+		if at, hit := frame.hexAt(pt); hit && !cursor.homeward && (cursor.hex != at || cursor.key != 0) {
 			cursor.focus(at)
 			return 0, true
 		}
@@ -162,13 +189,20 @@ func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, 
 			return 0, false
 		}
 		if wheel != 0 {
-			return 0, pt.In(frame.chart) && m.zoom(cursor, wheel > 0)
+			if !pt.In(frame.chart) {
+				return 0, false
+			}
+			return 0, m.stepZoom(cursor, wheel)
 		}
 		if control, hit := frame.hit(pt); hit {
 			return m.activate(cursor, control.action)
 		}
 		if at, hit := frame.hexAt(pt); hit {
-			cursor.focus(at)
+			m.selectHex(cursor, at)
+			if cursor.scale == overlandOverview {
+				cursor.scale, cursor.center = overlandSurveyed, at
+				return 0, true
+			}
 			if index, isNeighbor := m.neighbors[at]; isNeighbor && m.canMove(m.neighborCost(index)) {
 				return door.Key('1' + index), false
 			}
@@ -179,26 +213,32 @@ func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, 
 	switch key = key.Upper(); key {
 	case door.KeyEsc, 'Q', 'B':
 		return 'B', false
-	case 'V', 'G':
-		return m.activate(cursor, key)
 	case door.KeyEnter, ' ':
 		if cursor.key != 0 {
 			return m.activate(cursor, cursor.key)
 		}
 		return m.activate(cursor, 'G')
 	case door.KeyHome:
-		cursor.recenter(m.view.Location.Hex.At)
-		return 0, true
+		return m.activate(cursor, 'P')
 	case door.KeyTab:
 		m.moveTab(cursor, frame)
 		return 0, true
 	case door.KeyUp, door.KeyDown, door.KeyLeft, door.KeyRight:
 		return 0, m.moveFocus(cursor, frame, key)
 	}
+	cursor.drag = nil
 	return m.activate(cursor, key)
 }
 
 func (m overlandMap) moveTab(cursor *overlandCursor, frame overlandFrame) {
+	if len(frame.order) == 0 {
+		return
+	}
+	if cursor.homeward {
+		index := slices.Index(frame.order, cursor.key)
+		cursor.key = frame.order[(index+1)%len(frame.order)]
+		return
+	}
 	if cursor.key != 0 {
 		index := slices.Index(frame.order, cursor.key)
 		if index+1 < len(frame.order) {
@@ -209,7 +249,7 @@ func (m overlandMap) moveTab(cursor *overlandCursor, frame overlandFrame) {
 		return
 	}
 	if len(m.view.Neighbors) > 0 {
-		cursor.center, cursor.centered = m.view.Location.Hex.At, true
+		cursor.center = m.view.Location.Hex.At
 		index, adjacent := m.neighbors[cursor.hex]
 		if !adjacent {
 			cursor.focus(m.view.Neighbors[0].At)
@@ -236,29 +276,62 @@ func (m overlandMap) moveFocus(cursor *overlandCursor, frame overlandFrame, key 
 	case door.KeyRight:
 		deltas = []travel.Hex{{Q: 1, R: -1}, {Q: 1}}
 	}
+	if cursor.scale == overlandSurveyed {
+		center := cursor.chartCenter(m.view.Location.Hex.At)
+		delta := deltas[0]
+		cursor.center = travel.Hex{Q: center.Q + delta.Q, R: center.R + delta.R}
+		if cursor.homeward {
+			cursor.key = 0
+		} else {
+			cursor.focus(travel.Hex{Q: at.Q + delta.Q, R: at.R + delta.R})
+		}
+		return true
+	}
 	for _, delta := range deltas {
 		next := travel.Hex{Q: at.Q + delta.Q, R: at.R + delta.R}
 		if slices.ContainsFunc(frame.cells, func(cell overlandCell) bool { return cell.at == next }) {
-			cursor.focus(next)
+			m.selectHex(cursor, next)
 			return true
 		}
 	}
-	if cursor.wide {
-		center := cursor.chartCenter(m.view.Location.Hex.At)
-		delta := deltas[0]
-		cursor.center, cursor.centered = travel.Hex{Q: center.Q + delta.Q, R: center.R + delta.R}, true
-		cursor.focus(travel.Hex{Q: at.Q + delta.Q, R: at.R + delta.R})
-		return true
-	}
+
 	return false
 }
 
 func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, bool) {
 	switch key {
 	case 'V':
-		return 0, m.zoom(cursor, !cursor.wide)
+		if cursor.scale == overlandLocal {
+			return 0, m.zoom(cursor, overlandSurveyed)
+		}
+		return 0, m.zoom(cursor, overlandLocal)
+	case '+', '=':
+		return 0, m.stepZoom(cursor, -1)
+	case '-', '_':
+		return 0, m.stepZoom(cursor, 1)
+	case 'O':
+		if cursor.scale == overlandOverview {
+			return 0, m.zoom(cursor, overlandSurveyed)
+		}
+		return 0, m.zoom(cursor, overlandOverview)
+	case 'F':
+		if m.view.Home == nil {
+			return 0, false
+		}
+		cursor.scale, cursor.homeward = overlandOverview, true
+		cursor.focus(m.view.Home.At)
+		return 0, true
+	case 'P':
+		if cursor.scale == overlandOverview {
+			cursor.scale = overlandSurveyed
+		}
+		cursor.partyMoved(m.view.Location.Hex.At)
+		return 0, true
 	case 'G':
 		if cursor.hex == m.view.Location.Hex.At {
+			if cursor.homeward {
+				return 0, false
+			}
 			for _, action := range []door.Key{'A', 'Y'} {
 				if selected, _ := m.activate(cursor, action); selected != 0 {
 					return selected, false
@@ -282,7 +355,9 @@ func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, b
 		return 0, false
 	}
 	if index < len(m.view.Neighbors) {
-		cursor.focus(m.view.Neighbors[index].At)
+		if !cursor.homeward {
+			cursor.focus(m.view.Neighbors[index].At)
+		}
 		if !m.canMove(m.neighborCost(index)) {
 			return 0, true
 		}
@@ -290,17 +365,91 @@ func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, b
 	return key, false
 }
 
-func (m overlandMap) zoom(cursor *overlandCursor, wide bool) bool {
-	if cursor.wide == wide {
+func (m overlandMap) stepZoom(cursor *overlandCursor, steps int) bool {
+	scale := min(int(overlandOverview), max(int(overlandLocal), int(cursor.scale)+steps))
+	return m.zoom(cursor, overlandScale(scale))
+}
+
+func (m overlandMap) zoom(cursor *overlandCursor, scale overlandScale) bool {
+	if cursor.scale == scale {
 		return false
 	}
-	cursor.wide, cursor.key = wide, 0
 	origin := m.view.Location.Hex.At
-	cursor.center, cursor.centered = origin, true
-	if !wide && overlandDistance(cursor.hex, origin) > cursor.radius() {
-		cursor.focus(origin)
+	switch {
+	case scale == overlandLocal:
+		cursor.center = origin
+		if !cursor.homeward && overlandDistance(cursor.hex, origin) > overlandLocalRadius {
+			cursor.focus(origin)
+		}
+	case scale == overlandSurveyed && cursor.scale == overlandOverview:
+		cursor.center = cursor.hex
+	case cursor.scale == overlandLocal:
+		cursor.center = origin
 	}
+	cursor.scale, cursor.key = scale, 0
 	return true
+}
+
+func (m overlandMap) selectHex(cursor *overlandCursor, at travel.Hex) {
+	if m.view.Home != nil && at != m.view.Home.At {
+		cursor.homeward = false
+	}
+	cursor.focus(at)
+}
+
+func (m overlandMap) updateDestination(cursor *overlandCursor) {
+	if !cursor.homeward {
+		return
+	}
+	if m.view.Home == nil {
+		cursor.homeward = false
+		cursor.recenter(m.view.Location.Hex.At)
+		return
+	}
+	cursor.focus(m.view.Home.At)
+}
+
+func (cursor *overlandCursor) partyMoved(at travel.Hex) {
+	cursor.center, cursor.key = at, 0
+	if !cursor.homeward {
+		cursor.focus(at)
+	}
+}
+
+func (m overlandMap) dragInput(viewport screen.CanvasViewport, frame overlandFrame, cursor *overlandCursor, key door.Key) (door.Key, bool, bool) {
+	if x, y, dragging := key.MouseDrag(); dragging {
+		pt, valid := viewport.Point(x, y)
+		if cursor.drag == nil || !valid {
+			return 0, false, true
+		}
+		delta := frame.projection.hexDelta(pt.Sub(cursor.drag.start))
+		center := travel.Hex{Q: cursor.drag.center.Q - delta.Q, R: cursor.drag.center.R - delta.R}
+		cursor.drag.moved = cursor.drag.moved || pt != cursor.drag.start
+		changed := center != cursor.center
+		cursor.center = center
+		return 0, changed, true
+	}
+	if x, y, released := key.MouseRelease(); released {
+		drag := cursor.drag
+		cursor.drag = nil
+		if drag == nil || drag.moved {
+			return 0, false, true
+		}
+		if pt, valid := viewport.Point(x, y); valid {
+			if at, hit := frame.hexAt(pt); hit {
+				m.selectHex(cursor, at)
+				return 0, true, true
+			}
+		}
+		return 0, false, true
+	}
+	if x, y, wheel, click := key.Mouse(); click && wheel == 0 && cursor.scale == overlandSurveyed {
+		if pt, valid := viewport.Point(x, y); valid && pt.In(frame.chart) {
+			cursor.drag = &overlandDrag{start: pt, center: cursor.chartCenter(m.view.Location.Hex.At)}
+			return 0, false, true
+		}
+	}
+	return 0, false, false
 }
 
 func (m overlandMap) canMove(cost int) bool {
@@ -350,8 +499,10 @@ func overlandDistance(a, b travel.Hex) int {
 
 type overlandFrame struct {
 	founderFrame
-	chart image.Rectangle
-	cells []overlandCell
+	chart      image.Rectangle
+	cells      []overlandCell
+	projection overlandProjection
+	overview   bool
 }
 
 type overlandCell struct {
@@ -363,6 +514,9 @@ type overlandCell struct {
 func (f overlandFrame) hexAt(pt image.Point) (travel.Hex, bool) {
 	if !pt.In(f.chart) {
 		return travel.Hex{}, false
+	}
+	if f.overview {
+		return f.projection.at(pt), true
 	}
 	for _, cell := range f.cells {
 		if overlandContains(cell.outline, pt) {

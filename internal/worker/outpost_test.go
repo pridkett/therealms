@@ -157,17 +157,15 @@ func TestSettlerPriorityUsesDispatchSecondBeforeRulerOrder(t *testing.T) {
 func settlerRaceRoad(t *testing.T, worldID string) (travel.Hex, []travel.Hex, []travel.Hex) {
 	t.Helper()
 	region := defaultRegion(worldID)
-	for r := 8; r < 100; r += 4 {
-		for q := 4; q < 40; q++ {
-			at := travel.Hex{Q: q, R: r}
-			var west, east []travel.Hex
-			for d := 4; d >= 0; d-- {
-				west = append(west, travel.Hex{Q: q - d, R: r})
-				east = append(east, travel.Hex{Q: q + d, R: r})
-			}
-			if _, ok := region.OutpostOffer(at, []travel.Hex{west[0], east[0]}); ok {
-				return at, west, east
-			}
+	for q := 16; q < 160; q++ {
+		at := travel.Hex{Q: q}
+		var west, east []travel.Hex
+		for d := 4; d >= 0; d-- {
+			west = append(west, travel.Hex{Q: q - d})
+			east = append(east, travel.Hex{Q: q + d})
+		}
+		if _, ok := region.OutpostOffer(at, []travel.Hex{west[0], east[0]}); ok {
+			return at, west, east
 		}
 	}
 	t.Fatal("generated world had no eligible road site")
