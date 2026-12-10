@@ -38,8 +38,17 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		items = append(items, screen.Item{Key: 'V', Label: "View surveyed terrain"})
 		if view.Location.Interior == "" {
 			if view.Settlement != nil {
-				info = append(info, settlementTitle(*view.Settlement))
-				items = append(items, screen.Item{Key: 'I', Label: "Inspect settlement", Detail: settlementTitle(*view.Settlement)})
+				status := settlementTitle(*view.Settlement)
+				label := "Inspect settlement"
+				info = append(info, status)
+				if unclaimedTownSite(*view.Settlement) {
+					label = "Founding guide"
+					info = append(info, "Unclaimed land · no town services")
+					if controlsHomeSeat(view) {
+						info = append(info, foundingSiteHint)
+					}
+				}
+				items = append(items, screen.Item{Key: 'I', Label: label, Detail: status})
 			}
 			switch view.Location.Hex.At {
 			case frontier.Market:

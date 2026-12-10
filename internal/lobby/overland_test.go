@@ -126,6 +126,47 @@ func TestOverlandCheapestDetourPricesTheRouteAndDirectStep(t *testing.T) {
 	}
 }
 
+func TestOverlandPotentialSiteMarkerStaysDistinctFromTownAndParty(t *testing.T) {
+	potential := world.Settlement{At: frontier.Stoneford, Name: "Stoneford Rise", Kind: world.SettlementFounding, Relation: world.SettlementUnclaimed}
+	home := world.Settlement{At: travel.Hex{Q: 1, R: 4}, Name: "Home", Kind: world.SettlementTown, Relation: world.SettlementControlled}
+	view := world.TravelView{
+		Location: world.Location{Hex: travel.Landmark{At: potential.At, Name: potential.Name}}, Settlement: &potential, Home: &home,
+		Neighbors: []travel.Landmark{{At: home.At, Name: home.Name, Cost: 2}}, Remaining: 96,
+		Rules: world.MovementRules{UnitsPerHex: 12, DailyHexes: 8},
+	}
+	menu := screen.Menu{Items: []screen.Item{{Key: '1'}, {Key: 'I', Label: "Founding guide"}, {Key: 'V'}, {Key: 'B'}}}
+	chart := newOverlandMap(view, menu, []frontier.Tile{
+		{At: potential.At, Terrain: "farmland", Passable: true}, {At: home.At, Terrain: "farmland", Passable: true},
+	}, "", home)
+	atlas, err := loadRegionalAtlas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, wide := range []bool{false, true} {
+		frame := paintOverland(image.Pt(640, 400), atlas, chart, overlandCursor{hex: potential.At, focused: true, wide: wide})
+		for _, cell := range frame.cells {
+			if cell.at != home.At && cell.at != potential.At {
+				continue
+			}
+			flag := false
+			area := image.Rectangle{Min: cell.center.Sub(image.Pt(22, 12)), Max: cell.center.Add(image.Pt(4, 12))}
+			for x := area.Min.X; x < area.Max.X; x++ {
+				for y := area.Min.Y; y < area.Max.Y; y++ {
+					flag = flag || frame.At(x, y) == overlandPotential
+				}
+			}
+			if flag != (cell.at == potential.At) {
+				t.Fatalf("survey flag on %v = %v in wide view %v", cell.at, flag, wide)
+			}
+		}
+		for _, want := range []string{potentialTownSite, foundingSiteHint, "Unclaimed land · no town services", "Map key: Town · Potential site"} {
+			if !strings.Contains(strings.Join(frame.text, "\n"), want) {
+				t.Errorf("map did not describe the potential town site with %q", want)
+			}
+		}
+	}
+}
+
 func TestHostedOverlandChartRetainsSelectionOnResizeAndTravelsByMouse(t *testing.T) {
 	client, ctx := founderTestWorker(t)
 	scope := makeSharedDoorRuler(t, ctx, client, 42, "Mara")
@@ -210,7 +251,8 @@ func TestHostedTravelShowsStonefordAndKeepsWestgateAsHome(t *testing.T) {
 	term := openSharedDoorCaller(t, client, 42)
 	pressSharedDoor(t, term, "T", "Selected: Westgate Ford")
 	pressSharedDoor(t, term, strings.Repeat("\x1b[B\r", 4), "You reached Stoneford Rise")
-	pressSharedDoor(t, term, "I", "Unclaimed founding site")
+	term.waitFor(t, 0, "Founding guide")
+	pressSharedDoor(t, term, "I", "Send settlers")
 	pressSharedDoor(t, term, "B", "Selected: Stoneford Rise")
 	start := len(term.output.String())
 	term.send(t, "B")

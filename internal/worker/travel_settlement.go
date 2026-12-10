@@ -12,15 +12,15 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
-// settlementViews filters real settlements and founding offers to the known
+// settlementViews filters real settlements and potential town sites to the known
 // hexes. Pass the seat separately so a traveler retains their home reference.
 func settlementViews(ctx context.Context, tx *sql.Tx, scope world.Scope, known map[travel.Hex]bool,
-	offers []frontier.Offer, seat string,
+	region frontier.Region, occupied []travel.Hex, seat string,
 ) (map[travel.Hex]world.Settlement, *world.Settlement, error) {
 	views := make(map[travel.Hex]world.Settlement)
-	for _, offer := range offers {
-		if known[offer.At] {
-			views[offer.At] = world.Settlement{ID: offer.ID, At: offer.At, Name: offer.Name, Kind: world.SettlementFounding,
+	for at := range known {
+		if offer, eligible := region.OutpostOffer(at, occupied); eligible {
+			views[at] = world.Settlement{ID: offer.ID, At: at, Name: offer.Name, Kind: world.SettlementFounding,
 				Relation: world.SettlementUnclaimed, Resource: offer.Resource}
 		}
 	}
@@ -144,6 +144,9 @@ func describeOutpostSettlements(ctx context.Context, tx *sql.Tx, scope world.Sco
 			continue
 		}
 		view.Kind, view.Relation, view.Controller, view.Developing = world.SettlementOutpost, world.SettlementNeutral, &ruler, !mature
+		if mature {
+			view.Kind = world.SettlementTown
+		}
 		switch {
 		case scope.RulerID == ruler.ID:
 			view.Relation = world.SettlementControlled
@@ -179,7 +182,7 @@ func addTravelSettlements(ctx context.Context, tx *sql.Tx, scope world.Scope, re
 	if err != nil {
 		return world.TravelView{}, err
 	}
-	offers, err := foundingOffers(ctx, tx, scope.WorldID, region)
+	occupied, err := occupiedSettlements(ctx, tx, scope.WorldID)
 	if err != nil {
 		return world.TravelView{}, err
 	}
@@ -187,7 +190,7 @@ func addTravelSettlements(ctx context.Context, tx *sql.Tx, scope world.Scope, re
 	for _, neighbor := range view.Neighbors {
 		known[neighbor.At] = true
 	}
-	views, home, err := settlementViews(ctx, tx, scope, known, offers, seat)
+	views, home, err := settlementViews(ctx, tx, scope, known, region, occupied, seat)
 	if err != nil {
 		return world.TravelView{}, err
 	}

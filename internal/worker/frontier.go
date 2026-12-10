@@ -178,11 +178,11 @@ func (s *store) frontierSurvey(ctx context.Context, scope world.Scope) (world.Fr
 	if err != nil {
 		return world.FrontierSurvey{}, err
 	}
-	offers, err := foundingOffers(ctx, tx, scope.WorldID, region)
+	occupied, err := occupiedSettlements(ctx, tx, scope.WorldID)
 	if err != nil {
 		return world.FrontierSurvey{}, err
 	}
-	out := world.FrontierSurvey{Sites: offers, Known: []frontier.Tile{}}
+	out := world.FrontierSurvey{Sites: region.Offers(occupied), Known: []frontier.Tile{}}
 	known := make(map[travel.Hex]bool)
 	for _, local := range append(frontier.Neighborhood(current.Hex.At), current.Hex.At) {
 		known[local] = true
@@ -211,7 +211,7 @@ func (s *store) frontierSurvey(ctx context.Context, scope world.Scope) (world.Fr
 	if err != nil {
 		return world.FrontierSurvey{}, err
 	}
-	settlements, _, err := settlementViews(ctx, tx, scope, known, offers, seat)
+	settlements, _, err := settlementViews(ctx, tx, scope, known, region, occupied, seat)
 	if err != nil {
 		return world.FrontierSurvey{}, err
 	}

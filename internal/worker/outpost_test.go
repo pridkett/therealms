@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -43,6 +44,18 @@ func TestSettlerRaceAndSevenSuppliedDaysAcrossRestarts(t *testing.T) {
 	client, stop, ctx = runTimedWorld(t, config)
 	a := resumeTradeRuler(t, ctx, client, older)
 	b := resumeTradeRuler(t, ctx, client, younger)
+	checkMapSite := func(kind string, developing bool) {
+		t.Helper()
+		survey, err := client.SurveyFrontier(ctx, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		index := slices.IndexFunc(survey.Settlements, func(site world.Settlement) bool { return site.At == location })
+		if index < 0 || survey.Settlements[index].Kind != kind || survey.Settlements[index].Developing != developing {
+			t.Fatalf("survey should identify %v as %s, got %+v", location, kind, survey.Settlements)
+		}
+	}
+	checkMapSite(world.SettlementFounding, false)
 	for _, scope := range []world.Scope{a, b} {
 		view := getTown(t, ctx, client, scope)
 		_, err := client.OrderTown(ctx, world.TownOrder{Scope: scope, CommandID: "prepare-settlers", Revision: view.State.Revision,
@@ -78,6 +91,7 @@ func TestSettlerRaceAndSevenSuppliedDaysAcrossRestarts(t *testing.T) {
 		len(loser.Outposts) != 0 || loser.Wagons[0].Voyage.Purpose != outpost.Return {
 		t.Fatalf("tied arrival did not award the established ruler and send the loser home: %+v, %+v", awarded, loser)
 	}
+	checkMapSite(world.SettlementOutpost, true)
 	clock.Store(reached.Add(town.Day).UnixNano())
 	paused := findOutpost(t, ctx, client, a)
 	if paused.Days != 1 || !paused.NextDay.IsZero() || paused.Waiting == "" {
@@ -115,6 +129,7 @@ func TestSettlerRaceAndSevenSuppliedDaysAcrossRestarts(t *testing.T) {
 	if mature.Days != 7 || !mature.MaturedAt.Equal(reached.Add(14*town.Day)) || mature.Standing == nil || mature.Households != 4 {
 		t.Fatalf("maturity did not occur at the seventh supplied day: %+v", mature)
 	}
+	checkMapSite(world.SettlementTown, false)
 	if replay := tradeOrder(t, ctx, client, a, "supply-two", standing); !reflect.DeepEqual(saved, replay) {
 		t.Fatal("replaying the standing order changed the finished settlement")
 	}
