@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/creack/pty"
+
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
@@ -88,9 +90,13 @@ func TestHostedRoadsideAmbushShowsBriefingThenResumesTheTacticalDashboard(t *tes
 		t.Fatal("the Kitty action dialog did not expose the retreat shortcut")
 	}
 	waitTacticalPNG(t, term, &output, start, match[0], image.Pt(640, 384))
+	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 80, Rows: 30, X: 640, Y: 480}); err != nil {
+		t.Fatal(err)
+	}
+	waitTacticalPNG(t, term, &output, len(output), match[0], image.Pt(640, 480))
 	start = len(output)
 	press(match[1], "Continue overland")
-	waitTacticalPNG(t, term, &output, start, "Continue overland", image.Pt(640, 384))
+	waitTacticalPNG(t, term, &output, start, "Continue overland", image.Pt(640, 480))
 	press("\r", "Westgate overland map")
 	press("B", "Movement remaining:")
 	leaveActorTestDoor(t, term, press)
