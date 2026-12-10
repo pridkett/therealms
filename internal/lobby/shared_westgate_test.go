@@ -3,6 +3,7 @@ package lobby
 import (
 	"context"
 	"fmt"
+	"image"
 	"strings"
 	"testing"
 
@@ -52,9 +53,11 @@ func TestHostedSharedWestgateHandsControlBetweenCallers(t *testing.T) {
 	pressSharedDoor(t, guestTerminal, "W", "Waiting for Leader to enter")
 	pressSharedDoor(t, leadTerminal, "W", "Field both companies")
 	pressSharedDoor(t, leadTerminal, "F", "Choose your company's approach")
+	leadStart, guestStart := len(leadTerminal.output.String()), len(guestTerminal.output.String())
 	leadTerminal.send(t, "G")
-	leadFrame := leadTerminal.waitFor(t, len(leadTerminal.output.String()), "Round 1")
-	guestFrame := guestTerminal.waitFor(t, len(guestTerminal.output.String()), "Round 1")
+	var leadFrame, guestFrame string
+	waitTacticalPNG(t, leadTerminal, &leadFrame, leadStart, "Round 1", image.Pt(640, 384))
+	waitTacticalPNG(t, guestTerminal, &guestFrame, guestStart, "Round 1", image.Pt(640, 384))
 	acting, watching := leadTerminal, guestTerminal
 	if strings.LastIndex(leadFrame, "Your turn") < strings.LastIndex(leadFrame, "Ally's turn") {
 		acting, watching = guestTerminal, leadTerminal

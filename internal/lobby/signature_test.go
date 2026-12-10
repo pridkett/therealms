@@ -23,8 +23,9 @@ func TestDefaultDoorShowsCastleBreathAndProtectiveRecess(t *testing.T) {
 	press("B", "Movement remaining:")
 	press("K", "Encounter sites")
 	press("4", "Window passage")
+	start := len(output)
 	view := press("N", "[E End turn]")
-	uploadedPNG(t, view, image.Pt(512, 320))
+	waitTacticalPNG(t, terminal, &output, start, "[E End turn]", image.Pt(640, 384))
 	if !strings.Contains(view, "Sunbreak Audience Hall") {
 		t.Fatal("the normal door did not identify the castle encounter")
 	}

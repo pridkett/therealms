@@ -8,15 +8,12 @@ import (
 	"image/draw"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/realmspaint"
 	imagescale "golang.org/x/image/draw"
 	"golang.org/x/image/font"
-	"golang.org/x/image/font/gofont/gobold"
-	"golang.org/x/image/font/gofont/goregular"
-	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -178,18 +175,6 @@ func founderTextProjection(terminal *door.Session, view screen.CanvasViewport, l
 	return terminal.Flush()
 }
 
-var founderFonts = sync.OnceValue(func() [2]*opentype.Font {
-	var out [2]*opentype.Font
-	for i, data := range [][]byte{goregular.TTF, gobold.TTF} {
-		parsed, err := opentype.Parse(data)
-		if err != nil {
-			panic(err)
-		}
-		out[i] = parsed
-	}
-	return out
-})
-
 type founderType struct {
 	pixels int
 	bold   bool
@@ -221,14 +206,7 @@ func (p *founderPainter) face(size int, bold bool) font.Face {
 	if found := p.faces[key]; found != nil {
 		return found
 	}
-	index := 0
-	if bold {
-		index = 1
-	}
-	face, err := opentype.NewFace(founderFonts()[index], &opentype.FaceOptions{Size: float64(key.pixels), DPI: 72, Hinting: font.HintingFull})
-	if err != nil {
-		panic(err)
-	}
+	face := realmspaint.Face(key.pixels, bold)
 	p.faces[key] = face
 	return face
 }

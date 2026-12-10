@@ -28,12 +28,7 @@ func signaturePalette(site string) string {
 
 func loadSignatureArt(assets artwork, site string) (artwork, error) {
 	if site == expedition.AmbushSite {
-		var err error
-		assets.signature, err = loadAtlasFrom(art.RegionalAssets, "tiles/regional-terrain/ambush-terrain.png", atlasLayout{
-			Columns: 4, Tiles: []string{"ambush-floor", "ambush-cover", "ambush-wall", "ambush-exit"},
-		})
-		assets.decals = nil
-		return assets, err
+		return loadAmbushArt(assets)
 	}
 	const directory = "tiles/signature-encounters/"
 	raw, err := art.SignatureAssets.ReadFile(directory + "tiles.json")
@@ -51,14 +46,6 @@ func loadSignatureArt(assets artwork, site string) (artwork, error) {
 }
 
 func (a artwork) drawSignatureTerrain(dst draw.Image, at image.Point, palette string, tile expedition.Tile) {
-	if palette == "ambush" && tile.Exit {
-		a.signature.draw(dst, "ambush-exit", at)
-		return
-	}
-	if palette == "ambush" && tile.Cover {
-		a.signature.draw(dst, "ambush-cover", at)
-		return
-	}
 	floor := palette + "-floor"
 	if tile.Kind == expedition.Wall && tile.Object != "lowered-portcullis" {
 		floor = palette + "-wall"
