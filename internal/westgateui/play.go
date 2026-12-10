@@ -55,6 +55,9 @@ type board struct {
 	firstPerson    bool
 	facing         int
 	projection     *perspective
+	rosterTop      int
+	rosterRows     []battleTarget
+	hitButtons     []battleControl
 }
 
 type animation struct {
@@ -165,7 +168,11 @@ func (b *board) run(terminal *screen.KittyScreen) error {
 		if g.Cells.X < 20 || g.Cells.Y < 9 {
 			return ErrSmall
 		}
-		b.layout = arrangeView(g, b.layout.camera, b.focus, b.firstPerson)
+		if b.data.Exploring {
+			b.layout = arrangeView(g, b.layout.camera, b.focus, b.firstPerson)
+		} else {
+			b.layout = arrangeTactical(g, b.layout.camera, b.focus, b.firstPerson)
+		}
 		if b.layout != b.placedView {
 			b.repaint, b.focusDirty = true, true
 			discardPointer = b.placedView.geometry.Cells.X != 0
@@ -229,7 +236,7 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 		b.lastFrame = frame
 		b.repaint, b.focusDirty = false, true
 	}
-	if b.focusDirty {
+	if b.focusDirty || (b.statusDirty && b.layout.decorated()) {
 		if err := b.paintMap(terminal); err != nil {
 			if b.port.Geometry() != b.layout.geometry {
 				b.repaint = true
@@ -239,7 +246,10 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 		}
 		b.placedView = b.layout
 		b.focusDirty = false
-		return b.paintStatus()
+		if !b.layout.decorated() {
+			return b.paintStatus()
+		}
+		return nil
 	}
 	if b.statusDirty {
 		return b.paintStatus()
@@ -248,10 +258,6 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 }
 
 func (b *board) paintMap(terminal *screen.KittyScreen) error {
-	if err := terminal.Release(b.base); err != nil {
-		return err
-	}
-	b.base = 0
 	if b.spell.Spell == "" {
 		if _, err := b.previewSpell(b.focus); err != nil {
 			return err
@@ -280,12 +286,24 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 }
 
 func (b *board) drawMap(terminal *screen.KittyScreen, frame image.Image) error {
+	if b.layout.decorated() {
+		readout := b.readout()
+		if err := b.paintStatusText(readout); err != nil {
+			return err
+		}
+		frame = b.paintDashboard(frame, readout)
+	}
 	encoded, err := pngBytes(frame)
 	if err != nil {
 		return err
 	}
-	b.base, err = terminal.Draw(encoded, b.layout.panel)
-	return err
+	next, err := terminal.Draw(encoded, b.layout.panel)
+	if err != nil {
+		return err
+	}
+	old := b.base
+	b.base = next
+	return terminal.Release(old)
 }
 
 type button struct {
@@ -326,9 +344,11 @@ func (b *board) buttons() []button {
 	return result
 }
 
-func (b *board) paintStatus() error {
-	b.statusDirty = false
-	cols, rows := b.layout.geometry.Cells.X, b.layout.geometry.Cells.Y
+type battleReadout struct {
+	title, turn, header, message string
+}
+
+func (b *board) readout() battleReadout {
 	title, other := "Westgate Pump House", "Ally"
 	if b.data.Title != "" {
 		title = terminalText(b.data.Title)
@@ -336,14 +356,18 @@ func (b *board) paintStatus() error {
 	if b.duel.ID != "" {
 		other = "Opponent"
 	}
-	header := fmt.Sprintf("%s   Round %d", title, b.data.Round)
+	turn := fmt.Sprintf("Round %d", b.data.Round)
+	header := title + "   " + turn
 	if len(b.data.Participants) > 0 {
 		if b.waitingForAlly() {
 			header = other + "'s turn   " + header
+			turn += "  ·  " + other + "'s turn"
 		} else if b.data.BattleDeadlines != nil && b.data.BattleDeadlines.ActingFor != "" {
 			header = "Relief turn   " + header
+			turn += "  ·  Relief turn"
 		} else {
 			header = "Your turn   " + header
+			turn += "  ·  Your turn"
 		}
 	}
 	for _, actor := range b.data.Actors {
@@ -403,6 +427,14 @@ func (b *board) paintStatus() error {
 			message = fmt.Sprintf("Drake shove aimed at %d,%d. %s", b.data.Threat.At.X, b.data.Threat.At.Y, message)
 		}
 	}
+	return battleReadout{title: title, turn: turn, header: header, message: message}
+}
+
+func (b *board) paintStatus() error { return b.paintStatusText(b.readout()) }
+
+func (b *board) paintStatusText(readout battleReadout) error {
+	b.statusDirty = false
+	cols, rows := b.layout.geometry.Cells.X, b.layout.geometry.Cells.Y
 	var bar []string
 	for _, action := range b.buttons() {
 		bar = append(bar, "["+action.label+"]")
@@ -410,11 +442,16 @@ func (b *board) paintStatus() error {
 	paint := func(row int, value string) {
 		b.port.Print(fmt.Sprintf("\x1b[%d;1H\x1b[0m\x1b[2K%s", row, fit(value, cols-1)))
 	}
-	paint(1, header)
+	paint(1, readout.header)
 	paint(rows-2, b.focusText())
-	paint(rows-1, terminalText(message))
+	paint(rows-1, terminalText(readout.message))
 	paint(rows, strings.Join(bar, " "))
-	if col := b.layout.initiative; col > 0 {
+	if b.layout.decorated() {
+		paint(2, b.initiativeStrip())
+		for i, actor := range b.data.Actors[:min(len(b.data.Actors), rows-5)] {
+			paint(i+3, terminalText(actor.Name)+" · "+combatantStatus(actor))
+		}
+	} else if col := b.layout.initiative; col > 0 {
 		b.paintInitiative(col, rows-3, cols-col+1)
 	} else if b.layout.turnStrip {
 		paint(2, b.initiativeStrip())
@@ -498,6 +535,29 @@ func (b *board) focusText() string {
 }
 
 func (b *board) key(key door.Key) (bool, error) {
+	if col, row, wheel, click := key.Mouse(); click && b.placedView.decorated() {
+		if b.placedView.geometry != b.port.Geometry() {
+			return false, nil
+		}
+		if point, ok := b.placedView.pointer(col, row); ok {
+			if wheel != 0 && point.In(b.placedView.chrome.roster) {
+				b.scrollCombatants(wheel)
+				return false, nil
+			}
+			if wheel == 0 {
+				for _, row := range b.rosterRows {
+					if point.In(row.box) && inRoom(row.at) {
+						return false, b.point(row.at)
+					}
+				}
+				for _, button := range b.hitButtons {
+					if point.In(button.box) {
+						return b.key(button.key)
+					}
+				}
+			}
+		}
+	}
 	if col, row, wheel, click := key.Mouse(); click && wheel == 0 {
 		if point, ok := b.hit(col, row); ok {
 			alreadyAimed := b.spell.Spell != "" && b.spell.Center == point
@@ -509,7 +569,7 @@ func (b *board) key(key door.Key) (bool, error) {
 			}
 			return b.commitFocus()
 		}
-		if row == b.layout.geometry.Cells.Y {
+		if !b.layout.decorated() && row == b.layout.geometry.Cells.Y {
 			start := 1
 			for _, action := range b.buttons() {
 				end := start + len(action.label) + 2
@@ -592,6 +652,14 @@ func (b *board) key(key door.Key) (bool, error) {
 		}
 	case door.KeyEnter:
 		return b.commitFocus()
+	case door.KeyPgUp, door.KeyPgDn:
+		if b.layout.decorated() {
+			direction := 1
+			if key == door.KeyPgUp {
+				direction = -1
+			}
+			b.scrollCombatants(direction * max(1, len(b.rosterRows)))
+		}
 	case door.KeyTab:
 		for _, action := range b.data.Actions {
 			if action.Kind != expedition.Move && action.At != (expedition.Point{}) && action.At != p {

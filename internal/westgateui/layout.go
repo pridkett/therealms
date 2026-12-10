@@ -16,6 +16,63 @@ type viewport struct {
 	initiative  int
 	turnStrip   bool
 	perspective bool
+	chrome      battlePanels
+	mapPixels   image.Rectangle
+}
+
+type battlePanels struct {
+	header, mapWell, roster, dashboard, actions image.Rectangle
+}
+
+func (v viewport) decorated() bool {
+	return !v.chrome.mapWell.Empty()
+}
+
+func battleUnits(size image.Point, n int) int {
+	ratio := min(float64(size.X)/720, float64(size.Y)/400)
+	return max(1, int(float64(n)*ratio+.5))
+}
+
+func arrangeTactical(g door.Geometry, old image.Rectangle, focus expedition.Point, firstPerson bool) viewport {
+	if g.Cells.X < 60 || g.Cells.Y < 18 || g.Pixels.X < 480 || g.Pixels.Y < 280 {
+		return arrangeView(g, old, focus, firstPerson)
+	}
+	u := func(n int) int { return battleUnits(g.Pixels, n) }
+	w, h := g.Pixels.X, g.Pixels.Y
+	pad, gap := u(16), u(10)
+	sideWidth := max(u(184), (w-2*pad)*27/100)
+	actions := image.Rect(pad, h-pad-u(27), w-pad, h-pad)
+	dashboard := image.Rect(pad, actions.Min.Y-u(73), w-pad, actions.Min.Y-gap/2)
+	content := image.Rect(pad, u(58), w-pad, dashboard.Min.Y+u(4))
+	sidebar := image.Rect(content.Max.X-sideWidth, content.Min.Y, content.Max.X, content.Max.Y)
+	well := image.Rect(content.Min.X, content.Min.Y, sidebar.Min.X-gap, content.Max.Y)
+	panels := battlePanels{header: image.Rect(pad, u(12), w-pad, content.Min.Y-u(6)),
+		mapWell: well, roster: sidebar, dashboard: dashboard, actions: actions}
+	mapRoom := well.Inset(u(7))
+	v := viewport{geometry: g, perspective: firstPerson, chrome: panels,
+		panel: screen.Placement{Col: 1, Row: 1, Cols: g.Cells.X, Rows: g.Cells.Y}}
+	var pixels image.Point
+	if firstPerson {
+		width := min(mapRoom.Dx(), mapRoom.Dy()*viewWidth/viewHeight)
+		pixels = image.Pt(width, width*viewHeight/viewWidth)
+	} else {
+		minTile := max(24, u(29))
+		across := min(expedition.Width, max(1, mapRoom.Dx()/minTile))
+		down := min(expedition.Height, max(1, mapRoom.Dy()/minTile))
+		v.tilePixels = max(1, min(mapRoom.Dx()/across, mapRoom.Dy()/down, 64))
+		x := clampCamera(old.Min.X, focus.X, across, expedition.Width)
+		y := clampCamera(old.Min.Y, focus.Y, down, expedition.Height)
+		v.camera = image.Rect(x, y, x+across, y+down)
+		pixels = image.Pt(across*v.tilePixels, down*v.tilePixels)
+	}
+	start := mapRoom.Min.Add(mapRoom.Size().Sub(pixels).Div(2))
+	v.mapPixels = image.Rectangle{Min: start, Max: start.Add(pixels)}
+	return v
+}
+
+func (v viewport) pointer(col, row int) (image.Point, bool) {
+	cell, ok := v.geometry.CellBox(image.Rect(col, row, col+1, row+1))
+	return cell.Min.Add(cell.Size().Div(2)), ok && !cell.Empty()
 }
 
 func arrange(g door.Geometry, old image.Rectangle, focus expedition.Point) viewport {
@@ -70,6 +127,14 @@ func clampCamera(origin, focus, length, size int) int {
 }
 
 func (v viewport) logicalCell(col, row, width, height int) (image.Point, bool) {
+	if v.decorated() {
+		p, ok := v.pointer(col, row)
+		if !ok || !p.In(v.mapPixels) {
+			return image.Point{}, false
+		}
+		p = p.Sub(v.mapPixels.Min)
+		return image.Pt(p.X*width/v.mapPixels.Dx(), p.Y*height/v.mapPixels.Dy()), true
+	}
 	p := v.panel
 	panel := image.Rect(p.Col, p.Row, p.Col+p.Cols, p.Row+p.Rows)
 	if !image.Pt(col, row).In(panel) {

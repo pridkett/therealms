@@ -113,19 +113,23 @@ func TestHostedSlingerCostumesAndStillDrakeTellSurviveReplay(t *testing.T) {
 	press("P", "Your rulers")
 	press("1", "Continue with Renegade mailbox copies")
 	press("N", "Resume Westgate Pump House")
-	initialMap := uploadedPNG(t, press("W", "[E End turn]"), image.Pt(640, 480))
+	start := len(output)
+	press("W", "[E End turn]")
+	initialMap := waitTacticalPNG(t, term, &output, start, "[E End turn]", image.Pt(640, 688))
 	assertSlingerColors(t, initialMap, replay.Scene)
+	start = len(output)
 	turn := press("M", "[E End turn]")
 	if !strings.Contains(turn, "Reduced motion on.") {
 		t.Fatal("the door did not switch to reduced motion")
 	}
 	for i := 0; i < 14 && !strings.Contains(turn, "Drake shove aimed"); i++ {
+		start = len(output)
 		turn = press("E", "[E End turn]")
 	}
 	if !strings.Contains(turn, "Drake shove aimed") {
 		t.Fatal("the drake did not telegraph a shove")
 	}
-	warning := uploadedPNG(t, turn, image.Pt(640, 480))
+	warning := waitTacticalPNG(t, term, &output, start, "[E End turn]", image.Pt(640, 688))
 	press("Q", "Resume Westgate Pump House")
 	leaveActorTestDoor(t, term, press)
 
@@ -145,7 +149,9 @@ func TestHostedSlingerCostumesAndStillDrakeTellSurviveReplay(t *testing.T) {
 	press = actorTestPress(t, term, &output)
 	press("P", "Your rulers")
 	press("1", "Resume Westgate Pump House")
-	redrawn := uploadedPNG(t, press("W", "[E End turn]"), image.Pt(640, 480))
+	start = len(output)
+	press("W", "[E End turn]")
+	redrawn := waitTacticalPNG(t, term, &output, start, "[E End turn]", image.Pt(640, 688))
 	assertStaticDrakeTell(t, redrawn, resumed)
 	assertSlingerColors(t, redrawn, resumed)
 	press("Q", "Resume Westgate Pump House")
@@ -257,6 +263,17 @@ func uploadedPNG(t *testing.T, output string, size image.Point) image.Image {
 	return found
 }
 
+// A composed battle projects accessible text before transmitting the image.
+func waitTacticalPNG(t *testing.T, term *terminalHarness, output *string, start int, marker string, size image.Point) image.Image {
+	t.Helper()
+	text := term.waitFor(t, start, marker)
+	afterText := start + strings.Index(text[start:], marker) + len(marker)
+	data := term.waitFor(t, afterText, "m=0;")
+	final := afterText + strings.Index(data[afterText:], "m=0;") + len("m=0;")
+	*output = term.waitFor(t, final, "\x1b\\")
+	return uploadedPNG(t, (*output)[afterText:], size)
+}
+
 func slingerLooks(t *testing.T, scene world.WestgateScene) map[string]int {
 	t.Helper()
 	looks := make(map[string]int)
@@ -284,7 +301,7 @@ func assertSlingerColors(t *testing.T, rendered image.Image, scene world.Westgat
 		found := false
 		for y := 14; y < 23; y++ {
 			for x := 8; x < 21; x++ {
-				at := tacticalMapPixel(rendered, actor.At, x, y)
+				at := tacticalMapPixel(actor.At, x, y)
 				found = found || color.NRGBAModel.Convert(rendered.At(at.X, at.Y)) == coat
 			}
 		}
@@ -299,7 +316,7 @@ func assertStaticDrakeTell(t *testing.T, rendered image.Image, scene world.Westg
 	if scene.Threat == nil {
 		t.Fatal("missing pending drake tell")
 	}
-	target := tacticalMapPixel(rendered, scene.Threat.At, 4, 4)
+	target := tacticalMapPixel(scene.Threat.At, 4, 4)
 	if got := color.NRGBAModel.Convert(rendered.At(target.X, target.Y)); got != (color.NRGBA{R: 0xff, G: 0xd2, B: 0xaa, A: 255}) {
 		t.Fatalf("terminal omitted the threat outline at %v: got %v", scene.Threat.At, got)
 	}
@@ -347,7 +364,7 @@ func assertStaticDrakeTell(t *testing.T, rendered image.Image, scene world.Westg
 					continue
 				}
 				want := color.NRGBAModel.Convert(atlas.At(x+x0, y+y0)).(color.NRGBA)
-				point := tacticalMapPixel(rendered, at, x, y)
+				point := tacticalMapPixel(at, x, y)
 				got := color.NRGBAModel.Convert(rendered.At(point.X, point.Y))
 				matched = matched || want.A == 255 && want == got
 			}
@@ -358,7 +375,9 @@ func assertStaticDrakeTell(t *testing.T, rendered image.Image, scene world.Westg
 	}
 }
 
-func tacticalMapPixel(rendered image.Image, at expedition.Point, x, y int) image.Point {
-	size := rendered.Bounds().Dx() / expedition.Width
-	return image.Pt((at.X-1)*size+(2*x+1)*size/64, (at.Y-1)*size+(2*y+1)*size/64)
+func tacticalMapPixel(at expedition.Point, x, y int) image.Point {
+	// The expanded 80×43 dashboard fits all 16×12 squares at a
+	// 26-pixel scale and centers them inside the battlefield panel.
+	const size = 26
+	return image.Pt(25+(at.X-1)*size+(2*x+1)*size/64, 164+(at.Y-1)*size+(2*y+1)*size/64)
 }

@@ -196,9 +196,13 @@ Gold markers show surveyed encounter sites. For an early battle, take the
 **Old causeway** out of Westgate Ford, choose **Investigate here**, and enter
 **Cinder Tannery** by the vat passage or the ash-cart doors. Farther out,
 travel off the road into woods or hills and a confirmed company traveling
-alone can be ambushed once per board day. The fight opens on the tactical
-grid. Defeat the attackers or retreat at the western edge to resume travel.
-Rulers can reopen a saved ambush from their action menu.
+alone can be ambushed once per board day. An illustrated briefing shows the
+attack and the western retreat route. Choose **Enter battle** to open the tactical
+view. The bottom dashboard shows
+the active adventurer's AP, HP, and Defense. The combatant panel identifies
+visible figures and defeated enemies. Gray fog covers undiscovered squares.
+Defeat the attackers or retreat at the western edge to resume travel. Rulers
+can reopen a saved ambush from their action menu.
 
 Choose **Westgate Pump House → Explore Westgate** to enter in first person.
 Use `[` and `]` to turn, `V` to change views, and the arrows or mouse to select

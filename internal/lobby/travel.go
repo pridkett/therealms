@@ -144,6 +144,9 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		cursor.recenter(receipt.View.Location.Hex.At)
 		notice = ""
 		if receipt.Ambush != nil {
+			if err := showRoadsideAmbush(terminal); err != nil {
+				return err
+			}
 			if notice, err = overlandActionResult(playCampaignEncounter(ctx, terminal, client, scope, *receipt.Ambush, sound)); err != nil {
 				return err
 			}

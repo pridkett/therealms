@@ -9,6 +9,7 @@ import (
 	"image/draw"
 	"image/png"
 	"io/fs"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -59,12 +60,15 @@ type actorArt struct {
 }
 
 type artwork struct {
-	room       atlas
-	signature  atlas
-	pieces     atlas
-	decals     map[expedition.Point][]string
-	actorSpecs actorArt
-	portraits  map[string][]byte
+	room         atlas
+	signature    atlas
+	pieces       atlas
+	runners      [4]image.Image
+	ambushGround map[string]*image.RGBA
+	fog          *image.Gray
+	decals       map[expedition.Point][]string
+	actorSpecs   actorArt
+	portraits    map[string][]byte
 }
 
 func loadArt() (artwork, error) {
@@ -77,6 +81,9 @@ func loadArt() (artwork, error) {
 		return assets, err
 	}
 	var err error
+	if assets.fog, err = loadBattleFog(); err != nil {
+		return assets, err
+	}
 	if assets.room, err = loadAtlas("tiles/westgate-pump-house/tiles.png", room.atlasLayout); err != nil {
 		return assets, err
 	}
@@ -262,6 +269,10 @@ func paintBattleIcon(dst draw.Image, at image.Point, size int, sprite image.Imag
 }
 
 func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
+	if sprite := ambushActorSprite(a.runners, actor); sprite != nil {
+		paintBattleIcon(dst, at, tileSize, sprite)
+		return
+	}
 	if signatureFrame := signatureActorFrame(actor, threat, frame); signatureFrame != "" {
 		a.signature.draw(dst, signatureFrame, at)
 		return
@@ -303,38 +314,10 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 
 func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actorOverrides map[string]string, size int) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*tileSize, camera.Dy()*tileSize))
-	for y := camera.Min.Y; y < camera.Max.Y; y++ {
-		for x := camera.Min.X; x < camera.Max.X; x++ {
-			p := expedition.Point{X: x, Y: y}
-			at := tileOffset(camera, p)
-			tile := data.Tiles[y-1][x-1]
-			if tile.Kind == "" {
-				continue
-			}
-			base, feature := terrain(tile, p, data)
-			if prefix := signaturePalette(data.Site); prefix != "" {
-				a.drawSignatureTerrain(dst, at, prefix, tile)
-			} else {
-				a.room.draw(dst, base, at)
-			}
-			if data.Site != world.DuelSite {
-				for _, decal := range a.decals[p] {
-					a.room.draw(dst, decal, at)
-				}
-			}
-			if data.Site == expedition.AmbushSite {
-				feature = ""
-			}
-			if feature == "door-open" || feature == "door-closed" {
-				a.room.draw(dst, "jamb", at)
-			}
-			if signaturePalette(data.Site) == "" || tile.Exit {
-				a.room.draw(dst, feature, at)
-			}
-			if tile.Remembered {
-				drawRemembered(dst, at)
-			}
-		}
+	if data.Site == expedition.AmbushSite && a.ambushGround != nil {
+		a.paintAmbushGround(dst, data, camera)
+	} else {
+		a.paintBattleTiles(dst, data, camera)
 	}
 	for _, area := range data.Areas {
 		drawSpellCells(dst, camera, area.Cells, color.NRGBA{R: 113, G: 197, B: 79, A: 114})
@@ -347,7 +330,21 @@ func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actor
 		actor expedition.Actor
 	}
 	var highResolution []positionedHero
-	for _, actor := range data.Actors {
+	actors := data.Actors
+	if data.Site == expedition.AmbushSite {
+		actors = slices.Clone(actors)
+		slices.SortStableFunc(actors, func(a, b expedition.Actor) int {
+			switch {
+			case a.Condition() == expedition.Dead && b.Condition() != expedition.Dead:
+				return -1
+			case a.Condition() != expedition.Dead && b.Condition() == expedition.Dead:
+				return 1
+			default:
+				return 0
+			}
+		})
+	}
+	for _, actor := range actors {
 		pos := image.Pt(actor.At.X, actor.At.Y)
 		if !pos.In(camera) || actor.Escaped || actor.Destroyed || actor.Crew == expedition.Safe {
 			continue
@@ -389,6 +386,40 @@ func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actor
 		imagescale.NearestNeighbor.Scale(scaled, box, mark, mark.Bounds(), draw.Over, nil)
 	}
 	return scaled
+}
+
+func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, camera image.Rectangle) {
+	for y := camera.Min.Y; y < camera.Max.Y; y++ {
+		for x := camera.Min.X; x < camera.Max.X; x++ {
+			p := expedition.Point{X: x, Y: y}
+			at := tileOffset(camera, p)
+			tile := data.Tiles[y-1][x-1]
+			if tile.Kind == "" {
+				a.paintBattleFog(dst, at, p)
+				continue
+			}
+			base, feature := terrain(tile, p, data)
+			if prefix := signaturePalette(data.Site); prefix != "" {
+				a.drawSignatureTerrain(dst, at, prefix, tile)
+			} else {
+				a.room.draw(dst, base, at)
+			}
+			if data.Site != world.DuelSite {
+				for _, decal := range a.decals[p] {
+					a.room.draw(dst, decal, at)
+				}
+			}
+			if feature == "door-open" || feature == "door-closed" {
+				a.room.draw(dst, "jamb", at)
+			}
+			if signaturePalette(data.Site) == "" || tile.Exit {
+				a.room.draw(dst, feature, at)
+			}
+			if tile.Remembered {
+				drawRemembered(dst, at)
+			}
+		}
+	}
 }
 
 func drawDuelSide(dst draw.Image, at image.Point, size int, team expedition.Team) {

@@ -145,8 +145,8 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	arrow := term.waitFor(t, len(game), "10,3  boards / Move 1 AP")
 	term.send(t, "\x1b[C")
 	center := term.waitFor(t, len(arrow), "11,3  Ida conscious")
-	// The fixed PTY is 92 by 24, with a four-cell-wide tile at the 10,3 position.
-	term.send(t, "\x1b[<35;53;7M")
+	// Hover over square 10,3 in the 92×24 dashboard's battlefield panel.
+	term.send(t, "\x1b[<35;39;9M")
 	hover := term.waitFor(t, len(center), "10,3  boards / Move 1 AP")
 	term.send(t, "\x1b[B")
 	pin := term.waitFor(t, len(hover), "Wedge chain")

@@ -32,8 +32,9 @@ func TestDefaultDoorOpensTheDrownedOrchard(t *testing.T) {
 	end := splashStart + strings.Index(upload[splashStart:], "m=0;")
 	output = terminal.waitFor(t, end, "\x1b\\")
 	uploadedPNG(t, output[splashStart:], image.Pt(320, 200))
+	start = len(output)
 	view := press("\r", "[E End turn]")
-	uploadedPNG(t, view, image.Pt(512, 320))
+	waitTacticalPNG(t, terminal, &output, start, "[E End turn]", image.Pt(640, 384))
 	if !strings.Contains(view, "Drowned Orchard") {
 		t.Fatal("the expedition header did not identify the orchard")
 	}
