@@ -19,9 +19,10 @@ small-scale grit, stone highlights, and water ripples.
 
 The renderer selects woodland, mountain, and road variants by world coordinate.
 Road curves join at the edge midpoints from the regional geometry manifest
-in both zoom levels. Blue-gray clouds span the unsurveyed ground in
-world coordinates. Expedition and settlement markers are rendered separately
-from the art and appear only after the company surveys the hex.
+in both zoom levels. Neutral gray clouds span the unsurveyed ground in
+world coordinates. Terrain and markers are clipped at the chart edge so
+partially visible hexes fill the viewport. Expedition and settlement markers
+appear only after the company surveys the hex.
 
 The ambush battlefield reuses the meadow, low rock cover and woodland
 swatches at tactical scale. The two pale arrows mark the western retreat exits.

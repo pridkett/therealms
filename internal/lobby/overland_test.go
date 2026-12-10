@@ -56,6 +56,9 @@ func TestOverlandChartRoutesAndHitTargets(t *testing.T) {
 		positions := map[travel.Hex]image.Point{}
 		for _, cell := range frame.cells {
 			positions[cell.at] = cell.center
+			if !cell.center.In(frame.chart) {
+				continue
+			}
 			if picked, ok := frame.hexAt(cell.center); !ok || picked != cell.at {
 				t.Fatalf("center of %v hit %v (%v) at %v", cell.at, picked, ok, size)
 			}
@@ -334,5 +337,79 @@ func TestHostedOverlandOpensTanneryBattleFromTheCauseway(t *testing.T) {
 	scene, err := client.Signature(ctx, world.SiteScope{Scope: scope, Site: expedition.TannerySite})
 	if err != nil || scene.Revision == 0 || scene.Active == "" || scene.Remaining != 93 {
 		t.Fatalf("chart did not open saved tactical initiative for the normal cost: %+v, %v", scene, err)
+	}
+}
+
+func TestOverlandFillsAndClipsTheChartViewport(t *testing.T) {
+	atlas, err := loadRegionalAtlas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	origin := travel.Hex{}
+	water := travel.Hex{R: 2}
+	view := world.TravelView{Location: world.Location{Hex: travel.Landmark{At: origin}}}
+	chart := newOverlandMap(view, screen.Menu{}, []frontier.Tile{{At: water, Terrain: "water", Passable: true}}, "")
+	for _, size := range []image.Point{image.Pt(640, 400), image.Pt(640, 688), image.Pt(1100, 400)} {
+		for _, wide := range []bool{false, true} {
+			p := newFounderPainter(size)
+			panel := image.Rect(22, 65, size.X*2/3, size.Y-34)
+			frame := overlandFrame{chart: panel}
+			cursor := overlandCursor{hex: origin, focused: true, wide: wide}
+			chart.paintTerrain(p, atlas, &frame, cursor, nil)
+
+			partial := map[travel.Hex]bool{}
+			for _, cell := range frame.cells {
+				for _, point := range cell.outline {
+					if point.X < panel.Min.X || point.X > panel.Max.X || point.Y < panel.Min.Y || point.Y > panel.Max.Y {
+						partial[cell.at] = true
+					}
+				}
+				if cell.at == water {
+					c := p.NRGBAAt(cell.center.X, cell.center.Y)
+					if c.G < c.R+20 || c.B < c.R+20 {
+						t.Fatalf("water lost its teal color at %v (wide %v): %v", size, wide, c)
+					}
+				}
+			}
+			checkEdge := func(pt image.Point) bool {
+				t.Helper()
+				at, hit := frame.hexAt(pt)
+				if !hit {
+					t.Fatalf("pixel %v did not hit the map at %v (wide %v)", pt, size, wide)
+				}
+				c := p.NRGBAAt(pt.X, pt.Y)
+				if c.R != c.G || c.G != c.B || c.R < 25 {
+					t.Fatalf("pixel %v at the chart edge is not painted gray fog: %v", pt, c)
+				}
+				return partial[at]
+			}
+			var top, bottom, left, right bool
+			for x := panel.Min.X; x < panel.Max.X; x++ {
+				top = checkEdge(image.Pt(x, panel.Min.Y)) || top
+				bottom = checkEdge(image.Pt(x, panel.Max.Y-1)) || bottom
+			}
+			for y := panel.Min.Y; y < panel.Max.Y; y++ {
+				left = checkEdge(image.Pt(panel.Min.X, y)) || left
+				right = checkEdge(image.Pt(panel.Max.X-1, y)) || right
+			}
+			if !top || !bottom || !left || !right {
+				t.Fatalf("viewport lacked partial hexes at %v (wide %v): top %v bottom %v left %v right %v", size, wide, top, bottom, left, right)
+			}
+
+			edge := image.Pt(panel.Min.X, (panel.Min.Y+panel.Max.Y)/2)
+			at, _ := frame.hexAt(edge)
+			cursor.focus(at)
+			frame.cells = nil
+			chart.paintTerrain(p, atlas, &frame, cursor, nil)
+			for y := panel.Min.Y; y < panel.Max.Y; y++ {
+				if c := p.NRGBAAt(panel.Min.X-1, y); c != founderInk {
+					t.Fatalf("selection outline escaped the chart at row %d: %v", y, c)
+				}
+			}
+			if at, hit := frame.hexAt(edge.Sub(image.Pt(1, 0))); hit {
+				t.Fatalf("hit testing escaped the left edge onto %v", at)
+			}
+			p.close()
+		}
 	}
 }
