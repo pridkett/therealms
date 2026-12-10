@@ -62,7 +62,7 @@ func runMessages(ctx context.Context, terminal *door.Session, client *world.Clie
 			if item.Unread {
 				marker = "* "
 			}
-			items = append(items, screen.Item{Key: byte('1' + i), Label: marker + terminalText(item.Subject)})
+			items = append(items, screen.Item{Key: byte('1' + i), Label: marker + item.Subject})
 		}
 		if inbox.NextBefore != 0 {
 			items = append(items, screen.Item{Key: 'N', Label: "Older messages"})
@@ -124,18 +124,18 @@ func readMessage(terminal *door.Session, mail world.MailNotice, sound *doorsound
 	case world.CopyDelivered:
 		copy = "BBS copy delivered"
 	}
-	document := screen.Document{Title: terminalText(mail.Subject), Lines: []screen.DocumentLine{
-		{{Text: "From " + terminalText(mail.Sender)}},
+	document := screen.Document{Title: mail.Subject, Lines: []screen.DocumentLine{
+		{{Text: "From " + mail.Sender}},
 		{{Text: mail.ReceivedAt.Format("2006-01-02 15:04 UTC") + " / " + copy}}, nil,
 	}}
 	if mail.Format == "markdown-lite-v1" {
-		if body, err := screen.MarkdownDocument("# Message\n\n"+terminalText(mail.Body), screen.DocumentStyle{}); err == nil && len(body.Lines) > 0 {
+		if body, err := screen.MarkdownDocument("# Message\n\n"+mail.Body, screen.DocumentStyle{}); err == nil && len(body.Lines) > 0 {
 			document.Lines = append(document.Lines, body.Lines...)
 		}
 	}
 	if len(document.Lines) == 3 {
 		for _, line := range strings.Split(mail.Body, "\n") {
-			document.Lines = append(document.Lines, screen.DocumentLine{{Text: terminalText(line)}})
+			document.Lines = append(document.Lines, screen.DocumentLine{{Text: line}})
 		}
 	}
 	onVisible := func() {

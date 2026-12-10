@@ -294,7 +294,7 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 				choice.key = key
 			}
 			row := image.Rect(content.Min.X, top, content.Max.X, top+btnHeight-p.u(4))
-			paintOverlandButton(p, frame, row, choice, key, terminalText(adjacent.Name), m.neighborCost(i))
+			paintOverlandButton(p, frame, row, choice, key, adjacent.Name, m.neighborCost(i))
 			top += btnHeight
 		}
 		// Tab already visits these destinations on the chart itself.
@@ -333,10 +333,10 @@ func (m overlandMap) locationName(at travel.Hex, tile frontier.Tile, known bool)
 		return m.view.Location.Hex.Name
 	}
 	if tile.Landmark != "" {
-		return terminalText(tile.Landmark)
+		return tile.Landmark
 	}
 	if index, ok := m.neighbors[at]; ok {
-		return terminalText(m.view.Neighbors[index].Name)
+		return m.view.Neighbors[index].Name
 	}
 	if !known {
 		return fmt.Sprintf("Unknown hex %d,%d", at.Q, at.R)

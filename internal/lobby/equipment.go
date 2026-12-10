@@ -36,14 +36,14 @@ func runEquipment(ctx context.Context, terminal *door.Session, client *world.Cli
 			info = append(info, "The company has no recovered weapons.")
 		}
 		if notice != "" {
-			info = append(info, terminalText(notice))
+			info = append(info, notice)
 		}
 		for i, item := range current {
 			label := item.Spec.Weapon.Name + " / " + equipmentHolder(view, item.Holder)
 			if item.Readied {
 				label += " (readied)"
 			}
-			items = append(items, screen.Item{Key: equipmentKeys[i], Label: terminalText(label)})
+			items = append(items, screen.Item{Key: equipmentKeys[i], Label: label})
 		}
 		if page > 0 {
 			items = append(items, screen.Item{Key: 'P', Label: "Previous weapons"})
@@ -53,7 +53,7 @@ func runEquipment(ctx context.Context, terminal *door.Session, client *world.Cli
 		}
 		items = append(items, screen.Item{Key: 'T', Label: "Town chest"}, screen.Item{Key: 'B', Label: "Back"})
 		index, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Company equipment",
-			Subtitle: terminalText(view.Workshop), Info: info, Items: items, Theme: screen.Amber})
+			Subtitle: view.Workshop, Info: info, Items: items, Theme: screen.Amber})
 		if err != nil || index < 0 || items[index].Key == 'B' {
 			return err
 		}
@@ -91,7 +91,7 @@ func equipmentItem(ctx context.Context, terminal *door.Session, client *world.Cl
 	if item.Spec.Signature != "" {
 		info = append(info, item.Spec.Signature)
 	}
-	info = append(info, terminalText("Holder    "+equipmentHolder(view, item.Holder)))
+	info = append(info, "Holder    "+equipmentHolder(view, item.Holder))
 	for _, choice := range item.Spec.Choices {
 		line := choice.Name + "   " + choice.Description
 		if choice.ID == item.Enchantment {
@@ -103,7 +103,7 @@ func equipmentItem(ctx context.Context, terminal *door.Session, client *world.Cl
 		info = append(info, line)
 	}
 	if item.Investor != "" {
-		info = append(info, terminalText("Investor    "+equipmentHolder(view, item.Investor)))
+		info = append(info, "Investor    "+equipmentHolder(view, item.Investor))
 	}
 	items := []screen.Item{}
 	if len(view.Members) > 0 && screen.KittyAvailable(terminal) {
@@ -126,7 +126,7 @@ func equipmentItem(ctx context.Context, terminal *door.Session, client *world.Cl
 		}
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	index, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(weapon.Name),
+	index, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: weapon.Name,
 		Info: info, Items: items, Theme: screen.Amber})
 	if err != nil || index < 0 || items[index].Key == 'B' {
 		return "", err
@@ -141,7 +141,7 @@ func equipmentItem(ctx context.Context, terminal *door.Session, client *world.Cl
 				if err != nil {
 					return "", err
 				}
-				splash := screen.Splash{PNG: picture, Caption: terminalText(member.Hero.Name + " / " + weapon.Name), Theme: screen.Amber}
+				splash := screen.Splash{PNG: picture, Caption: member.Hero.Name + " / " + weapon.Name, Theme: screen.Amber}
 				err = splash.Show(menuPort{terminal}, terminal.GetKey)
 				if errors.Is(err, screen.ErrUnavailable) {
 					err = nil
@@ -162,7 +162,7 @@ func equipmentItem(ctx context.Context, terminal *door.Session, client *world.Cl
 		order.HeroID, err = chooseEquipmentMember(terminal, view, item.Holder, "Lend to whom?")
 	case 'S':
 		order.Action = "salvage"
-		yes, err := confirmAdventure(terminal, terminal.GetKey, "Salvage "+terminalText(weapon.Name)+"?",
+		yes, err := confirmAdventure(terminal, terminal.GetKey, "Salvage "+weapon.Name+"?",
 			"The workshop destroys this weapon and returns any invested points to their original investor.", false)
 		if err != nil || !yes {
 			return "", err
@@ -195,7 +195,7 @@ func chooseEquipmentMember(terminal *door.Session, view world.EquipmentView, exc
 			continue
 		}
 		items = append(items, screen.Item{Key: equipmentKeys[len(members)],
-			Label: terminalText(member.Hero.Name + " / " + member.Hero.EquippedWeapon().Name)})
+			Label: member.Hero.Name + " / " + member.Hero.EquippedWeapon().Name})
 		members = append(members, member)
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})

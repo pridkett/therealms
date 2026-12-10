@@ -25,26 +25,26 @@ func runRendezvous(ctx context.Context, terminal *door.Session, client *world.Cl
 			info = append(info, "The expedition has started and its roster is locked.")
 		}
 		if state.LeaderName != "" {
-			info = append(info, "Following "+terminalText(state.LeaderName)+".")
+			info = append(info, "Following "+state.LeaderName+".")
 		}
 		for _, party := range state.Followers {
 			if party.ID != state.Self {
-				info = append(info, terminalText(party.Name)+" is following.")
+				info = append(info, party.Name+" is following.")
 			}
 		}
 		for _, signal := range state.Signals[:min(4, len(state.Signals))] {
-			text := terminalText(signal.Text)
+			text := signal.Text
 			if signal.Kind == "ping" {
 				text = fmt.Sprintf("Marked hex %d,%d.", signal.At.Q, signal.At.R)
 			}
-			info = append(info, terminalText(signal.Author.Name)+": "+text)
+			info = append(info, signal.Author.Name+": "+text)
 		}
 		for i, invite := range invitations {
 			other := invite.Leader.Name
 			if invite.Leader.ID == state.Self {
 				other = invite.Guest.Name
 			}
-			items = append(items, screen.Item{Key: byte('1' + i), Label: terminalText(other), Detail: invite.Status})
+			items = append(items, screen.Item{Key: byte('1' + i), Label: other, Detail: invite.Status})
 		}
 		items = append(items, screen.Item{Key: 'I', Label: "Invite a ruler", Disabled: state.Locked || state.Leader != ""},
 			screen.Item{Key: 'C', Label: "Send party chat", Disabled: len(state.Followers) == 0},
@@ -84,7 +84,7 @@ func runRendezvous(ctx context.Context, terminal *door.Session, client *world.Cl
 			if !errors.As(err, &failure) {
 				return err
 			}
-			menu.notice = terminalText(failure.Message)
+			menu.notice = failure.Message
 		}
 	}
 }
@@ -97,7 +97,7 @@ func newInvitation(v *socialView) (world.RendezvousCommand, bool, error) {
 	people := contacts.Rulers[:min(9, len(contacts.Rulers))]
 	var items []screen.Item
 	for i, ruler := range people {
-		items = append(items, screen.Item{Key: byte('1' + i), Label: terminalText(ruler.Name)})
+		items = append(items, screen.Item{Key: byte('1' + i), Label: ruler.Name})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
 	index, err := v.menu("Invite to your current hex", nil, items)
@@ -118,7 +118,7 @@ func newInvitation(v *socialView) (world.RendezvousCommand, bool, error) {
 func inviteDecision(v *socialView, state world.RendezvousState, invitation world.Invitation) (world.RendezvousCommand, bool, error) {
 	info := []string{
 		fmt.Sprintf("Meeting hex %d,%d", invitation.Meeting.Q, invitation.Meeting.R),
-		terminalText(invitation.Objective), terminalText(invitation.Terms),
+		invitation.Objective, invitation.Terms,
 	}
 	var items []screen.Item
 	if invitation.Guest.ID == state.Self {

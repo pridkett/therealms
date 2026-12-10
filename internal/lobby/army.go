@@ -37,7 +37,7 @@ func manageArmy(ctx context.Context, terminal *door.Session, client *world.Clien
 			case u.PayOwed > 0:
 				grade += fmt.Sprintf(", %d gold owed", u.PayOwed)
 			}
-			notes = append(notes, fmt.Sprintf("%s  %s · %s · %d figures", u.ID, terminalText(u.Name), grade, u.Figures()))
+			notes = append(notes, fmt.Sprintf("%s  %s · %s · %d figures", u.ID, u.Name, grade, u.Figures()))
 		}
 		if notice != "" {
 			notes = append(notes, notice)
@@ -92,7 +92,7 @@ func manageArmy(ctx context.Context, terminal *door.Session, client *world.Clien
 		case err == nil:
 			notice = "The order is recorded."
 		case errors.As(err, &refused) && (refused.Code == "army_order_unavailable" || refused.Code == "town_order_unavailable" || refused.Code == "field_order_unavailable"):
-			notice = terminalText(refused.Message)
+			notice = refused.Message
 		default:
 			return err
 		}

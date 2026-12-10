@@ -37,7 +37,7 @@ func manageCourt(ctx context.Context, terminal *door.Session, client *world.Clie
 		}
 		info := []string{fmt.Sprintf("Field company %d  /  Reserves %d", len(company.Heroes), len(view.Reserve))}
 		if here.ID != "" {
-			info = append(info, terminalText(here.Name))
+			info = append(info, here.Name)
 		}
 		if view.Exile.Active() {
 			if view.AsOf.Before(view.Exile.ReadyAt) {
@@ -69,7 +69,7 @@ func manageCourt(ctx context.Context, terminal *door.Session, client *world.Clie
 		case 'S':
 			var choices []screen.Item
 			for i, hero := range company.Heroes {
-				choices = append(choices, screen.Item{Key: byte('1' + i), Label: terminalText(hero.Name), Detail: string(hero.Condition())})
+				choices = append(choices, screen.Item{Key: byte('1' + i), Label: hero.Name, Detail: string(hero.Condition())})
 			}
 			selected, chooseErr := chooseCourtItem(terminal, "Station at "+here.Name, choices)
 			err = chooseErr
@@ -81,7 +81,7 @@ func manageCourt(ctx context.Context, terminal *door.Session, client *world.Clie
 			var ids []string
 			for _, reserve := range view.Reserve {
 				if reserve.Status == court.Stationed && reserve.Site == here.ID {
-					choices = append(choices, screen.Item{Key: byte('A' + len(ids)), Label: terminalText(reserve.Hero.Name)})
+					choices = append(choices, screen.Item{Key: byte('A' + len(ids)), Label: reserve.Hero.Name})
 					ids = append(ids, reserve.Hero.ID)
 				}
 			}
@@ -93,7 +93,7 @@ func manageCourt(ctx context.Context, terminal *door.Session, client *world.Clie
 		case 'G':
 			var choices []screen.Item
 			for i, site := range view.Offers {
-				choices = append(choices, screen.Item{Key: byte('1' + i), Label: terminalText(site.Name),
+				choices = append(choices, screen.Item{Key: byte('1' + i), Label: site.Name,
 					Detail: fmt.Sprintf("%s at %d,%d  /  %s", site.Kind, site.At.Q, site.At.R, site.Resource)})
 			}
 			selected, chooseErr := chooseCourtItem(terminal, "Found a new court", choices)
@@ -114,7 +114,7 @@ func manageCourt(ctx context.Context, terminal *door.Session, client *world.Clie
 		case err == nil:
 			notice = "The court's order is recorded."
 		case errors.As(err, &remote):
-			notice = terminalText(remote.Message)
+			notice = remote.Message
 		default:
 			return err
 		}
@@ -131,7 +131,7 @@ func inspectReserves(terminal *door.Session, reserves []court.Reserve) error {
 		if reserve.GoingTo != nil {
 			where += " > " + reserve.GoingTo.Name + "  " + reserve.ETA.UTC().Format("Jan 2 15:04 UTC")
 		}
-		lines = append(lines, terminalText(fmt.Sprintf("%s  /  %s  /  %s", reserve.Hero.Name, reserve.Status, where)))
+		lines = append(lines, fmt.Sprintf("%s  /  %s  /  %s", reserve.Hero.Name, reserve.Status, where))
 	}
 	_, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Reserve journeys", Info: lines,
 		Items: []screen.Item{{Key: 'X', Label: "Back"}}, Theme: screen.Amber})
@@ -140,7 +140,7 @@ func inspectReserves(terminal *door.Session, reserves []court.Reserve) error {
 
 func chooseCourtItem(terminal *door.Session, title string, items []screen.Item) (int, error) {
 	items = append(items, screen.Item{Key: 'X', Label: "Back"})
-	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(title), Items: items, Theme: screen.Amber})
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: title, Items: items, Theme: screen.Amber})
 	if err != nil || i < 0 || items[i].Key == 'X' {
 		return -1, err
 	}

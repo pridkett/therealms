@@ -159,6 +159,9 @@ testers.
 ]
 ```
 
+The Realms reads and writes UTF-8, so leave `encoding` out of these entries
+(or set `"encoding": "utf8"`).
+
 Start Renegade with `--doors /path/to/doors.json`, or set
 `PLAY_DOORS_FILE=/path/to/doors.json` for its local play launcher.
 `allow_player_ids` limits entry to the listed accounts when it is nonempty.

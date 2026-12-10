@@ -42,7 +42,7 @@ func (e *operatorCharacterEditor) identity() error {
 		switch key {
 		case 'N':
 			values, changed, err := editOperatorForm(e.visuals.terminal, e.backdrop(), operatorForm{
-				Title: "Rename character", Fields: []operatorField{{Label: "Character name", Value: hero.Name, Limit: world.MaxOperatorHeroName, CP437: true}},
+				Title: "Rename character", Fields: []operatorField{{Label: "Character name", Value: hero.Name, Limit: world.MaxOperatorHeroName}},
 				Validate: func(values []string) string {
 					if count := utf8.RuneCountInString(values[0]); count == 0 || count > world.MaxOperatorHeroName {
 						return fmt.Sprintf("Enter a name of 1 to %d characters.", world.MaxOperatorHeroName)

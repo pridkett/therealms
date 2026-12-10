@@ -21,10 +21,10 @@ func runMissionBoard(ctx context.Context, terminal *door.Session, client *world.
 		}
 		items := make([]screen.Item, 0, len(board.Offers)+len(board.Recent)+1)
 		for i, offer := range board.Offers {
-			items = append(items, screen.Item{Key: byte('1' + i), Label: terminalText(offer.Title), Detail: missionStatus(offer.Status)})
+			items = append(items, screen.Item{Key: byte('1' + i), Label: offer.Title, Detail: missionStatus(offer.Status)})
 		}
 		for _, record := range board.Recent {
-			items = append(items, screen.Item{Label: terminalText(record.Title), Detail: missionStatus(record.Status), Disabled: true})
+			items = append(items, screen.Item{Label: record.Title, Detail: missionStatus(record.Status), Disabled: true})
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back to your ruler"})
 		if message == "" && len(board.Offers) == 0 {
@@ -66,9 +66,6 @@ func showMissionOffer(ctx context.Context, terminal *door.Session, client *world
 	info := []string{offer.Rumor, offer.Objective, offer.Reward}
 	info = append(info, offer.Approaches...)
 	info = append(info, offer.Availability)
-	for i := range info {
-		info[i] = terminalText(info[i])
-	}
 	items := []screen.Item{{Key: 'B', Label: "Back to the mission board"}}
 	if offer.Status != world.MissionInProgress {
 		items = append(items, screen.Item{Key: 'T', Label: "Open overland map"})
@@ -78,7 +75,7 @@ func showMissionOffer(ctx context.Context, terminal *door.Session, client *world
 	}
 	subtitle := fmt.Sprintf("%s   (%d,%d)   %s", offer.Patron, offer.At.Q, offer.At.R, missionStatus(offer.Status))
 	selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-		Title: terminalText(offer.Title), Subtitle: terminalText(subtitle), Info: info, Items: items, Theme: screen.Amber,
+		Title: offer.Title, Subtitle: subtitle, Info: info, Items: items, Theme: screen.Amber,
 	})
 	if err != nil || selected < 0 {
 		return "", err
@@ -89,11 +86,11 @@ func showMissionOffer(ctx context.Context, terminal *door.Session, client *world
 		if err != nil {
 			var remote *world.RemoteError
 			if errors.As(err, &remote) {
-				return terminalText(remote.Message), nil
+				return remote.Message, nil
 			}
 			return "", err
 		}
-		return "Accepted " + terminalText(entry.Title) + ".", nil
+		return "Accepted " + entry.Title + ".", nil
 	case 'T':
 		return "", runTravel(ctx, terminal, client, scope, sound)
 	default:

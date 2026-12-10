@@ -102,7 +102,7 @@ func chooseAdventureHub(terminal *door.Session, hub adventureHub, start door.Key
 			}
 		}
 		return screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
-			Title: terminalText(hub.ruler), Subtitle: "Board day " + hub.boardDay,
+			Title: hub.ruler, Subtitle: "Board day " + hub.boardDay,
 			Info: info, Theme: screen.Amber, Items: items, Default: hub.index(start),
 		})
 	}

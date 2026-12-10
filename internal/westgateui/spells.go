@@ -49,7 +49,7 @@ func (b *board) aimText() string {
 			if actor.ID != id {
 				continue
 			}
-			label := terminalText(actor.Name)
+			label := actor.Name
 			if b.friendlyInSpell(actor) {
 				friendly++
 				label += " (friendly)"

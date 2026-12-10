@@ -125,7 +125,7 @@ func (b *board) paintTurnReadout(p *dashboardPainter, box image.Rectangle, reado
 		nameWidth := stats.Dx() * 43 / 100
 		name := image.Rect(stats.Min.X, top, stats.Min.X+nameWidth, bottom)
 		nameBox := image.Rect(name.Min.X, top, name.Max.X-p.u(3), top+p.u(22))
-		p.text(nameBox, terminalText(act.Name), 17, true, battlePaper, false)
+		p.text(nameBox, act.Name, 17, true, battlePaper, false)
 		attr := fmt.Sprintf("Defense %d", act.Defense)
 		p.text(image.Rect(name.Min.X, nameBox.Max.Y, name.Max.X, bottom), attr, 12, false, battleMuted, false)
 		mid := name.Max.X + (stats.Max.X-name.Max.X)/2
@@ -147,7 +147,7 @@ func (b *board) paintTurnReadout(p *dashboardPainter, box image.Rectangle, reado
 	}
 	split := (top + bottom) / 2
 	p.text(image.Rect(detail.Min.X, top, detail.Max.X, split), b.focusText(), 13, true, battleGold, false)
-	p.text(image.Rect(detail.Min.X, split, detail.Max.X, bottom), terminalText(readout.message), 12, false, battlePaper, false)
+	p.text(image.Rect(detail.Min.X, split, detail.Max.X, bottom), readout.message, 12, false, battlePaper, false)
 }
 
 func (p *dashboardPainter) gauge(box image.Rectangle, label string, current, limit int, ink color.Color, size int) {
@@ -246,7 +246,7 @@ func (b *board) paintCombatant(p *dashboardPainter, row image.Rectangle, actor e
 	imagescale.ApproxBiLinear.Scale(p.RGBA, icon, portrait, portrait.Bounds(), draw.Over, nil)
 	left, right := icon.Max.X+p.u(3), row.Max.X-p.u(5)
 	middle := row.Min.Y + row.Dy()/2
-	name := terminalText(actor.Name)
+	name := actor.Name
 	if letter, badge, ok := runnerMark(actor); ok {
 		p.text(image.Rect(left, row.Min.Y, left+p.u(12), middle+1), letter, 11, true, badge, false)
 		left += p.u(13)

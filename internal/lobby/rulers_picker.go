@@ -3,6 +3,7 @@ package lobby
 import (
 	"errors"
 	"fmt"
+	"github.com/pridkett/bbs-common/cells"
 	"image"
 	"image/draw"
 	"slices"
@@ -170,7 +171,7 @@ func rulerPickerInput(view rulerPickerLayout, focus int, key door.Key, items []s
 	case door.KeyPgUp:
 		key = 'P'
 	}
-	if key.IsByte() {
+	if key.IsRune() {
 		if next := slices.IndexFunc(items, func(item screen.Item) bool { return door.Key(item.Key) == key.Upper() }); next >= 0 {
 			return next, true
 		}
@@ -232,12 +233,12 @@ func paintRulerText(session *door.Session, view rulerPickerLayout, rulers []worl
 		if !view.usable {
 			line(2, 2, cols-2, "Resize to browse. Q returns to BBS.")
 		} else {
-			line(2, 2, cols-2, terminalText(rulerPageLabel(page, realmName)))
+			line(2, 2, cols-2, rulerPageLabel(page, realmName))
 			for i, item := range items {
-				line(2, i+4, cols/2-3, terminalText(fmt.Sprintf("[%c] %s", item.Key, item.Label)))
+				line(2, i+4, cols/2-3, fmt.Sprintf("[%c] %s", item.Key, item.Label))
 			}
 			if message != "" {
-				line(2, rows-1, cols-2, terminalText(message))
+				line(2, rows-1, cols-2, message)
 			}
 			line(2, rows, cols-2, "Q: Return to BBS   Arrows to browse   Enter or click to choose")
 		}
@@ -258,8 +259,8 @@ func paintRulerText(session *door.Session, view rulerPickerLayout, rulers []worl
 			if i == 3 && entry != "" {
 				entry = "Hero levels: " + entry
 			}
-			value := clip(terminalText(entry), width)
-			line(col, row+i, width, value+strings.Repeat(" ", width-len(value)))
+			value := clip(entry, width)
+			line(col, row+i, width, cells.PadRight(value, width))
 		}
 	}
 	if _, err := session.Write([]byte(out.String())); err != nil {

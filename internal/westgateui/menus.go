@@ -22,7 +22,7 @@ func (b *board) inspect() error {
 			return err
 		}
 		if bitmap != nil {
-			splash := screen.Splash{PNG: bitmap, Caption: terminalText(actor.Name), Theme: screen.Amber}
+			splash := screen.Splash{PNG: bitmap, Caption: actor.Name, Theme: screen.Amber}
 			if err := splash.Show(menuPort{b.port}, b.port.GetKey); !errors.Is(err, screen.ErrUnavailable) {
 				return err
 			}
@@ -32,10 +32,10 @@ func (b *board) inspect() error {
 			info = append(info, actor.Motive+".", actor.Morale+".")
 		}
 		if actor.Carried != nil {
-			info = append(info, "Carries "+terminalText(actor.Carried.Name)+".")
+			info = append(info, "Carries "+actor.Carried.Name+".")
 		}
 		_, err = screen.Choose(menuPort{b.port}, b.port.GetKey, screen.Menu{
-			Title: terminalText(actor.Name), Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to the pump house"}},
+			Title: actor.Name, Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to the pump house"}},
 			Theme: screen.Amber,
 		})
 		return err
@@ -57,7 +57,7 @@ func actionLabel(order expedition.Command, scene world.WestgateScene) string {
 	if order.Kind == expedition.DisarmTrap {
 		for _, actor := range scene.Actors {
 			if actor.ID == order.Actor {
-				return fmt.Sprintf("Disarm with %s (%+d, 1 movement)", terminalText(actor.Name), actor.DisarmBonus())
+				return fmt.Sprintf("Disarm with %s (%+d, 1 movement)", actor.Name, actor.DisarmBonus())
 			}
 		}
 	}
@@ -84,7 +84,7 @@ func actionLabel(order expedition.Command, scene world.WestgateScene) string {
 		case expedition.CastControl:
 			for _, target := range scene.Actors {
 				if target.ID == order.Target {
-					return fmt.Sprintf("%s on %s (%d AP)", spell.Name, terminalText(target.Name), spell.AP)
+					return fmt.Sprintf("%s on %s (%d AP)", spell.Name, target.Name, spell.AP)
 				}
 			}
 		}
@@ -98,7 +98,7 @@ func actionLabel(order expedition.Command, scene world.WestgateScene) string {
 		var ap int
 		for _, actor := range scene.Actors {
 			if actor.ID == order.Target {
-				who = terminalText(actor.Name)
+				who = actor.Name
 			}
 			if actor.ID == order.Actor && actor.Founder != nil {
 				ap = actor.Founder.Weapon.AP
@@ -116,7 +116,7 @@ func actionLabel(order expedition.Command, scene world.WestgateScene) string {
 	label = strings.ToUpper(label[:1]) + label[1:]
 	for _, actor := range scene.Actors {
 		if actor.ID == order.Target {
-			return label + " " + terminalText(actor.Name)
+			return label + " " + actor.Name
 		}
 	}
 	return label
@@ -130,7 +130,7 @@ func chooseAction(session *door.Session, scene world.WestgateScene, orders []exp
 	}
 	title := "Westgate actions"
 	if scene.Site == world.OrchardSite {
-		title = terminalText(scene.Title) + " actions"
+		title = scene.Title + " actions"
 	} else if scene.Site == world.DuelSite {
 		title = "Duel actions"
 	} else if signaturePalette(scene.Site) != "" {
@@ -150,9 +150,9 @@ func showRoster(session *door.Session, scene world.WestgateScene) error {
 	for _, hero := range scene.Actors {
 		if hero.Team == expedition.Party {
 			line := fmt.Sprintf("%s  HP %d/%d  AP %d/%d  %s",
-				terminalText(hero.Name), hero.HP, hero.MaxHP, hero.AP, hero.MaxAP, hero.Condition())
+				hero.Name, hero.HP, hero.MaxHP, hero.AP, hero.MaxAP, hero.Condition())
 			if look := hero.Founder; look != nil {
-				line += fmt.Sprintf("  %s", terminalText(look.Weapon.Name))
+				line += fmt.Sprintf("  %s", look.Weapon.Name)
 				if look.Weapon.Ammunition != "" {
 					line += fmt.Sprintf("  Ammo %d", hero.Ammunition)
 				}
@@ -218,7 +218,7 @@ func showResult(session *door.Session, scene world.WestgateScene) error {
 		info = append(info, "A survivor wakes at the town temple.")
 	}
 	_, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
-		Title: terminalText(title), Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to your ruler"}}, Default: 0,
+		Title: title, Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to your ruler"}}, Default: 0,
 		Theme: screen.Amber,
 	})
 	return err

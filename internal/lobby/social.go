@@ -31,7 +31,7 @@ func runSocial(ctx context.Context, terminal *door.Session, client *world.Client
 		people := contacts.Rulers[:min(9, len(contacts.Rulers))]
 		var items []screen.Item
 		for i, ruler := range people {
-			items = append(items, screen.Item{Key: byte('1' + i), Label: terminalText(ruler.Name)})
+			items = append(items, screen.Item{Key: byte('1' + i), Label: ruler.Name})
 		}
 		items = append(items, screen.Item{Key: 'S', Label: "Find a ruler"},
 			screen.Item{Key: 'P', Label: "Personal pacts"}, screen.Item{Key: 'B', Label: "Back to your ruler"})
@@ -87,7 +87,7 @@ func (v *socialView) order(command world.PactCommand) error {
 	if !errors.As(err, &refusal) {
 		return err
 	}
-	v.notice = terminalText(refusal.Message)
+	v.notice = refusal.Message
 	return nil
 }
 
@@ -99,10 +99,10 @@ func (v *socialView) profile(target world.PublicRuler) error {
 	}
 	info := []string{}
 	for _, deed := range profile.Deeds[:min(3, len(profile.Deeds))] {
-		info = append(info, deed.BoardDay+"  "+terminalText(deed.Text))
+		info = append(info, deed.BoardDay+"  "+deed.Text)
 	}
 	for _, e := range profile.Endorsements[:min(3, len(profile.Endorsements))] {
-		line := fmt.Sprintf("%s  %s: %s", e.BoardDay, terminalText(e.Author.Name), terminalText(e.Text))
+		line := fmt.Sprintf("%s  %s: %s", e.BoardDay, e.Author.Name, e.Text)
 		info = append(info, line)
 	}
 	access, err := v.client.AlliedAccess(v.ctx, query)
@@ -127,7 +127,7 @@ func (v *socialView) profile(target world.PublicRuler) error {
 		{Key: 'E', Label: "Sign a public endorsement"}, {Key: 'H', Label: "Visit the allied temple", Disabled: !access.Temple},
 		{Key: 'B', Label: "Back"},
 	}
-	selected, err := v.menu(terminalText(target.Name), info, items)
+	selected, err := v.menu(target.Name, info, items)
 	if err != nil || selected < 0 {
 		return err
 	}
@@ -159,7 +159,7 @@ func (v *socialView) pacts(contacts world.Contacts) error {
 		} else if pact.Status == world.PactOffered {
 			label = "incoming offer"
 		}
-		items = append(items, screen.Item{Key: byte('1' + i), Label: terminalText(other.Name), Detail: label})
+		items = append(items, screen.Item{Key: byte('1' + i), Label: other.Name, Detail: label})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
 	index, err := v.menu("Personal pacts", nil, items)

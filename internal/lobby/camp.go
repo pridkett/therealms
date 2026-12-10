@@ -72,7 +72,7 @@ func runCamp(ctx context.Context, terminal *door.Session, client *world.Client, 
 			if !errors.As(err, &remote) || (remote.Code != "camp_revision" && remote.Code != "camp_unavailable") {
 				return false, err
 			}
-			notice = terminalText(remote.Message)
+			notice = remote.Message
 			view, err = client.Camp(ctx, scope)
 			if err != nil {
 				return false, err
@@ -135,12 +135,12 @@ func chooseCamp(terminal *door.Session, view world.CampView, notice string) (byt
 			subtitle += " | Protected"
 		}
 	}
-	info := []string{terminalText(notice), view.Reason}
+	info := []string{notice, view.Reason}
 	if view.Last.Text != "" {
-		info = append(info, terminalText(view.Last.Text))
+		info = append(info, view.Last.Text)
 	}
 	if view.Next != "" {
-		info = append(info, terminalText(view.Next))
+		info = append(info, view.Next)
 	}
 	items := campItems(view)
 	next := terminal.GetKey
@@ -235,7 +235,7 @@ func showCampParty(terminal *door.Session, view world.CampView) error {
 			}
 			line += " | " + strings.Join(uses, ", ")
 		}
-		info = append(info, terminalText(line))
+		info = append(info, line)
 		if planned, found := view.Plans[member.ID]; found {
 			var spells []string
 			for _, use := range planned {
@@ -259,7 +259,7 @@ func chooseCampPreparation(terminal *door.Session, view world.CampView) (camp.Co
 	var items []screen.Item
 	for _, member := range view.Party {
 		if campCaster(member) {
-			items = append(items, screen.Item{Key: byte('1' + len(items)), Label: terminalText(member.Name)})
+			items = append(items, screen.Item{Key: byte('1' + len(items)), Label: member.Name})
 			options = append(options, member)
 		}
 	}
@@ -296,7 +296,7 @@ func editCampPreparation(terminal *door.Session, caster camp.Member, prepared []
 		}
 		items = append(items, screen.Item{Key: 'S', Label: "Save for after rest"}, screen.Item{Key: 'B', Label: "Back"})
 		i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-			Title: terminalText(caster.Name), Subtitle: fmt.Sprintf("Prepared slots %d/%d", used, caster.Slots),
+			Title: caster.Name, Subtitle: fmt.Sprintf("Prepared slots %d/%d", used, caster.Slots),
 			Items: items, Default: 0, Theme: screen.Amber,
 		})
 		if err != nil || i < 0 || items[i].Key == 'B' {

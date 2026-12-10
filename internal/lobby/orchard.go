@@ -54,7 +54,7 @@ func runOrchard(ctx context.Context, terminal *door.Session, client *world.Clien
 	if err != nil {
 		return err
 	}
-	intro := screen.Splash{PNG: picture, Caption: terminalText(entry.Scene.Title), Theme: screen.Amber}
+	intro := screen.Splash{PNG: picture, Caption: entry.Scene.Title, Theme: screen.Amber}
 	if err := intro.Show(menuPort{terminal}, terminal.GetKey); err != nil && !errors.Is(err, screen.ErrUnavailable) {
 		return err
 	}

@@ -135,7 +135,7 @@ func runDoor(ctx context.Context, socketPath, worldID, rawRealms string, pickRea
 	if err != nil {
 		return err
 	}
-	session, err := door.Open(launch, os.Stdin, os.Stdout, door.Options{UTF8: true})
+	session, err := door.Open(launch, os.Stdin, os.Stdout, door.Options{})
 	if err != nil {
 		return err
 	}

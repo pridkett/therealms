@@ -167,7 +167,7 @@ func paintFounderFrame(terminal *door.Session, canvas *screen.KittyCanvas, viewp
 func founderTextProjection(terminal *door.Session, view screen.CanvasViewport, lines []string) error {
 	var out strings.Builder
 	for i, line := range lines[:min(len(lines), view.Cells.Y)] {
-		fmt.Fprintf(&out, "\x1b[%d;1H\x1b[2K%s", i+1, clip(terminalText(line), view.Cells.X-1))
+		fmt.Fprintf(&out, "\x1b[%d;1H\x1b[2K%s", i+1, clip(line, view.Cells.X-1))
 	}
 	if _, err := terminal.Write([]byte(out.String())); err != nil {
 		return err

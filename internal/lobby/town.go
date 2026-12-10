@@ -36,7 +36,7 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 				return err
 			}
 			i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-				Title: "Town governor", Info: []string{terminalText(remote.Message)}, Theme: screen.Amber,
+				Title: "Town governor", Info: []string{remote.Message}, Theme: screen.Amber,
 				Items: []screen.Item{{Key: 'B', Label: "Back"}, {Key: 'Z', Label: "Court and reserves"}},
 			})
 			if err != nil || i != 1 {
@@ -80,7 +80,7 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 			{Key: 'A', Label: "Retinue and formations"}, {Key: 'T', Label: "Home temple"},
 			{Key: 'C', Label: "Town chest"}, {Key: 'Z', Label: "Court and reserves"}, {Key: 'B', Label: "Back"},
 		}
-		pick, err := chooseTownWorkspace(terminal, screen.Menu{Title: terminalText(state.Name), Subtitle: "Town governor",
+		pick, err := chooseTownWorkspace(terminal, screen.Menu{Title: state.Name, Subtitle: "Town governor",
 			Info: info, Items: items, Theme: screen.Amber}, state.Stores, func(focus screen.Item) townPreview {
 			return townGovernorPreview(view, focus, notice)
 		})
@@ -170,7 +170,7 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 				}
 			}
 		case errors.As(err, &remote) && remote.Code == "town_order_unavailable":
-			notice = terminalText(remote.Message)
+			notice = remote.Message
 		default:
 			return err
 		}
@@ -514,7 +514,7 @@ func showAdventurerRetinue(ctx context.Context, terminal *door.Session, client *
 				where = "With the company at " + site.Name
 			}
 		}
-		info = append(info, fmt.Sprintf("%s | %s | %s", terminalText(hero.Name), hero.Condition(), terminalText(where)))
+		info = append(info, fmt.Sprintf("%s | %s | %s", hero.Name, hero.Condition(), where))
 	}
 	_, err = chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 		Title: "Adventurer retinue", Info: info, Items: []screen.Item{{Key: 'B', Label: "Back"}}, Theme: screen.Amber,

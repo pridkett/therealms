@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"github.com/pridkett/bbs-common/cells"
 	"image"
 	"image/draw"
 	"slices"
@@ -351,7 +352,7 @@ type battleReadout struct {
 func (b *board) readout() battleReadout {
 	title, other := "Westgate Pump House", "Ally"
 	if b.data.Title != "" {
-		title = terminalText(b.data.Title)
+		title = b.data.Title
 	}
 	if b.duel.ID != "" {
 		other = "Opponent"
@@ -372,7 +373,7 @@ func (b *board) readout() battleReadout {
 	}
 	for _, actor := range b.data.Actors {
 		if actor.ID == b.data.Active {
-			header += fmt.Sprintf("   %s  HP %d/%d  AP %d/%d", terminalText(actor.Name), actor.HP, actor.MaxHP, actor.AP, actor.MaxAP)
+			header += fmt.Sprintf("   %s  HP %d/%d  AP %d/%d", actor.Name, actor.HP, actor.MaxHP, actor.AP, actor.MaxAP)
 			break
 		}
 	}
@@ -384,7 +385,7 @@ func (b *board) readout() battleReadout {
 		header = fmt.Sprintf("%s   %s   %d movement left", title, mode, b.data.Remaining)
 	}
 	if casting := castStatus(b.data.Actors, b.data.Active); casting != "" {
-		header += "  /  " + terminalText(casting)
+		header += "  /  " + casting
 	}
 	if b.firstPerson {
 		header += "  /  Facing " + headingNames[b.facing]
@@ -444,12 +445,12 @@ func (b *board) paintStatusText(readout battleReadout) error {
 	}
 	paint(1, readout.header)
 	paint(rows-2, b.focusText())
-	paint(rows-1, terminalText(readout.message))
+	paint(rows-1, readout.message)
 	paint(rows, strings.Join(bar, " "))
 	if b.layout.decorated() {
 		paint(2, b.initiativeStrip())
 		for i, actor := range b.data.Actors[:min(len(b.data.Actors), rows-5)] {
-			paint(i+3, terminalText(actor.Name)+" · "+combatantStatus(actor))
+			paint(i+3, actor.Name+" · "+combatantStatus(actor))
 		}
 	} else if col := b.layout.initiative; col > 0 {
 		b.paintInitiative(col, rows-3, cols-col+1)
@@ -475,7 +476,7 @@ func (b *board) hit(col, row int) (expedition.Point, bool) {
 }
 
 func fit(text string, width int) string {
-	return text[:min(len(text), max(0, width))]
+	return cells.Truncate(text, width, "")
 }
 
 func (b *board) focusText() string {
@@ -486,7 +487,7 @@ func (b *board) focusText() string {
 	var parts []string
 	for _, actor := range b.data.Actors {
 		if actor.At == p && !actor.Escaped && !actor.Destroyed {
-			label := terminalText(actor.Name) + " " + string(actor.Condition())
+			label := actor.Name + " " + string(actor.Condition())
 			if b.duel.ID != "" {
 				if actor.RulerID == b.scope.RulerID {
 					label += " / Your company"
@@ -572,7 +573,7 @@ func (b *board) key(key door.Key) (bool, error) {
 		if !b.layout.decorated() && row == b.layout.geometry.Cells.Y {
 			start := 1
 			for _, action := range b.buttons() {
-				end := start + len(action.label) + 2
+				end := start + cells.Width(action.label) + 2
 				if col >= start && col < end {
 					return b.key(action.key)
 				}

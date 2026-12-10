@@ -22,7 +22,7 @@ func runBattleRelief(ctx context.Context, terminal *door.Session, client *world.
 	var eligible []world.PublicRuler
 	info := []string{"A pact ally in the battle can direct your adventurers after reconnect grace expires."}
 	if current.Ruler != nil {
-		info = append(info, "Appointed: "+terminalText(current.Ruler.Name))
+		info = append(info, "Appointed: "+current.Ruler.Name)
 	}
 	for _, pact := range contacts.Pacts {
 		if pact.Status != world.PactActive {
@@ -36,7 +36,7 @@ func runBattleRelief(ctx context.Context, terminal *door.Session, client *world.
 		if len(eligible) < 9 {
 			shortcut = byte('1' + len(eligible))
 		}
-		items = append(items, screen.Item{Key: shortcut, Label: terminalText(ally.Name)})
+		items = append(items, screen.Item{Key: shortcut, Label: ally.Name})
 		eligible = append(eligible, ally)
 	}
 	items = append(items, screen.Item{Key: 'C', Label: "Clear appointment"}, screen.Item{Key: 'B', Label: "Back"})

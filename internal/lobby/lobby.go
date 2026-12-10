@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pridkett/bbs-common/cells"
 	"strings"
 	"time"
 
@@ -122,5 +123,5 @@ func normalExit(ctx context.Context, err error) error {
 	return err
 }
 
-func clip(text string, width int) string { return text[:min(len(text), max(0, width))] }
+func clip(text string, width int) string { return cells.Truncate(text, width, "") }
 func center(cols, width int) int         { return (cols-width)/2 + 1 }

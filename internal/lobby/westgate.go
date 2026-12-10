@@ -87,7 +87,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			if err := runSignatureSites(ctx, terminal, client, scope, company.Confirmed, sound); err != nil {
 				var remote *world.RemoteError
 				if errors.As(err, &remote) {
-					notice = terminalText(remote.Message)
+					notice = remote.Message
 				} else if errors.Is(err, westgateui.ErrSmall) {
 					notice = "Enlarge the terminal to at least 20 columns and 9 rows."
 				} else {
@@ -99,7 +99,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			if err := runOrchard(ctx, terminal, client, scope, company.Confirmed, sound); err != nil {
 				var remote *world.RemoteError
 				if errors.As(err, &remote) {
-					notice = terminalText(remote.Message)
+					notice = remote.Message
 				} else if errors.Is(err, westgateui.ErrSmall) {
 					notice = "Enlarge the terminal to at least 20 columns and 9 rows."
 				} else {
@@ -185,7 +185,7 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 				if !errors.As(err, &remote) {
 					return err
 				}
-				notice = terminalText(remote.Message)
+				notice = remote.Message
 				continue
 			}
 			if !entered {

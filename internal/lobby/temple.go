@@ -22,7 +22,7 @@ func visitTemple(ctx context.Context, terminal *door.Session, client *world.Clie
 				return err
 			}
 			_, err = chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-				Title: "Temple", Info: []string{terminalText(refusal.Message)}, Theme: screen.Amber,
+				Title: "Temple", Info: []string{refusal.Message}, Theme: screen.Amber,
 				Items: []screen.Item{{Key: 'B', Label: "Back"}},
 			})
 			return err
@@ -36,7 +36,7 @@ func visitTemple(ctx context.Context, terminal *door.Session, client *world.Clie
 			case temple.RaiseDead:
 				detail += fmt.Sprintf(". Raise to %d HP for %d gold.", patient.ResultHP, patient.Cost)
 			}
-			items = append(items, screen.Item{Key: byte('1' + i), Label: terminalText(patient.Name), Detail: detail,
+			items = append(items, screen.Item{Key: byte('1' + i), Label: patient.Name, Detail: detail,
 				Disabled: patient.Service == "" || patient.Cost > view.Purse})
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back"})
@@ -45,7 +45,7 @@ func visitTemple(ctx context.Context, terminal *door.Session, client *world.Clie
 			info = append(info, notice)
 		}
 		selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-			Title: terminalText(view.Town) + " temple", Info: info, Theme: screen.Amber, Items: items,
+			Title: view.Town + " temple", Info: info, Theme: screen.Amber, Items: items,
 		})
 		if err != nil || selected < 0 || selected >= len(view.Patients) {
 			return err
@@ -59,9 +59,9 @@ func visitTemple(ctx context.Context, terminal *door.Session, client *world.Clie
 			if !errors.As(err, &refusal) {
 				return err
 			}
-			notice = terminalText(refusal.Message)
+			notice = refusal.Message
 			continue
 		}
-		notice = fmt.Sprintf("%s received treatment for %d gold.", terminalText(patient.Name), reply.Cost)
+		notice = fmt.Sprintf("%s received treatment for %d gold.", patient.Name, reply.Cost)
 	}
 }

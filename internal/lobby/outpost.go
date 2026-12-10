@@ -21,7 +21,7 @@ func orderSettlement(terminal *door.Session, view world.TradeView, site frontier
 	}
 	options := []screen.Item{{Key: 'F', Label: "Send settlers", Disabled: wagon == ""},
 		{Key: 'B', Label: "Back"}}
-	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: terminalText(site.Name),
+	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: site.Name,
 		Info: []string{"Fit out Settler stores at the town before dispatch."}, Items: options, Theme: screen.Amber})
 	if err != nil || i != 0 {
 		return world.TradeCommand{}, err
@@ -42,7 +42,7 @@ func chooseAlternateSite(terminal *door.Session, sites []frontier.Offer, primary
 		if site.At == primary {
 			continue
 		}
-		options = append(options, routeEntry{label: terminalText(site.Name), detail: fmt.Sprintf("%d,%d", site.At.Q, site.At.R)})
+		options = append(options, routeEntry{label: site.Name, detail: fmt.Sprintf("%d,%d", site.At.Q, site.At.R)})
 		if len(options) == pageSize {
 			break
 		}
@@ -99,7 +99,7 @@ func orderOutpostSupplies(terminal *door.Session, view world.TradeView, site out
 		info = append(info, "Town since "+site.MaturedAt.Format("Jan 2 15:04 UTC"))
 	}
 	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-		Title: terminalText(site.Name), Info: info, Items: options, Theme: screen.Amber,
+		Title: site.Name, Info: info, Items: options, Theme: screen.Amber,
 	})
 	if err != nil || i < 0 || options[i].Key == 'B' {
 		return world.TradeCommand{}, err
