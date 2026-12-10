@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"math"
 	"sync"
 
 	"github.com/pridkett/therealms/art"
@@ -22,6 +23,7 @@ const (
 	overlandTileScale = 2
 	overlandStrideX   = 36 * overlandTileScale
 	overlandStrideY   = 42 * overlandTileScale
+	overlandFogSwatch = 12
 )
 
 type regionalAtlas struct {
@@ -80,6 +82,15 @@ var loadRegionalAtlas = sync.OnceValues(func() (*regionalAtlas, error) {
 		origin := image.Pt(i%4*128, i/4*112)
 		tile := image.NewNRGBA(rect)
 		imagescale.CatmullRom.Scale(tile, rect, terrain, image.Rectangle{Min: origin, Max: origin.Add(image.Pt(128, 112))}, draw.Src, nil)
+		if i == overlandFogSwatch {
+			for y := 0; y < atlas.size.Y; y++ {
+				for x := 0; x < atlas.size.X; x++ {
+					gray := color.GrayModel.Convert(tile.NRGBAAt(x, y)).(color.Gray)
+					shade := uint8(25 + int(gray.Y)*5/12)
+					tile.SetNRGBA(x, y, color.NRGBA{R: shade, G: shade, B: shade, A: 255})
+				}
+			}
+		}
 		atlas.terrain[i] = tile
 	}
 	materials, err := readOverlandArt(dir+"painted-materials.png", image.Pt(288, 96))
@@ -168,17 +179,30 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 	nativeSize = image.Pt(int(float64(panel.Dx())/ratio), int(float64(panel.Dy())/ratio))
 	native := image.NewNRGBA(image.Rectangle{Max: nativeSize})
 	project := func(pt image.Point) image.Point {
-		return panel.Min.Add(image.Pt(pt.X*panel.Dx()/nativeSize.X, pt.Y*panel.Dy()/nativeSize.Y))
+		x := math.Floor(float64(pt.X*panel.Dx()) / float64(nativeSize.X))
+		y := math.Floor(float64(pt.Y*panel.Dy()) / float64(nativeSize.Y))
+		return panel.Min.Add(image.Pt(int(x), int(y)))
 	}
 	start := nativeSize.Sub(atlas.size).Div(2)
-	qLimit := start.X / overlandStrideX
-	rLimit := (start.Y + qLimit*overlandStrideY/2) / overlandStrideY
+	// Include intersecting hexes outside the first and last full rows and columns.
+	qLimit := (nativeSize.X + atlas.size.X) / (2 * overlandStrideX)
+	rLimit := (nativeSize.Y + atlas.size.Y + qLimit*overlandStrideY) / (2 * overlandStrideY)
 	origins := make([]image.Point, 0, (qLimit*2+1)*(rLimit*2+1))
 	for q := -qLimit; q <= qLimit; q++ {
 		for r := -rLimit; r <= rLimit; r++ {
 			origin := start.Add(image.Pt(q*overlandStrideX, q*overlandStrideY/2+r*overlandStrideY))
 			box := image.Rectangle{Min: origin, Max: origin.Add(atlas.size)}
-			if !box.In(native.Bounds()) {
+			visible := box.Intersect(native.Bounds())
+			if visible.Empty() {
+				continue
+			}
+			// At a clipped corner the bounding box can intersect without any
+			// terrain in view. The hex is widest on its horizontal centerline.
+			closest := origin.Add(atlas.anchor)
+			closest.X = min(max(closest.X, visible.Min.X), visible.Max.X-1)
+			closest.Y = min(max(closest.Y, visible.Min.Y), visible.Max.Y-1)
+			sample := closest.Sub(origin)
+			if atlas.mask.AlphaAt(sample.X, sample.Y).A == 0 {
 				continue
 			}
 			at := travel.Hex{Q: center.Q + q, R: center.R + r}
@@ -219,11 +243,13 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 		}
 	}
 	imagescale.CatmullRom.Scale(p.NRGBA, panel, native, native.Bounds(), draw.Over, nil)
-	m.paintOverlandRoutes(p, frame.cells, cursor, route)
+	clipped := *p
+	clipped.NRGBA = p.NRGBA.SubImage(panel).(*image.NRGBA)
+	m.paintOverlandRoutes(&clipped, frame.cells, cursor, route)
 }
 
 func (a *regionalAtlas) paintFog(dst *image.NRGBA, box image.Rectangle, at travel.Hex) {
-	fog := a.terrain[12]
+	fog := a.terrain[overlandFogSwatch]
 	// Reflect the cloud texture across a larger world-space grid, so drifting
 	// fog reads as a continuous bank while the map pans.
 	mirror := func(value, period int) int {
@@ -231,16 +257,15 @@ func (a *regionalAtlas) paintFog(dst *image.NRGBA, box image.Rectangle, at trave
 		return min(value, period*2-1-value)
 	}
 	x0, y0 := at.Q*overlandStrideX, (at.Q+at.R*2)*overlandStrideY/2
-	for y := 0; y < a.size.Y; y++ {
+	visible := box.Intersect(dst.Bounds()).Sub(box.Min)
+	for y := visible.Min.Y; y < visible.Max.Y; y++ {
 		fy := mirror((y0+y)>>1, a.size.Y)
-		for x := 0; x < a.size.X; x++ {
+		for x := visible.Min.X; x < visible.Max.X; x++ {
 			if a.mask.AlphaAt(x, y).A == 0 {
 				continue
 			}
 			fx := mirror((x0+x)>>1, a.size.X)
-			c := fog.NRGBAAt(fx, fy)
-			c.R, c.G, c.B = 13+c.R/4, 24+c.G/4, 32+c.B/3
-			dst.SetNRGBA(box.Min.X+x, box.Min.Y+y, c)
+			dst.SetNRGBA(box.Min.X+x, box.Min.Y+y, fog.NRGBAAt(fx, fy))
 		}
 	}
 }

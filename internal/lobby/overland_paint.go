@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	overlandGrid      = color.NRGBA{58, 77, 73, 255}
+	overlandFogKey    = color.NRGBA{77, 77, 77, 255}
 	overlandTrail     = color.NRGBA{234, 181, 92, 255}
 	overlandBlocked   = color.NRGBA{225, 160, 131, 255}
 	overlandPin       = color.NRGBA{124, 224, 231, 255}
@@ -87,7 +87,7 @@ func paintOverlandLegend(p *founderPainter, box image.Rectangle, wide bool) {
 		{"Party", func(at image.Point) { paintOverlandPin(p, at.Add(image.Pt(0, p.u(4)))) }},
 		{"Route", func(at image.Point) { paintFounderDiamond(p, at, p.u(4), overlandTrail) }},
 		{"Blocked", func(at image.Point) { paintOverlandCross(p, at) }},
-		{"Fog", func(at image.Point) { paintFounderDiamond(p, at, p.u(4), overlandGrid) }},
+		{"Fog", func(at image.Point) { paintFounderDiamond(p, at, p.u(4), overlandFogKey) }},
 	} {
 		item.draw(image.Pt(x+p.u(10), center))
 		x += p.u(23)
