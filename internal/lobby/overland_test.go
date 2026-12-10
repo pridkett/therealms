@@ -321,7 +321,7 @@ func TestHostedOverlandOpensTanneryBattleFromTheCauseway(t *testing.T) {
 	pressSharedDoor(t, term, "A", "Vat passage")
 	pressSharedDoor(t, term, "N", "[E End turn]")
 	pressSharedDoor(t, term, "Q", "In an encounter near")
-	pressSharedDoor(t, term, "B", "Party at")
+	pressSharedDoor(t, term, "B", "Movement remaining: 93")
 	pressSharedDoor(t, term, "B", "Your rulers")
 	term.send(t, "Q")
 	term.waitExit(t)
