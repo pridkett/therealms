@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -28,6 +29,8 @@ type Realm struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Socket string `json:"socket"`
+	rootID string
+	cover  string
 }
 
 var realmIDPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
@@ -74,17 +77,85 @@ func DecodeRealms(raw string) ([]Realm, error) {
 	return realms, nil
 }
 
-func browseRealms(ctx context.Context, session *door.Session, realms []Realm, action door.Key, sound *doorsound.Player) error {
+func (r Realm) managed() bool { return r.rootID != "" && r.rootID != r.ID }
+
+func (r Realm) connection(legacy *world.Client) (*world.Client, func()) {
+	if legacy != nil {
+		return legacy, func() {}
+	}
+	base := world.NewClient(r.Socket)
+	return base, base.Close
+}
+
+func (r Realm) scopedClient(base *world.Client) *world.Client {
+	if r.managed() {
+		return base.ForRealm(r.ID)
+	}
+	return base
+}
+
+// Expand each eligible installation on its own socket. An older worker still
+// contributes its launcher-provided entry.
+func discoverRealms(ctx context.Context, roots []Realm, legacy *world.Client) []Realm {
+	groups := make([][]Realm, len(roots))
+	var requests sync.WaitGroup
+	for i, root := range roots {
+		requests.Go(func() {
+			group := []Realm{root}
+			groups[i] = group
+			base, closeClient := root.connection(legacy)
+			defer closeClient()
+			probe, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			catalog, err := base.RealmCatalog(probe, root.ID)
+			if err != nil || len(catalog) == 0 || catalog[0].ID != root.ID {
+				return
+			}
+			group[0].rootID, group[0].cover = root.ID, catalog[0].Cover
+			if catalog[0].Name != "" {
+				group[0].Name = catalog[0].Name
+			}
+			for _, profile := range catalog[1:] {
+				group = append(group, Realm{
+					ID: profile.ID, Name: profile.Name, Socket: root.Socket, rootID: root.ID, cover: profile.Cover,
+				})
+			}
+			if group[0].Name == "" && len(group) > 1 {
+				group[0].Name = root.ID
+			}
+			groups[i] = group
+		})
+	}
+	requests.Wait()
+	var available []Realm
+	for _, group := range groups {
+		available = append(available, group...)
+	}
+	return available
+}
+
+var errRealmUnavailable = errors.New("realm unavailable")
+
+func browseRealms(ctx context.Context, session *door.Session, roots []Realm, legacy *world.Client,
+	realms []Realm, action door.Key, sound *doorsound.Player,
+) error {
 	operator := operatorAllowed(session.Ctx)
-	selected := 0
-	var notice string
+	var focused int
+	var message string
 	for ctx.Err() == nil {
 		menu := realmMenu(realms, operator, action)
-		menu.Default, menu.Subtitle = selected, notice
+		menu.Default, menu.Subtitle = min(focused, len(realms)-1), message
 		if action != 'A' {
-			decorateRealmMenu(ctx, session, realms, &menu)
+			decorateRealmMenu(ctx, session, realms, legacy, &menu)
 		}
-		i, err := chooseAdventure(session, session.GetKey, menu)
+		i, err := chooseAdventureArt(session, session.GetKey, menu, func(item screen.Item) image.Image {
+			for index, realm := range realms {
+				if menu.Items[index] == item {
+					return worldCover(realm.cover)
+				}
+			}
+			return nil
+		})
 		if err != nil {
 			return err
 		}
@@ -95,20 +166,18 @@ func browseRealms(ctx context.Context, session *door.Session, realms []Realm, ac
 			return errReturnToBBS
 		}
 
+		focused = i
 		realm := realms[i]
-		selected = i
-		client := world.NewClient(realm.Socket)
-		if !realmReady(ctx, client, realm.ID) {
-			client.Close()
-			notice = realm.Name + " is currently unavailable."
+		err = enterRealm(ctx, session, realm, legacy, action, true, sound)
+		if errors.Is(err, errRealmUnavailable) {
+			message = realm.Name + " is currently unavailable."
 			continue
 		}
-		err = enterRealm(ctx, session, client, realm.ID, realm.Name, action, true, sound)
-		client.Close()
 		if err != nil {
 			return err
 		}
-		notice = ""
+		message = ""
+		realms = discoverRealms(ctx, roots, legacy)
 	}
 	return nil
 }
@@ -118,7 +187,11 @@ func realmMenu(realms []Realm, operator bool, action door.Key) screen.Menu {
 	detail := "Rulers and campaign progress are saved separately in each realm."
 	if action == 'A' {
 		title = "Choose a realm to administer"
-		detail = "Changes apply to the selected realm. The Renegade door catalog defines which realms are available."
+		detail = "Changes apply to the selected realm."
+	}
+	names := make(map[string]int, len(realms))
+	for _, realm := range realms {
+		names[strings.ToLower(realm.Name)]++
 	}
 	items := make([]screen.Item, 0, len(realms)+2)
 	for i, realm := range realms {
@@ -126,7 +199,11 @@ func realmMenu(realms []Realm, operator bool, action door.Key) screen.Menu {
 		if i < 9 {
 			key = byte('1' + i)
 		}
-		items = append(items, screen.Item{Key: key, Label: realm.Name})
+		label := realm.Name
+		if names[strings.ToLower(label)] > 1 {
+			label += fmt.Sprintf(" (%d)", i+1)
+		}
+		items = append(items, screen.Item{Key: key, Label: label})
 	}
 	if operator {
 		items = append(items, screen.Item{Key: 'B', Label: "Back to title"})
@@ -140,7 +217,7 @@ func realmMenu(realms []Realm, operator bool, action door.Key) screen.Menu {
 	}
 }
 
-func decorateRealmMenu(ctx context.Context, terminal *door.Session, realms []Realm, menu *screen.Menu) {
+func decorateRealmMenu(ctx context.Context, terminal *door.Session, realms []Realm, legacy *world.Client, menu *screen.Menu) {
 	if terminal.Ctx.BoardID == "" || terminal.Ctx.PlayerID < 1 {
 		return
 	}
@@ -150,8 +227,9 @@ func decorateRealmMenu(ctx context.Context, terminal *door.Session, realms []Rea
 	var group sync.WaitGroup
 	for i, realm := range realms {
 		group.Go(func() {
-			client := world.NewClient(realm.Socket)
-			defer client.Close()
+			base, closeClient := realm.connection(legacy)
+			defer closeClient()
+			client := realm.scopedClient(base)
 			page, err := client.ListRulers(ctx, world.RulerQuery{
 				OwnerRef: world.OwnerRef{WorldID: realm.ID, OwnerID: ownerID}, Limit: 1,
 			})

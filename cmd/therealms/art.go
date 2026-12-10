@@ -13,9 +13,9 @@ import (
 
 func runArt(ctx context.Context, args []string) error {
 	const usage = `Usage:
-  therealms art install --socket PATH --world-id ID --manifest PATH
-  therealms art status --socket PATH --world-id ID
-  therealms art use-builtin --socket PATH --world-id ID`
+  therealms art install --socket PATH --world-id ID [--managed] --manifest PATH
+  therealms art status --socket PATH --world-id ID [--managed]
+  therealms art use-builtin --socket PATH --world-id ID [--managed]`
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -23,6 +23,7 @@ func runArt(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("therealms art "+command, flag.ContinueOnError)
 	socket := flags.String("socket", "", "world worker Unix socket path")
 	worldID := flags.String("world-id", "", "stable installation world ID")
+	managed := flags.Bool("managed", false, "address a world created in Administration on this installation socket")
 	var manifest string
 	if command == "install" {
 		flags.StringVar(&manifest, "manifest", "", "path to an authored art manifest")
@@ -35,6 +36,9 @@ func runArt(ctx context.Context, args []string) error {
 	}
 	client := world.NewClient(*socket)
 	defer client.Close()
+	if *managed {
+		client = client.ForRealm(*worldID)
+	}
 	var info world.ArtSkinInfo
 	var err error
 	switch command {

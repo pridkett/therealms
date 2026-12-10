@@ -67,7 +67,8 @@ type RemoteError struct {
 func (e *RemoteError) Error() string { return e.Message }
 
 type Client struct {
-	http *http.Client
+	http   *http.Client
+	prefix string
 }
 
 // NewClient connects to the installation's private Unix socket.
@@ -105,7 +106,7 @@ func (c *Client) SpendMovement(ctx context.Context, command SpendMovement) (Rece
 }
 
 func (c *Client) call(ctx context.Context, method, route string, body, reply any) error {
-	req, err := worldRequest(ctx, method, route, body)
+	req, err := c.request(ctx, method, route, body)
 	if err != nil {
 		return err
 	}
@@ -117,14 +118,14 @@ func (c *Client) call(ctx context.Context, method, route string, body, reply any
 	return decodeResponse(res, reply)
 }
 
-func worldRequest(ctx context.Context, method, route string, body any) (*http.Request, error) {
+func (c *Client) request(ctx context.Context, method, route string, body any) (*http.Request, error) {
 	var data bytes.Buffer
 	if body != nil {
 		if err := json.NewEncoder(&data).Encode(body); err != nil {
 			return nil, err
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, method, "http://world"+route, &data)
+	req, err := http.NewRequestWithContext(ctx, method, "http://world"+c.prefix+route, &data)
 	if err != nil {
 		return nil, err
 	}

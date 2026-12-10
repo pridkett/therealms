@@ -44,7 +44,7 @@ type Config struct {
 	BattleDecisionWindow time.Duration
 }
 
-// Run serves one board's world until the supervisor cancels ctx.
+// Run serves an installation and its managed worlds until the supervisor cancels ctx.
 func Run(ctx context.Context, config Config) error {
 	if !validID.MatchString(config.WorldID) || config.Database == "" || config.Socket == "" {
 		return errors.New("serve requires a valid world ID, database path and socket path")
@@ -52,51 +52,16 @@ func Run(ctx context.Context, config Config) error {
 	if config.BattleDecisionWindow < 0 {
 		return errors.New("the shared battle decision timeout cannot be negative")
 	}
-	ancestries, err := realmAncestries(config.AllowedAncestries)
+	s, dbPath, closeStore, err := openRuntime(ctx, config, false)
 	if err != nil {
 		return err
 	}
-	dbPath, err := storagePath(config.Database)
+	defer closeStore()
+	realms, err := openRealmCatalog(ctx, s, config, dbPath+".realms")
 	if err != nil {
-		return fmt.Errorf("prepare database path: %w", err)
+		return err
 	}
-	lock, err := acquireLock(dbPath + ".lock")
-	if err != nil {
-		return fmt.Errorf("acquire world writer: %w", err)
-	}
-	defer lock.Close()
-
-	s, err := openStore(ctx, dbPath, config.WorldID)
-	if err != nil {
-		return fmt.Errorf("open world database: %w", err)
-	}
-	defer s.db.Close()
-	s.ancestries = ancestries
-	s.battleDecisionWindow = config.BattleDecisionWindow
-	if config.Now != nil {
-		s.now = config.Now
-	}
-	mail, closeMail := realmsmail.Open(s.db, s.worldID, s.now)
-	s.mail = mail
-	defer closeMail()
-	if err := s.initializeCalendar(ctx, config.BoardZone, config.BoardReset, config.BoardZoneFallback); err != nil {
-		return fmt.Errorf("initialize world calendar: %w", err)
-	}
-	if err := s.initializeRegion(ctx, config.Seed); err != nil {
-		return fmt.Errorf("initialize world region: %w", err)
-	}
-	if err := s.initializeTownEconomies(ctx); err != nil {
-		return fmt.Errorf("initialize town economies: %w", err)
-	}
-	if err := s.initializeCourts(ctx); err != nil {
-		return fmt.Errorf("initialize courts after occupation: %w", err)
-	}
-	if err := s.restoreBattleClocks(ctx); err != nil {
-		return fmt.Errorf("restore battle clocks: %w", err)
-	}
-	if _, err := s.tick(ctx); err != nil {
-		return fmt.Errorf("catch up world calendar: %w", err)
-	}
+	defer realms.close()
 
 	listener, socketLock, err := listen(config.Socket)
 	if err != nil {
@@ -108,7 +73,7 @@ func Run(ctx context.Context, config Config) error {
 
 	server := &http.Server{
 		BaseContext:       func(net.Listener) context.Context { return ctx },
-		Handler:           s.routes(),
+		Handler:           realms.routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -124,7 +89,7 @@ func Run(ctx context.Context, config Config) error {
 	mailDone := make(chan struct{})
 	go func() {
 		defer close(mailDone)
-		mail.Run(mailCtx)
+		s.mail.Run(mailCtx)
 	}()
 	defer func() {
 		cancelMail()
@@ -147,6 +112,69 @@ func Run(ctx context.Context, config Config) error {
 			return server.Shutdown(shutdownCtx)
 		}
 	}
+}
+
+func openRuntime(ctx context.Context, config Config, managed bool) (*store, string, func(), error) {
+	ancestries, err := realmAncestries(config.AllowedAncestries)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	dbPath, err := storagePath(config.Database)
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("prepare database path: %w", err)
+	}
+	lock, err := acquireLock(dbPath + ".lock")
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("acquire world writer: %w", err)
+	}
+	s, err := openStore(ctx, dbPath, config.WorldID)
+	if err != nil {
+		_ = lock.Close()
+		return nil, "", nil, fmt.Errorf("open world database: %w", err)
+	}
+	closeMail := func() {}
+	closeStore := func() {
+		closeMail()
+		_ = s.db.Close()
+		_ = lock.Close()
+	}
+	opened := false
+	defer func() {
+		if !opened {
+			closeStore()
+		}
+	}()
+	s.ancestries = ancestries
+	s.battleDecisionWindow = config.BattleDecisionWindow
+	if config.Now != nil {
+		s.now = config.Now
+	}
+	if managed {
+		s.mail = realmsmail.OpenLocal(s.db, s.worldID, s.now)
+	} else {
+		s.mail, closeMail = realmsmail.Open(s.db, s.worldID, s.now)
+	}
+	if err := s.initializeCalendar(ctx, config.BoardZone, config.BoardReset, config.BoardZoneFallback); err != nil {
+		return nil, "", nil, fmt.Errorf("initialize world calendar: %w", err)
+	}
+	if err := s.initializeRegion(ctx, config.Seed); err != nil {
+		return nil, "", nil, fmt.Errorf("initialize world region: %w", err)
+	}
+	if err := s.initializeTownEconomies(ctx); err != nil {
+		return nil, "", nil, fmt.Errorf("initialize town economies: %w", err)
+	}
+	if err := s.initializeCourts(ctx); err != nil {
+		return nil, "", nil, fmt.Errorf("initialize courts after occupation: %w", err)
+	}
+	if err := s.restoreBattleClocks(ctx); err != nil {
+		return nil, "", nil, fmt.Errorf("restore battle clocks: %w", err)
+	}
+	if _, err := s.tick(ctx); err != nil {
+		return nil, "", nil, fmt.Errorf("catch up world calendar: %w", err)
+	}
+
+	opened = true
+	return s, dbPath, closeStore, nil
 }
 
 func storagePath(path string) (string, error) {
@@ -260,6 +288,7 @@ func listenLocked(path string) (*net.UnixListener, error) {
 
 func (s *store) routes() http.Handler {
 	mux := http.NewServeMux()
+	s.realmConfigurationRoutes(mux)
 	s.operatorRoutes(mux)
 	s.operatorDayRoutes(mux)
 	s.operatorPlayerRoutes(mux)
@@ -356,9 +385,13 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "no_ruler", err.Error()
 		case errors.Is(err, errSelectRuler):
 			status, code, message = http.StatusConflict, "selection_required", err.Error()
+		case errors.Is(err, errManagedRealmUnavailable):
+			status, code, message = http.StatusServiceUnavailable, "realm_unavailable", err.Error()
+		case errors.Is(err, errRealmFull):
+			status, code, message = http.StatusConflict, "realm_full", err.Error()
 		case errors.Is(err, errRosterLimit):
 			status, code, message = http.StatusConflict, "ruler_limit", err.Error()
-		case errors.Is(err, errCreateReplay):
+		case errors.Is(err, errCreateReplay), errors.Is(err, errRealmCreateReplay):
 			status, code, message = http.StatusConflict, "creation_id_conflict", err.Error()
 		case errors.Is(err, errCommandID):
 			status, code, message = http.StatusConflict, "command_id_conflict", err.Error()

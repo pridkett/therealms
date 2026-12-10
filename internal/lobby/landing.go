@@ -22,14 +22,14 @@ var landingWordmark = sync.OnceValues(func() (image.Image, error) {
 	return png.Decode(art.LandingWordmark())
 })
 
-func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, subtitle string) (key door.Key, err error) {
+func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, subtitle, cover string) (key door.Key, err error) {
 	operator := operatorAllowed(session.Ctx)
 	canvas := terminal.Canvas()
 	defer func() { err = errors.Join(err, canvas.Close()) }()
 	var advanceAt time.Time
 	for ctx.Err() == nil {
 		viewport := canvas.Viewport()
-		frame, err := paintLanding(viewport.Pixels, subtitle, operator)
+		frame, err := paintLanding(viewport.Pixels, subtitle, operator, cover)
 		if err != nil {
 			return 0, err
 		}
@@ -94,8 +94,8 @@ func landingAction(key door.Key, operator bool, viewport screen.CanvasViewport, 
 	return 'P'
 }
 
-func paintLanding(size image.Point, subtitle string, operator bool) (founderFrame, error) {
-	landscape := founderLandscape()
+func paintLanding(size image.Point, subtitle string, operator bool, cover string) (founderFrame, error) {
+	landscape := worldCover(cover)
 	if landscape == nil {
 		return founderFrame{}, errors.New("cannot decode embedded title landscape")
 	}

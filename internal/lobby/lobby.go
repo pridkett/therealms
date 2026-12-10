@@ -5,10 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/pridkett/bbs-common/cells"
 	"strings"
 	"time"
 
+	"github.com/pridkett/bbs-common/cells"
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
@@ -42,43 +42,43 @@ func runLobby(ctx context.Context, session *door.Session, realms []Realm, legacy
 		return notice(session, "No realms are available for your account.")
 	}
 
-	var subtitle string
-	client := legacy
-	var realm Realm
-	if len(realms) == 1 {
-		realm = realms[0]
-		if !strings.EqualFold(realm.Name, "The Realms") {
-			subtitle = realm.Name
-		}
-		if client == nil {
-			client = world.NewClient(realm.Socket)
-			defer client.Close()
-		} else {
-			subtitle = "Connected world  " + realm.ID
-		}
-		if !realmReady(ctx, client, realm.ID) {
-			if ctx.Err() != nil {
-				return nil
-			}
-			return notice(session, workerUnavailable)
-		}
-	}
-
 	sound := doorsound.New(session)
 	for ctx.Err() == nil {
+		available := discoverRealms(ctx, realms, legacy)
+		var subtitle, cover string
+		if len(available) == 1 {
+			realm := available[0]
+			subtitle, cover = realm.Name, realm.cover
+			if legacy != nil && subtitle == "" {
+				subtitle = "Connected world  " + realm.ID
+			}
+			if strings.EqualFold(subtitle, "The Realms") {
+				subtitle = ""
+			}
+			base, closeClient := realm.connection(legacy)
+			ready := realmReady(ctx, base, realm.ID)
+			closeClient()
+			if !ready {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return notice(session, workerUnavailable)
+			}
+		}
 		var action door.Key
 		err = screen.WithKitty(session, func(terminal *screen.KittyScreen) error {
 			var err error
-			action, err = show(ctx, terminal, session, subtitle)
+			action, err = show(ctx, terminal, session, subtitle, cover)
 			return err
 		})
 		if err != nil || action == 0 {
 			break
 		}
-		if len(realms) > 1 {
-			err = browseRealms(ctx, session, realms, action, sound)
+		available = discoverRealms(ctx, realms, legacy)
+		if len(available) > 1 {
+			err = browseRealms(ctx, session, realms, legacy, available, action, sound)
 		} else {
-			err = enterRealm(ctx, session, client, realm.ID, realm.Name, action, false, sound)
+			err = enterRealm(ctx, session, available[0], legacy, action, false, sound)
 		}
 		if err != nil {
 			break
@@ -100,13 +100,19 @@ func realmReady(ctx context.Context, client *world.Client, realmID string) bool 
 	return err == nil && status.WorldID == realmID
 }
 
-func enterRealm(ctx context.Context, session *door.Session, client *world.Client, realmID, realmName string,
+func enterRealm(ctx context.Context, session *door.Session, realm Realm, legacy *world.Client,
 	action door.Key, canSwitch bool, sound *doorsound.Player,
 ) error {
-	if action == 'A' {
-		return runAdministration(ctx, session, client, realmID, realmName, canSwitch)
+	base, closeClient := realm.connection(legacy)
+	defer closeClient()
+	client := realm.scopedClient(base)
+	if canSwitch && !realmReady(ctx, client, realm.ID) {
+		return errRealmUnavailable
 	}
-	return runRulerMenu(ctx, session, client, realmID, realmName, canSwitch, sound)
+	if action == 'A' {
+		return runAdministration(ctx, session, base, client, realm, canSwitch)
+	}
+	return runRulerMenu(ctx, session, client, realm.ID, realm.Name, canSwitch, sound)
 }
 
 func notice(session *door.Session, message string) error {

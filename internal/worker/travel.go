@@ -46,7 +46,7 @@ var (
 )
 
 func rulesOn(ctx context.Context, tx *sql.Tx, worldID, day string) (world.MovementRules, error) {
-	rules := world.MovementRules{UnitsPerHex: 12, DailyHexes: 8}
+	rules := world.DefaultMovementRules()
 	err := tx.QueryRowContext(ctx, `
 		SELECT effective_day, units_per_hex, daily_hexes FROM movement_rules
 		WHERE world_id = ? AND effective_day <= ? ORDER BY effective_day DESC LIMIT 1`, worldID, day).
@@ -61,7 +61,7 @@ func (s *store) setMovementRules(ctx context.Context, input world.TravelSettings
 	if input.WorldID != s.worldID {
 		return world.MovementRules{}, errWorld
 	}
-	if input.EffectiveOn != "" || input.UnitsPerHex < 1 || input.UnitsPerHex > 1000 || input.DailyHexes < 1 || input.DailyHexes > 1000 {
+	if !input.ValidPolicy() {
 		return world.MovementRules{}, errInput
 	}
 	tx, err := s.db.BeginTx(ctx, nil)

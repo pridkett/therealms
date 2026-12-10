@@ -107,7 +107,7 @@ func (c *Client) OpenTerminalSession(ctx context.Context, ruler RulerRef) (Sessi
 	ctx, cancel := context.WithCancel(ctx)
 	timer := time.AfterFunc(c.http.Timeout, cancel)
 	defer timer.Stop()
-	req, err := worldRequest(ctx, http.MethodPost, "/v1/sessions/start?terminal=1", ruler)
+	req, err := c.request(ctx, http.MethodPost, "/v1/sessions/start?terminal=1", ruler)
 	if err != nil {
 		cancel()
 		return SessionStart{}, nil, err

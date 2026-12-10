@@ -294,9 +294,11 @@ func paintOperatorForm(view screen.CanvasViewport, background image.Image, input
 	width := min(p.u(602), size.X-p.u(30))
 	inset := p.u(19)
 	contentWidth := width - 2*inset
-	row := p.u(21)
+	row, fieldHeight, valueHeight := p.u(21), p.u(64), p.u(35)
+	if len(input.fields) >= 4 {
+		row, fieldHeight, valueHeight = p.u(18), p.u(48), p.u(25)
+	}
 	intro := wrapAdventureNotes(p, input.form.Help, contentWidth)
-	fieldHeight := p.u(64)
 	feedbackHeight := 0
 	if input.form.Validate != nil || input.form.Preview != nil {
 		feedbackHeight = 2 * row
@@ -338,14 +340,16 @@ func paintOperatorForm(view screen.CanvasViewport, background image.Image, input
 			field.focus = 1
 		}
 		p.write(image.Rect(in.Min.X, y, in.Max.X, y+row), label, 15, true, labelInk, false)
-		fields[i] = image.Rect(in.Min.X, y+row, in.Max.X, y+row+p.u(35))
+		fields[i] = image.Rect(in.Min.X, y+row, in.Max.X, y+row+valueHeight)
 		if i == input.focus && input.selectAll {
 			p.panel(fields[i], founderWell, founderGold)
-			text := fields[i].Inset(p.u(7))
+			box := fields[i]
+			text := image.Rect(box.Min.X+p.u(7), box.Min.Y+p.u(1), box.Max.X-p.u(7), box.Max.Y-p.u(1))
 			value := string(field.name)
 			text.Max.X = min(text.Max.X, text.Min.X+font.MeasureString(p.face(21, false), value).Ceil()+p.u(10))
 			p.fill(text, founderGold)
-			p.write(text.Inset(p.u(3)), value, 21, false, founderInk, false)
+			text.Min.X += p.u(3)
+			p.write(text, value, 21, false, founderInk, false)
 		} else {
 			paintGraphicalFieldValue(p, fields[i], field)
 		}

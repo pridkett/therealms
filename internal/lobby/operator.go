@@ -20,10 +20,11 @@ func operatorAllowed(c door.Context) bool {
 	return c.Operator && c.BoardID != "" && c.PlayerID > 0
 }
 
-func runAdministration(ctx context.Context, session *door.Session, client *world.Client, worldID, realmName string, canSwitch bool) error {
+func runAdministration(ctx context.Context, session *door.Session, base, client *world.Client, realm Realm, canSwitch bool) error {
 	if !operatorAllowed(session.Ctx) {
 		return nil
 	}
+	worldID, realmName := realm.ID, realm.Name
 	if realmName == "" {
 		realmName = worldID
 	}
@@ -31,15 +32,25 @@ func runAdministration(ctx context.Context, session *door.Session, client *world
 	if canSwitch {
 		backLabel = "Choose another realm"
 	}
+	limitLabel := rulerLimitTitle
+	if realm.rootID != "" {
+		limitLabel = "Rulers per BBS user"
+	}
 	items := []screen.Item{
 		{Key: 'W', Label: "World status"},
 		{Key: 'P', Label: "Set movement policy"},
-		{Key: 'L', Label: rulerLimitTitle},
+		{Key: 'L', Label: limitLabel},
 		{Key: 'R', Label: "Reset current day"},
 		{Key: 'A', Label: "Advance current day"},
 		{Key: 'E', Label: "Edit players"},
 		{Key: 'M', Label: "Mail administration"},
 		{Key: 'B', Label: backLabel},
+	}
+	if realm.rootID != "" {
+		items = append([]screen.Item{
+			{Key: 'C', Label: "Create world"},
+			{Key: 'S', Label: "Configure world"},
+		}, items...)
 	}
 	focus := door.Key('W')
 	var feedback operatorFeedback
@@ -57,6 +68,16 @@ func runAdministration(ctx context.Context, session *door.Session, client *world
 		}
 		focus = key
 		switch key {
+		case 'C':
+			var created world.RealmProfile
+			created, feedback, err = createWorld(ctx, session, base, realm.rootID, backdrop)
+			if created.ID != "" {
+				worldID, realmName = created.ID, created.Name
+				client = base.ForRealm(worldID)
+				focus = 'S'
+			}
+		case 'S':
+			realmName, feedback, err = configureWorld(ctx, session, client, worldID, realmName, backdrop)
 		case 'W':
 			err = showWorldStatus(session, status, realmName)
 		case 'P':
@@ -156,8 +177,8 @@ func changeMovementPolicy(ctx context.Context, session *door.Session, client *wo
 func readMovementPolicy(values []string) (world.MovementRules, bool) {
 	steps, stepsErr := strconv.Atoi(strings.TrimSpace(values[0]))
 	maximum, maxErr := strconv.Atoi(strings.TrimSpace(values[1]))
-	ok := stepsErr == nil && maxErr == nil && steps >= 1 && steps <= 1000 && maximum >= 1 && maximum <= 1000
-	return world.MovementRules{UnitsPerHex: maximum, DailyHexes: steps}, ok
+	rules := world.MovementRules{UnitsPerHex: maximum, DailyHexes: steps}
+	return rules, stepsErr == nil && maxErr == nil && rules.ValidPolicy()
 }
 
 func changeRulerLimit(ctx context.Context, session *door.Session, client *world.Client,
