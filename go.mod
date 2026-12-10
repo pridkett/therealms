@@ -6,7 +6,7 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/pridkett/bbs-common v0.5.0
-	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261209205130-1e102a82c472
+	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261210050454-bf4958476710
 	go.starlark.net v0.0.0-20261204002516-d911e04ae551
 	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
