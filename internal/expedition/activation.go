@@ -17,6 +17,7 @@ func (b *battle) advance() {
 	b.state.Active = ""
 	for b.state.Result == nil && b.err == nil {
 		b.finishDuelIfDecided()
+		b.finishAmbushIfWon()
 		if b.state.Result != nil {
 			return
 		}

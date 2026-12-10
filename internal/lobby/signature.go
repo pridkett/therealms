@@ -31,7 +31,11 @@ func runSignatureSites(ctx context.Context, terminal *door.Session, client *worl
 	if err != nil || chosen < 0 || chosen >= len(sites) {
 		return err
 	}
-	site := sites[chosen]
+	return runSignatureSite(ctx, terminal, client, scope, sites[chosen], useCompany, sound)
+}
+
+func runSignatureSite(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope,
+	site expedition.SignatureSite, useCompany bool, sound *doorsound.Player) error {
 	scene, err := client.Signature(ctx, world.SiteScope{Scope: scope, Site: site.ID})
 	if err != nil {
 		return err
@@ -39,12 +43,12 @@ func runSignatureSites(ctx context.Context, terminal *door.Session, client *worl
 	if scene.Revision > 0 && scene.Result == nil {
 		return playCampaignEncounter(ctx, terminal, client, scope, scene, sound)
 	}
-	items = []screen.Item{{Key: 'N', Label: site.Routes[0]}, {Key: 'S', Label: site.Routes[1]}}
+	items := []screen.Item{{Key: 'N', Label: site.Routes[0]}, {Key: 'S', Label: site.Routes[1]}}
 	if scene.Result != nil {
 		items = append(items, screen.Item{Key: 'R', Label: "Previous report"})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
-	chosen, err = chooseAdventureArt(terminal, terminal.GetKey, screen.Menu{
+	chosen, err := chooseAdventureArt(terminal, terminal.GetKey, screen.Menu{
 		Title: site.Name, Info: []string{site.Objective, site.Arrival}, Theme: screen.Amber, Items: items,
 	}, func(screen.Item) image.Image { return signatureBriefingArt(site.ID) })
 	if err != nil || chosen < 0 || items[chosen].Key == 'B' {

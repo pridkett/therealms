@@ -39,6 +39,13 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			return err
 		}
 		items := adventureHubItems(scene, company.Confirmed)
+		if position.Location.Interior == expedition.AmbushSite {
+			for i := range items {
+				if items[i].Key == 'T' {
+					items[i].Label = "Resume roadside ambush"
+				}
+			}
+		}
 		if position.Settlement != nil {
 			items = append(items, screen.Item{Key: 'I', Label: "Local settlement", Detail: settlementTitle(*position.Settlement)})
 		}
@@ -131,12 +138,19 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 			}
 			continue
 		case 'T':
-			if err := runTravel(ctx, terminal, client, scope); err != nil {
+			if position.Location.Interior == expedition.AmbushSite {
+				notice, err = overlandActionResult(resumeOverlandAmbush(ctx, terminal, client, scope, sound))
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			if err := runTravel(ctx, terminal, client, scope, sound); err != nil {
 				return err
 			}
 			continue
 		case 'O':
-			if err := runMissionBoard(ctx, terminal, client, scope); err != nil {
+			if err := runMissionBoard(ctx, terminal, client, scope, sound); err != nil {
 				return err
 			}
 			continue

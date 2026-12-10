@@ -21,7 +21,7 @@ func (s *store) registerTravelTools(server *doormcp.Server) {
 			view, err := s.travelView(ctx, mcpScope(caller, in.Session))
 			return view, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "move_overland", "Enter an adjacent known world hex at the cost shown in get_overland.", true,
+	doormcp.AddTool(server, "move_overland", "Enter an adjacent known world hex at the quoted cost. An ambush receipt includes its tactical scene.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
 			Revision int64      `json:"expected_revision" jsonschema:"Location revision from get_overland"`

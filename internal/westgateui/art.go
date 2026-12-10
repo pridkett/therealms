@@ -322,6 +322,9 @@ func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actor
 					a.room.draw(dst, decal, at)
 				}
 			}
+			if data.Site == expedition.AmbushSite {
+				feature = ""
+			}
 			if feature == "door-open" || feature == "door-closed" {
 				a.room.draw(dst, "jamb", at)
 			}

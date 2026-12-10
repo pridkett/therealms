@@ -11,13 +11,11 @@ import (
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
-	imagescale "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/vector"
 )
 
 var (
-	overlandFog       = color.NRGBA{31, 47, 51, 255}
 	overlandGrid      = color.NRGBA{58, 77, 73, 255}
 	overlandTrail     = color.NRGBA{234, 181, 92, 255}
 	overlandBlocked   = color.NRGBA{225, 160, 131, 255}
@@ -71,31 +69,35 @@ func paintOverland(size image.Point, atlas *regionalAtlas, chart overlandMap, cu
 		frame.text = append(frame.text, label)
 	}
 	legend := image.Rect(pad, size.Y-p.u(34), size.X-pad, size.Y-p.u(12))
-	paintOverlandLegend(p, legend)
-	frame.text = append(frame.text, "Map key: Town · Potential site · Party · Route · Blocked · Unsurveyed")
+	paintOverlandLegend(p, legend, cursor.wide)
+	frame.text = append(frame.text, "Map key: Town · Potential site · Encounter · Party · Route · Blocked · Fog of war")
 	return frame
 }
 
-func paintOverlandLegend(p *founderPainter, box image.Rectangle) {
+func paintOverlandLegend(p *founderPainter, box image.Rectangle, wide bool) {
 	x := box.Min.X
 	center := (box.Min.Y + box.Max.Y) / 2
 	for _, item := range []struct {
 		label string
 		draw  func(image.Point)
 	}{
-		{"Town", func(at image.Point) { paintOverlandBuilding(p, at.Add(image.Pt(0, p.u(2))), "town") }},
+		{"Town", func(at image.Point) { paintOverlandTownKey(p, at) }},
 		{"Potential site", func(at image.Point) { paintOverlandSiteFlag(p, at, false) }},
+		{"Encounter", func(at image.Point) { paintOverlandEncounter(p, at, p.u(5)) }},
 		{"Party", func(at image.Point) { paintOverlandPin(p, at.Add(image.Pt(0, p.u(4)))) }},
 		{"Route", func(at image.Point) { paintFounderDiamond(p, at, p.u(4), overlandTrail) }},
 		{"Blocked", func(at image.Point) { paintOverlandCross(p, at) }},
-		{"Unsurveyed", func(at image.Point) { paintFounderDiamond(p, at, p.u(4), overlandGrid) }},
+		{"Fog", func(at image.Point) { paintFounderDiamond(p, at, p.u(4), overlandGrid) }},
 	} {
 		item.draw(image.Pt(x+p.u(10), center))
 		x += p.u(23)
 		p.write(image.Rect(x, box.Min.Y, box.Max.X, box.Max.Y), item.label, 14, false, founderMuted, false)
 		x += font.MeasureString(p.face(14, false), item.label).Ceil() + p.u(13)
 	}
-	const keys = "Arrows inspect · 1–6 move"
+	keys := "Arrows inspect · 1–6 move"
+	if wide {
+		keys = "Arrows pan · Home party"
+	}
 	if x+font.MeasureString(p.face(12, false), keys).Ceil() <= box.Max.X {
 		p.write(image.Rect(x, box.Min.Y, box.Max.X, box.Max.Y), keys, 12, false, founderMuted, false)
 	}
@@ -132,7 +134,8 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 	terrain := overlandTerrainLabel(tile)
 	site, hasSite := m.sites[cursor.hex]
 	siteHere := hasSite && m.view.Location.Interior == "" && known
-	tag, detail := "Unsurveyed", "Explore a neighboring hex to reveal more terrain."
+	tag, detail := "Unsurveyed", "Travel toward this hex to reveal the terrain."
+	encounters := overlandSites(cursor.hex)
 	var prices []string
 	nextCost := 0
 	switch {
@@ -142,7 +145,7 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 		tag = "You are here"
 		detail = terrain
 		if m.view.ThresholdCost == 1 {
-			detail = "Pump house entry costs 1 movement from here."
+			detail = "Pump house entry costs 1 movement."
 		}
 	case !known:
 	case !tile.Passable:
@@ -183,9 +186,10 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 	if m.view.Location.Interior == "" && known {
 		switch tile.Service {
 		case "temple":
-			tag = "Temple landmark"
-			if tile.At == frontier.Temple {
-				tag = "Public temple"
+			tag = "Public temple"
+			detail = "Healing and recovery"
+			if cursor.hex != origin {
+				detail = "Travel here for healing and recovery."
 			}
 		case "market":
 			tag = "Market hub"
@@ -236,6 +240,25 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 		y -= btnHeight + space
 	}
 	notes := append([]string{detail}, prices...)
+	if known && m.view.Location.Interior == "" {
+		for _, site := range encounters {
+			notes = append(notes, site.Name)
+		}
+		if len(encounters) == 0 && cursor.hex == origin && tile.Service == "" {
+			for _, neighbor := range m.view.Neighbors {
+				if _, scouted := m.terrain[neighbor.At]; !scouted {
+					continue
+				}
+				if nearby := overlandSites(neighbor.At); len(nearby) > 0 {
+					notes = append(notes, "Nearby encounter · "+nearby[0].Name)
+					break
+				}
+			}
+			if !siteHere {
+				notes = append(notes, "Remote off-road woods and hills may hide ambushes.")
+			}
+		}
+	}
 	if siteHere && site.Kind == world.SettlementFounding {
 		if unclaimedTownSite(site) {
 			notes = append(notes, "Unclaimed land · no town services")
@@ -343,104 +366,11 @@ func overlandTerrainLabel(tile frontier.Tile) string {
 	return terrain
 }
 
-func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame *overlandFrame, cursor overlandCursor, route []travel.Hex) {
-	here := m.view.Location.Hex.At
-	radius := cursor.radius()
-	tileSize := image.Pt(atlas.Size[0], atlas.Size[1])
-	anchor := image.Pt(atlas.Anchor[0], atlas.Anchor[1])
-	// Cover the full flat-top chart and center its axial origin in the panel.
-	nativeSize := tileSize.Add(image.Pt(radius*72, radius*84))
-	tileOrigin := image.Pt(radius*36, radius*42)
-	native := image.NewNRGBA(image.Rectangle{Max: nativeSize})
-	panel := frame.chart
-	p.fill(panel, founderInk)
-	ratio := min(float64(panel.Dx())/float64(nativeSize.X), float64(panel.Dy())/float64(nativeSize.Y))
-	scaledSize := image.Pt(int(float64(nativeSize.X)*ratio), int(float64(nativeSize.Y)*ratio))
-	topLeft := panel.Min.Add(panel.Size().Sub(scaledSize).Div(2))
-	dest := image.Rectangle{Min: topLeft, Max: topLeft.Add(scaledSize)}
-	project := func(pt image.Point) image.Point {
-		return topLeft.Add(image.Pt(pt.X*scaledSize.X/nativeSize.X, pt.Y*scaledSize.Y/nativeSize.Y))
-	}
-	points := make(map[travel.Hex]image.Point)
-	for q := -radius; q <= radius; q++ {
-		for r := -radius; r <= radius; r++ {
-			at := travel.Hex{Q: here.Q + q, R: here.R + r}
-			if overlandDistance(at, here) > radius {
-				continue
-			}
-			origin := tileOrigin.Add(image.Pt(q*36, q*21+r*42))
-			points[at] = origin
-			shape := make([]image.Point, len(atlas.Polygon))
-			for i, vertex := range atlas.Polygon {
-				shape[i] = origin.Add(image.Pt(vertex[0], vertex[1]))
-			}
-			if _, known := m.terrain[at]; !known {
-				overlandPolygon(native, shape, overlandFog)
-				overlandOutline(native, shape, 1, overlandGrid)
-			}
-			for i := range shape {
-				shape[i] = project(shape[i])
-			}
-			frame.cells = append(frame.cells, overlandCell{at: at, center: project(origin.Add(anchor)), outline: shape})
-		}
-	}
-	// Draw terrain first so adjacent layer edges meet without lake or road
-	// artwork accidentally erasing the neighboring tile's route.
-	for _, cell := range frame.cells {
-		if tile, known := m.terrain[cell.at]; known {
-			origin := points[cell.at]
-			atlas.drawTile(native, overlandBase(tile.Terrain), origin)
-			if tile.Terrain == "wetland" {
-				paintOverlandReeds(native, origin)
-			}
-		}
-	}
-	for _, cell := range frame.cells {
-		tile, known := m.terrain[cell.at]
-		if !known {
-			continue
-		}
-		origin := points[cell.at]
-		road, river := m.overlandEdges(atlas, tile, cursor)
-		if river != 0 {
-			atlas.drawTile(native, fmt.Sprintf("river-%02d", river), origin)
-		}
-		if road != 0 {
-			atlas.drawTile(native, fmt.Sprintf("road-%02d", road), origin)
-		}
-	}
-	imagescale.NearestNeighbor.Scale(p.NRGBA, dest, native, native.Bounds(), draw.Over, nil)
-	m.paintOverlandRoutes(p, frame.cells, cursor, route)
-}
-
-func paintOverlandReeds(dst draw.Image, origin image.Point) {
-	for _, delta := range []image.Point{{X: 12, Y: 16}, {X: 30, Y: 12}, {X: 37, Y: 30}, {X: 16, Y: 33}} {
-		bank := origin.Add(delta)
-		for reed := -2; reed <= 2; reed += 2 {
-			base := bank.Add(image.Pt(reed, 0))
-			overlandLine(dst, base, base.Sub(image.Pt(0, 5-absHex(reed))), 1, color.NRGBA{R: 106, G: 129, B: 80, A: 255})
-			base = base.Sub(image.Pt(0, 5-absHex(reed)))
-			dst.Set(base.X, base.Y, color.NRGBA{R: 173, G: 146, B: 83, A: 255})
-		}
-	}
-}
-
-func overlandBase(terrain string) string {
-	switch terrain {
-	case "water", "wetland", "river":
-		return "lake"
-	case "farmland", "woods", "hills", "mountain", "ocean":
-		return terrain
-	default:
-		return "plains"
-	}
-}
-
-func (m overlandMap) overlandEdges(atlas *regionalAtlas, tile frontier.Tile, cursor overlandCursor) (road, river int) {
+func (m overlandMap) overlandEdges(atlas *regionalAtlas, tile frontier.Tile) (road, river int) {
 	for _, edge := range atlas.Edges {
 		at := travel.Hex{Q: tile.At.Q + edge.Neighbor[0], R: tile.At.R + edge.Neighbor[1]}
 		near, known := m.terrain[at]
-		if !known || overlandDistance(at, m.view.Location.Hex.At) > cursor.radius() {
+		if !known {
 			continue
 		}
 		if tile.Road && near.Road {
@@ -491,7 +421,7 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, cells []overlandCell
 			paintOverlandPin(p, cell.center)
 		} else if index, neighbor := m.neighbors[cell.at]; neighbor {
 			paintOverlandNumber(p, cell, index, cell.at == cursor.hex)
-		} else if known && !tile.Passable {
+		} else if known && !tile.Passable && (!cursor.wide || cell.at == cursor.hex || overlandDistance(cell.at, here) == 1) {
 			paintOverlandCross(p, cell.center)
 		}
 	}
@@ -500,34 +430,32 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, cells []overlandCell
 func (m overlandMap) paintOverlandLandmark(p *founderPainter, tile frontier.Tile, cell overlandCell) {
 	at := cell.center
 	site := m.sites[tile.At]
-	switch {
-	case tile.At == travel.PumpHouse:
-		paintOverlandBuilding(p, at, "pump")
-	case tile.Service == "temple":
-		paintOverlandBuilding(p, at, "temple")
-	case tile.Service == "market":
-		paintOverlandBuilding(p, at, "market")
-	case site.Kind == world.SettlementTown:
-		paintOverlandBuilding(p, at.Add(image.Pt(-p.u(9), 0)), "town")
-	case site.Kind == world.SettlementOutpost:
-		paintOverlandBuilding(p, at.Add(image.Pt(-p.u(9), 0)), "outpost")
-	case site.Kind == world.SettlementRuins:
-		paintOverlandBuilding(p, at.Add(image.Pt(-p.u(9), 0)), "ruins")
-	case site.Kind == world.SettlementFounding:
-		paintOverlandSiteFlag(p, at.Add(image.Pt(-p.u(11), p.u(3))), site.Relation == world.SettlementReserved)
-	case tile.Landmark != "" && tile.At != m.view.Location.Hex.At:
-		// A location without a dedicated skyline still gets a signpost.
-		up := at.Sub(image.Pt(0, p.u(7)))
-		overlandLine(p.NRGBA, up, at.Add(image.Pt(0, p.u(5))), p.u(3), founderWell)
-		overlandLine(p.NRGBA, up, at.Add(image.Pt(0, p.u(5))), p.u(1), founderGold)
-		paintFounderDiamond(p, up, p.u(3), founderGold)
+	if site.Kind == world.SettlementFounding {
+		width := cell.outline[2].X - cell.outline[5].X
+		scale := min(p.u(5), max(2, width/7))
+		drawOverlandSiteFlag(p, at.Add(image.Pt(-scale, scale/2)), scale, site.Relation == world.SettlementReserved)
 	}
+	if len(overlandSites(tile.At)) != 0 {
+		d := cell.outline[2].X - at.X
+		paintOverlandEncounter(p, at.Add(image.Pt(-d/2, -d/3)), min(p.u(6), max(4, d/3)))
+	}
+}
+
+func paintOverlandEncounter(p *founderPainter, at image.Point, radius int) {
+	paintFounderDiamond(p, at, radius+2, founderWell)
+	paintFounderDiamond(p, at, radius, overlandTrail)
+	overlandLine(p.NRGBA, at.Add(image.Pt(-radius/2, radius/2)),
+		at.Add(image.Pt(radius/2, -radius/2)), p.u(1), founderWell)
 }
 
 // An open survey pennant and two stakes mark land with no buildings yet.
 func paintOverlandSiteFlag(p *founderPainter, at image.Point, reserved bool) {
+	drawOverlandSiteFlag(p, at, p.u(5), reserved)
+}
+
+func drawOverlandSiteFlag(p *founderPainter, at image.Point, scale int, reserved bool) {
 	point := func(x, y int) image.Point {
-		return at.Add(image.Pt(x*p.u(5)/5, y*p.u(5)/5))
+		return at.Add(image.Pt(x*scale/5, y*scale/5))
 	}
 	ink := overlandPotential
 	if reserved {
@@ -545,46 +473,13 @@ func paintOverlandSiteFlag(p *founderPainter, at image.Point, reserved bool) {
 	}
 }
 
-func paintOverlandBuilding(p *founderPainter, at image.Point, kind string) {
-	point := func(x, y int) image.Point {
-		return at.Add(image.Pt(x*p.u(5)/5, y*p.u(5)/5))
-	}
-	box := func(x1, y1, x2, y2 int) image.Rectangle {
-		return image.Rectangle{Min: point(x1, y1), Max: point(x2, y2)}
-	}
-	wall := color.NRGBA{211, 181, 129, 255}
-	roof := color.NRGBA{174, 80, 55, 255}
-	switch kind {
-	case "outpost":
-		overlandPolygon(p.NRGBA, []image.Point{point(-9, 5), point(0, -8), point(9, 5)}, wall)
-		overlandPolygon(p.NRGBA, []image.Point{point(-3, 5), point(0, -2), point(3, 5)}, founderWell)
-		return
-	case "ruins":
-		p.fill(box(-9, -1, 10, 6), founderBrass)
-		p.fill(box(-9, -7, -4, 5), founderBrass)
-		p.fill(box(4, -5, 10, 5), founderBrass)
-		p.fill(box(-2, 0, 3, 6), founderWell)
-		return
-	}
-	if kind == "temple" {
-		p.fill(box(-3, -12, 4, -3), founderWell)
-		p.fill(box(-2, -11, 3, -3), wall)
-		overlandPolygon(p.NRGBA, []image.Point{point(-4, -10), point(0, -15), point(4, -10)}, founderGold)
-		roof = color.NRGBA{86, 131, 155, 255}
-	}
-	p.fill(box(-10, -3, 11, 8), founderWell)
-	p.fill(box(-9, -3, 10, 6), wall)
-	overlandPolygon(p.NRGBA, []image.Point{point(-11, -3), point(-5, -9), point(7, -9), point(11, -3)}, roof)
-	p.fill(box(-2, 0, 3, 6), founderWell)
-	p.fill(box(-7, -1, -4, 2), founderGold)
-	switch kind {
-	case "market":
-		p.fill(box(3, -3, 9, 1), founderGold)
-	case "pump":
-		paintFounderDiamond(p, point(8, 4), p.u(5), founderWell)
-		paintFounderDiamond(p, point(8, 4), p.u(4), overlandPin)
-		paintFounderDiamond(p, point(8, 4), p.u(2), founderWell)
-	}
+func paintOverlandTownKey(p *founderPainter, at image.Point) {
+	width := p.u(11)
+	roof := at.Sub(image.Pt(0, p.u(7)))
+	base := at.Add(image.Pt(0, p.u(6)))
+	overlandPolygon(p.NRGBA, []image.Point{roof, {X: at.X + width, Y: at.Y},
+		{X: at.X + width, Y: base.Y}, {X: at.X - width, Y: base.Y}, {X: at.X - width, Y: at.Y}}, founderGold)
+	p.fill(image.Rect(at.X-p.u(2), at.Y+p.u(1), at.X+p.u(2), base.Y), founderWell)
 }
 
 func paintOverlandNumber(p *founderPainter, cell overlandCell, index int, selected bool) {
@@ -596,7 +491,12 @@ func paintOverlandNumber(p *founderPainter, cell overlandCell, index int, select
 	}
 	box := image.Rect(at.X-radius, at.Y-radius, at.X+radius+1, at.Y+radius+1)
 	p.panel(box, founderWell, founderBrass)
-	p.write(box, fmt.Sprint(index+1), 14, true, ink, true)
+	for size := 14; size >= 8; size-- {
+		if p.u(size) <= box.Dy()-1 || size == 8 {
+			p.write(box, fmt.Sprint(index+1), size, true, ink, true)
+			break
+		}
+	}
 }
 
 func paintOverlandPin(p *founderPainter, at image.Point) {

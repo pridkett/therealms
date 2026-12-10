@@ -27,7 +27,7 @@ A later commission can scale down the master, crop it, composite it with other a
 | Encounter introduction | Landscape illustration composed for 320 × 200 logical pixels. Show the creature in its habitat. | The distinguishing feature survives the crop. A still communicates the encounter before the first command. |
 | Party battlefield | Overhead square terrain with side-on or slightly turned figures. Use a 32 × 32 logical tile and foot registration. Paint player icons at 128 × 128 and composite at the displayed tile size. | Recognize the particular thief, their readied weapon, the occupied square and an adjacent target on stone and grass. |
 | Army battlefield | Pull back. A stand of spears occupies a tile, as does a single hero. A copse can cover ground that one tactical tree would fill at party scale. | Infantry, hero, wagon, ford and impassable bank read at playing size. Hero identity survives the scale change. |
-| Regional map | Hex terrain with connected waterways and roads. A settlement marker has a recognizable skyline at each stage. | Follow a road over a river through three neighboring hexes without losing the bridge or mistaking a mine for a cave. |
+| Regional map | Painted 24-bit hexes with dimensional woodland, ridges, and civic skylines. Roads and waterways meet at shared edge midpoints. | Follow a road across adjacent hexes. Identify a town, outpost, temple, and gold encounter marker at both zoom levels. |
 | Dungeon exploration | Illustrated eye-level view into the same space represented on the tactical grid. Reuse materials, fixtures and states. | An open sluice, a barred doorway and a dry walkway agree with the battle view. |
 | Town and shop | Slightly elevated building vignette or composed street. Give stock its own close, clean inventory view. | Identify the inn by its entrance and hanging sign, the armorer by its open forge, the temple by its sanctuary. |
 | Event illustration | Compose a quiet area for a separate caption. Use a specific action and a strong silhouette. | The still distinguishes founding stakes going into fresh earth from a new gate being raised around an established outpost. |
@@ -92,6 +92,15 @@ The PNGs are full-resolution generation references. Derive separate regional map
 Derive settlement growth from construction. An outpost gains storage and dwellings before the town earns a market or fortified skyline. Keep occupation banners, siege works, smoke and razing damage separate so an occupied half-burned town can change hands without springing back to life. Give each razing stage a permanent visible loss, such as a missing roof or collapsed gate. A razed site retains its terrain.
 
 Build floor, fixture, decal and foreground cover as independent party-map layers. Author a door open and shut on the same jamb. Give torch flame and spill separate overlays. In army art, design both banks of the ford and its approaches as one crossing specification. On the world map, number the six hex edges clockwise from a documented first edge in the pack. Neighboring bits must agree at the shared edge. Test ends, bends, junctions, confluences, coastlines and road-over-water crossings. Rotate geometry where possible, then restore the lighting direction. A seamless texture still needs a legal crossing under the rules.
+
+Paint the overland chart as a miniature landscape with full sRGB color,
+directional lighting, and soft atmospheric fog. Group foliage, rock faces,
+and roof planes into strong silhouettes for Survey scale. Use matching grass
+at the hex edges and distinct interior silhouettes for tree stands and
+mountain ridges. Vary curves, packed dirt, and cobbles while preserving the
+road mouths at shared edge midpoints. Keep selection, party movement,
+potential sites, and encounter markers crisp over the painted terrain.
+[Westgate chart sources and build notes](art/tiles/regional-terrain/PAINTED.md)
 
 The [three terrain reference kits](art/tiles/TERRAIN.md) show the pump-house floor and props, regional hex joins, and army-scale crossings and terrain.
 

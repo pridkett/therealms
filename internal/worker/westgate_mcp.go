@@ -16,7 +16,7 @@ type mcpSceneInput struct {
 
 type mcpSiteInput struct {
 	mcpSessionInput
-	Site string `json:"site,omitempty" jsonschema:"westgate-pump-house, drowned-orchard, cinder-tannery, lantern-archive, bellwater-fort or sunbreak-hall; defaults to Westgate"`
+	Site string `json:"site,omitempty" jsonschema:"westgate-pump-house, drowned-orchard, cinder-tannery, lantern-archive, bellwater-fort, sunbreak-hall or roadside-ambush; defaults to Westgate"`
 }
 
 func supportedEncounterSite(site string) bool {

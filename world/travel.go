@@ -31,6 +31,7 @@ type TravelView struct {
 	Location      Location          `json:"location"`
 	Neighbors     []travel.Landmark `json:"neighbors"`
 	Remaining     int               `json:"remaining_movement"`
+	PublicTemple  string            `json:"public_temple,omitempty"`
 	ThresholdCost int               `json:"westgate_entry_cost"`
 	Rules         MovementRules     `json:"movement_rules"`
 	Settlement    *Settlement       `json:"settlement,omitempty"`
@@ -45,9 +46,10 @@ type TravelMove struct {
 }
 
 type TravelReceipt struct {
-	CommandID string     `json:"command_id"`
-	Cost      int        `json:"cost"`
-	View      TravelView `json:"view"`
+	CommandID string         `json:"command_id"`
+	Cost      int            `json:"cost"`
+	View      TravelView     `json:"view"`
+	Ambush    *WestgateScene `json:"ambush,omitempty"`
 }
 
 func (c *Client) Travel(ctx context.Context, scope Scope) (TravelView, error) {

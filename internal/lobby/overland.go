@@ -14,7 +14,8 @@ import (
 )
 
 type overlandCursor struct {
-	hex           travel.Hex
+	hex, center   travel.Hex
+	centered      bool
 	key           door.Key
 	focused, wide bool
 }
@@ -49,7 +50,10 @@ func newOverlandMap(view world.TravelView, base screen.Menu, tiles []frontier.Ti
 	return m
 }
 
-const overlandSurveyRadius = 5
+const (
+	overlandLocalRadius  = 3
+	overlandSurveyRadius = 7
+)
 
 func chooseOverland(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, view world.TravelView,
 	base screen.Menu, notice string, cursor *overlandCursor) (selected int, err error) {
@@ -67,8 +71,8 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 		}
 		chart := newOverlandMap(view, base, survey.Known, notice, survey.Settlements...)
 		origin := view.Location.Hex.At
-		if !cursor.focused || overlandDistance(cursor.hex, origin) > cursor.radius() {
-			cursor.focus(origin)
+		if !cursor.focused {
+			cursor.recenter(origin)
 		}
 		for {
 			viewport := canvas.Viewport()
@@ -107,7 +111,19 @@ func (c *overlandCursor) radius() int {
 	if c.wide {
 		return overlandSurveyRadius
 	}
-	return 2
+	return overlandLocalRadius
+}
+
+func (c *overlandCursor) recenter(at travel.Hex) {
+	c.center, c.centered = at, true
+	c.focus(at)
+}
+
+func (c overlandCursor) chartCenter(origin travel.Hex) travel.Hex {
+	if c.wide && c.centered {
+		return c.center
+	}
+	return origin
 }
 
 func (c *overlandCursor) focus(at travel.Hex) {
@@ -171,13 +187,13 @@ func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, 
 		}
 		return m.activate(cursor, 'G')
 	case door.KeyHome:
-		cursor.focus(m.view.Location.Hex.At)
+		cursor.recenter(m.view.Location.Hex.At)
 		return 0, true
 	case door.KeyTab:
 		m.moveTab(cursor, frame)
 		return 0, true
 	case door.KeyUp, door.KeyDown, door.KeyLeft, door.KeyRight:
-		return 0, m.moveFocus(cursor, key)
+		return 0, m.moveFocus(cursor, frame, key)
 	}
 	return m.activate(cursor, key)
 }
@@ -189,10 +205,11 @@ func (m overlandMap) moveTab(cursor *overlandCursor, frame overlandFrame) {
 			cursor.key = frame.order[index+1]
 			return
 		}
-		cursor.focus(m.view.Location.Hex.At)
+		cursor.recenter(m.view.Location.Hex.At)
 		return
 	}
 	if len(m.view.Neighbors) > 0 {
+		cursor.center, cursor.centered = m.view.Location.Hex.At, true
 		index, adjacent := m.neighbors[cursor.hex]
 		if !adjacent {
 			cursor.focus(m.view.Neighbors[0].At)
@@ -206,7 +223,7 @@ func (m overlandMap) moveTab(cursor *overlandCursor, frame overlandFrame) {
 	cursor.key = frame.order[0]
 }
 
-func (m overlandMap) moveFocus(cursor *overlandCursor, key door.Key) bool {
+func (m overlandMap) moveFocus(cursor *overlandCursor, frame overlandFrame, key door.Key) bool {
 	at := cursor.hex
 	var deltas []travel.Hex
 	switch key {
@@ -221,10 +238,17 @@ func (m overlandMap) moveFocus(cursor *overlandCursor, key door.Key) bool {
 	}
 	for _, delta := range deltas {
 		next := travel.Hex{Q: at.Q + delta.Q, R: at.R + delta.R}
-		if overlandDistance(next, m.view.Location.Hex.At) <= cursor.radius() {
+		if slices.ContainsFunc(frame.cells, func(cell overlandCell) bool { return cell.at == next }) {
 			cursor.focus(next)
 			return true
 		}
+	}
+	if cursor.wide {
+		center := cursor.chartCenter(m.view.Location.Hex.At)
+		delta := deltas[0]
+		cursor.center, cursor.centered = travel.Hex{Q: center.Q + delta.Q, R: center.R + delta.R}, true
+		cursor.focus(travel.Hex{Q: at.Q + delta.Q, R: at.R + delta.R})
+		return true
 	}
 	return false
 }
@@ -234,6 +258,13 @@ func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, b
 	case 'V':
 		return 0, m.zoom(cursor, !cursor.wide)
 	case 'G':
+		if cursor.hex == m.view.Location.Hex.At {
+			for _, action := range []door.Key{'A', 'Y'} {
+				if selected, _ := m.activate(cursor, action); selected != 0 {
+					return selected, false
+				}
+			}
+		}
 		if route, _ := m.route(cursor.hex); len(route) > 0 {
 			first := m.neighbors[route[0]]
 			if m.canMove(m.neighborCost(first)) {
@@ -241,7 +272,7 @@ func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, b
 			}
 		}
 		return 0, false
-	case 'I', 'M', 'Y', 'H':
+	case 'A', 'I', 'M', 'Y', 'H':
 		if cursor.hex != m.view.Location.Hex.At {
 			return 0, false
 		}
@@ -264,8 +295,10 @@ func (m overlandMap) zoom(cursor *overlandCursor, wide bool) bool {
 		return false
 	}
 	cursor.wide, cursor.key = wide, 0
-	if overlandDistance(cursor.hex, m.view.Location.Hex.At) > cursor.radius() {
-		cursor.focus(m.view.Location.Hex.At)
+	origin := m.view.Location.Hex.At
+	cursor.center, cursor.centered = origin, true
+	if !wide && overlandDistance(cursor.hex, origin) > cursor.radius() {
+		cursor.focus(origin)
 	}
 	return true
 }

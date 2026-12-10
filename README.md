@@ -177,8 +177,10 @@ saved scenes keep the art revision they began with.
 Open **Overland map** to inspect adjacent steps and the cheapest surveyed route.
 The board grants 96 movement by default, with a maximum step cost of 12.
 An open plain costs 6, a connected plains road costs 2, and a passable swamp
-or mountain costs 12. Travel commits one hex at a time. Open **Survey** to
-inspect more terrain without spending movement. Operators can change the
+or mountain costs 12. Travel commits one hex at a time. Previously surveyed
+ground stays visible as you travel. Fog covers the rest. Open **Survey** to
+zoom out, pan with the arrow keys, and press **Home** to return to your
+company. Inspection and panning spend no movement. Operators can change the
 maximum and daily allowance from **Administration → Set movement policy**
 or with `therealms admin movement --ratio N --hexes N`.
 
@@ -187,6 +189,16 @@ On the map, an outlined survey flag marks a potential town site such as an
 unclaimed Stoneford Rise. Towns use a building marker. On arrival at a potential
 site, open **Founding guide** for the steps to send a settler caravan and supply
 the outpost. In a town, **Inspect settlement** shows control and local services.
+At a public temple such as Lantern Abbey or March Temple 2, choose **Visit
+temple** to see treatment prices and recover injured adventurers.
+
+Gold markers show surveyed encounter sites. For an early battle, take the
+**Old causeway** out of Westgate Ford, choose **Investigate here**, and enter
+**Cinder Tannery** by the vat passage or the ash-cart doors. Farther out,
+travel off the road into woods or hills and a confirmed company traveling
+alone can be ambushed once per board day. The fight opens on the tactical
+grid. Defeat the attackers or retreat at the western edge to resume travel.
+Rulers can reopen a saved ambush from their action menu.
 
 Choose **Westgate Pump House → Explore Westgate** to enter in first person.
 Use `[` and `]` to turn, `V` to change views, and the arrows or mouse to select
