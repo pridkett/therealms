@@ -95,7 +95,8 @@ func (e *founderEditor) chooseTown() (bool, error) {
 		items = append(items, choice(byte('1'+i), offer.Name+" ("+offer.Resource+")", detail))
 	}
 	items = append(items, choice('V', "View surveyed terrain", ""), backChoice("Back to ruler menu"))
-	index, err := e.choose("Choose your town", "Each site has a passable road to a market.", nil, items, -1)
+	index, err := e.choose("Choose your town", "Each site has a passable road to a market.",
+		[]string{"A ruler’s town is permanent: it can’t be changed later."}, items, -1)
 	if err != nil || index < 0 || index > len(offers) {
 		return false, err
 	}
