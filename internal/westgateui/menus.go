@@ -48,6 +48,9 @@ func (b *board) inspect() error {
 }
 
 func actionLabel(order expedition.Command, scene world.WestgateScene) string {
+	if order.Kind == expedition.Delay {
+		return "Wait until the end of the round"
+	}
 	if order.Kind == expedition.SearchMode {
 		if scene.Searching {
 			return "Turn search off"
@@ -122,29 +125,6 @@ func actionLabel(order expedition.Command, scene world.WestgateScene) string {
 	return label
 }
 
-func chooseAction(session *door.Session, scene world.WestgateScene, orders []expedition.Command) (expedition.Command, bool, error) {
-	items := make([]screen.Item, 0, len(orders))
-	keys := "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	for i, order := range orders[:min(len(orders), len(keys))] {
-		items = append(items, screen.Item{Key: keys[i], Label: actionLabel(order, scene)})
-	}
-	title := "Westgate actions"
-	if scene.Site == world.OrchardSite {
-		title = scene.Title + " actions"
-	} else if scene.Site == world.DuelSite {
-		title = "Duel actions"
-	} else if signaturePalette(scene.Site) != "" {
-		title = scene.Title + " actions"
-	}
-	index, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
-		Title: title, Items: items, Default: 0, Theme: screen.Amber,
-	})
-	if err != nil || index < 0 {
-		return expedition.Command{}, false, err
-	}
-	return orders[index], true, nil
-}
-
 func showRoster(session *door.Session, scene world.WestgateScene) error {
 	var info []string
 	for _, hero := range scene.Actors {
@@ -168,6 +148,12 @@ func showRoster(session *door.Session, scene world.WestgateScene) error {
 }
 
 func showResult(session *door.Session, scene world.WestgateScene) error {
+	menu := resultMenu(scene)
+	_, err := screen.Choose(menuPort{session}, session.GetKey, menu)
+	return err
+}
+
+func resultMenu(scene world.WestgateScene) screen.Menu {
 	outcome := scene.Result
 	crossing := "Channel still flooded"
 	if outcome.CrossingOpen {
@@ -217,9 +203,11 @@ func showResult(session *door.Session, scene world.WestgateScene) error {
 	if outcome.Reprieved != "" {
 		info = append(info, "A survivor wakes at the town temple.")
 	}
-	_, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
-		Title: title, Info: info, Items: []screen.Item{{Key: 'B', Label: "Back to your ruler"}}, Default: 0,
-		Theme: screen.Amber,
-	})
-	return err
+	next := "Back to your ruler"
+	if scene.Site == expedition.AmbushSite {
+		next = "Continue overland"
+	}
+	return screen.Menu{
+		Title: title, Info: info, Items: []screen.Item{{Key: 'B', Label: next}}, Theme: screen.Amber,
+	}
 }

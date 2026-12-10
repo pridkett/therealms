@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 )
 
 // BBSOwnerID preserves the identifier used by the original movement pilot.
@@ -48,9 +49,25 @@ type RulerQuery struct {
 }
 
 type RulerPage struct {
-	Rulers []Ruler `json:"rulers"`
-	Next   string  `json:"next,omitempty"`
+	Rulers   []Ruler        `json:"rulers"`
+	Next     string         `json:"next,omitempty"`
+	Activity *RealmActivity `json:"activity,omitempty"`
 }
+
+// RealmActivity summarizes only the requesting account's play in this world.
+type RealmActivity struct {
+	Controller    string    `json:"controller,omitempty"`
+	LastConnected time.Time `json:"last_connected,omitzero"`
+	PlayedToday   bool      `json:"played_today,omitempty"`
+	Overland      bool      `json:"overland,omitempty"`
+	Interior      string    `json:"interior,omitempty"`
+	Interrupted   bool      `json:"interrupted,omitempty"`
+}
+
+const (
+	TerminalController = "terminal"
+	MCPController      = "mcp"
+)
 
 type CreateRuler struct {
 	OwnerRef

@@ -87,6 +87,13 @@ func (r Realm) connection(legacy *world.Client) (*world.Client, func()) {
 	return base, base.Close
 }
 
+func (r Realm) scopedClient(base *world.Client) *world.Client {
+	if r.managed() {
+		return base.ForRealm(r.ID)
+	}
+	return base
+}
+
 // Expand each eligible installation on its own socket. An older worker still
 // contributes its launcher-provided entry.
 func discoverRealms(ctx context.Context, roots []Realm, legacy *world.Client) []Realm {
@@ -138,6 +145,9 @@ func browseRealms(ctx context.Context, session *door.Session, roots []Realm, leg
 	for ctx.Err() == nil {
 		menu := realmMenu(realms, operator, action)
 		menu.Default, menu.Subtitle = min(focused, len(realms)-1), message
+		if action != 'A' {
+			decorateRealmMenu(ctx, session, realms, legacy, &menu)
+		}
 		i, err := chooseAdventureArt(session, session.GetKey, menu, func(item screen.Item) image.Image {
 			for index, realm := range realms {
 				if menu.Items[index] == item {
@@ -205,4 +215,71 @@ func realmMenu(realms []Realm, operator bool, action door.Key) screen.Menu {
 		Info:  []string{detail},
 		Theme: screen.Amber,
 	}
+}
+
+func decorateRealmMenu(ctx context.Context, terminal *door.Session, realms []Realm, legacy *world.Client, menu *screen.Menu) {
+	if terminal.Ctx.BoardID == "" || terminal.Ctx.PlayerID < 1 {
+		return
+	}
+	ownerID := world.BBSOwnerID(terminal.Ctx.BoardID, terminal.Ctx.PlayerID)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var group sync.WaitGroup
+	for i, realm := range realms {
+		group.Go(func() {
+			base, closeClient := realm.connection(legacy)
+			defer closeClient()
+			client := realm.scopedClient(base)
+			page, err := client.ListRulers(ctx, world.RulerQuery{
+				OwnerRef: world.OwnerRef{WorldID: realm.ID, OwnerID: ownerID}, Limit: 1,
+			})
+			if err != nil {
+				menu.Items[i].Detail = "Status unavailable"
+				return
+			}
+			if page.Activity != nil {
+				label, detail := realmActivity(*page.Activity)
+				if label != "" {
+					menu.Items[i].Label += " · " + label
+				}
+				menu.Items[i].Detail = detail
+			}
+		})
+	}
+	group.Wait()
+}
+
+func controllerNotice(controller string) string {
+	switch controller {
+	case world.TerminalController:
+		return "Your terminal session is active in this realm."
+	case world.MCPController:
+		return "Your MCP agent is active in this realm."
+	default:
+		return ""
+	}
+}
+
+func realmActivity(activity world.RealmActivity) (label, detail string) {
+	switch {
+	case activity.Controller == world.TerminalController:
+		label, detail = "Terminal active", controllerNotice(activity.Controller)
+	case activity.Controller == world.MCPController:
+		label, detail = "MCP agent active", controllerNotice(activity.Controller)
+	case activity.Interior != "":
+		label, detail = "Encounter saved", "Continue your saved encounter."
+	case activity.Overland:
+		label, detail = "Overland saved", "Continue on the overland map."
+	case activity.Interrupted && activity.PlayedToday:
+		label, detail = "Disconnected", "Your progress for this day is saved."
+	case activity.PlayedToday:
+		label, detail = "Played today", "Your progress for this day is saved."
+	}
+	if !activity.LastConnected.IsZero() {
+		if detail != "" {
+			detail += " "
+		}
+		detail += "Last connected " + activity.LastConnected.UTC().Format("Jan 2, 2006 at 15:04 UTC") + "."
+	}
+	return label, detail
 }

@@ -97,6 +97,7 @@ func TestCampCurePauseAndRecoverySurviveMCPHandoff(t *testing.T) {
 		t.Fatalf("MCP recovery = %+v", recovered)
 	}
 
+	callRulerMCP(t, ctx, connection, "end_session", map[string]any{"session_id": control.SessionID}, nil, false)
 	scope, err = client.StartSession(ctx, ref)
 	if err != nil {
 		t.Fatal(err)

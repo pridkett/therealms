@@ -5,13 +5,13 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"github.com/pridkett/bbs-common/cells"
 	"image"
 	"image/draw"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/pridkett/bbs-common/cells"
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
@@ -52,6 +52,7 @@ type board struct {
 	lastFrame      string
 	menu           []expedition.Command
 	menuKind       string
+	dialog         battleDialog
 	nextSharedPoll time.Time
 	firstPerson    bool
 	facing         int
@@ -89,7 +90,7 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 		focus: sceneFocus(scene), sound: effects{player: sound, revision: scene.Revision},
 	}
 	b.firstPerson = scene.Exploring
-	if scene.Approach == expedition.ApproachLoading {
+	if scene.Site == expedition.AmbushSite || scene.Approach == expedition.ApproachLoading {
 		b.facing = 1
 	} else {
 		b.facing = 2
@@ -103,6 +104,11 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 		if b.data.Result != nil {
 			if b.duel.ID != "" {
 				return ShowDuelRecap(session, scope.RulerID, b.duel)
+			}
+			if b.data.Site == expedition.AmbushSite {
+				b.menuKind = "report"
+				b.base, b.repaint, b.focusDirty = 0, true, true
+				return screen.WithKitty(session, b.run)
 			}
 			return showResult(session, b.data)
 		}
@@ -135,15 +141,6 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 				return err
 			}
 			continue
-		}
-		order, ok, err := chooseAction(session, b.data, b.menu)
-		if err != nil {
-			return err
-		}
-		if ok {
-			if err := b.order(order); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
@@ -185,7 +182,7 @@ func (b *board) run(terminal *screen.KittyScreen) error {
 			b.sound.play(b.data.Revision, b.cues)
 			b.cues = nil
 		}
-		if b.data.Result != nil {
+		if b.data.Result != nil && b.menuKind != "report" {
 			return nil
 		}
 		key, ready, err := b.port.KeyWithin(50 * time.Millisecond)
@@ -247,7 +244,7 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 		}
 		b.placedView = b.layout
 		b.focusDirty = false
-		if !b.layout.decorated() {
+		if !b.layout.decorated() && !b.dialogOpen() {
 			return b.paintStatus()
 		}
 		return nil
@@ -287,18 +284,29 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 }
 
 func (b *board) drawMap(terminal *screen.KittyScreen, frame image.Image) error {
+	placement := b.layout.panel
 	if b.layout.decorated() {
 		readout := b.readout()
-		if err := b.paintStatusText(readout); err != nil {
-			return err
+		if !b.dialogOpen() {
+			if err := b.paintStatusText(readout); err != nil {
+				return err
+			}
 		}
 		frame = b.paintDashboard(frame, readout)
+	}
+	if b.dialogOpen() {
+		frame = b.paintDialog(frame)
+		if err := b.paintDialogText(); err != nil {
+			return err
+		}
+		g := b.layout.geometry
+		placement = screen.Placement{Col: 1, Row: 1, Cols: g.Cells.X, Rows: g.Cells.Y}
 	}
 	encoded, err := pngBytes(frame)
 	if err != nil {
 		return err
 	}
-	next, err := terminal.Draw(encoded, b.layout.panel)
+	next, err := terminal.Draw(encoded, placement)
 	if err != nil {
 		return err
 	}
@@ -444,7 +452,11 @@ func (b *board) paintStatusText(readout battleReadout) error {
 		b.port.Print(fmt.Sprintf("\x1b[%d;1H\x1b[0m\x1b[2K%s", row, fit(value, cols-1)))
 	}
 	paint(1, readout.header)
-	paint(rows-2, b.focusText())
+	focus := b.focusText()
+	if !b.data.Exploring && !b.layout.decorated() {
+		focus = "Arrows + Enter to move · A Actions"
+	}
+	paint(rows-2, focus)
 	paint(rows-1, readout.message)
 	paint(rows, strings.Join(bar, " "))
 	if b.layout.decorated() {
@@ -536,6 +548,9 @@ func (b *board) focusText() string {
 }
 
 func (b *board) key(key door.Key) (bool, error) {
+	if b.dialogOpen() {
+		return b.dialogKey(key)
+	}
 	if col, row, wheel, click := key.Mouse(); click && b.placedView.decorated() {
 		if b.placedView.geometry != b.port.Geometry() {
 			return false, nil
@@ -608,13 +623,17 @@ func (b *board) key(key door.Key) (bool, error) {
 			b.status, b.focusDirty = "The other ruler is choosing an action.", true
 			return false, nil
 		}
+		var choices []expedition.Command
 		for _, action := range b.data.Actions {
 			if action.Kind != expedition.Move && action.Kind != expedition.ReleaseSpell {
-				b.menu = append(b.menu, action)
+				choices = append(choices, action)
 			}
 		}
-		b.menuKind = "actions"
-		return true, nil
+		return false, b.openActions(choices, b.actionTitle())
+	case 'X', 'C', 'G', 'D', 'W':
+		if !b.data.Exploring {
+			return false, b.combatShortcut(key.Upper())
+		}
 	case 'H':
 		if i := slices.IndexFunc(b.data.Actions, func(c expedition.Command) bool { return c.Kind == expedition.SearchMode }); i >= 0 {
 			return false, b.order(b.data.Actions[i])
@@ -669,6 +688,11 @@ func (b *board) key(key door.Key) (bool, error) {
 		}
 	case door.KeyLeft, door.KeyRight, door.KeyUp, door.KeyDown:
 		p = b.stepInView(p, key)
+		if b.moveLacksAP(p) {
+			b.status, b.focusDirty = noMoveAP, true
+		} else if b.status == noMoveAP {
+			b.status = ""
+		}
 	}
 	return false, b.point(p)
 }
@@ -714,12 +738,14 @@ func (b *board) commitFocus() (bool, error) {
 	switch len(choices) {
 	case 0:
 		b.status, b.focusDirty = "No action is available at that square.", true
+		if b.moveLacksAP(b.focus) {
+			b.status = noMoveAP
+		}
 		return false, nil
 	case 1:
 		return false, b.order(choices[0])
 	default:
-		b.menu, b.menuKind = choices, "actions"
-		return true, nil
+		return false, b.openActions(choices, b.actionTitle())
 	}
 }
 
@@ -756,7 +782,7 @@ func (b *board) order(order expedition.Command) error {
 		b.firstPerson = false
 		b.focus = sceneFocus(b.data)
 		b.status = "Contact in the pump house. Roll initiative."
-	} else if wasExploring && b.firstPerson {
+	} else if b.firstPerson && (wasExploring || order.Kind == expedition.Move) {
 		return b.point(b.stepInView(sceneFocus(b.data), door.KeyUp))
 	}
 	return nil

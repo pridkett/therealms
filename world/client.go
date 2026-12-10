@@ -106,24 +106,36 @@ func (c *Client) SpendMovement(ctx context.Context, command SpendMovement) (Rece
 }
 
 func (c *Client) call(ctx context.Context, method, route string, body, reply any) error {
-	var data bytes.Buffer
-	if body != nil {
-		if err := json.NewEncoder(&data).Encode(body); err != nil {
-			return err
-		}
-	}
-	req, err := http.NewRequestWithContext(ctx, method, "http://world"+c.prefix+route, &data)
+	req, err := c.request(ctx, method, route, body)
 	if err != nil {
 		return err
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
 		return err
 	}
 	defer res.Body.Close()
+	return decodeResponse(res, reply)
+}
+
+func (c *Client) request(ctx context.Context, method, route string, body any) (*http.Request, error) {
+	var data bytes.Buffer
+	if body != nil {
+		if err := json.NewEncoder(&data).Encode(body); err != nil {
+			return nil, err
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, method, "http://world"+c.prefix+route, &data)
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return req, nil
+}
+
+func decodeResponse(res *http.Response, reply any) error {
 	decoder := json.NewDecoder(res.Body)
 	if res.StatusCode != http.StatusOK {
 		var remote RemoteError

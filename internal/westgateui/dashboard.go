@@ -145,9 +145,14 @@ func (b *board) paintTurnReadout(p *dashboardPainter, box image.Rectangle, reado
 		rule := image.Rect(stats.Max.X, top+p.u(3), stats.Max.X+1, bottom-p.u(3))
 		realmspaint.Fill(p.RGBA, rule, realmspaint.Brass)
 	}
-	split := (top + bottom) / 2
-	p.text(image.Rect(detail.Min.X, top, detail.Max.X, split), b.focusText(), 13, true, battleGold, false)
-	p.text(image.Rect(detail.Min.X, split, detail.Max.X, bottom), readout.message, 12, false, battlePaper, false)
+	line := detail.Dy() / 3
+	p.text(image.Rect(detail.Min.X, top, detail.Max.X, top+line), b.focusText(), 13, true, battleGold, false)
+	ink := battlePaper
+	if b.status == noMoveAP {
+		ink = battleWound
+	}
+	p.text(image.Rect(detail.Min.X, top+line, detail.Max.X, top+2*line), readout.message, 12, false, ink, false)
+	p.text(image.Rect(detail.Min.X, top+2*line, detail.Max.X, bottom), "Arrows select · Enter acts or moves", 12, false, battleMuted, false)
 }
 
 func (p *dashboardPainter) gauge(box image.Rectangle, label string, current, limit int, ink color.Color, size int) {
@@ -267,8 +272,14 @@ func (b *board) paintCombatant(p *dashboardPainter, row image.Rectangle, actor e
 }
 
 func (b *board) paintBattleButtons(p *dashboardPainter, box image.Rectangle) {
-	buttons := b.buttons()
 	b.hitButtons = b.hitButtons[:0]
+	middle := box.Min.Y + box.Dy()/2
+	b.paintButtonRow(p, image.Rect(box.Min.X, box.Min.Y, box.Max.X, middle-p.u(2)),
+		[]button{{'X', "X Attack"}, {'C', "C Cast"}, {'G', "G Guard"}, {'D', "D Defend"}, {'W', "W Wait"}})
+	b.paintButtonRow(p, image.Rect(box.Min.X, middle+p.u(2), box.Max.X, box.Max.Y), b.buttons())
+}
+
+func (b *board) paintButtonRow(p *dashboardPainter, box image.Rectangle, buttons []button) {
 	gap := p.u(3)
 	width := box.Dx() - gap*(len(buttons)-1)
 	face := p.typeface(12, true)

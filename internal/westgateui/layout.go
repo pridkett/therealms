@@ -41,7 +41,7 @@ func arrangeTactical(g door.Geometry, old image.Rectangle, focus expedition.Poin
 	w, h := g.Pixels.X, g.Pixels.Y
 	pad, gap := u(16), u(10)
 	sideWidth := max(u(184), (w-2*pad)*27/100)
-	actions := image.Rect(pad, h-pad-u(27), w-pad, h-pad)
+	actions := image.Rect(pad, h-pad-u(54), w-pad, h-pad)
 	dashboard := image.Rect(pad, actions.Min.Y-u(73), w-pad, actions.Min.Y-gap/2)
 	content := image.Rect(pad, u(58), w-pad, dashboard.Min.Y+u(4))
 	sidebar := image.Rect(content.Max.X-sideWidth, content.Min.Y, content.Max.X, content.Max.Y)

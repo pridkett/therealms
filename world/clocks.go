@@ -3,6 +3,7 @@ package world
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -17,6 +18,34 @@ type RulerRef struct {
 	ControllerGrant string            `json:"-"`
 	PresenceLease   bool              `json:"presence_lease,omitempty"`
 	MailEntry       *MailEntryOptions `json:"mail_entry,omitempty"`
+}
+
+// SessionStart reports the scope and any saved play available on entry.
+type SessionStart struct {
+	Scope
+	Resume *SessionResume `json:"resume,omitempty"`
+}
+
+// SessionResume reports the previous terminal's navigation checkpoint for this board day.
+type SessionResume struct {
+	View        string `json:"view,omitempty"`
+	Interrupted bool   `json:"interrupted,omitempty"`
+}
+
+const (
+	ViewRuler        = "ruler"
+	ViewOverland     = "overland"
+	ViewAmbushReport = "ambush_report"
+)
+
+type SessionExit struct {
+	Scope
+	Interrupted bool `json:"interrupted,omitempty"`
+}
+
+type SessionCheckpoint struct {
+	Scope
+	View string `json:"view"`
 }
 
 type Calendar struct {
@@ -62,14 +91,64 @@ type AdvanceExpedition struct {
 
 // StartSession pins the current board day before returning the command scope.
 func (c *Client) StartSession(ctx context.Context, ruler RulerRef) (Scope, error) {
-	var scope Scope
-	err := c.call(ctx, http.MethodPost, "/v1/sessions/start", ruler, &scope)
-	return scope, err
+	start, err := c.OpenSession(ctx, ruler)
+	return start.Scope, err
+}
+
+func (c *Client) OpenSession(ctx context.Context, ruler RulerRef) (SessionStart, error) {
+	var start SessionStart
+	err := c.call(ctx, http.MethodPost, "/v1/sessions/start", ruler, &start)
+	return start, err
+}
+
+// OpenTerminalSession ties presence to the worker connection. The caller
+// closes it after leaving the world.
+func (c *Client) OpenTerminalSession(ctx context.Context, ruler RulerRef) (SessionStart, io.Closer, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	timer := time.AfterFunc(c.http.Timeout, cancel)
+	defer timer.Stop()
+	req, err := c.request(ctx, http.MethodPost, "/v1/sessions/start?terminal=1", ruler)
+	if err != nil {
+		cancel()
+		return SessionStart{}, nil, err
+	}
+	client := http.Client{Transport: c.http.Transport}
+	res, err := client.Do(req)
+	if err != nil {
+		cancel()
+		return SessionStart{}, nil, err
+	}
+	connection := terminalPresence{ReadCloser: res.Body, cancel: cancel}
+	var start SessionStart
+	if err := decodeResponse(res, &start); err != nil {
+		_ = connection.Close()
+		return SessionStart{}, nil, err
+	}
+	return start, connection, nil
+}
+
+type terminalPresence struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (p terminalPresence) Close() error {
+	p.cancel()
+	return p.ReadCloser.Close()
 }
 
 func (c *Client) EndSession(ctx context.Context, scope Scope) error {
+	return c.LeaveSession(ctx, SessionExit{Scope: scope})
+}
+
+func (c *Client) LeaveSession(ctx context.Context, exit SessionExit) error {
 	var response struct{}
-	return c.call(ctx, http.MethodPost, "/v1/sessions/end", scope, &response)
+	return c.call(ctx, http.MethodPost, "/v1/sessions/end", exit, &response)
+}
+
+func (c *Client) SaveSessionView(ctx context.Context, checkpoint SessionCheckpoint) error {
+	var response struct{}
+	return c.call(ctx, http.MethodPost, "/v1/sessions/view", checkpoint, &response)
 }
 
 func (c *Client) Calendar(ctx context.Context, worldID string) (Calendar, error) {

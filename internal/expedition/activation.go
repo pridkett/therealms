@@ -10,6 +10,30 @@ func (b *battle) endTurn(actor *Actor) {
 	b.advance()
 }
 
+func (b *battle) delayTurn(actor *Actor) {
+	b.state.DeferredTurns = append(slices.Clone(b.state.DeferredTurns), actor.ID)
+	b.emit("turn_delayed", actor.ID, "", actor.At, actor.AP, actor.Name+" waits for the end of the round.", "")
+	b.state.Active = ""
+	b.advance()
+}
+
+func (b *battle) resumeDeferredTurn() bool {
+	for len(b.state.DeferredTurns) > 0 {
+		id := b.state.DeferredTurns[0]
+		b.state.DeferredTurns = b.state.DeferredTurns[1:]
+		actor := b.actor(id)
+		if actor == nil || actor.Escaped || actor.Condition() != Conscious {
+			continue
+		}
+		if _, player := actor.playerController(); player {
+			b.state.Active = id
+			b.emit("turn_resumed", id, "", actor.At, actor.AP, actor.Name+" can finish the turn.", "")
+			return true
+		}
+	}
+	return false
+}
+
 func (b *battle) advance() {
 	if current := b.actor(b.state.Active); current != nil {
 		b.endControlTurn(current)
@@ -33,6 +57,9 @@ func (b *battle) advance() {
 
 		b.state.Turn++
 		if b.state.Turn >= len(b.state.Initiative) {
+			if b.resumeDeferredTurn() {
+				return
+			}
 			b.state.Turn = 0
 			b.state.Round++
 			b.state.EarlyTurns = nil

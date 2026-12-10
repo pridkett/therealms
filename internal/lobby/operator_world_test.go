@@ -94,14 +94,34 @@ func TestOperatorCreatesAndConfiguresWorldFromAdministration(t *testing.T) {
 		t.Fatal("alternate world cover did not load")
 	}
 
+	owner := world.OwnerRef{WorldID: realms[1].ID, OwnerID: world.BBSOwnerID("board", 41)}
+	ruler, err := child.CreateRuler(ctx, world.CreateRuler{OwnerRef: owner, RequestID: "vale-keeper", Name: "Vale Keeper"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, presence, err := child.OpenTerminalSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer presence.Close()
+	if start.WorldID != owner.WorldID {
+		t.Fatalf("terminal session opened in %s, want %s", start.WorldID, owner.WorldID)
+	}
+
 	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":41,"alias":"Caller","security":255,"kitty_graphics":true}`)
 	term = open()
 	title = term.waitFor(t, 0, firstLandingFrame)
 	term.send(t, "P")
-	picker = term.waitFor(t, len(title), "[2] New Vale")
+	picker = term.waitFor(t, len(title), "[2] New Vale · Terminal active")
 	if strings.Contains(title+picker, "Create world") || strings.Contains(title, "Administration") {
 		t.Fatal("ordinary caller saw world administration")
 	}
+	term.send(t, "2")
+	busy := term.waitFor(t, len(picker), "Your terminal session is active in this realm.")
+	term.send(t, "B")
+	picker = term.waitFor(t, len(busy), "[2] New Vale · Terminal active")
+	term.send(t, "1")
+	term.waitFor(t, len(picker), "Your rulers")
 	term.send(t, "Q")
 	term.waitExit(t)
 }

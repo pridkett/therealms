@@ -305,9 +305,11 @@ in more than one realm.
 
 Use `list_players` and `create_player` to manage the roster in that realm.
 Pass the selected `ruler_id` to `start_session`. Omitting it selects your
-ruler when you have exactly one. A new controller session replaces the
-previous session for that ruler on either interface. A separate BBS account
-gives a SysOp-run agent its own roster.
+ruler when you have exactly one. Each account can play in a realm through
+one terminal or MCP controller at a time. Other realms remain available.
+Use `list_players` to see the current controller kind and recent activity.
+End the current session to hand play over immediately, or rejoin after its
+lease expires. The next controller picks up the saved company and encounter.
 
 The worker assigns the board day. Use `get_ruler` with the returned session
 ID, then call `spend_movement` with that session ID, the reported revision,

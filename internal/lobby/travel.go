@@ -17,7 +17,19 @@ import (
 )
 
 func runTravel(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, sound *doorsound.Player) error {
+	if err := client.SaveSessionView(ctx, world.SessionCheckpoint{Scope: scope, View: world.ViewOverland}); err != nil {
+		return err
+	}
+	view, err := client.Travel(ctx, scope)
+	if err != nil {
+		return err
+	}
 	var notice string
+	if view.Location.Interior == expedition.AmbushSite {
+		if notice, err = resumeAmbushOnMap(ctx, terminal, client, scope, sound); err != nil {
+			return err
+		}
+	}
 	var cursor overlandCursor
 	for {
 		view, err := client.Travel(ctx, scope)
@@ -85,17 +97,20 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		if errors.Is(err, screen.ErrUnavailable) {
 			selected, err = screen.Choose(menuPort{terminal}, terminal.GetKey, menu)
 		}
-		if err != nil || selected < 0 || items[selected].Key == 'B' {
+		if err != nil {
 			return err
+		}
+		if selected < 0 || items[selected].Key == 'B' {
+			return client.SaveSessionView(ctx, world.SessionCheckpoint{Scope: scope, View: world.ViewRuler})
 		}
 		switch items[selected].Key {
 		case 'A':
 			if view.Location.Interior == expedition.AmbushSite {
-				err = resumeOverlandAmbush(ctx, terminal, client, scope, sound)
+				notice, err = resumeAmbushOnMap(ctx, terminal, client, scope, sound)
 			} else {
-				err = investigateOverland(ctx, terminal, client, scope, sites, sound)
+				notice, err = overlandActionResult(investigateOverland(ctx, terminal, client, scope, sites, sound))
 			}
-			if notice, err = overlandActionResult(err); err != nil {
+			if err != nil {
 				return err
 			}
 			cursor = overlandCursor{wide: cursor.wide}
@@ -147,7 +162,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			if err := showRoadsideAmbush(terminal); err != nil {
 				return err
 			}
-			if notice, err = overlandActionResult(playCampaignEncounter(ctx, terminal, client, scope, *receipt.Ambush, sound)); err != nil {
+			if notice, err = resumeAmbushOnMap(ctx, terminal, client, scope, sound); err != nil {
 				return err
 			}
 			cursor = overlandCursor{wide: cursor.wide}
@@ -228,6 +243,13 @@ func resumeOverlandAmbush(ctx context.Context, terminal *door.Session, client *w
 		return err
 	}
 	return playCampaignEncounter(ctx, terminal, client, scope, scene, sound)
+}
+
+func resumeAmbushOnMap(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, sound *doorsound.Player) (string, error) {
+	if message, err := overlandActionResult(resumeOverlandAmbush(ctx, terminal, client, scope, sound)); err != nil || message != "" {
+		return message, err
+	}
+	return "", client.SaveSessionView(ctx, world.SessionCheckpoint{Scope: scope, View: world.ViewOverland})
 }
 
 func overlandActionResult(err error) (string, error) {

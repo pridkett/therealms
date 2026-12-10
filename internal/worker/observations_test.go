@@ -86,6 +86,7 @@ func TestWestgateObservedMapAndCursorSurviveReconnect(t *testing.T) {
 	}
 	var drained world.ObservedMap
 	callRulerMCP(t, resumedCtx, resumedAgent, "inspect_map", around, &drained, false)
+	callRulerMCP(t, resumedCtx, resumedAgent, "end_session", map[string]any{"session_id": scoped.SessionID}, nil, false)
 	human, err = restarted.StartSession(resumedCtx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -196,6 +197,7 @@ func TestObservationDoorHidesAndRemembersFeaturesThroughHandoff(t *testing.T) {
 	if memory.Tiles[0][0] != tile(saved.Scene, rack) {
 		t.Fatalf("map query and scene disagreed after reconnect: %+v", memory)
 	}
+	callRulerMCP(t, ctx, resumed, "end_session", map[string]any{"session_id": scope.SessionID}, nil, false)
 	human, err = client.StartSession(ctx, ref)
 	if err != nil {
 		t.Fatal(err)

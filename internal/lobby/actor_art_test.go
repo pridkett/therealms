@@ -112,9 +112,9 @@ func TestHostedSlingerCostumesAndStillDrakeTellSurviveReplay(t *testing.T) {
 	press := actorTestPress(t, term, &output)
 	press("P", "Your rulers")
 	press("1", "Continue with Renegade mailbox copies")
-	press("N", "Resume Westgate Pump House")
+	press("N", "Resume play")
 	start := len(output)
-	press("W", "[E End turn]")
+	press("\r", "[E End turn]")
 	initialMap := waitTacticalPNG(t, term, &output, start, "[E End turn]", image.Pt(640, 688))
 	assertSlingerColors(t, initialMap, replay.Scene)
 	start = len(output)
@@ -148,9 +148,9 @@ func TestHostedSlingerCostumesAndStillDrakeTellSurviveReplay(t *testing.T) {
 	output = term.waitFor(t, 0, firstLandingFrame)
 	press = actorTestPress(t, term, &output)
 	press("P", "Your rulers")
-	press("1", "Resume Westgate Pump House")
+	press("1", "Resume play")
 	start = len(output)
-	press("W", "[E End turn]")
+	press("\r", "[E End turn]")
 	redrawn := waitTacticalPNG(t, term, &output, start, "[E End turn]", image.Pt(640, 688))
 	assertStaticDrakeTell(t, redrawn, resumed)
 	assertSlingerColors(t, redrawn, resumed)
@@ -379,5 +379,5 @@ func tacticalMapPixel(at expedition.Point, x, y int) image.Point {
 	// The expanded 80×43 dashboard fits all 16×12 squares at a
 	// 26-pixel scale and centers them inside the battlefield panel.
 	const size = 26
-	return image.Pt(25+(at.X-1)*size+(2*x+1)*size/64, 164+(at.Y-1)*size+(2*y+1)*size/64)
+	return image.Pt(25+(at.X-1)*size+(2*x+1)*size/64, 152+(at.Y-1)*size+(2*y+1)*size/64)
 }

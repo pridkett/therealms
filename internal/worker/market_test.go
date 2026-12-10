@@ -177,6 +177,7 @@ func TestQuietBoardTradesEscortsAndResolvesARegionalGrainShortage(t *testing.T) 
 	callRulerMCP(t, ctx, agent, "route_order", map[string]any{"session_id": agentScope.SessionID, "command_id": "unguarded-repaired-road",
 		"order": world.TradeCommand{Directive: "market_buy", Site: world.OldMarchMarket, Wagon: wagon,
 			Cargo: caravan.Cargo{Good: "grain", Units: 2}, Price: 2}}, &reopened, false)
+	callRulerMCP(t, ctx, agent, "end_session", map[string]any{"session_id": agentScope.SessionID}, nil, false)
 	scope = resumeTradeRuler(t, ctx, client, ref)
 	view = settle(2)
 	if saleStatus(view, reopened.View.Offers[len(reopened.View.Offers)-1].ID) != caravan.Delivered || view.RoadCrisis.Losses != 2 {

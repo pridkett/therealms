@@ -105,10 +105,7 @@ func enterRealm(ctx context.Context, session *door.Session, realm Realm, legacy 
 ) error {
 	base, closeClient := realm.connection(legacy)
 	defer closeClient()
-	client := base
-	if realm.managed() {
-		client = base.ForRealm(realm.ID)
-	}
+	client := realm.scopedClient(base)
 	if canSwitch && !realmReady(ctx, client, realm.ID) {
 		return errRealmUnavailable
 	}

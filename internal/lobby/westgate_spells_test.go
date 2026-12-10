@@ -43,8 +43,8 @@ func TestDefaultLoadingDoorUsesPreviewBeforeReleasingSpell(t *testing.T) {
 	if !strings.Contains(turn, "Tovin  HP") {
 		t.Fatal("the sample wizard never became active")
 	}
-	press("A", "Begin Fireball")
-	turn = press("\x1b[F\x1b[A\x1b[A\r", "[E End turn]")
+	press("C", "Begin Fireball")
+	turn = press("1", "[E End turn]")
 	for i := 0; !strings.Contains(turn, "Fireball is ready") && i < 5; i++ {
 		turn = press("E", "[E End turn]")
 	}

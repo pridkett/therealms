@@ -57,6 +57,9 @@ func (b *board) refreshShared() error {
 }
 
 func (b *board) installScene(scene world.WestgateScene, events []expedition.Event) {
+	if b.menuKind == "actions" && scene.Revision != b.data.Revision {
+		b.closeActions()
+	}
 	oldActive := b.data.Active
 	b.data, b.cues = scene, events
 	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""

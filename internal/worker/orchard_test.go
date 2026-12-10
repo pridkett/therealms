@@ -185,6 +185,7 @@ func TestMCPAndDoorShareTheSameOrchard(t *testing.T) {
 		len(mcpJournal.Batches) != 1 || !sameObservations(mcpJournal.Batches[0].Events, receipt.Events) {
 		t.Fatalf("Orchard MCP stream did not include the committed action: %+v", mcpJournal)
 	}
+	callRulerMCP(t, ctx, agent, "end_session", map[string]any{"session_id": control.SessionID}, nil, false)
 	scope, err = client.StartSession(ctx, ref)
 	if err != nil {
 		t.Fatal(err)

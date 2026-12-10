@@ -133,8 +133,7 @@ func openSharedDoorCaller(t *testing.T, client *world.Client, player int) *termi
 	terminal := openTerminal(t, client)
 	terminal.waitFor(t, 0, firstLandingFrame)
 	pressSharedDoor(t, terminal, "P", "Your rulers")
-	pressSharedDoor(t, terminal, "1", "Take control?")
-	pressSharedDoor(t, terminal, "Y", "Continue with Renegade mailbox copies")
+	pressSharedDoor(t, terminal, "1", "Continue with Renegade mailbox copies")
 	pressSharedDoor(t, terminal, "N", "Movement remaining:")
 	return terminal
 }

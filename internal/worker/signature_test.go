@@ -118,6 +118,7 @@ func TestSignatureTannerySharesVisibleFallAndRiseAcrossClients(t *testing.T) {
 	if caughtUp.Next != rise.Scene.Revision || len(caughtUp.Batches) != 1 || !sameObservations(caughtUp.Batches[0].Events, rise.Events) {
 		t.Fatalf("reconnected cursor lost the visible rise: %+v", caughtUp)
 	}
+	callRulerMCP(t, ctx, bridge, "end_session", map[string]any{"session_id": mcp.SessionID}, nil, false)
 	scope, err = client.StartSession(ctx, ref)
 	if err != nil {
 		t.Fatal(err)

@@ -30,6 +30,7 @@ func TestMCPMailSharesFirstEntryAndInboxWithNativeRulers(t *testing.T) {
 		t.Fatalf("MCP inbox = %+v", firstPage)
 	}
 
+	callRulerMCP(t, ctx, agent, "end_session", map[string]any{"session_id": controller.SessionID}, nil, false)
 	yes := true
 	native, err := client.StartSession(ctx, world.RulerRef{
 		WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: second.ID,

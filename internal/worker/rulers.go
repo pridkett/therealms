@@ -67,16 +67,25 @@ func (s *store) listRulers(ctx context.Context, query world.RulerQuery) (world.R
 		return world.RulerPage{}, err
 	}
 	defer tx.Rollback()
+	calendar, err := s.catchUp(ctx, tx)
+	if err != nil {
+		return world.RulerPage{}, err
+	}
+	activity, err := accountActivity(ctx, tx, query.OwnerRef, calendar)
+	if err != nil {
+		return world.RulerPage{}, err
+	}
 	rows, err := tx.QueryContext(ctx, `
 		SELECT r.ruler_id, COALESCE(NULLIF(r.display_name, ''), 'Founding ruler'),
-		       EXISTS(SELECT 1 FROM sessions s WHERE s.world_id = r.world_id AND s.ruler_id = r.ruler_id AND s.ended_ns IS NULL)
+		       EXISTS(SELECT 1 FROM sessions s WHERE s.world_id = r.world_id AND s.ruler_id = r.ruler_id AND s.ended_ns IS NULL
+		           AND (s.presence_required = 0 OR s.presence_ns > ?))
 		FROM rulers r WHERE r.world_id = ? AND r.owner_id = ? AND r.ruler_id > ?
-		ORDER BY r.ruler_id LIMIT ?`, query.WorldID, query.OwnerID, query.After, limit+1)
+		ORDER BY r.ruler_id LIMIT ?`, calendar.CampaignTime.UnixNano()-int64(battlePresenceTimeout), query.WorldID, query.OwnerID, query.After, limit+1)
 	if err != nil {
 		return world.RulerPage{}, err
 	}
 	defer rows.Close()
-	page := world.RulerPage{Rulers: make([]world.Ruler, 0, limit)}
+	page := world.RulerPage{Rulers: make([]world.Ruler, 0, limit), Activity: &activity}
 	for rows.Next() {
 		var ruler world.Ruler
 		if err := rows.Scan(&ruler.ID, &ruler.Name, &ruler.Occupied); err != nil {

@@ -180,11 +180,13 @@ func TestTownGovernorPreservesReservesAndMailsShortageAtRollover(t *testing.T) {
 		t.Fatal("MCP standing order was not saved")
 	}
 	clock.Store(now.Add(town.Day).UnixNano())
+	callRulerMCP(t, ctx, conn, "start_session", map[string]any{"ruler_id": ruler.ID}, &mcpScope, false)
 	var waiting world.TownView
 	callRulerMCP(t, ctx, conn, "inspect_town", map[string]any{"session_id": mcpScope.SessionID}, &waiting, false)
 	if waiting.State.Reserves != reserve || len(waiting.State.Queue) != 0 || waiting.State.Waiting == "" {
 		t.Fatalf("the governor spent the protected timber: %+v", waiting.State)
 	}
+	callRulerMCP(t, ctx, conn, "end_session", map[string]any{"session_id": mcpScope.SessionID}, nil, false)
 	stop()
 
 	storage, err := openStore(t.Context(), config.Database, config.WorldID)

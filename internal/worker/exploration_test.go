@@ -82,6 +82,7 @@ func TestWestgateLastDungeonMoveStartsBattleAndDoesNotCamp(t *testing.T) {
 	if !reflect.DeepEqual(again, contact) {
 		t.Fatalf("replaying the last move changed the encounter: %+v", again)
 	}
+	callRulerMCP(t, ctx, agent, "end_session", map[string]any{"session_id": control.SessionID}, nil, false)
 	scope, err = client.StartSession(ctx, ref)
 	if err != nil {
 		t.Fatal(err)

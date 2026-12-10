@@ -100,14 +100,28 @@ func TestHostedGraphicalRulerPickerPreviewsPagesAndPreservesControl(t *testing.T
 	shown = terminal.waitFor(t, len(shown), "c=48,r=18")
 	view = layoutRulerPicker(screen.CanvasViewport{Cells: image.Pt(48, 18), Pixels: image.Pt(384, 288)}, 8, 12)
 	press(hover(1, 35), "2 heroes")
-	press(hover(1, 0), "Take control?")
-	press("N", "Your rulers")
 	if _, err := client.Snapshot(ctx, held); err != nil {
-		t.Fatalf("preview or declined handoff replaced the existing lease: %v", err)
+		t.Fatalf("preview replaced the existing session: %v", err)
 	}
 	inspect, err := client.ListRulers(ctx, world.RulerQuery{OwnerRef: owner})
 	if err != nil || inspect.Rulers[0].Occupied || !inspect.Rulers[1].Occupied {
 		t.Fatalf("preview opened a controller: %+v, %v", inspect, err)
+	}
+	if err := client.EndSession(ctx, held); err != nil {
+		t.Fatal(err)
+	}
+	held, err = client.StartSession(ctx, world.RulerRef{
+		WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: page.Rulers[1].ID, PresenceLease: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The picker was painted before the other terminal joined. The worker
+	// must still refuse the stale selection at session start.
+	press(hover(1, 0), "Continue with Renegade mailbox copies")
+	press("N", "Your terminal session is active in this realm.")
+	if _, err := client.Snapshot(ctx, held); err != nil {
+		t.Fatalf("joining from a stale picker replaced the live controller: %v", err)
 	}
 	terminal.send(t, "Q")
 	terminal.waitExit(t)

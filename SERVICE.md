@@ -71,7 +71,7 @@ The sysop can apply an optional creation limit as installation policy. Accept an
 | `start_session` | Accept a `ruler_id`. If exactly one ruler is playable and authorized, omission selects it and returns its ID. If several qualify, return `selection_required` and direct the caller to the paginated player list. A list or an ambiguous request never takes control of a ruler. |
 | Session commands | Bind session, grant, world and ruler when acquiring the lease. Commands use that binding. Reject a conflicting ruler argument. Switching players requires an explicit session selection or handoff. |
 
-For example, one BBS account can own Westgate and Ironford. The human can play Westgate while an agent uses `start_session(ruler_id="ironford")`. An agent assigned only Ironford sees only Ironford. A second controller taking over Westgate inherits Westgate’s remaining movement, roster and pending choices. Neither takeover nor extra slots confer sysop authority.
+An account can have one active terminal or MCP controller per world. A player in Westgate can use an agent in a separate realm. Starting a session in an occupied world is refused until the controller ends its session or its presence lease expires. Resuming a ruler preserves the saved company, location and pending choices under the current board-day and battle rules.
 
 ### Background calendar and delivery
 
@@ -106,7 +106,7 @@ Door inputs map to the same domain operations as MCP. Queries return what the ac
 
 | Operation | Input | Result that matters to the player |
 | --- | --- | --- |
-| start_session / end_session | Ruler, requested controller, current lease for a handoff | Assigned day, lease, player balance, idle expiry and the next decision. End releases only the caller’s lease. |
+| start_session / end_session | Ruler and current world controller presence | Assigned day, lease, player balance, idle expiry and the next decision. End releases only the caller’s lease. |
 | get_scene / inspect_map | Session, current site or observed region, optional cursor | Own party and conditions, visible squares and figures, remembered landmarks, legal interactions, initiative, accessibly named targeting cues and scoped revision. |
 | preview_move / preview_target | Actor, destination or spell and aim | Legal path or footprint, observed occupants, estimated cost, remaining AP and known risks. Preview changes no state. Hidden traps and unobserved guards produce no revealing differences. |
 | act | Session, command ID, expected revision, actor, typed verb and arguments | Committed costs and resulting events, new revision and next pending decision. Conflicting state returns a fresh revision and an instruction to inspect the scene. |

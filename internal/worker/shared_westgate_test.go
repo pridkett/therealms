@@ -110,6 +110,7 @@ func TestSharedWestgateSettlementChargesAndAwardsActualOwners(t *testing.T) {
 		len(leaderView.Result.Awards) != 6 {
 		t.Fatalf("leader rewards were lost when the guest finished: %+v, %v", leaderView, err)
 	}
+	callRulerMCP(t, ctx, connection, "end_session", map[string]any{"session_id": guestControl.SessionID}, nil, false)
 	guest, err = client.StartSession(ctx, f.guest)
 	if err != nil {
 		t.Fatal(err)
