@@ -22,6 +22,7 @@ type MailEntryOptions struct {
 }
 
 type MailPreferences struct {
+	InGameOnly         bool `json:"in_game_only,omitempty"`
 	FirstEntryRequired bool `json:"first_entry_required"`
 	CopyToBBS          bool `json:"copy_to_bbs"`
 }

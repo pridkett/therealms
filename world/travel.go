@@ -14,6 +14,12 @@ type MovementRules struct {
 	EffectiveOn string `json:"effective_on,omitempty"`
 }
 
+func DefaultMovementRules() MovementRules { return MovementRules{UnitsPerHex: 12, DailyHexes: 8} }
+
+func (r MovementRules) ValidPolicy() bool {
+	return r.EffectiveOn == "" && r.UnitsPerHex >= 1 && r.UnitsPerHex <= 1000 && r.DailyHexes >= 1 && r.DailyHexes <= 1000
+}
+
 func (r MovementRules) Allowance() int { return r.UnitsPerHex * r.DailyHexes }
 
 type TravelSettings struct {

@@ -50,16 +50,33 @@ therealms admin restore --world-id westgate --backup ./backups/westgate.sqlite -
 
 Renegade board operators can open **Administration** from The Realms title
 screen. Choose the realm to administer when prompted. The dashboard displays
-the selected realm and its active settings. **Set movement policy** opens with
+the selected realm and its active settings. Choose **Create world** to enter
+a name, a maximum number of BBS accounts, and the starting movement allowance.
+The new world opens in Administration as soon as it is ready and appears for
+callers in the realm picker. Each world has a separate save.
+
+**Configure world** lets you rename the world, adjust its player cap, choose
+the in-game art pack, and preview and select a cover for the realm picker.
+The player cap counts BBS accounts with rulers. Existing accounts keep their
+rulers, including when the cap is lowered. The bundled **Westgate Ford** art
+pack is active in a new world. Installed art packs are available in the picker
+for their world. Existing encounters keep the artwork saved with them.
+Use `therealms art install --managed --socket PATH --world-id ID --manifest PATH`
+to install a replacement in a world created from Administration. The worker
+log records the world ID, database path, and socket.
+
+**Set movement policy** opens with
 the saved daily steps at maximum cost and maximum cost per overland step.
 Saving schedules the new allowance and step costs for the next board reset.
 The policy applies every day from that reset until you replace it.
 The dashboard and **World status** show both the active and scheduled values.
-**Set maximum number of rulers per BBS user** sets the realm's default limit.
+**Rulers per BBS user** sets the realm's default limit per account.
 Enter `Unlimited` to remove the default cap or `0` to stop new rulers.
 Escape closes either settings dialog and returns to the dashboard.
 **Mail administration** checks the sender binding, retries pending copies, and
-sends a test to the signed-in operator's mailbox.
+sends a test to the signed-in operator's mailbox for a Renegade installation
+with a configured sender. Worlds created from Administration use in-game
+notices.
 
 **Reset current day** tops up every ruler's movement allowance for the active
 board day. Campaign time, sieges, and claims keep their current state.
@@ -87,6 +104,10 @@ Take a backup while the worker is running. SQLite captures committed state in a
 single private file, including recent writes still in its write-ahead log. The
 backup keeps the original world ID and its saved configuration. It includes
 queued mail and player state, so keep it in an operator-controlled directory.
+For an installation with worlds created in Administration, back up the primary
+database and each child database separately. The primary database records the
+catalog and each child's directory beneath `world.db.realms/`. Preserve those
+paths when recovering the entire installation.
 
 Restore requires a fresh database path, with no existing database or SQLite
 journal files. For a rehearsal, use a separate directory, socket and standalone
@@ -111,7 +132,10 @@ connecting to the world.
 
 ### Configure realms on Renegade
 
-Use one door definition per realm in Renegade's door catalog. All of them can
+Worlds created in Administration inherit access to the Renegade door entry
+through which they were created. For a realm that needs its own BBS access
+rules, ancestry configuration, or BBS mail identity, give it a separate
+definition in Renegade's door catalog. All definitions can
 share the same **The Realms** executable. Give each a distinct ID and
 directory. Renegade starts a worker and keeps a separate `world.db` in each
 directory. Keep the `the-realms` entry as the target of the default Games
@@ -119,8 +143,7 @@ menu. When the caller can access several realms, that entry opens the Kitty
 **Choose a realm** screen. A caller with access to one realm goes directly to
 its rulers. From **Your rulers**, the **Choose another realm** action switches
 campaigns when more than one is available. Operators can use the same action
-from **Administration** to choose a different realm to manage. Add new realms
-in the Renegade door catalog (`doors.json`).
+from **Administration** to choose a different realm to manage.
 
 For example, this Renegade catalog runs the regular campaign and a private
 testing realm with a smaller ancestry selection. Replace the executable and

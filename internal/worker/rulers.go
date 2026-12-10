@@ -178,6 +178,9 @@ func (s *store) createRuler(ctx context.Context, request world.CreateRuler) (wor
 			return world.Ruler{}, errRosterLimit
 		}
 	}
+	if err := checkRealmCapacity(ctx, tx, request.OwnerRef); err != nil {
+		return world.Ruler{}, err
+	}
 	ruler = world.Ruler{ID: "ruler:" + rand.Text(), Name: name}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO rulers(world_id, ruler_id, owner_id, display_name, creation_id) VALUES (?, ?, ?, ?, ?)`,
