@@ -19,7 +19,7 @@ var (
 	overlandFogKey    = color.NRGBA{77, 77, 77, 255}
 	overlandTrail     = color.NRGBA{234, 181, 92, 255}
 	overlandBlocked   = color.NRGBA{225, 160, 131, 255}
-	overlandPin       = color.NRGBA{124, 224, 231, 255}
+	overlandPin       = color.NRGBA{152, 183, 170, 255}
 	overlandPotential = color.NRGBA{208, 186, 249, 255}
 )
 
@@ -366,25 +366,17 @@ func overlandTerrainLabel(tile frontier.Tile) string {
 	return terrain
 }
 
-func (m overlandMap) overlandEdges(atlas *regionalAtlas, tile frontier.Tile) (road, river int) {
+func (m overlandMap) overlandRoadEdges(atlas *regionalAtlas, tile frontier.Tile) (road int) {
+	if !tile.Road {
+		return 0
+	}
 	for _, edge := range atlas.Edges {
 		at := travel.Hex{Q: tile.At.Q + edge.Neighbor[0], R: tile.At.R + edge.Neighbor[1]}
-		near, known := m.terrain[at]
-		if !known {
-			continue
-		}
-		if tile.Road && near.Road {
+		if m.terrain[at].Road {
 			road |= 1 << edge.Index
 		}
-		if overlandWater(tile) && overlandWater(near) {
-			river |= 1 << edge.Index
-		}
 	}
-	return road, river
-}
-
-func overlandWater(tile frontier.Tile) bool {
-	return tile.Terrain == "water" || tile.Terrain == "river" || tile.Landmark == "River bend"
+	return road
 }
 
 func (m overlandMap) paintOverlandRoutes(p *founderPainter, cells []overlandCell, cursor overlandCursor, route []travel.Hex) {
@@ -407,12 +399,7 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, cells []overlandCell
 	for _, cell := range cells {
 		tile, known := m.terrain[cell.at]
 		if cell.at == here || cell.at == cursor.hex {
-			ink := founderGold
-			if cell.at == here {
-				ink = overlandPin
-			}
-			overlandOutline(p.NRGBA, cell.outline, p.u(4), founderWell)
-			overlandOutline(p.NRGBA, cell.outline, p.u(2), ink)
+			paintOverlandSelection(p, cell.outline, cell.at == here)
 		}
 		if known {
 			m.paintOverlandLandmark(p, tile, cell)
@@ -424,6 +411,19 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, cells []overlandCell
 		} else if known && !tile.Passable && (!cursor.wide || cell.at == cursor.hex || overlandDistance(cell.at, here) == 1) {
 			paintOverlandCross(p, cell.center)
 		}
+	}
+}
+
+func paintOverlandSelection(p *founderPainter, outline []image.Point, party bool) {
+	light, middle, shade := color.NRGBA{209, 181, 129, 255}, color.NRGBA{174, 136, 87, 255}, color.NRGBA{139, 105, 72, 255}
+	if party {
+		light, middle, shade = color.NRGBA{190, 207, 189, 255}, overlandPin, color.NRGBA{108, 144, 136, 255}
+	}
+	overlandOutline(p.NRGBA, outline, p.u(4), founderWell)
+	// The bevel catches light on the north and northwest edges.
+	facets := [...]color.NRGBA{light, middle, shade, shade, middle, light}
+	for i, from := range outline {
+		overlandLine(p.NRGBA, from, outline[(i+1)%len(outline)], p.u(2), facets[i])
 	}
 }
 

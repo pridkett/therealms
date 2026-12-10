@@ -9,15 +9,16 @@ import (
 )
 
 type Tile struct {
-	At       travel.Hex `json:"at"`
-	Terrain  string     `json:"terrain"`
-	Passable bool       `json:"passable"`
-	Water    bool       `json:"fresh_water,omitempty"`
-	Road     bool       `json:"road,omitempty"`
-	Service  string     `json:"service,omitempty"`
-	Resource string     `json:"resource,omitempty"`
-	Landmark string     `json:"landmark,omitempty"`
-	Memo     string     `json:"memo,omitempty"`
+	At        travel.Hex `json:"at"`
+	Terrain   string     `json:"terrain"`
+	Passable  bool       `json:"passable"`
+	Water     bool       `json:"fresh_water,omitempty"`
+	Road      bool       `json:"road,omitempty"`
+	Service   string     `json:"service,omitempty"`
+	Resource  string     `json:"resource,omitempty"`
+	Landmark  string     `json:"landmark,omitempty"`
+	Memo      string     `json:"memo,omitempty"`
+	Landscape *Landscape `json:"landscape,omitempty"`
 }
 
 type Offer struct {

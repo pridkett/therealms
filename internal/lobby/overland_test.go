@@ -74,7 +74,7 @@ func TestOverlandChartRoutesAndHitTargets(t *testing.T) {
 			t.Fatalf("travel next hex requested %v instead of the first step", key)
 		}
 	}
-	road, _ := chart.overlandEdges(atlas, chart.terrain[causeway])
+	road := chart.overlandRoadEdges(atlas, chart.terrain[causeway])
 	if road != 1<<2|1<<5 {
 		t.Fatalf("causeway did not connect to both matching road edges: %06b", road)
 	}

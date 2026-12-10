@@ -96,10 +96,13 @@ Build floor, fixture, decal and foreground cover as independent party-map layers
 Paint the overland chart as a miniature landscape with full sRGB color,
 directional lighting, and soft atmospheric fog. Group foliage, rock faces,
 and roof planes into strong silhouettes for Survey scale. Use matching grass
-at the hex edges and distinct interior silhouettes for tree stands and
-mountain ridges. Vary curves, packed dirt, and cobbles while preserving the
-road mouths at shared edge midpoints. Keep selection, party movement,
-potential sites, and encounter markers crisp over the painted terrain.
+at the hex edges and four distinct interior swatches per base terrain.
+Carry ridges, forests, hills, fields, and wetlands across matching edges.
+Paint shared water as a continuous surface and follow the authored channel
+for rivers. Let a connected feature run up to the fog where it continues
+beyond the survey. Vary road curves and surfaces while preserving their
+mouths at shared edge midpoints. Use a muted bevel for hex selection and
+keep movement, potential sites, and encounter markers legible over the art.
 [Westgate chart sources and build notes](art/tiles/regional-terrain/PAINTED.md)
 
 The [three terrain reference kits](art/tiles/TERRAIN.md) show the pump-house floor and props, regional hex joins, and army-scale crossings and terrain.

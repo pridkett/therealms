@@ -12,7 +12,6 @@ import (
 	"sync"
 
 	"github.com/pridkett/therealms/art"
-	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
@@ -23,16 +22,30 @@ const (
 	overlandTileScale = 2
 	overlandStrideX   = 36 * overlandTileScale
 	overlandStrideY   = 42 * overlandTileScale
-	overlandFogSwatch = 12
+	overlandVariants  = 4
+
+	overlandCanopySwatch  = 28
+	overlandRockSwatch    = 29
+	overlandTurfSwatch    = 30
+	overlandCropsSwatch   = 31
+	overlandFogSwatch     = 32
+	overlandTownSwatch    = 33
+	overlandAbbeySwatch   = 34
+	overlandArchSwatch    = 35
+	overlandOutpostSwatch = 36
+	overlandMarketSwatch  = 37
+	overlandMillSwatch    = 38
+	overlandRuinsSwatch   = 39
 )
 
 type regionalAtlas struct {
 	size, anchor image.Point
 	polygon      []image.Point
 	mask         *image.Alpha
-	terrain      [20]*image.NRGBA
-	materials    [3]image.Image
+	terrain      [40]*image.NRGBA
+	materials    [2]image.Image
 	overlays     sync.Map
+	connections  terrainConnections
 	Edges        []regionalEdge
 }
 
@@ -74,7 +87,7 @@ var loadRegionalAtlas = sync.OnceValues(func() (*regionalAtlas, error) {
 			}
 		}
 	}
-	terrain, err := readOverlandArt(dir+"painted-terrain.png", image.Pt(512, 560))
+	terrain, err := readOverlandArt(dir+"painted-terrain.png", image.Pt(512, 1120))
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +106,7 @@ var loadRegionalAtlas = sync.OnceValues(func() (*regionalAtlas, error) {
 		}
 		atlas.terrain[i] = tile
 	}
-	materials, err := readOverlandArt(dir+"painted-materials.png", image.Pt(288, 96))
+	materials, err := readOverlandArt(dir+"painted-materials.png", image.Pt(192, 96))
 	if err != nil {
 		return nil, err
 	}
@@ -102,6 +115,7 @@ var loadRegionalAtlas = sync.OnceValues(func() (*regionalAtlas, error) {
 		draw.Draw(tile, tile.Bounds(), materials, image.Pt(i*96, 0), draw.Src)
 		atlas.materials[i] = tile
 	}
+	atlas.connections.init(atlas)
 	return atlas, nil
 })
 
@@ -126,42 +140,41 @@ func overlandVariation(at travel.Hex) uint64 {
 }
 
 func overlandArtwork(tile frontier.Tile, site world.Settlement) int {
-	variant := int(overlandVariation(tile.At) % 3)
+	variant := int(overlandVariation(tile.At) % overlandVariants)
 	switch {
 	case tile.Service == "temple":
-		return 14
+		return overlandAbbeySwatch
 	case tile.At == travel.PumpHouse:
-		return 18
+		return overlandMillSwatch
 	case tile.Service == "market":
-		return 17
+		return overlandMarketSwatch
 	case site.Kind == world.SettlementTown:
-		return 13
+		return overlandTownSwatch
 	case site.Kind == world.SettlementOutpost:
-		return 16
+		return overlandOutpostSwatch
 	case site.Kind == world.SettlementRuins:
 		if variant == 0 {
-			return 15
+			return overlandArchSwatch
 		}
-		return 19
-	case tile.At == expedition.OrchardGrounds:
-		return 10
-	case tile.Terrain == "woods":
-		return 1 + variant
-	case tile.Terrain == "mountain":
-		return 4 + variant
-	case tile.Terrain == "hills":
-		return 7
-	case tile.Terrain == "farmland":
-		return 8
-	case tile.Terrain == "water" || tile.Terrain == "ocean" || tile.Terrain == "river":
-		return 9
-	case tile.Terrain == "wetland":
-		return 10
-	case variant == 1:
-		return 11
+		return overlandRuinsSwatch
 	default:
-		return 0
+		return int(tile.Ground())*overlandVariants + variant
 	}
+}
+
+func (m overlandMap) landscapeFor(atlas *regionalAtlas, tile frontier.Tile) frontier.Landscape {
+	if tile.Landscape != nil {
+		return *tile.Landscape
+	}
+	// Older workers and local chart projections can still join surveyed terrain.
+	var result frontier.Landscape
+	for _, edge := range atlas.Edges {
+		at := travel.Hex{Q: tile.At.Q + edge.Neighbor[0], R: tile.At.R + edge.Neighbor[1]}
+		if near, known := m.terrain[at]; known && near.Ground() == tile.Ground() {
+			result.Join |= 1 << edge.Index
+		}
+	}
+	return result
 }
 
 func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame *overlandFrame, cursor overlandCursor, route []travel.Hex) {
@@ -217,8 +230,8 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 				atlas.paintFog(native, box, at)
 				continue
 			}
-			artwork := atlas.terrain[overlandArtwork(tile, m.sites[at])]
-			draw.DrawMask(native, box, artwork, image.Point{}, atlas.mask, image.Point{}, draw.Over)
+			artwork := overlandArtwork(tile, m.sites[at])
+			atlas.paintGround(native, box, tile, artwork, m.landscapeFor(atlas, tile).Join)
 		}
 	}
 	for i, cell := range frame.cells {
@@ -226,11 +239,11 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 		if !known {
 			continue
 		}
-		road, river := m.overlandEdges(atlas, tile)
+		road := m.overlandRoadEdges(atlas, tile)
 		box := image.Rectangle{Min: origins[i], Max: origins[i].Add(atlas.size)}
 		variant := int(overlandVariation(cell.at) % 3)
-		if river != 0 {
-			draw.Draw(native, box, atlas.overlay(routeArt{edges: river, material: 2, bend: variant}), image.Point{}, draw.Over)
+		if tile.Landscape != nil && tile.Landscape.River != 0 && tile.Ground() != frontier.OpenWater {
+			atlas.paintChannel(native, box, tile.At, tile.Landscape.River, variant)
 		}
 		if road != 0 {
 			material := variant % 2
@@ -238,7 +251,7 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 				material = 1
 			}
 			key := routeArt{edges: road, material: material, bend: variant,
-				building: overlandArtwork(tile, m.sites[cell.at]) >= 13}
+				building: overlandArtwork(tile, m.sites[cell.at]) >= overlandTownSwatch}
 			draw.Draw(native, box, atlas.overlay(key), image.Point{}, draw.Over)
 		}
 	}
@@ -250,22 +263,16 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 
 func (a *regionalAtlas) paintFog(dst *image.NRGBA, box image.Rectangle, at travel.Hex) {
 	fog := a.terrain[overlandFogSwatch]
-	// Reflect the cloud texture across a larger world-space grid, so drifting
-	// fog reads as a continuous bank while the map pans.
-	mirror := func(value, period int) int {
-		value = ((value % (period * 2)) + period*2) % (period * 2)
-		return min(value, period*2-1-value)
-	}
-	x0, y0 := at.Q*overlandStrideX, (at.Q+at.R*2)*overlandStrideY/2
+	// Sample the same cloud wherever this coordinate falls in the viewport.
+	world := overlandTileOffset(at)
 	visible := box.Intersect(dst.Bounds()).Sub(box.Min)
 	for y := visible.Min.Y; y < visible.Max.Y; y++ {
-		fy := mirror((y0+y)>>1, a.size.Y)
 		for x := visible.Min.X; x < visible.Max.X; x++ {
 			if a.mask.AlphaAt(x, y).A == 0 {
 				continue
 			}
-			fx := mirror((x0+x)>>1, a.size.X)
-			dst.SetNRGBA(box.Min.X+x, box.Min.Y+y, fog.NRGBAAt(fx, fy))
+			c := landscapeSample(fog, world.Add(image.Pt(x, y)).Div(2))
+			dst.SetNRGBA(box.Min.X+x, box.Min.Y+y, c)
 		}
 	}
 }
@@ -284,10 +291,6 @@ func (a *regionalAtlas) overlay(key routeArt) image.Image {
 	fill := image.NewNRGBA(rect)
 	bankWidth, laneWidth := 11, 7
 	bank := color.NRGBA{R: 65, G: 52, B: 31, A: 180}
-	if key.material == 2 {
-		bankWidth, laneWidth = 21, 15
-		bank = color.NRGBA{R: 24, G: 54, B: 45, A: 220}
-	}
 	junction := a.anchor.Add(image.Pt((key.bend-1)*5, (1-key.bend)*3))
 	for _, edge := range a.Edges {
 		if key.edges&(1<<edge.Index) == 0 {

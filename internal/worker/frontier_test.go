@@ -29,6 +29,15 @@ func TestFrontierFoundingClaimsAndRulerMapsRemainSeparate(t *testing.T) {
 	if err != nil || len(survey.Sites) != 2 {
 		t.Fatalf("initial survey = %+v, %v", survey, err)
 	}
+	if len(survey.Known) != 7 {
+		t.Fatalf("landscape hints revealed extra terrain: %+v", survey.Known)
+	}
+	region := frontier.Region{Seed: 143}
+	for _, tile := range survey.Known {
+		if tile.Landscape == nil || *tile.Landscape != region.Landscape(region.At(tile.At)) {
+			t.Fatalf("survey omitted the terrain connections at %v: %+v", tile.At, tile.Landscape)
+		}
+	}
 	var agentSurvey world.FrontierSurvey
 	callRulerMCP(t, ctx, agent, "survey_frontier", secondArgs, &agentSurvey, false)
 	if !reflect.DeepEqual(survey, agentSurvey) {

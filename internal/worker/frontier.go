@@ -217,6 +217,8 @@ func (s *store) frontierSurvey(ctx context.Context, scope world.Scope) (world.Fr
 	}
 	for at := range known {
 		tile := region.At(at)
+		landscape := region.Landscape(tile)
+		tile.Landscape = &landscape
 		if site, observed := settlements[at]; observed {
 			tile.Landmark = site.Name
 			out.Settlements = append(out.Settlements, site)
