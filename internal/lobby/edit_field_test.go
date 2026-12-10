@@ -9,7 +9,7 @@ import (
 )
 
 func TestGraphicalAdventureFieldKeepsCallerInputLimit(t *testing.T) {
-	input := graphicalFieldInput{ascii: true, limit: 120}
+	input := graphicalFieldInput{limit: 120}
 	for range 121 {
 		input.key('a')
 	}
@@ -18,9 +18,9 @@ func TestGraphicalAdventureFieldKeepsCallerInputLimit(t *testing.T) {
 	}
 	input.key(door.KeyHome)
 	input.key(door.KeyDelete)
-	input.key(130) // CP437 é is valid for hero names but excluded by adventure fields.
+	input.key(0x07) // A control character never enters the field.
 	if len(input.name) != 119 {
-		t.Fatalf("adventure field accepted a byte outside the established input range")
+		t.Fatalf("adventure field accepted a control character")
 	}
 	input.key('b')
 	if !strings.HasPrefix(string(input.name), "ba") || len(input.name) != 120 {
@@ -40,7 +40,7 @@ func TestGraphicalAdventureFieldKeepsCallerInputLimit(t *testing.T) {
 
 func TestGraphicalAdventureFieldFitsHelpAndMouseButtons(t *testing.T) {
 	for _, size := range []image.Point{image.Pt(352, 240), image.Pt(640, 400), image.Pt(640, 688)} {
-		input := graphicalFieldInput{ascii: true, limit: 240}
+		input := graphicalFieldInput{limit: 240}
 		frame, field, buttons := paintAdventureField(size, "Plot the wagon route", []string{
 			"The wagon is at 0,0.", "List neighboring hexes in crossing order, such as 1,0 2,0.",
 		}, input)

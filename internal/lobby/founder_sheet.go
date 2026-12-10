@@ -104,7 +104,7 @@ func (e *founderEditor) chooseDraft(draft founder.Draft, details founder.Sheet, 
 		if ability := slices.IndexFunc(items, func(item screen.Item) bool { return item.Key == 'A' }); ability >= 0 {
 			items[ability].Detail = fmt.Sprintf("%d of %d points allocated.", draft.Scores.Total(), founder.ScoreBudget)
 		}
-		index, err := e.choose("Edit hero", terminalText(draft.Name)+" / "+classLabel(draft.Class), sheetLines(details), items, 0)
+		index, err := e.choose("Edit hero", draft.Name+" / "+classLabel(draft.Class), sheetLines(details), items, 0)
 		if err != nil || index < 0 {
 			return 0, err
 		}

@@ -59,12 +59,12 @@ func worldStatusDetails(status world.OperatorStatus) []string {
 	}
 	lines = append(lines, fmt.Sprintf("Active controllers %d", len(status.Controllers)))
 	for _, controller := range status.Controllers {
-		lines = append(lines, fmt.Sprintf("%s, board day %s, since %s", terminalText(controller.RulerName),
+		lines = append(lines, fmt.Sprintf("%s, board day %s, since %s", controller.RulerName,
 			controller.BoardDay, adminTime(controller.StartedAt)))
 	}
 	for _, pack := range status.ContentPacks {
 		if pack.Error != "" {
-			lines = append(lines, "Content error "+terminalText(pack.Error))
+			lines = append(lines, "Content error "+pack.Error)
 		} else {
 			lines = append(lines, fmt.Sprintf("Content pack %s %s (rules %s)", pack.Namespace, pack.Version, pack.Rules))
 		}

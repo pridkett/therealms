@@ -68,7 +68,7 @@ func (e *founderEditor) order(command founder.Command) error {
 	default:
 		return err
 	}
-	e.message = terminalText(remote.Message)
+	e.message = remote.Message
 	return nil
 }
 
@@ -112,7 +112,7 @@ func (e *founderEditor) roster() (bool, error) {
 		if hero.ReadyToTrain() {
 			detail = "Ready to train. " + detail
 		}
-		items = append(items, choice(byte('1'+i), terminalText(hero.Name)+" ("+classLabel(hero.Class)+")",
+		items = append(items, choice(byte('1'+i), hero.Name+" ("+classLabel(hero.Class)+")",
 			detail))
 	}
 	if !e.state.Confirmed {
@@ -182,7 +182,7 @@ func (e *founderEditor) inspectHero(hero founder.Hero) error {
 	if specialty := hero.Specialty; specialty != nil {
 		info = append(info, fmt.Sprintf("%s rank %d. Inducted at base level %d.", titleWord(string(specialty.Discipline)), specialty.Rank, specialty.InductedAt))
 	}
-	index, err := e.choose(terminalText(hero.Name), classLabel(hero.Class), info, items, 0)
+	index, err := e.choose(hero.Name, classLabel(hero.Class), info, items, 0)
 	if err != nil || index < 0 {
 		return err
 	}
@@ -211,7 +211,7 @@ func (e *founderEditor) formation() error {
 		var items []screen.Item
 		for index, slot := range e.state.Formation() {
 			hero := e.state.Heroes[index]
-			items = append(items, choice(byte('1'+index), terminalText(hero.Name),
+			items = append(items, choice(byte('1'+index), hero.Name,
 				fmt.Sprintf("Rank %d, file %d.", slot.Rank, slot.File)))
 		}
 		items = append(items, backChoice("Back to lineup"))
@@ -224,7 +224,7 @@ func (e *founderEditor) formation() error {
 			{Key: 'D', Label: "Later", Disabled: index == len(e.state.Heroes)-1},
 			backChoice("Back"),
 		}
-		selected, err := e.choose(terminalText(e.state.Heroes[index].Name), "Move in marching order", nil, action, -1)
+		selected, err := e.choose(e.state.Heroes[index].Name, "Move in marching order", nil, action, -1)
 		if err != nil {
 			return err
 		}

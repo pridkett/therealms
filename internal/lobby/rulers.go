@@ -10,8 +10,6 @@ import (
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/world"
-	"golang.org/x/text/encoding"
-	"golang.org/x/text/encoding/charmap"
 )
 
 // A graphics-only door can supply its own interactive screens regardless of
@@ -19,11 +17,6 @@ import (
 type menuPort struct{ *door.Session }
 
 func (p menuPort) ScreenProfile() door.ScreenProfile { return p.TerminalProfile() }
-
-func terminalText(value string) string {
-	value, _ = encoding.ReplaceUnsupported(charmap.CodePage437.NewEncoder()).String(value)
-	return value
-}
 
 func runRulerMenu(ctx context.Context, session *door.Session, client *world.Client, worldID, realmName string, canSwitch bool, sound *doorsound.Player) error {
 	if session.Ctx.BoardID == "" || session.Ctx.PlayerID < 1 {

@@ -71,15 +71,15 @@ func runOperatorMail(ctx context.Context, session *door.Session, client *world.C
 		}
 		failed = err != nil
 		if failed {
-			feedback = terminalText(err.Error())
+			feedback = err.Error()
 		}
 	}
 }
 
 func operatorMailSummary(status world.MailDiagnostics, feedback string) []string {
-	lines := []string{terminalText(status.Message), fmt.Sprintf("Pending copies %d / failed %d", status.Pending, status.Failed)}
+	lines := []string{status.Message, fmt.Sprintf("Pending copies %d / failed %d", status.Pending, status.Failed)}
 	if status.Binding.Identity != nil {
-		lines = append(lines, "Sender "+terminalText(status.Binding.Identity.DisplayName))
+		lines = append(lines, "Sender "+status.Binding.Identity.DisplayName)
 	}
 	if status.OldestPending != nil {
 		lines = append(lines, "Oldest pending copy "+adminTime(*status.OldestPending))
@@ -102,11 +102,11 @@ func operatorMailDetails(status world.MailDiagnostics, launchBoard string) []str
 		board = "Unavailable"
 	}
 	lines := []string{
-		"BBS board ID " + terminalText(board),
+		"BBS board ID " + board,
 		"Renegade identifies this BBS with this value. The same stored database keeps its ID across upgrades and restarts. A fresh database gets its own ID. In-memory boards get a new ID each time they start.",
 	}
 	if status.Binding.InstallationID != "" {
-		lines = append(lines, "Door installation ID "+terminalText(status.Binding.InstallationID))
+		lines = append(lines, "Door installation ID "+status.Binding.InstallationID)
 	}
 	if status.CheckedAt != nil {
 		lines = append(lines, "Last configuration check "+adminTime(*status.CheckedAt))

@@ -73,7 +73,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 				return err
 			}
 			if offer := recruitment.Offer; offer != nil && offer.Source == "wilderness" {
-				items = append(items, screen.Item{Key: 'H', Label: "Speak to " + terminalText(offer.Hero.Name), Detail: "A wandering adventurer"})
+				items = append(items, screen.Item{Key: 'H', Label: "Speak to " + offer.Hero.Name, Detail: "A wandering adventurer"})
 			}
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back to your ruler"})
@@ -138,7 +138,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			if !errors.As(err, &refusal) {
 				return err
 			}
-			notice = terminalText(refusal.Message)
+			notice = refusal.Message
 			continue
 		}
 		cursor.recenter(receipt.View.Location.Hex.At)
@@ -234,7 +234,7 @@ func overlandActionResult(err error) (string, error) {
 	var remote *world.RemoteError
 	switch {
 	case errors.As(err, &remote):
-		return terminalText(remote.Message), nil
+		return remote.Message, nil
 	case errors.Is(err, westgateui.ErrSmall):
 		return "Enlarge the terminal to at least 20 columns and 9 rows.", nil
 	default:

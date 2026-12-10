@@ -56,7 +56,7 @@ func (b *board) initiativeNames() []string {
 			if id == b.data.Active {
 				prefix = "> "
 			}
-			names = append(names, prefix+terminalText(actor.Name))
+			names = append(names, prefix+actor.Name)
 			break
 		}
 	}

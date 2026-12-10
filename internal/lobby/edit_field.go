@@ -10,17 +10,17 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"golang.org/x/image/font"
 	"golang.org/x/image/math/fixed"
-	"golang.org/x/text/encoding/charmap"
 )
 
 func editField(session *door.Session, title string, help []string, maxLength int) (string, bool, error) {
 	title = adventureLabel(title)
-	model := graphicalFieldInput{limit: maxLength, ascii: true}
+	model := graphicalFieldInput{limit: maxLength}
 	saved, err := readGraphicalField(session, &model, image.Pt(44, 15), func(size image.Point) (founderFrame, image.Rectangle, [2]image.Rectangle) {
 		return paintAdventureField(size, title, help, model)
 	})
@@ -35,8 +35,7 @@ type graphicalFieldInput struct {
 	name   []rune
 	cursor int
 	focus  int // field, save, cancel
-	limit  int
-	ascii  bool
+	limit  int // characters
 }
 
 func (m *graphicalFieldInput) key(key door.Key) (changed, done, accepted bool) {
@@ -72,11 +71,11 @@ func (m *graphicalFieldInput) key(key door.Key) (changed, done, accepted bool) {
 	case 21: // Ctrl-U
 		m.name, m.cursor = m.name[:0], 0
 	default:
-		if !key.IsByte() || key < 32 || key == 127 || m.ascii && key >= 127 || len(m.name) >= m.limit {
+		if !key.IsRune() || len(m.name) >= m.limit {
 			return false, false, false
 		}
-		char := charmap.CodePage437.DecodeByte(byte(key))
-		if !unicode.IsGraphic(char) {
+		char := key.Rune()
+		if !unicode.IsPrint(char) {
 			return false, false, false
 		}
 		m.name = slices.Insert(m.name, m.cursor, char)
@@ -267,12 +266,12 @@ func editTextField(session *door.Session, title string, help []string, maxLength
 			case door.KeyEsc:
 				return nil
 			case door.KeyBackspace:
-				if len(prompt.Field) > 0 {
-					prompt.Field = prompt.Field[:len(prompt.Field)-1]
+				if field := []rune(prompt.Field); len(field) > 0 {
+					prompt.Field = string(field[:len(field)-1])
 				}
 			default:
-				if key >= 32 && key < 127 && len(prompt.Field) < maxLength {
-					prompt.Field += string(rune(key))
+				if key.IsRune() && unicode.IsPrint(key.Rune()) && utf8.RuneCountInString(prompt.Field) < maxLength {
+					prompt.Field += string(key.Rune())
 				}
 			}
 		}

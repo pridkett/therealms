@@ -23,7 +23,7 @@ func runGuildInstruction(ctx context.Context, terminal *door.Session, client *wo
 			info = append(info, "Visit your home or an allied guildhall to train.")
 		} else {
 			info = append(info, fmt.Sprintf("Generalist instructors through level %d   %s has %d available gold",
-				view.Ceiling, terminalText(view.Sponsor), view.Gold))
+				view.Ceiling, view.Sponsor, view.Gold))
 			if view.Ceiling >= 12 {
 				info = append(info, fmt.Sprintf("Master school slots available %d", view.Slots))
 			}
@@ -36,7 +36,7 @@ func runGuildInstruction(ctx context.Context, terminal *door.Session, client *wo
 		}
 		items := make([]screen.Item, 0, len(view.Lessons)+1)
 		for i, lesson := range view.Lessons {
-			label := fmt.Sprintf("%s   Level %d %s", terminalText(lesson.Hero.Name), lesson.Hero.Level, classLabel(lesson.Hero.Class))
+			label := fmt.Sprintf("%s   Level %d %s", lesson.Hero.Name, lesson.Hero.Level, classLabel(lesson.Hero.Class))
 			detail := lesson.Unavailable
 			if detail == "" {
 				detail = "Ready to train"
@@ -45,7 +45,7 @@ func runGuildInstruction(ctx context.Context, terminal *door.Session, client *wo
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back to recruitment"})
 		picked, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-			Title: "Guild instruction", Subtitle: terminalText(view.Town), Items: items, Info: info, Theme: screen.Amber,
+			Title: "Guild instruction", Subtitle: view.Town, Items: items, Info: info, Theme: screen.Amber,
 		})
 		if err != nil || picked < 0 || picked >= len(view.Lessons) {
 			return err
@@ -69,7 +69,7 @@ func instructionLesson(ctx context.Context, terminal *door.Session, client *worl
 	}
 	if lesson.NextLevel > 0 {
 		info = append(info, fmt.Sprintf("Level %d adds %d maximum HP for %d gold from %s.",
-			lesson.NextLevel, lesson.HPGain, lesson.Tuition, terminalText(guild.Sponsor)))
+			lesson.NextLevel, lesson.HPGain, lesson.Tuition, guild.Sponsor))
 		if lesson.ProficiencyGain > 0 {
 			info = append(info, fmt.Sprintf("Training increases proficiency by %d.", lesson.ProficiencyGain))
 		}
@@ -86,7 +86,7 @@ func instructionLesson(ctx context.Context, terminal *door.Session, client *worl
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back to the guild"})
 	chosen, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-		Title: terminalText(hero.Name), Items: items, Info: info, Theme: screen.Amber,
+		Title: hero.Name, Items: items, Info: info, Theme: screen.Amber,
 	})
 	if err != nil || chosen < 0 || items[chosen].Key == 'B' {
 		return "", err
@@ -105,12 +105,12 @@ func instructionLesson(ctx context.Context, terminal *door.Session, client *worl
 	if err != nil {
 		var remote *world.RemoteError
 		if errors.As(err, &remote) {
-			return terminalText(remote.Message), nil
+			return remote.Message, nil
 		}
 		return "", err
 	}
 	if order.Action == "induct" {
-		return terminalText(hero.Name) + " has joined the " + lesson.Inductions[chosen].Name + " at rank 1.", nil
+		return hero.Name + " has joined the " + lesson.Inductions[chosen].Name + " at rank 1.", nil
 	}
-	return fmt.Sprintf("%s reached level %d. Tuition paid %d gold.", terminalText(hero.Name), lesson.NextLevel, receipt.Paid), nil
+	return fmt.Sprintf("%s reached level %d. Tuition paid %d gold.", hero.Name, lesson.NextLevel, receipt.Paid), nil
 }

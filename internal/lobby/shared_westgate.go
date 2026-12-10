@@ -25,7 +25,7 @@ func waitForWestgateLeader(ctx context.Context, terminal *door.Session, client *
 			}
 			return key, err
 		}, screen.Menu{
-			Title: "Westgate Pump House", Subtitle: "Waiting for " + terminalText(group.LeaderName) + " to enter",
+			Title: "Westgate Pump House", Subtitle: "Waiting for " + group.LeaderName + " to enter",
 			Items: []screen.Item{{Key: 'B', Label: "Back"}}, Default: 0, Theme: screen.Amber,
 		})
 		if !errors.Is(err, errPollSharedEntry) {

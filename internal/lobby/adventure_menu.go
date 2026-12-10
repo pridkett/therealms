@@ -7,12 +7,10 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"golang.org/x/image/font"
-	"golang.org/x/text/encoding/charmap"
 )
 
 type adventureArtwork func(screen.Item) image.Image
@@ -126,7 +124,7 @@ func (m *adventureMenu) read(key door.Key, viewport screen.CanvasViewport, frame
 			}
 		}
 	} else {
-		if key.IsByte() && key >= ' ' {
+		if key.IsRune() && key >= ' ' {
 			upper := key.Upper()
 			for i, item := range m.Items {
 				if !item.Disabled && upper == door.Key(item.Key).Upper() {
@@ -374,12 +372,8 @@ func wrapAdventureNotes(p *founderPainter, notes []string, width int) []string {
 	return lines
 }
 
-// Some older menus receive already encoded CP437 from their callers. Convert it
-// before drawing glyphs and keep terminal control characters out of the backing.
+// adventureLabel keeps terminal control characters out of the backing.
 func adventureLabel(text string) string {
-	if !utf8.ValidString(text) {
-		text, _ = charmap.CodePage437.NewDecoder().String(text)
-	}
 	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return ' '

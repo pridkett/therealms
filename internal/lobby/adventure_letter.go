@@ -62,8 +62,8 @@ func paintAdventureLetter(size image.Point, pager *screen.DocumentPager) (founde
 	lineHeight := p.u(23)
 	top := body.Min.Y + p.u(52)
 	bottom := body.Max.Y - p.u(39)
-	// The common pager counts CP437 cells. Measure the widest glyph in the
-	// body face so a line remains intact when painted in the panel.
+	// The common pager counts terminal cells. Measure the widest glyph in the
+	// body face so a line remains intact when painted in the proportional face.
 	cell := max(1, font.MeasureString(p.face(16, false), "W").Ceil())
 	page := pager.Page(max(2, body.Dx()/cell), max(1, (bottom-top)/lineHeight))
 	titleBox := image.Rect(body.Min.X, body.Min.Y, body.Max.X, body.Min.Y+p.u(42))

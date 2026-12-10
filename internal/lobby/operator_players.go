@@ -58,7 +58,7 @@ func runOperatorPlayers(ctx context.Context, session *door.Session, client *worl
 		case 'S':
 			values, saved, err := editOperatorForm(session, operatorMenuBackdrop(menu, index), operatorForm{
 				Title: "Find a ruler", Help: []string{"Search by ruler name or ID. An empty search shows every ruler."},
-				Fields:      []operatorField{{Label: "Ruler name or ID", Value: query.Search, Limit: 64, CP437: true}},
+				Fields:      []operatorField{{Label: "Ruler name or ID", Value: query.Search, Limit: 64}},
 				SubmitLabel: "Search",
 			})
 			if err != nil {

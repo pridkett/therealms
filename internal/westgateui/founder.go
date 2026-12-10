@@ -10,14 +10,7 @@ import (
 	"github.com/pridkett/therealms/internal/artpack"
 	"github.com/pridkett/therealms/internal/founder"
 	"golang.org/x/image/draw"
-	"golang.org/x/text/encoding"
-	"golang.org/x/text/encoding/charmap"
 )
-
-func terminalText(value string) string {
-	text, _ := encoding.ReplaceUnsupported(charmap.CodePage437.NewEncoder()).String(value)
-	return text
-}
 
 // FounderPortrait returns the compact tactical portrait for older callers.
 func FounderPortrait(class founder.Class, ancestry founder.Ancestry, kit string, appearance founder.Appearance) ([]byte, error) {

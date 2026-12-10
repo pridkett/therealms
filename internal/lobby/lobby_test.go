@@ -232,7 +232,7 @@ func openLobbyTerminal(t *testing.T, run func(context.Context, *door.Session) er
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := door.Open(launch, slave, slave, door.Options{UTF8: true})
+	session, err := door.Open(launch, slave, slave, door.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

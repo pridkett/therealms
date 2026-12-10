@@ -80,7 +80,7 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 			}})
 		}
 		for _, contact := range view.Contacts {
-			entries = append(entries, routeEntry{terminalText(contact.Town), "Purchase from " + terminalText(contact.Ruler.Name), func() (world.TradeCommand, error) {
+			entries = append(entries, routeEntry{contact.Town, "Purchase from " + contact.Ruler.Name, func() (world.TradeCommand, error) {
 				return buyCargo(terminal, contact)
 			}})
 		}
@@ -90,13 +90,13 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 			if !site.MaturedAt.IsZero() {
 				detail = "Town"
 			}
-			entries = append(entries, routeEntry{terminalText(site.Name), detail, func() (world.TradeCommand, error) {
+			entries = append(entries, routeEntry{site.Name, detail, func() (world.TradeCommand, error) {
 				return orderOutpostSupplies(terminal, view, site)
 			}})
 		}
 		for _, site := range view.Sites {
 			detail := fmt.Sprintf("Settlement site · %d,%d", site.At.Q, site.At.R)
-			entries = append(entries, routeEntry{terminalText(site.Name), detail, func() (world.TradeCommand, error) {
+			entries = append(entries, routeEntry{site.Name, detail, func() (world.TradeCommand, error) {
 				return orderSettlement(terminal, view, site)
 			}})
 		}
@@ -118,7 +118,7 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 				}
 			}
 		case errors.As(err, &remote) && (remote.Code == "trade_order_unavailable" || remote.Code == "town_order_unavailable" || remote.Code == "field_order_unavailable"):
-			notice = terminalText(remote.Message)
+			notice = remote.Message
 		default:
 			return err
 		}
@@ -257,7 +257,7 @@ func buyCargo(terminal *door.Session, contact world.TradeContact) (world.TradeCo
 	help := []string{"Enter good, count and price per unit. Example  timber 6 2",
 		"Gold is held until delivery. A seized cargo releases its payment."}
 	for {
-		text, saved, err := editField(terminal, "Purchase from "+terminalText(contact.Town), help, 35)
+		text, saved, err := editField(terminal, "Purchase from "+contact.Town, help, 35)
 		if err != nil || !saved {
 			return world.TradeCommand{}, err
 		}
@@ -315,7 +315,7 @@ func confirmConvoyWatch(terminal *door.Session, wagon string, heroes []founder.H
 	}
 	for _, hero := range heroes {
 		if hero.Condition() == founder.Conscious {
-			info = append(info, terminalText(fmt.Sprintf("%s  %d/%d HP", hero.Name, hero.HP, hero.MaxHP)))
+			info = append(info, fmt.Sprintf("%s  %d/%d HP", hero.Name, hero.HP, hero.MaxHP))
 		}
 	}
 	i, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Guard " + wagon, Theme: screen.Amber,

@@ -3,11 +3,14 @@ package lobby
 import (
 	"errors"
 	"fmt"
+	"github.com/pridkett/bbs-common/cells"
 	"image"
 	"image/color"
 	"image/draw"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
@@ -18,7 +21,6 @@ type operatorField struct {
 	Label string
 	Value string
 	Limit int
-	CP437 bool
 }
 
 type operatorForm struct {
@@ -46,7 +48,7 @@ func newOperatorFormInput(form operatorForm) *operatorFormInput {
 	input := &operatorFormInput{form: form, fields: make([]graphicalFieldInput, len(form.Fields))}
 	for i, field := range form.Fields {
 		name := []rune(adventureLabel(field.Value))
-		input.fields[i] = graphicalFieldInput{name: name, cursor: len(name), limit: field.Limit, ascii: !field.CP437}
+		input.fields[i] = graphicalFieldInput{name: name, cursor: len(name), limit: field.Limit}
 	}
 	input.setFocus(0)
 	if form.DefaultCancel {
@@ -130,7 +132,7 @@ func (input *operatorFormInput) key(key door.Key) (changed, done, saved bool) {
 		case key == door.KeyBackspace || key == door.KeyDelete:
 			field.name, field.cursor, input.selectAll, input.validation = field.name[:0], 0, false, ""
 			return true, false, false
-		case key == 21 || key.IsByte() && key >= ' ' && key != 127 && (!field.ascii || key < 127):
+		case key == 21 || key.IsRune() && unicode.IsPrint(key.Rune()):
 			field.name, field.cursor, input.selectAll = field.name[:0], 0, false
 		}
 	}
@@ -453,32 +455,32 @@ func paintTextOperatorForm(profile door.ScreenProfile, input *operatorFormInput)
 		}
 		line++
 	}
-	write(terminalText(adventureLabel(input.form.Title)), "\x1b[1m")
+	write(adventureLabel(input.form.Title), "\x1b[1m")
 	for _, help := range input.form.Help[:min(len(input.form.Help), max(0, height-len(input.fields)-4))] {
-		write(terminalText(adventureLabel(help)), "")
+		write(adventureLabel(help), "")
 	}
 	frame := operatorFormFrame{fields: make([]image.Rectangle, len(input.fields))}
 	for i, field := range input.fields {
 		mark, style := "  ", ""
-		value := terminalText(string(field.name))
+		value := string(field.name)
 		valueWidth := max(1, min(width/2, width-5))
 		if input.focus == i {
 			mark = "> "
 			style = "\x1b[7m"
 			if !input.selectAll {
-				value = value[:field.cursor] + "|" + value[field.cursor:]
-				value = value[max(0, field.cursor-valueWidth+1):]
+				typed := slices.Concat(field.name[:field.cursor], []rune{'|'}, field.name[field.cursor:])
+				value = string(typed[max(0, field.cursor-valueWidth+1):])
 			}
 		}
 		value = clip(value, valueWidth)
-		label := clip(terminalText(adventureLabel(input.form.Fields[i].Label)), width-len(mark)-len(value)-4)
+		label := clip(adventureLabel(input.form.Fields[i].Label), width-len(mark)-cells.Width(value)-4)
 		if line <= height {
 			frame.fields[i] = image.Rect(1, line, width+1, line+1)
 		}
 		write(mark+label+"  ["+value+"]", style)
 	}
 	if feedback := input.feedback(); feedback != "" && (line < height || input.validation != "") {
-		write(terminalText(adventureLabel(feedback)), "\x1b[1m")
+		write(adventureLabel(feedback), "\x1b[1m")
 	}
 	if line <= height {
 		submit, cancel := "["+input.form.SubmitLabel+"]", "[Cancel]"

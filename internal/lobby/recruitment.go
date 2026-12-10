@@ -47,12 +47,9 @@ func runRecruitment(ctx context.Context, terminal *door.Session, client *world.C
 		if notice != "" {
 			info = append(info, notice)
 		}
-		for i := range info {
-			info[i] = terminalText(info[i])
-		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back"})
 		selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
-			Title: "Recruitment", Subtitle: terminalText(view.Location), Items: items, Info: info, Theme: screen.Amber,
+			Title: "Recruitment", Subtitle: view.Location, Items: items, Info: info, Theme: screen.Amber,
 		})
 		if err != nil || selected < 0 || items[selected].Key == 'B' {
 			return err
@@ -98,7 +95,7 @@ func runRecruitment(ctx context.Context, terminal *door.Session, client *world.C
 			if !errors.As(err, &remote) {
 				return err
 			}
-			notice = terminalText(remote.Message)
+			notice = remote.Message
 		}
 	}
 }
@@ -120,7 +117,7 @@ func selectRecruitClass(terminal *door.Session) (founder.Class, error) {
 func chooseRecruitDismissal(terminal *door.Session, company []founder.Hero) (string, error) {
 	items := make([]screen.Item, 0, len(company)+1)
 	for i, hero := range company {
-		items = append(items, screen.Item{Key: byte('1' + i), Label: terminalText(hero.Name), Detail: string(hero.Class)})
+		items = append(items, screen.Item{Key: byte('1' + i), Label: hero.Name, Detail: string(hero.Class)})
 	}
 	items = append(items, screen.Item{Key: 'B', Label: "Back to recruitment"})
 	selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Dismiss an adventurer", Items: items, Theme: screen.Amber})
@@ -128,7 +125,7 @@ func chooseRecruitDismissal(terminal *door.Session, company []founder.Hero) (str
 		return "", err
 	}
 	hero := company[selected]
-	yes, err := confirmAdventure(terminal, terminal.GetKey, "Dismiss "+terminalText(hero.Name)+"?",
+	yes, err := confirmAdventure(terminal, terminal.GetKey, "Dismiss "+hero.Name+"?",
 		"This adventurer keeps their issued kit. Recovered weapons return to the company reserve.", false)
 	if err != nil || !yes {
 		return "", err

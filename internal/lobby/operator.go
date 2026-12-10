@@ -91,7 +91,7 @@ func chooseOperatorDashboard(session *door.Session, status world.OperatorStatus,
 	if !errors.Is(err, screen.ErrUnavailable) {
 		return key, err
 	}
-	menu := screen.Menu{Title: "The Realms Administration", Subtitle: terminalText(realmName), Items: items, Theme: screen.Amber}
+	menu := screen.Menu{Title: "The Realms Administration", Subtitle: realmName, Items: items, Theme: screen.Amber}
 	lines := operatorDashboardLines(status, realmName, nil, feedback)
 	menu.Info = lines[2:]
 	index, err := screen.Choose(menuPort{session}, session.GetKey, menu)

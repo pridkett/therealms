@@ -53,7 +53,7 @@ func ShowDuelRecap(session *door.Session, ruler string, duel world.Duel) error {
 		if r.Restored && h.AtBell != h.After {
 			health = fmt.Sprintf("HP %d at bell · %d/%d after recovery", h.AtBell, h.After, h.MaxHP)
 		}
-		lines = append(lines, fmt.Sprintf("%s   %s   %s", terminalText(h.Name), health, h.Condition))
+		lines = append(lines, fmt.Sprintf("%s   %s   %s", h.Name, health, h.Condition))
 	}
 	_, err := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
 		Title: "Duel recap", Info: lines, Items: []screen.Item{{Key: 'B', Label: "Back to duels"}},

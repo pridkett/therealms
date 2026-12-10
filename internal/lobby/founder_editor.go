@@ -18,7 +18,7 @@ func (e *founderEditor) editDraft() (bool, error) {
 		return false, err
 	}
 	items := []screen.Item{
-		{Key: 'N', Label: "Name", Detail: terminalText(draft.Name)},
+		{Key: 'N', Label: "Name", Detail: draft.Name},
 		{Key: 'C', Label: "Class", Detail: classLabel(draft.Class)},
 		{Key: 'X', Label: "Ancestry", Detail: draft.Ancestry.Label()},
 		{Key: 'Y', Label: "Gender", Detail: draft.Gender.Label(), Hidden: draft.HeroID != ""},

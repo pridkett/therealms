@@ -20,10 +20,10 @@ func runTownChest(ctx context.Context, terminal *door.Session, client *world.Cli
 		}
 		info, items := chestMenu(chest)
 		if notice != "" {
-			info = append(info, terminalText(notice))
+			info = append(info, notice)
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back"})
-		picked, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Town chest", Subtitle: terminalText(chest.Town),
+		picked, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{Title: "Town chest", Subtitle: chest.Town,
 			Info: info, Items: items, Theme: screen.Amber})
 		if err != nil || picked < 0 || items[picked].Key == 'B' {
 			return err
@@ -71,7 +71,7 @@ func chestMenu(chest world.TownChest) ([]string, []screen.Item) {
 	}
 	info := []string{count}
 	if chest.Controller != nil {
-		info = append(info, terminalText("Chest controlled by "+chest.Controller.Name+"."))
+		info = append(info, "Chest controlled by "+chest.Controller.Name+".")
 	}
 	items := []screen.Item{}
 	if len(chest.Deposit) > 0 {
@@ -89,14 +89,14 @@ func chestMenu(chest world.TownChest) ([]string, []screen.Item) {
 func chooseChestDeposit(terminal *door.Session, chest world.TownChest) (world.ChestOrder, error) {
 	candidates := make([]screen.Item, len(chest.Deposit))
 	for i, item := range chest.Deposit {
-		candidates[i] = screen.Item{Label: terminalText(item.Spec.Weapon.Name), Detail: terminalText(equipmentHolder(world.EquipmentView{Members: chest.Members}, item.Holder))}
+		candidates[i] = screen.Item{Label: item.Spec.Weapon.Name, Detail: equipmentHolder(world.EquipmentView{Members: chest.Members}, item.Holder)}
 	}
 	index, err := chooseChestEntry(terminal, "Deposit a gift", candidates)
 	if err != nil || index < 0 {
 		return world.ChestOrder{}, err
 	}
 	item := chest.Deposit[index]
-	yes, err := confirmAdventure(terminal, terminal.GetKey, "Deposit "+terminalText(item.Spec.Weapon.Name)+"?",
+	yes, err := confirmAdventure(terminal, terminal.GetKey, "Deposit "+item.Spec.Weapon.Name+"?",
 		"Any ruler with current chest access may take it. The chest stays with the town if control changes.", false)
 	if err != nil || !yes {
 		return world.ChestOrder{}, err
@@ -111,7 +111,7 @@ func chooseChestWithdrawal(terminal *door.Session, chest world.TownChest) (world
 		if entry.Item.Rank > 0 {
 			detail += " / Existing enchantment stays with its original investor."
 		}
-		candidates[i] = screen.Item{Label: terminalText(entry.Item.Spec.Weapon.Name), Detail: terminalText(detail)}
+		candidates[i] = screen.Item{Label: entry.Item.Spec.Weapon.Name, Detail: detail}
 	}
 	index, err := chooseChestEntry(terminal, "Withdraw a gift", candidates)
 	if err != nil || index < 0 {
@@ -131,8 +131,8 @@ func showChestActivity(terminal *door.Session, chest world.TownChest) error {
 		end := min(at+pageSize, len(chest.Recent))
 		var info []string
 		for _, entry := range chest.Recent[at:end] {
-			info = append(info, terminalText(entry.Item.Spec.Weapon.Name+" / "+
-				entry.Depositor.Name+" to "+entry.Withdrawer.Name+" on "+entry.WithdrawnOn))
+			info = append(info, entry.Item.Spec.Weapon.Name+" / "+
+				entry.Depositor.Name+" to "+entry.Withdrawer.Name+" on "+entry.WithdrawnOn)
 		}
 		var items []screen.Item
 		if at > 0 {
