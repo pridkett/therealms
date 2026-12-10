@@ -47,6 +47,9 @@ func (s *Store) Entry(ctx context.Context, account world.MailAccount) (world.Mai
 	if err := s.validateAccount(account); err != nil {
 		return world.MailPreferences{}, err
 	}
+	if s.localOnly {
+		return world.MailPreferences{InGameOnly: true}, nil
+	}
 	var saved world.MailAccount
 	var copies bool
 	err := s.db.QueryRowContext(ctx, `
@@ -70,7 +73,7 @@ func (s *Store) FirstEntryTx(ctx context.Context, tx *sql.Tx, account world.Mail
 	if err := s.validateAccount(account); err != nil {
 		return world.MailPreferences{}, err
 	}
-	enabled := copies == nil || *copies
+	enabled := !s.localOnly && (copies == nil || *copies)
 	now := s.now().UTC()
 	result, err := tx.ExecContext(ctx, `
 		INSERT INTO realm_mail_accounts (world_id, owner_id, board_id, player_id, copy_to_bbs, first_entry_ns)
@@ -95,13 +98,17 @@ func (s *Store) FirstEntryTx(ctx context.Context, tx *sql.Tx, account world.Mail
 		if boardID != account.BoardID || playerID != account.PlayerID {
 			return world.MailPreferences{}, ErrWrongBoard
 		}
-		return world.MailPreferences{CopyToBBS: enabled}, nil
+		return world.MailPreferences{CopyToBBS: enabled, InGameOnly: s.localOnly}, nil
+	}
+	body := welcomeBody
+	if s.localOnly {
+		body = "Welcome to The Realms. Read mission notices and siege letters here in Messages."
 	}
 	_, err = s.publish(ctx, tx, account.OwnerID, NoticeInput{
 		EventKey: "first-entry", Kind: "welcome", Sender: "The Realms", Subject: welcomeSubject,
-		Format: doormail.MarkdownLite, Body: welcomeBody, ReceivedAt: now, AllowBBSCopy: enabled,
+		Format: doormail.MarkdownLite, Body: body, ReceivedAt: now, AllowBBSCopy: enabled,
 	})
-	return world.MailPreferences{CopyToBBS: enabled}, err
+	return world.MailPreferences{CopyToBBS: enabled, InGameOnly: s.localOnly}, err
 }
 
 func (s *Store) validateAccount(account world.MailAccount) error {
@@ -168,6 +175,9 @@ func (s *Store) publish(ctx context.Context, tx *sql.Tx, ownerID string, in Noti
 }
 
 func (s *Store) PreferencesTx(ctx context.Context, tx *sql.Tx, scope world.Scope) (world.MailPreferences, error) {
+	if s.localOnly {
+		return world.MailPreferences{InGameOnly: true}, nil
+	}
 	var copies bool
 	err := tx.QueryRowContext(ctx, `
 		SELECT copy_to_bbs FROM realm_mail_accounts WHERE world_id = ? AND owner_id = ?`,
@@ -179,6 +189,9 @@ func (s *Store) PreferencesTx(ctx context.Context, tx *sql.Tx, scope world.Scope
 }
 
 func (s *Store) SetCopiesTx(ctx context.Context, tx *sql.Tx, scope world.Scope, copies bool) (world.MailPreferences, error) {
+	if s.localOnly {
+		return world.MailPreferences{InGameOnly: true}, nil
+	}
 	result, err := tx.ExecContext(ctx, `
 		UPDATE realm_mail_accounts SET copy_to_bbs = ? WHERE world_id = ? AND owner_id = ?`,
 		copies, scope.WorldID, scope.OwnerID)

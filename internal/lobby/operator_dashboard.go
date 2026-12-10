@@ -68,7 +68,7 @@ func paintOperatorAction(p *founderPainter, box image.Rectangle, item screen.Ite
 	p.panel(badge, founderWell, border)
 	p.write(badge, string(item.Key), 14, true, ink, true)
 	label := image.Rect(badge.Max.X+p.u(8), box.Min.Y, box.Max.X-p.u(7), box.Max.Y)
-	if item.Key != 'L' {
+	if item.Label != rulerLimitTitle {
 		p.write(label, item.Label, 16, true, ink, false)
 		return
 	}

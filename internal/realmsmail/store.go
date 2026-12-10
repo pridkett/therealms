@@ -17,6 +17,7 @@ type Store struct {
 	worldID   string
 	now       func() time.Time
 	boardHint doormail.Binding
+	localOnly bool
 	transport doormail.Transport
 	wake      chan struct{}
 }
@@ -40,6 +41,14 @@ func Open(db *sql.DB, worldID string, now func() time.Time) (*Store, func()) {
 		return newStore(db, worldID, now, hint, nil), func() {}
 	}
 	return newStore(db, worldID, now, hint, client), client.Close
+}
+
+// OpenLocal keeps in-game mail available without borrowing the host world's
+// installation-specific BBS sender.
+func OpenLocal(db *sql.DB, worldID string, now func() time.Time) *Store {
+	s := newStore(db, worldID, now, doormail.Binding{State: doormail.Disabled}, nil)
+	s.localOnly = true
+	return s
 }
 
 func newStore(db *sql.DB, worldID string, now func() time.Time, hint doormail.Binding, transport doormail.Transport) *Store {

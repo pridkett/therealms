@@ -110,6 +110,9 @@ func bindingMessage(state doormail.State) string {
 func (s *Store) Diagnostics(ctx context.Context) (world.MailDiagnostics, error) {
 	var result world.MailDiagnostics
 	result.Binding = doormail.Binding{BoardID: s.boardHint.BoardID, InstallationID: s.worldID, State: doormail.BoardUnavailable}
+	if s.localOnly {
+		result.Binding.State = doormail.Disabled
+	}
 	var value string
 	var checked, ack, oldest sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `

@@ -74,8 +74,10 @@ func runMessages(ctx context.Context, terminal *door.Session, client *world.Clie
 		if prefs.CopyToBBS {
 			setting = "on"
 		}
-		items = append(items, screen.Item{Key: 'C', Label: "Renegade mailbox copies: " + setting},
-			screen.Item{Key: 'B', Label: "Back to your ruler"})
+		if !prefs.InGameOnly {
+			items = append(items, screen.Item{Key: 'C', Label: "Renegade mailbox copies: " + setting})
+		}
+		items = append(items, screen.Item{Key: 'B', Label: "Back to your ruler"})
 		selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
 			Title: "Messages", Subtitle: fmt.Sprintf("%d unread", inbox.Unread), Items: items, Theme: screen.Amber,
 		})
