@@ -78,6 +78,9 @@ type board struct {
 	warm         []*image.RGBA // effect frames sent ahead for warmFor
 	warmFor      *movePlayback
 	warmSize     int
+	loopArt      map[string][]*image.RGBA // drawings of water, banners and lights
+	bird         birdFlight
+	ambientTick  int64
 	paintFigures bool // paint figures into the image even where sprites work
 	ground       groundKey
 	figureScene  world.WestgateScene
@@ -220,7 +223,7 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 			now := time.Now()
 			if b.animationFrame() != b.lastFrame || b.moves != nil && (b.moves.step(now) != b.movesShown || b.moves.done(now)) {
 				b.repaint, b.focusDirty = true, true
-			} else if b.moves != nil && b.spriteMode {
+			} else if b.moves != nil && b.spriteMode || b.ambientDue(now) {
 				b.motionDirty = true
 			}
 			continue
