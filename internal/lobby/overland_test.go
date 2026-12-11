@@ -166,7 +166,7 @@ func TestOverlandPotentialSiteMarkerStaysDistinctFromTownAndParty(t *testing.T) 
 				t.Fatalf("survey flag on %v = %v in wide view %v", cell.at, flag, scale)
 			}
 		}
-		for _, want := range []string{potentialTownSite, foundingSiteHint, "Unclaimed land · no town services", "Map key: Town · Potential site"} {
+		for _, want := range []string{potentialTownSite, foundingSiteHint, "Unclaimed land · no town services", "Map key: Town · Landmark (market, temple or ford, on a name plate) · Potential site"} {
 			if !strings.Contains(strings.Join(frame.text, "\n"), want) {
 				t.Errorf("map did not describe the potential town site with %q", want)
 			}

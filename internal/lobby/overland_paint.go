@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"slices"
 	"strings"
 
 	"github.com/pridkett/doorgames-common/door"
@@ -115,7 +116,7 @@ func paintOverland(size image.Point, atlas *regionalAtlas, chart overlandMap, cu
 	chart.paintMapControls(p, &frame, mapBox, cursor)
 	legend := image.Rect(pad, size.Y-p.u(34), size.X-pad, size.Y-p.u(12))
 	paintOverlandLegend(p, legend)
-	frame.text = append(frame.text, "Map key: Town · Potential site · Encounter · Party · Route · Blocked · Fog of war",
+	frame.text = append(frame.text, "Map key: Town · Landmark (market, temple or ford, on a name plate) · Potential site · Encounter · Party · Route · Blocked · Fog of war",
 		"Town borders: blue yours · green ally · red rival · stone unaligned")
 	return frame
 }
@@ -128,6 +129,7 @@ func paintOverlandLegend(p *founderPainter, box image.Rectangle) {
 		draw  func(image.Point)
 	}{
 		{"Town", func(at image.Point) { paintOverlandTownKey(p, at) }},
+		{"Landmark", func(at image.Point) { paintOverlandPlateKey(p, at) }},
 		{"Potential site", func(at image.Point) { paintOverlandSiteFlag(p, at, false) }},
 		{"Encounter", func(at image.Point) { paintOverlandEncounter(p, at, p.u(5)) }},
 		{"Party", func(at image.Point) { paintOverlandPin(p, at.Add(image.Pt(0, p.u(4)))) }},
@@ -276,7 +278,11 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 				detail = "Travel here for healing and recovery."
 			}
 		case "market":
-			tag = "Market hub"
+			tag = "Market"
+			detail = "Buy and sell grain, timber and stone. Wagons can trade here from home."
+			if cursor.hex == origin {
+				detail = "Visit the stalls to buy and sell."
+			}
 		}
 	}
 	status := box(102, 125)
@@ -319,11 +325,7 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 			continue
 		}
 		link := image.Rect(content.Min.X, y-btnHeight, content.Max.X, y)
-		label := item.Label
-		if item.Key == 'M' {
-			label = "Market & shipping"
-		}
-		paintOverlandButton(p, frame, link, cursor, door.Key(item.Key), label, 0)
+		paintOverlandButton(p, frame, link, cursor, door.Key(item.Key), item.Label, 0)
 		y -= btnHeight + space
 	}
 	notes := append([]string{detail}, prices...)
@@ -704,4 +706,63 @@ func overlandLine(dst draw.Image, from, to image.Point, width int, ink color.Col
 		at := from.Add(image.Pt(i*dx/steps, i*dy/steps)).Sub(offset)
 		draw.Draw(dst, image.Rectangle{Min: at, Max: at.Add(size)}, fill, image.Point{}, draw.Src)
 	}
+}
+
+// overlandPlaceLabel is the name a map hex carries on a plate: markets,
+// temples and the pump house ford, the places the Routes screen talks about.
+func overlandPlaceLabel(tile frontier.Tile) string {
+	switch {
+	case tile.Service == "market" || tile.Service == "temple":
+		return tile.Landmark
+	case tile.At == travel.PumpHouse:
+		return "Pump house ford"
+	}
+	return ""
+}
+
+// paintOverlandPlaceLabels writes name plates under the known markets,
+// temples and the ford, when the hexes are large enough to carry them.
+func (m overlandMap) paintOverlandPlaceLabels(p *founderPainter, frame *overlandFrame) {
+	if frame.projection.stepX < float64(p.u(20)) {
+		return
+	}
+	// Markets first, then temples, then the ford: a plate that would cover
+	// one already drawn is left off.
+	var drawn []image.Rectangle
+	for _, rank := range []int{0, 1, 2} {
+		for _, cell := range frame.cells {
+			tile, known := m.terrain[cell.at]
+			label := overlandPlaceLabel(tile)
+			if !known || label == "" || overlandPlaceRank(tile) != rank {
+				continue
+			}
+			face := p.face(11, true)
+			width := font.MeasureString(face, label).Ceil() + p.u(10)
+			top := cell.center.Y + int(frame.projection.stepY*0.32)
+			plate := image.Rect(cell.center.X-width/2, top, cell.center.X+width/2, top+p.u(16))
+			overlaps := slices.ContainsFunc(drawn, func(r image.Rectangle) bool { return r.Overlaps(plate) })
+			if !plate.In(frame.chart) || overlaps {
+				continue
+			}
+			drawn = append(drawn, plate)
+			p.panel(plate, founderInk, founderBrass)
+			p.write(plate, label, 11, true, founderPaper, true)
+			frame.text = append(frame.text, "Map label: "+label)
+		}
+	}
+}
+
+func overlandPlaceRank(tile frontier.Tile) int {
+	switch tile.Service {
+	case "market":
+		return 0
+	case "temple":
+		return 1
+	}
+	return 2
+}
+
+func paintOverlandPlateKey(p *founderPainter, at image.Point) {
+	plate := image.Rect(at.X-p.u(9), at.Y-p.u(5), at.X+p.u(9), at.Y+p.u(5))
+	p.panel(plate, founderInk, founderBrass)
 }

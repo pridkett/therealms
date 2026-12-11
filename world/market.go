@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 )
@@ -58,12 +59,13 @@ type NeutralMarket struct {
 // TradeTown is what the Routes screen needs to know about the ruler's
 // town: its stores and building plans, so a market can say what helps.
 type TradeTown struct {
-	Name      string     `json:"name"`
-	Stores    town.Goods `json:"stores"`
-	Reserves  town.Goods `json:"reserves"`
-	Shortage  bool       `json:"grain_shortage,omitempty"`
-	Completed []string   `json:"completed_projects,omitempty"`
-	Queued    []string   `json:"queued_projects,omitempty"`
+	Name     string     `json:"name"`
+	Stores   town.Goods `json:"stores"`
+	Reserves town.Goods `json:"reserves"`
+	Shortage bool       `json:"grain_shortage,omitempty"`
+	// Plans are the buildings the town could fund next, in catalog order:
+	// not built, not already paid for, and with any prerequisite met.
+	Plans []string `json:"planned_projects,omitempty"`
 }
 
 type RoadCrisis struct {
@@ -91,4 +93,16 @@ func (c *Client) InstallMarketPack(ctx context.Context, req MarketPackInstall) (
 	var version MarketPackVersion
 	err := c.call(ctx, http.MethodPost, "/v1/admin/market-pack", req, &version)
 	return version, err
+}
+
+// NeutralMarketAt names the neutral market standing on a hex, if any:
+// Old March Market, or a generated March Market further east.
+func NeutralMarketAt(at travel.Hex) (string, bool) {
+	switch {
+	case at == frontier.Market:
+		return OldMarchMarket, true
+	case at.R == 0 && at.Q >= 12 && at.Q%12 == 0:
+		return MarchMarketID(at.Q/12 + 1), true
+	}
+	return "", false
 }

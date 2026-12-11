@@ -3,11 +3,13 @@ package worker
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strconv"
 
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/marketpack"
+	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
@@ -23,9 +25,11 @@ func describeTrade(ctx context.Context, tx *sql.Tx, state tradeCommandState, vie
 	view.Text = &pack
 	settlement := state.town
 	summary := world.TradeTown{Name: settlement.Name, Stores: settlement.Stores, Reserves: settlement.Reserves,
-		Shortage: settlement.Shortage, Completed: settlement.Completed}
-	for _, queued := range settlement.Queue {
-		summary.Queued = append(summary.Queued, queued.Project.ID)
+		Shortage: settlement.Shortage}
+	for _, project := range town.Catalog() {
+		if err := settlement.FundAvailability(project.ID); err == nil || errors.Is(err, town.ErrStock) {
+			summary.Plans = append(summary.Plans, project.ID)
+		}
 	}
 	view.Town = &summary
 	places := tradePlaces{pack: pack, region: state.region, home: state.home, homeName: settlement.Name, names: map[travel.Hex]string{}}

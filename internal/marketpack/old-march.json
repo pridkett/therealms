@@ -4,7 +4,7 @@
   "origin": "Original The Realms project content",
   "routes": {
     "title": "Routes and caravans",
-    "intro": "Your wagons carry grain, timber and stone between your town, the valley's markets and new settlement sites. Choose a wagon to give it orders, or a market to buy and sell.",
+    "intro": "Send wagons to buy, sell and settle. Choose a wagon or a market below.",
     "sections": {
       "wagons": "Your wagons",
       "markets": "Markets",
@@ -80,17 +80,17 @@
   "goods": {
     "grain": {
       "use": "Feeds your households. A town short of grain stops growing, and settler stores need grain before a wagon can found a new outpost.",
-      "need": "{project} needs {need} grain; your stores hold {have}.",
+      "need": "{project} calls for {need} grain; your stores hold {have}.",
       "spare": "Your stores hold {have} grain, enough for what you have planned."
     },
     "timber": {
       "use": "Raises buildings. Barracks, the guild and the settler stores are framed in timber, and outposts burn it as they grow.",
-      "need": "{project} needs {need} timber; your stores hold {have}.",
+      "need": "{project} calls for {need} timber; your stores hold {have}.",
       "spare": "Your stores hold {have} timber, enough for what you have planned."
     },
     "stone": {
       "use": "Builds what must last: the temple infirmary, the guild halls and the timber landing. Your own land may not yield it.",
-      "need": "{project} needs {need} stone; your stores hold {have}.",
+      "need": "{project} calls for {need} stone; your stores hold {have}.",
       "spare": "Your stores hold {have} stone, enough for what you have planned."
     }
   },
@@ -107,9 +107,9 @@
       "escorted": "Your company has seen grain safely across before."
     },
     "resolutions": {
-      "guard": "Guard the ford. Take your company to the pump house hex and set a watch for a grain wagon. The guards keep the load out of the water, though a fight there can wound them.",
-      "repair": "Mend the ford. Once two loads are lost, stand at the crossing and give 2 timber and 1 stone from your town's stores to raise a causeway. Every ruler's grain crosses safely after that.",
-      "abbey": "Buy from Lantern Abbey. After the second loss, Brother Anselm sells grain from the Abbey's cellars on the south road, which never crosses the ford."
+      "guard": "Take your company to the pump house hex and set a watch for a grain wagon. The guards keep the load out of the water, though a fight there can wound them.",
+      "repair": "Costs 2 timber and 1 stone from your town's stores. Once two loads are lost, stand at the crossing and your masons raise a causeway. Every ruler's grain crosses safely after that.",
+      "abbey": "After the second loss, Brother Anselm sells grain from the Abbey's cellars on the south road, which never crosses the ford."
     },
     "notices": {
       "escort": {

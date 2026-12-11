@@ -11,7 +11,6 @@ import (
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
-	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/internal/westgateui"
 	"github.com/pridkett/therealms/world"
@@ -79,9 +78,9 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 				}
 				items = append(items, screen.Item{Key: 'I', Label: label, Detail: status})
 			}
-			switch view.Location.Hex.At {
-			case frontier.Market:
-				items = append(items, screen.Item{Key: 'M', Label: "Market and shipping routes"})
+			if _, market := world.NeutralMarketAt(view.Location.Hex.At); market {
+				items = append(items, screen.Item{Key: 'M', Label: "Visit " + view.Location.Hex.Name, Detail: "Buy and sell grain, timber and stone"},
+					screen.Item{Key: 'R', Label: "Routes and caravans", Detail: "Your wagons, markets and road troubles"})
 			}
 			recruitment, err := client.Recruitment(ctx, scope)
 			if err != nil {
@@ -124,6 +123,11 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 			}
 			continue
 		case 'M':
+			if err := visitMarket(ctx, terminal, client, scope, view.Location.Hex.At); err != nil {
+				return err
+			}
+			continue
+		case 'R':
 			if err := manageRoutes(ctx, terminal, client, scope); err != nil {
 				return err
 			}

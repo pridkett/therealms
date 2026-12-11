@@ -105,6 +105,11 @@ type adventureMenu struct {
 	visible      []int
 	focused, top int
 	noteOffset   int
+	// sectioned menus draw informative rows with no key as section
+	// headings and show each row's detail beneath its label.
+	sectioned bool
+	// extra adds notes to the details panel for the focused item.
+	extra func(screen.Item) []string
 }
 
 type adventureMenuFrame struct {
@@ -229,7 +234,12 @@ func (m *adventureMenu) paint(size image.Point) adventureMenuFrame {
 	rowsBox := image.Rect(left, top, split, bottom)
 	panelBox := image.Rect(split+gutter, top, right, bottom)
 	frame := adventureMenuFrame{founderFrame: founderFrame{Image: p.NRGBA}, details: panelBox}
-	count := m.paintRows(p, rowsBox, &frame, paintAdventureMenuRow)
+	var count int
+	if m.sectioned {
+		count = m.paintSectionRows(p, rowsBox, &frame)
+	} else {
+		count = m.paintRows(p, rowsBox, &frame, paintAdventureMenuRow)
+	}
 	focus := m.focusedItem()
 	paintFounderPanel(p, panelBox)
 	inset := image.Rect(panelBox.Min.X+p.u(14), panelBox.Min.Y+p.u(11), panelBox.Max.X-p.u(14), panelBox.Max.Y-p.u(10))
@@ -276,6 +286,10 @@ func (m *adventureMenu) paint(size image.Point) adventureMenuFrame {
 // must not make) explains its empty preview instead of leaving it blank.
 func (m *adventureMenu) preview(focus screen.Item) (string, []string) {
 	notes := adventureMenuNotes(m.Menu, focus)
+	if m.extra != nil && m.focused >= 0 {
+		more := m.extra(focus)
+		notes = append(notes[:min(1, len(notes))], append(more, notes[min(1, len(notes)):]...)...)
+	}
 	if m.focused < 0 && len(m.visible) > 0 {
 		return "Nothing selected", append([]string{unfocusedHint}, notes...)
 	}

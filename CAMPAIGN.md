@@ -114,18 +114,79 @@ Record addressed notices on the recipient’s private Realms Messages board. BBS
 
 ## The valley’s neutral routes
 
-Old March Market is on the east road. Lantern Abbey provides temple rites
-on the south road. Visiting or surveying the market reveals its available
-stock and standing prices in Routes. Send an empty wagon to buy cargo or
-dispatch goods from home for a standing bid. The caravan reserves payment
-and physical stock, then settles at its destination.
+Routes and caravans opens with one line on what it is for, then groups
+everything under headings: **Your wagons**, **Markets**, **Road troubles**,
+**Settlement sites**, **Offers and contacts** and **Convoy watches**. Each
+row says in words what it is: a wagon has a name (Old Bramble, Swallowtail
+and so on, chosen from its serial number so it never changes) and a status
+such as “On the road to Old March Market to collect 3 timber. Arrives Fri
+6 PM.” Places are named, not numbered: home, landmarks, markets, trading
+partners, or “open country 3 hexes south-east of Westgate Ford.”
 
-Grain wagons from Old March Market face a washed-out ford. An eligible
-company on watch at the crossing can escort a shipment. A lost load refunds
-its purchase gold, and the second loss opens an alternate grain supply at
-Lantern Abbey. A ruler at the ford can fund a repair with two timber and
-one stone from town stock. The repaired road remains part of the same
-regional map and records the companies that escorted or repaired it.
+Old March Market is on the east road, four hexes from Westgate Ford.
+Maud Penhallow keeps its tally-board. Visiting or surveying the market
+puts it in Routes, and a party standing there can **Visit Old March
+Market** straight from the overland map. The stalls list each good with
+its price, the stock in the yard and what the town wants it for, read from
+the town’s real stores and the buildings it could fund next (“Temple
+infirmary calls for 6 stone; your stores hold 2”).
+
+Buying is one order. An empty wagon at home sets out, loads at the market
+and hauls the goods home; a wagon already parked at the market loads at
+once. The gold and the market’s stock are reserved when the order is
+placed, so both are waiting when the wagon arrives. A wagon turned back or
+seized before it loads returns the gold to the buyer and the stock to the
+market. Selling is also one trip: the wagon carries goods from home to a
+standing bid and comes back empty. The confirmation shows the total gold
+and the round-trip time before anything moves.
+
+The March road grows another market every twelve hexes east: March Market
+2 at 12,0, March Market 3 at 24,0 and so on. Each is a real neutral market
+with its own factor, seeded stock and a specialty in turn (timber, stone,
+grain). A hub sells its specialty a gold cheaper and will not buy it, and
+pays a gold more for the good it wants, so hauling between hubs is a slow
+but honest trade route. A hub appears in Routes once its hex is on the
+ruler’s map.
+
+### The drowned ford
+
+Hesper Marl, a carter, reports that the stopped winch at the Westgate Pump
+House has flooded the ford. Grain hauled home from the eastern markets
+crosses there; timber and stone ride high enough to cross safely. An
+unguarded grain wagon loses its load at the ford and the gold is refunded.
+The quest shows in Road troubles and offers three ways to settle it:
+
+- **Guard the ford.** A company standing on the pump house hex sets a
+  watch for a grain wagon and escorts it across.
+- **Mend the ford.** After two losses, a ruler at the crossing gives two
+  timber and one stone from town stores to raise a causeway. Every
+  ruler’s grain crosses safely after that.
+- **Buy from Lantern Abbey.** The second loss opens Brother Anselm’s
+  cellars on the south road, which never crosses the ford.
+
+The repaired road stays part of the regional map and records the companies
+that escorted or repaired it.
+
+### Map labels
+
+The overland map writes the names of markets, temples and the pump house
+ford on plates beneath their hexes when the chart is zoomed in far enough
+to read them. The legend calls these plates **Landmark**.
+
+### The market pack
+
+Every word of the Routes screens lives in the market pack
+(`internal/marketpack/old-march.json`, schema `realms.market-pack.v1`):
+the intro and section names, wagon names and status sentences, the market
+factors and their greetings, what each good is for, the ford’s story and
+the letters it sends. Install a revised pack with
+`therealms content install --manifest PATH --socket PATH --world-id ID`.
+A version names one set of words for good; raise the version to change
+them. Prices, stock and rules stay in the program.
+
+Portrait prompts for the market factors are in `art/market-factors.md`.
+Until those portraits are painted, the screens use the market and abbey
+hexes from the regional map.
 
 ## Check the joins
 

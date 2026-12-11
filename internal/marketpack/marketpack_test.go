@@ -56,8 +56,8 @@ func TestLoadRejectsIncompletePacks(t *testing.T) {
 }
 
 func TestFill(t *testing.T) {
-	got := Fill("{project} needs {need} stone; your stores hold {have}.", "project", "Temple infirmary", "need", "6", "have", "8")
-	if got != "Temple infirmary needs 6 stone; your stores hold 8." {
+	got := Fill("{project} calls for {need} stone; your stores hold {have}.", "project", "Temple infirmary", "need", "6", "have", "8")
+	if got != "Temple infirmary calls for 6 stone; your stores hold 8." {
 		t.Fatal(got)
 	}
 }
