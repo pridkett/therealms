@@ -168,11 +168,15 @@ func resultMenu(scene world.WestgateScene) screen.Menu {
 			info = []string{"The company broke away from the attackers."}
 		}
 	} else if signaturePalette(scene.Site) != "" {
-		title = scene.Title + " report"
-		info = []string{fmt.Sprintf("People brought to safety: %d", outcome.CrewSaved)}
-		if outcome.Outcome == expedition.Departed {
-			info = append(info, "The company completed its objective.")
+		switch outcome.Outcome {
+		case expedition.Departed:
+			title = scene.Title + ": mission complete"
+		case expedition.Defeated:
+			title = scene.Title + ": the company fell"
+		default:
+			title = scene.Title + ": the company withdrew"
 		}
+		info = signatureReport(scene)
 	} else if scene.ReliefCrew {
 		inspection := "Inspection lever still needs testing."
 		if scene.LeverTested {

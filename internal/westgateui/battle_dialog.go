@@ -51,7 +51,7 @@ func (b *board) paintDialog(field image.Image) image.Image {
 		menu := resultMenu(b.data)
 		title, next = menu.Title, menu.Items[0].Label
 		lines = menu.Info
-		height = 240
+		height = 290
 	}
 	d.Modal = screen.NewModal(g.Pixels, image.Pt(p.u(490), p.u(height)), image.Pt(p.u(12), p.u(10)))
 	d.PaintBackdrop(img, field, color.NRGBA{A: 155})

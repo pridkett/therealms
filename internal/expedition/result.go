@@ -108,6 +108,11 @@ func (b *battle) finish(outcome Outcome) {
 		if a.Crew == Lost {
 			result.CrewLost++
 		}
+		if a.Team == Crew && a.Crew == Safe {
+			result.Rescued = append(result.Rescued, a.Name)
+		} else if a.Team == Crew && a.Condition() != Conscious {
+			result.Lost = append(result.Lost, a.Name)
+		}
 		if a.Team == Party && a.Condition() == Conscious && a.Escaped {
 			eligible = append(eligible, a.ID)
 		}
@@ -117,6 +122,8 @@ func (b *battle) finish(outcome Outcome) {
 	} else if b.state.Orchard != nil {
 		result.HarvestReady = b.state.rescueComplete() && outcome == Departed && !b.state.ReliefCrew
 	}
+	result.FoesSlain = !slices.ContainsFunc(b.state.Actors, activeAmbusher) &&
+		(b.state.Signature == nil || b.state.Signature.RevivalRound == 0)
 	if outcome == Defeated {
 		result.Reprieved = b.reprieve()
 	} else {

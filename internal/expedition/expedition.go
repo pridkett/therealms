@@ -185,17 +185,21 @@ type Item struct {
 }
 
 type Result struct {
-	Outcome       Outcome     `json:"outcome"`
-	Duel          *DuelResult `json:"duel,omitempty"`
-	CrewSaved     int         `json:"crew_saved"`
-	CrewLost      int         `json:"crew_lost"`
-	CrossingOpen  bool        `json:"crossing_open"`
-	DrakeDefeated bool        `json:"drake_defeated"`
-	FreightReady  bool        `json:"freight_ready"`
-	HarvestReady  bool        `json:"harvest_ready,omitempty"`
-	Reprieved     string      `json:"reprieved,omitempty"`
-	Awards        []Award     `json:"awards"`
-	Items         []Item      `json:"items"`
+	Outcome   Outcome     `json:"outcome"`
+	Duel      *DuelResult `json:"duel,omitempty"`
+	CrewSaved int         `json:"crew_saved"`
+	CrewLost  int         `json:"crew_lost"`
+	// Rescued and Lost name the people a rescue saved or failed to save.
+	Rescued       []string `json:"rescued,omitempty"`
+	Lost          []string `json:"lost,omitempty"`
+	FoesSlain     bool     `json:"foes_slain,omitempty"`
+	CrossingOpen  bool     `json:"crossing_open"`
+	DrakeDefeated bool     `json:"drake_defeated"`
+	FreightReady  bool     `json:"freight_ready"`
+	HarvestReady  bool     `json:"harvest_ready,omitempty"`
+	Reprieved     string   `json:"reprieved,omitempty"`
+	Awards        []Award  `json:"awards"`
+	Items         []Item   `json:"items"`
 }
 
 type State struct {
