@@ -248,6 +248,11 @@ class Endpoint:
                 if err.code in (401, 403):
                     raise Problem(f"{self.describe()} refused the key (HTTP {err.code})",
                                   hint=f"check ${self.key_env}. {detail}")
+                if err.code == 402 or "HTTP 402" in detail:
+                    raise Problem(f"ElevenLabs refused for billing reasons (HTTP 402) via {self.describe()}",
+                                  hint="the account's plan does not cover this request. Music needs a paid plan; "
+                                       f"{fmt} may need a higher tier than mp3_44100_128 (try --format mp3_44100_128). "
+                                       f"{detail}")
                 if err.code == 422 or "output_format" in detail:
                     raise Problem(f"{self.describe()} rejected the request (HTTP {err.code})",
                                   hint=f"{detail}  If it names the format, try --format mp3_44100_128.")
