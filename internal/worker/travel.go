@@ -39,6 +39,32 @@ const travelMigration = `
 	FROM westgate_encounters;
 `
 
+// frontierVisitMigration remembers the hexes each party has stood on, so the
+// lobby can announce an encounter site the first time the party arrives.
+const frontierVisitMigration = `
+	CREATE TABLE frontier_visits (
+		world_id TEXT NOT NULL,
+		ruler_id TEXT NOT NULL,
+		q INTEGER NOT NULL,
+		r INTEGER NOT NULL,
+		PRIMARY KEY (world_id, ruler_id, q, r),
+		FOREIGN KEY (world_id, ruler_id) REFERENCES rulers(world_id, ruler_id)
+	) STRICT;
+	INSERT INTO frontier_visits(world_id, ruler_id, q, r)
+	SELECT world_id, ruler_id, q, r FROM travel_locations;
+`
+
+// recordFrontierVisit reports whether this is the party's first time on the hex.
+func recordFrontierVisit(ctx context.Context, tx *sql.Tx, scope world.Scope, at travel.Hex) (bool, error) {
+	result, err := tx.ExecContext(ctx, `INSERT INTO frontier_visits(world_id, ruler_id, q, r) VALUES (?, ?, ?, ?)
+		ON CONFLICT DO NOTHING`, scope.WorldID, scope.RulerID, at.Q, at.R)
+	if err != nil {
+		return false, err
+	}
+	added, err := result.RowsAffected()
+	return added == 1, err
+}
+
 var (
 	errTravelRevision = errors.New("the party location has changed; reopen the map before moving")
 	errTravelInterior = errors.New("finish the expedition or retreat before traveling overland")
@@ -264,6 +290,10 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err != nil {
 				return world.TravelReceipt{}, err
 			}
+			firstVisit, err := recordFrontierVisit(ctx, tx, scope, req.To)
+			if err != nil {
+				return world.TravelReceipt{}, err
+			}
 			if err := moveFollowers(ctx, tx, scope, from.Hex.At, req.To); err != nil {
 				return world.TravelReceipt{}, err
 			}
@@ -278,7 +308,7 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err != nil {
 				return world.TravelReceipt{}, err
 			}
-			return world.TravelReceipt{CommandID: req.CommandID, Cost: cost, View: view, Ambush: ambush}, nil
+			return world.TravelReceipt{CommandID: req.CommandID, Cost: cost, View: view, Ambush: ambush, FirstVisit: firstVisit}, nil
 		})
 }
 

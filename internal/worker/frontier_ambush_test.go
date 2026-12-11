@@ -193,3 +193,31 @@ func TestOpenWildernessBuildsEncounterChanceAcrossSteps(t *testing.T) {
 	}
 	t.Fatal("the daily encounter never arrived after repeated eligible wilderness steps")
 }
+
+func TestOverlandReceiptMarksTheFirstVisitToAHex(t *testing.T) {
+	config := testConfig(t)
+	config.Seed = "143"
+	client, _, ctx := runTimedWorld(t, config)
+	_, scope := createWestgateFounder(t, ctx, client, config.WorldID)
+	buildWestgateCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
+	view, err := client.Travel(ctx, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := view.Location.Hex.At
+	for i, step := range []struct {
+		to    travel.Hex
+		first bool
+	}{{travel.Hex{Q: start.Q + 1, R: start.R}, true}, {start, true}, {travel.Hex{Q: start.Q + 1, R: start.R}, false}} {
+		receipt, err := client.MoveOverland(ctx, world.TravelMove{
+			Scope: scope, CommandID: fmt.Sprintf("visit-%d", i), Revision: view.Location.Revision, To: step.to,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if receipt.FirstVisit != step.first {
+			t.Fatalf("step %d to %v: first visit = %v, want %v", i, step.to, receipt.FirstVisit, step.first)
+		}
+		view = receipt.View
+	}
+}

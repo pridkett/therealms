@@ -228,7 +228,9 @@ func TestHostedOverlandChartRetainsSelectionOnResizeAndTravelsByMouse(t *testing
 		}
 	}
 	press(fmt.Sprintf("\x1b[<35;%d;%dM", mouse.X, mouse.Y), "Selected: Old causeway", expanded)
-	press(fmt.Sprintf("\x1b[<0;%d;%dM", mouse.X, mouse.Y), "Selected: Old causeway", expanded)
+	// The first arrival at the tannery's hex announces the encounter.
+	press(fmt.Sprintf("\x1b[<0;%d;%dM", mouse.X, mouse.Y), "Encounter found", expanded)
+	press("C", "Selected: Old causeway", expanded)
 	if !strings.Contains(term.output.String()[start:], "94 movement left") {
 		t.Fatal("click did not spend exactly one overland step")
 	}
@@ -317,7 +319,7 @@ func TestHostedOverlandOpensTanneryBattleFromTheCauseway(t *testing.T) {
 	foundSharedDoorParty(t, ctx, client, scope)
 	term := openSharedDoorCaller(t, client, 42)
 	pressSharedDoor(t, term, "T", "Nearby encounter · Cinder Tannery")
-	pressSharedDoor(t, term, "1", "[A] Investigate here")
+	pressSharedDoor(t, term, "1", "Encounter found")
 	pressSharedDoor(t, term, "A", "Vat passage")
 	pressSharedDoor(t, term, "N", "[E End turn]")
 	pressSharedDoor(t, term, "Q", "In an encounter near")

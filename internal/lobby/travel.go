@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"image"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
@@ -171,6 +172,19 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		if receipt.View.Settlement != nil {
 			notice = settlementArrival(*receipt.View.Settlement)
 		}
+		if sites := overlandSites(receipt.View.Location.Hex.At); receipt.FirstVisit && len(sites) > 0 {
+			investigate, err := announceEncounter(terminal, sites)
+			if err != nil {
+				return err
+			}
+			if investigate {
+				notice, err = overlandActionResult(investigateOverland(ctx, terminal, client, scope, sites, sound))
+				if err != nil {
+					return err
+				}
+				cursor.focused, cursor.drag = false, nil
+			}
+		}
 	}
 }
 
@@ -262,4 +276,44 @@ func overlandActionResult(err error) (string, error) {
 	default:
 		return "", err
 	}
+}
+
+// announceEncounter stops the party the first time it reaches an encounter
+// site, so the site cannot hide among the map markers. It reports whether the
+// player chose to investigate right away.
+func announceEncounter(terminal *door.Session, sites []expedition.SignatureSite) (bool, error) {
+	site := sites[0]
+	info := []string{"Your party has come upon " + site.Name + ".", site.Objective}
+	if site.Arrival != "" {
+		info = append(info, site.Arrival)
+	}
+	for _, other := range sites[1:] {
+		info = append(info, "Also here: "+other.Name+".")
+	}
+	info = append(info, "Press A on the map whenever you stand here to investigate.")
+	menu := screen.Menu{
+		Title: "Encounter found",
+		Info:  info,
+		Items: []screen.Item{{Key: 'A', Label: "Investigate now"}, {Key: 'C', Label: "Continue on the map"}},
+		Theme: screen.Amber,
+	}
+	picture := encounterArt(site)
+	chosen, err := chooseAdventureWorkspace(terminal, terminal.GetKey, menu, func(screen.Item) image.Image { return picture }, paintAmbushBriefing)
+	return chosen == 0, err
+}
+
+// encounterArt prefers the site's briefing plate and falls back to its
+// painted map art.
+func encounterArt(site expedition.SignatureSite) image.Image {
+	if picture := signatureBriefingArt(site.ID); picture != nil {
+		return picture
+	}
+	atlas, err := loadRegionalAtlas()
+	if err != nil {
+		return nil
+	}
+	if site.ID == world.WestgateSite {
+		return atlas.terrain[overlandMillSwatch]
+	}
+	return atlas.terrain[overlandArchSwatch]
 }
