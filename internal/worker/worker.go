@@ -309,6 +309,7 @@ func (s *store) routes() http.Handler {
 	s.templeRoutes(mux)
 	s.townRoutes(mux)
 	s.tradeRoutes(mux)
+	s.marketPackRoutes(mux)
 	s.armyRoutes(mux)
 	s.fieldBattleRoutes(mux)
 	s.siegeRoutes(mux)

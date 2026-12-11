@@ -25,11 +25,9 @@ func TestHostedKittyOpensTheNeutralMarketAndShipsAStandingBid(t *testing.T) {
 		}
 	}
 	terminal := openSharedDoorCaller(t, client, 42)
-	pressSharedDoor(t, terminal, "T", "Market and shipping routes")
-	pressSharedDoor(t, terminal, "M", "Old March Market")
-	pressSharedDoor(t, terminal, "2", "Ship goods to the market")
-	pressSharedDoor(t, terminal, "2", "Stone")
-	pressSharedDoor(t, terminal, "3", "How much stone?")
+	pressSharedDoor(t, terminal, "T", "Visit Old March Market")
+	pressSharedDoor(t, terminal, "M", "Maud Penhallow")
+	pressSharedDoor(t, terminal, "6", "How much stone?")
 	pressSharedDoor(t, terminal, "2\r", "Sell 2 stone for 4 gold")
 	pressSharedDoor(t, terminal, "Y", "Your route order was recorded.")
 	pressSharedDoor(t, terminal, "B", "Westgate overland map")

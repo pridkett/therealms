@@ -10,6 +10,7 @@ import (
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/marketpack"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
@@ -125,9 +126,9 @@ func TestWagonRouteStatusExplainsPausedCrossing(t *testing.T) {
 		Wagon: caravan.Wagon{At: travel.Hex{Q: 2}, Battle: "crossing-fight", PausedLeg: 11 * time.Minute},
 		ETA:   time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC),
 	}
-	status := wagonRouteStatus(wagon)
-	if !strings.Contains(status, "Delayed by a battle at 2,0") ||
-		!strings.Contains(status, "11m0s on this leg after release") || strings.Contains(status, "arrives") {
+	status := wagonRouteStatus(marketpack.MustBuiltin(), world.TradeView{}, wagon)
+	if !strings.Contains(status, "Caught in a fight at River bend") ||
+		!strings.Contains(status, "11m0s left on this leg") || strings.Contains(status, "Arrives") {
 		t.Fatalf("misleading date for a paused wagon: %q", status)
 	}
 }

@@ -65,3 +65,15 @@ func TestRegionalRoadNetworkKeepsCorridorsAndRemovesTheGrid(t *testing.T) {
 		}
 	}
 }
+
+func TestBearingAndDistanceNameDirections(t *testing.T) {
+	home := travel.Hex{}
+	for at, want := range map[travel.Hex]string{{Q: 4}: "east", {Q: -3}: "west", {R: 2}: "south-east", {Q: -2, R: 2}: "south-west", {R: -2}: "north-west", {Q: 2, R: -2}: "north-east"} {
+		if got := Bearing(home, at); got != want {
+			t.Errorf("bearing to %v = %q, want %q", at, got, want)
+		}
+	}
+	if Distance(home, travel.Hex{Q: 2, R: -2}) != 2 || Distance(home, travel.Hex{Q: 3, R: 1}) != 4 {
+		t.Error("axial distance is wrong")
+	}
+}
