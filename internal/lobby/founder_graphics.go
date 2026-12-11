@@ -10,6 +10,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/pointer"
 	"github.com/pridkett/therealms/internal/realmspaint"
 	imagescale "golang.org/x/image/draw"
 	"golang.org/x/image/font"
@@ -103,6 +104,9 @@ func readFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport sc
 	shortcut func(key, focus door.Key) door.Key) (door.Key, door.Key, error) {
 	for {
 		key, err := terminal.GetKey()
+		if err == nil {
+			key, err = pointer.Latest(terminal, key)
+		}
 		if err != nil {
 			return 0, focus, err
 		}
@@ -251,7 +255,7 @@ func (p *founderPainter) face(size int, bold bool) font.Face {
 }
 
 func (p *founderPainter) fill(box image.Rectangle, ink color.Color) {
-	draw.Draw(p.NRGBA, box, image.NewUniform(ink), image.Point{}, draw.Over)
+	realmspaint.Fill(p.NRGBA, box, ink)
 }
 
 func (p *founderPainter) panel(box image.Rectangle, paper, border color.Color) {

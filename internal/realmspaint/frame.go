@@ -24,6 +24,15 @@ var (
 )
 
 func Backdrop(dst draw.Image, units func(int) int) {
+	if cached := backdrops.lookup(dst, units); cached != nil {
+		copyPixels(dst, cached)
+		return
+	}
+	paintBackdrop(dst, units)
+	backdrops.store(dst, units)
+}
+
+func paintBackdrop(dst draw.Image, units func(int) int) {
 	bounds := dst.Bounds()
 	if view := Landscape(); view != nil {
 		source := view.Bounds()
@@ -97,6 +106,58 @@ func Rule(dst draw.Image, from, to, y int, units func(int) int) {
 	Diamond(dst, image.Pt(middle, y), units(4), Gold)
 }
 
+// Fill composites ink over box. The standard library has no fast path for
+// drawing onto *image.NRGBA, so that case blends here with the same integer
+// arithmetic draw.Draw would use, giving identical pixels far faster.
 func Fill(dst draw.Image, box image.Rectangle, ink color.Color) {
-	draw.Draw(dst, box, image.NewUniform(ink), image.Point{}, draw.Over)
+	nrgba, ok := dst.(*image.NRGBA)
+	if !ok {
+		draw.Draw(dst, box, image.NewUniform(ink), image.Point{}, draw.Over)
+		return
+	}
+	box = box.Intersect(nrgba.Rect)
+	if box.Empty() {
+		return
+	}
+	sr, sg, sb, sa := ink.RGBA()
+	const m = 0xffff
+	if sa == m {
+		solid := color.NRGBAModel.Convert(ink).(color.NRGBA)
+		for y := box.Min.Y; y < box.Max.Y; y++ {
+			row := nrgba.Pix[nrgba.PixOffset(box.Min.X, y):nrgba.PixOffset(box.Max.X, y)]
+			for i := 0; i < len(row); i += 4 {
+				px := row[i : i+4 : i+4]
+				px[0], px[1], px[2], px[3] = solid.R, solid.G, solid.B, solid.A
+			}
+		}
+		return
+	}
+	a := m - sa
+	// Fills land on long runs of one color, so remember the last blend.
+	var last, out [4]uint8
+	primed := false
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		row := nrgba.Pix[nrgba.PixOffset(box.Min.X, y):nrgba.PixOffset(box.Max.X, y)]
+		for i := 0; i < len(row); i += 4 {
+			px := row[i : i+4 : i+4]
+			in := [4]uint8{px[0], px[1], px[2], px[3]}
+			if !primed || in != last {
+				da := uint32(in[3]) * 0x101
+				dr := uint32(in[0]) * 0x101 * da / m
+				dg := uint32(in[1]) * 0x101 * da / m
+				db := uint32(in[2]) * 0x101 * da / m
+				r := (dr*a)/m + sr
+				g := (dg*a)/m + sg
+				b := (db*a)/m + sb
+				al := (da*a)/m + sa
+				r, g, b, al = r&m, g&m, b&m, al&m
+				if al != 0 && al != m {
+					r, g, b = r*m/al, g*m/al, b*m/al
+				}
+				out = [4]uint8{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), uint8(al >> 8)}
+				last, primed = in, true
+			}
+			px[0], px[1], px[2], px[3] = out[0], out[1], out[2], out[3]
+		}
+	}
 }

@@ -185,6 +185,20 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 	if panel.Empty() {
 		return
 	}
+	// The painted ground depends only on the chart's view, not on what the
+	// pointer highlights, so hover repaints reuse it.
+	key := overlandGroundKey{atlas: atlas, center: center, radius: radius, panel: panel, size: p.Bounds().Size()}
+	if !m.ground.restore(key, p.NRGBA, frame) {
+		m.paintGround(p, atlas, frame, center, radius)
+		m.ground.save(key, p.NRGBA, frame)
+	}
+	clipped := *p
+	clipped.NRGBA = p.NRGBA.SubImage(panel).(*image.NRGBA)
+	m.paintOverlandRoutes(&clipped, frame.cells, cursor, route)
+}
+
+func (m overlandMap) paintGround(p *founderPainter, atlas *regionalAtlas, frame *overlandFrame, center travel.Hex, radius int) {
+	panel := frame.chart
 
 	// Choose a hex scale by height and fill additional columns on wider terminals.
 	nativeSize := atlas.size.Add(image.Pt(radius*2*overlandStrideX, radius*2*overlandStrideY))
@@ -260,9 +274,6 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 		}
 	}
 	imagescale.CatmullRom.Scale(p.NRGBA, panel, native, native.Bounds(), draw.Over, nil)
-	clipped := *p
-	clipped.NRGBA = p.NRGBA.SubImage(panel).(*image.NRGBA)
-	m.paintOverlandRoutes(&clipped, frame.cells, cursor, route)
 }
 
 func (a *regionalAtlas) paintFog(dst *image.NRGBA, box image.Rectangle, at travel.Hex) {
