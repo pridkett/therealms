@@ -65,3 +65,39 @@ func TestSitesArePaintedFromTheBestiarySheets(t *testing.T) {
 		}
 	}
 }
+
+func TestOverlaysFollowTheirRules(t *testing.T) {
+	shadow := overlayRule{Tile: "shadow", On: []string{"*-floor"}, North: []string{"*-wall", "*-wall-top"}, Blend: "multiply"}
+	if err := shadow.check(); err != nil {
+		t.Fatal(err)
+	}
+	under := neighbours{"tannery-wall", "tannery-floor", "tannery-floor", "tannery-floor"}
+	open := neighbours{"tannery-floor", "tannery-floor", "tannery-floor", "tannery-floor"}
+	if !shadow.applies("tannery-floor", under, expedition.Point{X: 3, Y: 2}) {
+		t.Error("a floor under a wall should take the wall's shadow")
+	}
+	if shadow.applies("tannery-floor", open, expedition.Point{X: 3, Y: 4}) || shadow.applies("tannery-wall", under, expedition.Point{X: 3, Y: 2}) {
+		t.Error("the shadow should lie only on floor under a wall")
+	}
+	stains := overlayRule{Tile: "stain", On: []string{"stone"}, Chance: 0.25, seed: 7}
+	hits := 0
+	for y := 1; y <= 40; y++ {
+		for x := 1; x <= 40; x++ {
+			if stains.applies("stone", open, expedition.Point{X: x, Y: y}) {
+				hits++
+			}
+		}
+	}
+	if hits < 300 || hits > 500 {
+		t.Errorf("a quarter chance should stain about 400 of 1600 squares, stained %d", hits)
+	}
+	for _, bad := range []overlayRule{{Tile: "x"}, {Tile: "x", On: []string{"a"}, Chance: 2}, {Tile: "x", On: []string{"a"}, Blend: "glow"}} {
+		if bad.check() == nil {
+			t.Errorf("%+v should be refused", bad)
+		}
+	}
+	_, overlays, err := paintedSite("signature")
+	if err != nil || len(overlays) == 0 {
+		t.Fatalf("the signature sites should load their overlays: %v", err)
+	}
+}

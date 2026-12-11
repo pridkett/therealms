@@ -35,6 +35,9 @@ type atlas struct {
 	// painted holds the bestiary's painted tiles, each key's variants at
 	// 128 pixels; they win over the 32-pixel cells.
 	painted map[string][]image.Image
+	// overlays are painted effects laid over the ground: stains, puddles,
+	// shadows under walls, pools of light, chosen square by square.
+	overlays []overlayRule
 }
 
 type roomArt struct {
@@ -493,11 +496,14 @@ func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, cam
 				continue
 			}
 			base, feature := terrain(tile, p, data)
+			ground := a.groundKey(data, p)
 			if prefix := scenePalette(data); prefix != "" {
-				face := y < len(data.Tiles) && data.Tiles[y][x-1].Kind != "" && data.Tiles[y][x-1].Kind != expedition.Wall
-				a.drawSignatureTerrain(dst, at, prefix, tile, res, p, face)
+				a.signature.drawAt(dst, ground, at, res, p)
+				a.signature.drawOverlays(dst, at, res, p, ground, a.groundNeighbours(data, p))
+				a.drawSignatureObject(dst, at, prefix, tile, res, p)
 			} else {
 				a.room.drawAt(dst, base, at, res, p)
+				a.room.drawOverlays(dst, at, res, p, ground, a.groundNeighbours(data, p))
 			}
 			if data.Site != world.DuelSite {
 				for _, decal := range a.decals[p] {

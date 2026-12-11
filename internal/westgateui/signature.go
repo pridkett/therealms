@@ -56,17 +56,21 @@ func loadSignatureArt(assets artwork, site string) (artwork, error) {
 	return assets, err
 }
 
-func (a artwork) drawSignatureTerrain(dst draw.Image, at image.Point, palette string, tile expedition.Tile, res int, p expedition.Point, face bool) {
-	floor := palette + "-floor"
-	if tile.Kind == expedition.Wall && tile.Object != "lowered-portcullis" {
-		// The painted walls are seen from the front, so only a wall with
-		// open floor below it shows its face; the rest of the mass is top.
-		floor = palette + "-wall"
-		if top := palette + "-wall-top"; !face && len(a.signature.painted[top]) > 0 {
-			floor = top
-		}
+// signatureGround is the ground key under a signature-site square.
+func (a artwork) signatureGround(palette string, tile expedition.Tile, face bool) string {
+	if tile.Kind != expedition.Wall || tile.Object == "lowered-portcullis" {
+		return palette + "-floor"
 	}
-	a.signature.drawAt(dst, floor, at, res, p)
+	// The painted walls are seen from the front, so only a wall with open
+	// floor below it shows its face; the rest of the mass is top.
+	if top := palette + "-wall-top"; !face && len(a.signature.painted[top]) > 0 {
+		return top
+	}
+	return palette + "-wall"
+}
+
+// drawSignatureObject draws a signature square's object or cover.
+func (a artwork) drawSignatureObject(dst draw.Image, at image.Point, palette string, tile expedition.Tile, res int, p expedition.Point) {
 	if tile.Object != "" {
 		a.signature.drawAt(dst, tile.Object, at, res, p)
 	} else if tile.Cover {

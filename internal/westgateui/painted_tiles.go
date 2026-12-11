@@ -16,17 +16,24 @@ import (
 // each board key to its variants, each a stack of 128-pixel cells; a
 // variant ending in "flip" is mirrored, for more floor from the same art.
 func paintedTiles(site string) (map[string][]image.Image, error) {
+	tiles, _, err := paintedSite(site)
+	return tiles, err
+}
+
+// paintedSite reads a site's painted tiles and the overlays laid on them.
+func paintedSite(site string) (map[string][]image.Image, []overlayRule, error) {
 	dir := "bestiary/sites/" + site + "/"
 	var manifest struct {
-		Format string              `json:"format"`
-		Tiles  map[string][]string `json:"tiles"`
+		Format   string              `json:"format"`
+		Tiles    map[string][]string `json:"tiles"`
+		Overlays []overlayRule       `json:"overlays"`
 	}
 	raw, err := readBestiary(dir + "tiles.json")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Format != "realms.painted-tiles.v1" {
-		return nil, fmt.Errorf("%stiles.json: not a painted tile map: %v", dir, err)
+		return nil, nil, fmt.Errorf("%stiles.json: not a painted tile map: %v", dir, err)
 	}
 	sheets := map[string]image.Image{}
 	tiles := make(map[string][]image.Image, len(manifest.Tiles))
@@ -38,19 +45,19 @@ func paintedTiles(site string) (map[string][]image.Image, error) {
 				var sheet string
 				var col, row int
 				if _, err := fmt.Sscan(layer, &sheet, &col, &row); err != nil {
-					return nil, fmt.Errorf("%stiles.json: %s has a bad layer %q", dir, key, layer)
+					return nil, nil, fmt.Errorf("%stiles.json: %s has a bad layer %q", dir, key, layer)
 				}
 				img := sheets[sheet]
 				if img == nil {
 					var ok bool
 					if img, ok = bestiaryImage(dir + sheet + ".png"); !ok {
-						return nil, fmt.Errorf("%stiles.json: %s names a missing sheet %q", dir, key, sheet)
+						return nil, nil, fmt.Errorf("%stiles.json: %s names a missing sheet %q", dir, key, sheet)
 					}
 					sheets[sheet] = img
 				}
 				at := img.Bounds().Min.Add(image.Pt(col, row).Mul(sheetCell))
 				if !image.Rect(0, 0, sheetCell, sheetCell).Add(at).In(img.Bounds()) {
-					return nil, fmt.Errorf("%stiles.json: %s reaches past %s.png", dir, key, sheet)
+					return nil, nil, fmt.Errorf("%stiles.json: %s reaches past %s.png", dir, key, sheet)
 				}
 				draw.Draw(cell, cell.Bounds(), img, at, draw.Over)
 			}
@@ -60,7 +67,16 @@ func paintedTiles(site string) (map[string][]image.Image, error) {
 			tiles[key] = append(tiles[key], cell)
 		}
 	}
-	return tiles, nil
+	for i, rule := range manifest.Overlays {
+		if len(tiles[rule.Tile]) == 0 {
+			return nil, nil, fmt.Errorf("%stiles.json: overlay %d lays %q, which has no painted cells", dir, i, rule.Tile)
+		}
+		if err := rule.check(); err != nil {
+			return nil, nil, fmt.Errorf("%stiles.json: overlay %d: %v", dir, i, err)
+		}
+		manifest.Overlays[i].seed = uint32(i+1) * 0x27d4eb2d
+	}
+	return tiles, manifest.Overlays, nil
 }
 
 // paintedVariant picks one of a key's variants for a square, the same each
@@ -94,10 +110,10 @@ func (a atlas) drawAt(dst draw.Image, key string, at image.Point, res int, p exp
 
 // withPainted gives an atlas the painted tiles of a site, when they load.
 func (a atlas) withPainted(site string) atlas {
-	tiles, err := paintedTiles(site)
+	tiles, overlays, err := paintedSite(site)
 	if err != nil {
 		return a
 	}
-	a.painted = tiles
+	a.painted, a.overlays = tiles, overlays
 	return a
 }
