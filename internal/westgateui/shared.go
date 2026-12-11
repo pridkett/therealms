@@ -60,8 +60,12 @@ func (b *board) installScene(scene world.WestgateScene, events []expedition.Even
 	if b.menuKind == "actions" && scene.Revision != b.data.Revision {
 		b.closeActions()
 	}
-	oldActive := b.data.Active
+	oldActive, before := b.data.Active, b.data.Actors
 	b.data, b.cues = scene, events
+	b.moves = nil
+	if !b.reduced {
+		b.moves = newMovePlayback(before, scene, events)
+	}
 	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""
 	if oldActive != scene.Active && !b.waitingForAlly() {
 		b.focus = sceneFocus(scene)

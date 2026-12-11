@@ -147,12 +147,6 @@ func showRoster(session *door.Session, scene world.WestgateScene) error {
 	return err
 }
 
-func showResult(session *door.Session, scene world.WestgateScene) error {
-	menu := resultMenu(scene)
-	_, err := screen.Choose(menuPort{session}, session.GetKey, menu)
-	return err
-}
-
 func resultMenu(scene world.WestgateScene) screen.Menu {
 	outcome := scene.Result
 	crossing := "Channel still flooded"

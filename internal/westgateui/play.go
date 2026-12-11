@@ -55,6 +55,8 @@ type board struct {
 	cues           []expedition.Event
 	reduced        bool
 	animation      *animation
+	moves          *movePlayback
+	movesShown     int
 	lastFrame      string
 	menu           []expedition.Command
 	menuKind       string
@@ -111,12 +113,9 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 			if b.duel.ID != "" {
 				return ShowDuelRecap(session, scope.RulerID, b.duel)
 			}
-			if b.data.Site == expedition.AmbushSite {
-				b.menuKind = "report"
-				b.repaint, b.focusDirty = true, true
-				return screen.WithKitty(session, b.run)
-			}
-			return showResult(session, b.data)
+			b.menuKind = "report"
+			b.repaint, b.focusDirty = true, true
+			return screen.WithKitty(session, b.run)
 		}
 		b.repaint, b.focusDirty = true, true
 		b.menu, b.menuKind = nil, ""
@@ -189,7 +188,7 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 			b.sound.play(b.data.Revision, b.cues)
 			b.cues = nil
 		}
-		if b.data.Result != nil && b.menuKind != "report" {
+		if b.data.Result != nil && b.menuKind != "report" && b.moves == nil {
 			return nil
 		}
 		key, ready, err := b.port.KeyWithin(50 * time.Millisecond)
@@ -205,7 +204,7 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 		}
 		if !ready {
 			discardPointer = false
-			if b.animationFrame() != b.lastFrame {
+			if b.animationFrame() != b.lastFrame || b.moves != nil && b.moves.step(time.Now()) != b.movesShown {
 				b.repaint, b.focusDirty = true, true
 			}
 			continue
@@ -238,9 +237,10 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 			overrides = map[string]string{b.animation.actor: frame}
 		}
 		if b.firstPerson {
+			b.moves = nil // the first-person view shows the receipt as is
 			b.projection = b.assets.firstPerson(b.data, sceneFocus(b.data), b.facing, overrides)
 		} else {
-			b.background = b.assets.sceneAt(b.data, b.layout.camera, overrides, b.layout.tilePixels)
+			b.background = b.assets.sceneAt(b.movingScene(), b.layout.camera, overrides, b.layout.tilePixels)
 		}
 		if b.layout != b.placedView {
 			b.clear()
@@ -712,7 +712,7 @@ func (b *board) key(key door.Key) (bool, error) {
 	case 'M':
 		b.reduced = !b.reduced
 		if b.reduced {
-			b.animation = nil
+			b.animation, b.moves = nil, nil
 			b.status = "Reduced motion on."
 		} else {
 			b.status = "Reduced motion off."

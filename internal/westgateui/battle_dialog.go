@@ -46,9 +46,10 @@ func (b *board) paintDialog(field image.Image) image.Image {
 	title, height := d.title, min(10, len(b.menu))*23+100
 	report := b.menuKind == "report"
 	var lines []string
+	next := ""
 	if report {
 		menu := resultMenu(b.data)
-		title = menu.Title
+		title, next = menu.Title, menu.Items[0].Label
 		lines = menu.Info
 		height = 240
 	}
@@ -75,7 +76,7 @@ func (b *board) paintDialog(field image.Image) image.Image {
 		}
 		realmspaint.Fill(img, d.accept, battleFocus)
 		realmspaint.Edge(img, d.accept, battleGold)
-		p.text(d.accept, "Continue overland", 15, true, battleGold, true)
+		p.text(d.accept, next, 15, true, battleGold, true)
 		return img
 	}
 	d.top = min(d.top, d.selected)
@@ -211,7 +212,7 @@ func (b *board) paintDialogText() error {
 	if b.menuKind == "report" {
 		menu := resultMenu(b.data)
 		lines = append([]string{menu.Title}, menu.Info...)
-		lines = append(lines, "Continue overland")
+		lines = append(lines, menu.Items[0].Label)
 	} else {
 		for i := b.dialog.top; i < min(len(b.menu), b.dialog.top+b.dialog.rows); i++ {
 			label := actionLabel(b.menu[i], b.data)
