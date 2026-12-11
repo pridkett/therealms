@@ -14,7 +14,7 @@ The machinery lives in three places:
 | Which sound plays when, track settings and event mappings | [assets/audio/score.json](assets/audio/score.json), the single source of truth |
 | Generation prompts | [Suno music prompts](assets/audio/prompts/SUNO.md) and [ElevenLabs effect prompts](assets/audio/prompts/ELEVENLABS.md) |
 | Playback | [internal/doorsound](internal/doorsound) (effects and music buses), [internal/westgateui/sound.go](internal/westgateui/sound.go) (battle board), scene calls in [internal/lobby](internal/lobby) |
-| Placeholders and import | [assets/audio/placeholders.py](assets/audio/placeholders.py) and [assets/audio/import.py](assets/audio/import.py) |
+| Placeholders, generation and import | [assets/audio/placeholders.py](assets/audio/placeholders.py), [assets/audio/elevenlabs.py](assets/audio/elevenlabs.py) and [assets/audio/import.py](assets/audio/import.py) |
 
 ## What a sound from The Realms sounds like
 
@@ -185,9 +185,14 @@ recording or a finished original design, such as the six pump-house cues from
 
 To replace a placeholder:
 
-1. Generate with the prompt for that ID in [SUNO.md](assets/audio/prompts/SUNO.md)
-   or [ELEVENLABS.md](assets/audio/prompts/ELEVENLABS.md).
-2. Import with `python3 assets/audio/import.py music|cue <id> <file> [...]`.
+1. Generate with the prompt for that ID. For effects,
+   `python3 assets/audio/elevenlabs.py generate <id>` calls the ElevenLabs
+   API with the prompt in [ELEVENLABS.md](assets/audio/prompts/ELEVENLABS.md),
+   and `elevenlabs.py pick <id> <take>` imports the take you choose. Music is
+   made by hand on Suno's website from [SUNO.md](assets/audio/prompts/SUNO.md),
+   because Suno has no public API.
+2. Import music, and any effect not imported by `pick`, with
+   `python3 assets/audio/import.py music|cue <id> <file> [...]`.
    It cuts, folds the loop seam, levels, encodes and marks the entry `final`.
 3. Run `go test ./assets/audio`. It checks that every ID has a file, fits its
    TAP bus and has a prompt.
