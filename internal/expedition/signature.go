@@ -94,6 +94,20 @@ func (s State) signatureTile(at Point) Tile {
 	if slices.Contains(layout.Exits[:], at) {
 		return Tile{Kind: Door, Cost: 1, Passable: true, Exit: true}
 	}
+	if f := layout.Fixture; f != nil && f.Feature == MoveBookcase {
+		// The bookcase stands in the gap in the shelves. Rolled aside, it
+		// rests on the square beside the gap, where it gives cover.
+		switch {
+		case at == f.Toggle && !s.Signature.Changed:
+			return Tile{Kind: Wall, Object: f.Object, Opaque: true}
+		case at == f.Toggle:
+			return Tile{Kind: Floor, Passable: true, Cost: 1}
+		case at == f.At && s.Signature.Changed:
+			return Tile{Kind: Boards, Passable: true, Cost: 1, Cover: true, Object: f.Object + "-moved"}
+		case at == f.At:
+			return Tile{Kind: Boards, Passable: true, Cost: 1}
+		}
+	}
 	if f := layout.Fixture; f != nil && at == f.At {
 		return Tile{Kind: Boards, Passable: true, Cost: 1, Object: f.Object}
 	}
@@ -214,6 +228,10 @@ func (b *battle) signatureIntent(actor *Actor, cmd Command) (intent, error) {
 		return intent{}, illegal("the fixture is unavailable here")
 	} else {
 		at, target = layout.Fixture.At, layout.Fixture.Object
+		if cmd.Kind == MoveBookcase {
+			// Stand beside the bookcase itself, in its gap in the shelves.
+			at = layout.Fixture.Toggle
+		}
 	}
 	if cmd.Target != target || actor.AP < 3 || !touch(b.state, actor.At, at) {
 		return intent{}, illegal("stand beside the fixture with three action points")

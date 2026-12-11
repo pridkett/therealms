@@ -58,7 +58,7 @@ func loadSignatureArt(assets artwork, site string) (artwork, error) {
 
 // signatureGround is the ground key under a signature-site square.
 func (a artwork) signatureGround(palette string, tile expedition.Tile, face bool) string {
-	if tile.Kind != expedition.Wall || tile.Object == "lowered-portcullis" {
+	if tile.Kind != expedition.Wall || tile.Object != "" {
 		return palette + "-floor"
 	}
 	// The painted walls are seen from the front, so only a wall with open
