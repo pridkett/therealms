@@ -1,6 +1,6 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it.",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. A layer 'sheet column row x0 y0 x1 y1 > X0 Y0 X1 Y1' scales part of its cell onto another part: the channel halves keep one kerb each and stretch the water to meet in the middle. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one, cut along its own painted stones and leaves.",
   "tiles": {
     "stone": [
       "terrain 0 0",
@@ -36,13 +36,13 @@
       "terrain 5 1"
     ],
     "water-north": [
-      "terrain 6 1"
+      "terrain 6 1 0 0 128 29 > 0 0 128 29 + terrain 6 1 0 31 128 100 > 0 29 128 128"
     ],
     "water-south": [
-      "terrain 7 1"
+      "terrain 7 1 0 31 128 100 > 0 0 128 101 + terrain 7 1 0 101 128 128 > 0 101 128 128"
     ],
     "bridge": [
-      "terrain 6 1 + objects 3 0"
+      "terrain 6 1 0 0 128 29 > 0 0 128 29 + terrain 6 1 0 31 128 100 > 0 29 128 128 + objects 3 0"
     ],
     "stair": [
       "terrain 2 2"
@@ -91,6 +91,15 @@
     ],
     "hose": [
       "objects 7 1"
+    ],
+    "bridge-south": [
+      "terrain 7 1 0 31 128 100 > 0 0 128 101 + terrain 7 1 0 101 128 128 > 0 101 128 128 + objects 3 0"
     ]
-  }
+  },
+  "soft": [
+    "drag-marks",
+    "stone",
+    "stone-damp",
+    "damp-moss"
+  ]
 }

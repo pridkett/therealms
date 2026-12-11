@@ -155,6 +155,9 @@ func (a atlas) draw(dst draw.Image, key string, at image.Point) {
 	}
 	if src, ok := a.cells[key]; ok {
 		draw.Draw(dst, rect, a.bitmap, src, draw.Over)
+	} else if key == "bridge-south" {
+		// The 32-pixel kit has one bridge for both halves of the channel.
+		a.draw(dst, "bridge", at)
 	}
 }
 
@@ -193,6 +196,9 @@ func terrain(t expedition.Tile, p expedition.Point, view world.WestgateScene) (f
 		}
 		return "water-north", ""
 	case expedition.Bridge:
+		if p.Y == 6 {
+			return "bridge-south", ""
+		}
 		return "bridge", ""
 	case expedition.Crossing:
 		return "drained-stone", ""

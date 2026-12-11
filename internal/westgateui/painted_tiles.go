@@ -27,6 +27,7 @@ func paintedSite(site string) (map[string][]image.Image, []overlayRule, error) {
 		Format   string              `json:"format"`
 		Tiles    map[string][]string `json:"tiles"`
 		Overlays []overlayRule       `json:"overlays"`
+		Soft     []string            `json:"soft"`
 	}
 	raw, err := readBestiary(dir + "tiles.json")
 	if err != nil {
@@ -44,7 +45,18 @@ func paintedSite(site string) (map[string][]image.Image, []overlayRule, error) {
 			for _, layer := range strings.Split(variant, "+") {
 				var sheet string
 				var col, row int
-				if _, err := fmt.Sscan(layer, &sheet, &col, &row); err != nil {
+				// A layer may move part of its cell: "sheet col row x0 y0 x1 y1 > X0 Y0 X1 Y1"
+				// scales that part of the cell onto the other.
+				part, onto, moved := strings.Cut(layer, ">")
+				var from, to image.Rectangle
+				if moved {
+					if _, err := fmt.Sscan(part, &sheet, &col, &row, &from.Min.X, &from.Min.Y, &from.Max.X, &from.Max.Y); err != nil {
+						return nil, nil, fmt.Errorf("%stiles.json: %s has a bad layer %q", dir, key, layer)
+					}
+					if _, err := fmt.Sscan(onto, &to.Min.X, &to.Min.Y, &to.Max.X, &to.Max.Y); err != nil {
+						return nil, nil, fmt.Errorf("%stiles.json: %s has a bad layer %q", dir, key, layer)
+					}
+				} else if _, err := fmt.Sscan(layer, &sheet, &col, &row); err != nil {
 					return nil, nil, fmt.Errorf("%stiles.json: %s has a bad layer %q", dir, key, layer)
 				}
 				img := sheets[sheet]
@@ -58,6 +70,14 @@ func paintedSite(site string) (map[string][]image.Image, []overlayRule, error) {
 				at := img.Bounds().Min.Add(image.Pt(col, row).Mul(sheetCell))
 				if !image.Rect(0, 0, sheetCell, sheetCell).Add(at).In(img.Bounds()) {
 					return nil, nil, fmt.Errorf("%stiles.json: %s reaches past %s.png", dir, key, sheet)
+				}
+				if moved {
+					whole := image.Rect(0, 0, sheetCell, sheetCell)
+					if !from.In(whole) || !to.In(whole) || from.Empty() || to.Empty() {
+						return nil, nil, fmt.Errorf("%stiles.json: %s moves a part outside its cell", dir, key)
+					}
+					imagescale.CatmullRom.Scale(cell, to, img, from.Add(at), draw.Over, nil)
+					continue
 				}
 				draw.Draw(cell, cell.Bounds(), img, at, draw.Over)
 			}
@@ -75,6 +95,14 @@ func paintedSite(site string) (map[string][]image.Image, []overlayRule, error) {
 			return nil, nil, fmt.Errorf("%stiles.json: overlay %d: %v", dir, i, err)
 		}
 		manifest.Overlays[i].seed = uint32(i+1) * 0x27d4eb2d
+	}
+	for _, key := range manifest.Soft {
+		if len(tiles[key]) == 0 {
+			return nil, nil, fmt.Errorf("%stiles.json: soft ground %q has no painted cells", dir, key)
+		}
+	}
+	if len(manifest.Soft) > 1 {
+		manifest.Overlays = append(manifest.Overlays, overlayRule{Tile: "", On: manifest.Soft, soft: manifest.Soft})
 	}
 	return tiles, manifest.Overlays, nil
 }
@@ -114,6 +142,9 @@ func squareHash(p expedition.Point) uint32 {
 // older 32-pixel art enlarged without smoothing.
 func (a atlas) drawAt(dst draw.Image, key string, at image.Point, res int, p expedition.Point) {
 	rect := image.Rect(0, 0, res, res).Add(at)
+	if key == "bridge-south" && len(a.painted[key]) == 0 && len(a.painted["bridge"]) > 0 {
+		key = "bridge"
+	}
 	if variants := a.painted[key]; len(variants) > 0 && a.overrides[key] == nil {
 		src := paintedVariant(variants, p)
 		if src.Bounds().Dx() == res {

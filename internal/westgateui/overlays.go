@@ -28,6 +28,9 @@ type overlayRule struct {
 	// screen for light.
 	Blend string `json:"blend,omitempty"`
 	seed  uint32
+	// soft, when set, makes this the site's edge blender: grounds later in
+	// the list spill over the edges of earlier ones.
+	soft []string
 }
 
 func (r overlayRule) check() error {
@@ -82,6 +85,10 @@ func (r overlayRule) applies(ground string, around neighbours, p expedition.Poin
 // drawOverlays lays every overlay that applies to a square, in order.
 func (a atlas) drawOverlays(dst *image.RGBA, at image.Point, res int, p expedition.Point, ground string, around neighbours) {
 	for _, rule := range a.overlays {
+		if rule.soft != nil {
+			a.softEdges(dst, at, res, p, ground, around, rule.soft)
+			continue
+		}
 		if !rule.applies(ground, around, p) {
 			continue
 		}
@@ -140,6 +147,10 @@ func (a artwork) groundKey(data world.WestgateScene, p expedition.Point) string 
 		return a.signatureGround(prefix, tile, face)
 	}
 	base, _ := terrain(tile, p, data)
+	if decals := a.decals[p]; len(decals) > 0 && data.Site != world.DuelSite {
+		// A painted decal covers its square, so it is that square's ground.
+		return decals[len(decals)-1]
+	}
 	return base
 }
 
@@ -149,5 +160,52 @@ func (a artwork) groundNeighbours(data world.WestgateScene, p expedition.Point) 
 		a.groundKey(data, expedition.Point{X: p.X, Y: p.Y + 1}),
 		a.groundKey(data, expedition.Point{X: p.X + 1, Y: p.Y}),
 		a.groundKey(data, expedition.Point{X: p.X - 1, Y: p.Y}),
+	}
+}
+
+// softEdges lets a neighbouring ground spill over this square's edges
+// when it ranks later in the site's soft list, so patches of moss or damp
+// stone fray into the floor instead of ending on a square line. The spill
+// uses the neighbour's own painting, cut by a mask that follows its light
+// and dark, so the edge takes the shape of stones and leaves.
+func (a atlas) softEdges(dst *image.RGBA, at image.Point, res int, p expedition.Point, ground string, around neighbours, order []string) {
+	rank := slices.Index(order, ground)
+	if rank < 0 {
+		return
+	}
+	steps := [4]image.Point{{0, -1}, {0, 1}, {1, 0}, {-1, 0}}
+	for side, key := range around {
+		if slices.Index(order, key) <= rank {
+			continue
+		}
+		next := expedition.Point{X: p.X + steps[side].X, Y: p.Y + steps[side].Y}
+		src := paintedVariant(a.painted[key], next)
+		layer := image.NewRGBA(image.Rect(0, 0, res, res))
+		imagescale.ApproxBiLinear.Scale(layer, layer.Bounds(), src, src.Bounds(), draw.Src, nil)
+		for y := 0; y < res; y++ {
+			for x := 0; x < res; x++ {
+				// Distance from the shared edge, 0 there and 1 at the far side.
+				d := [4]float64{float64(y), float64(res - 1 - y), float64(res - 1 - x), float64(x)}[side] / float64(res)
+				// Read the neighbour mirrored across the shared edge, so its
+				// painting runs on without a seam where the two squares meet.
+				mx, my := x, y
+				if side < 2 {
+					my = res - 1 - y
+				} else {
+					mx = res - 1 - x
+				}
+				i := layer.PixOffset(mx, my)
+				light := (float64(layer.Pix[i]) + float64(layer.Pix[i+1]) + float64(layer.Pix[i+2])) / 765
+				reach := 1 - d/0.55 + (light-0.5)*1.1
+				alpha := min(1, max(0, (reach-0.35)/0.3))
+				if alpha == 0 {
+					continue
+				}
+				o := dst.PixOffset(at.X+x, at.Y+y)
+				for c := 0; c < 3; c++ {
+					dst.Pix[o+c] = uint8(float64(dst.Pix[o+c])*(1-alpha) + float64(layer.Pix[i+c])*alpha)
+				}
+			}
+		}
 	}
 }

@@ -1,6 +1,6 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it.",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one.",
   "tiles": {
     "stone": [
       "terrain 0 0",
@@ -76,5 +76,9 @@
     "exit": [
       "objects 3 1"
     ]
-  }
+  },
+  "soft": [
+    "stone",
+    "wet-boards"
+  ]
 }

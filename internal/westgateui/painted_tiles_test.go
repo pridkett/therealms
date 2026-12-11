@@ -2,6 +2,7 @@ package westgateui
 
 import (
 	"image"
+	"image/draw"
 	"image/png"
 	"os"
 	"testing"
@@ -121,5 +122,31 @@ func TestPaintedVariantsDoNotRepeatInLines(t *testing.T) {
 		if seen[v] < 25 {
 			t.Errorf("variant %d is used only %d times of 192", i, seen[v])
 		}
+	}
+}
+
+func TestSoftGroundFraysAcrossTheEdge(t *testing.T) {
+	dry := image.NewRGBA(image.Rect(0, 0, sheetCell, sheetCell))
+	moss := image.NewRGBA(image.Rect(0, 0, sheetCell, sheetCell))
+	for i := 0; i < len(dry.Pix); i += 4 {
+		copy(dry.Pix[i:], []uint8{200, 200, 200, 255})
+		copy(moss.Pix[i:], []uint8{40, 120, 40, 255})
+	}
+	a := atlas{painted: map[string][]image.Image{"stone": {dry}, "moss": {moss}}}
+	a.overlays = []overlayRule{{On: []string{"stone", "moss"}, soft: []string{"stone", "moss"}}}
+	dst := image.NewRGBA(image.Rect(0, 0, sheetCell, sheetCell))
+	draw.Draw(dst, dst.Bounds(), dry, image.Point{}, draw.Src)
+	a.drawOverlays(dst, image.Point{}, sheetCell, expedition.Point{X: 2, Y: 2}, "stone", neighbours{"moss", "stone", "stone", "stone"})
+	if g := dst.RGBAAt(64, 1); g.G < 100 || g.R > 120 {
+		t.Errorf("moss to the north should spill over the top edge, got %v", g)
+	}
+	if g := dst.RGBAAt(64, 120); g.R != 200 {
+		t.Errorf("the far side should stay stone, got %v", g)
+	}
+	before := image.NewRGBA(dst.Bounds())
+	draw.Draw(before, dst.Bounds(), moss, image.Point{}, draw.Src)
+	a.drawOverlays(before, image.Point{}, sheetCell, expedition.Point{X: 2, Y: 1}, "moss", neighbours{"stone", "stone", "stone", "stone"})
+	if g := before.RGBAAt(64, 1); g.R != 40 {
+		t.Errorf("stone ranks below moss and should not spill onto it, got %v", g)
 	}
 }
