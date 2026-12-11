@@ -36,8 +36,13 @@ Commands
     assets/audio/elevenlabs.py generate --category combat --takes 3
     assets/audio/elevenlabs.py generate --all --dry-run  # the exact requests, nothing sent
     assets/audio/elevenlabs.py pick ui-move 2
-    assets/audio/elevenlabs.py generate --music title --takes 3
-    assets/audio/elevenlabs.py pick --music title 2 --start 6.4
+    assets/audio/elevenlabs.py generate --music hub --takes 4
+    assets/audio/elevenlabs.py reject --music hub 3       # drop the weak ones
+    assets/audio/elevenlabs.py pick --music hub all       # every take left joins hub's pool
+
+Music rotates: a looping track keeps a pool of takes, and the game crossfades
+from one to the next, so keep every take that is good enough. `pick --music
+<id> <n> --add` adds a single take to the pool.
 
 For agents: put --json before the command (`elevenlabs.py --json list`) to get
 exactly one JSON document on stdout: {"ok", "command", "summary", "result",
@@ -402,13 +407,51 @@ def cmd_generate(args, con: Console) -> None:
              endpoint=endpoint.base, model=model, format=args.format, generated=generated, imported=imported, next=hint)
 
 
+def take_numbers(ident: str, music: bool) -> list[int]:
+    return sorted({int(m.group(1)) for f in takes_on_disk(ident, music) if (m := re.match(r"take-(\d+)\.", f.name))})
+
+
 def cmd_pick(args, con: Console) -> None:
     extra = list(args.import_args)
     if extra[:1] == ["--"]:
         extra = extra[1:]
+    if args.take == "all":
+        if not args.music:
+            raise Problem("`all` is for music pools", hint="an effect cue keeps one take: name its number")
+        numbers = take_numbers(args.id, True)
+        if not numbers:
+            raise Problem(f"no takes for {args.id}", hint=f"run `elevenlabs.py generate --music {args.id}` first")
+        con.title(f"Pooling {len(numbers)} take(s) of {args.id}", "every take still on disk; reject the weak ones first")
+        status = score_entries(True).get(args.id, {}).get("status")
+        results = []
+        for i, n in enumerate(numbers):
+            # A placeholder's first take replaces it; every other take joins the pool.
+            add = [] if (i == 0 and status == "placeholder") else ["--add"]
+            results.append(import_take(con, args.id, n, True, [*add, *extra]))
+        pool = results[-1]["pool"]
+        con.done(f"{args.id} now rotates between {len(pool)} take(s). Listen in the game before committing.",
+                 id=args.id, imported=results, pool=pool)
+        return
+    if not args.take.isdigit():
+        raise Problem(f"take must be a number or `all`, not {args.take!r}")
     con.title(f"Picking take {args.take} of {args.id}")
-    result = import_take(con, args.id, args.take, args.music, extra)
+    result = import_take(con, args.id, int(args.take), args.music, extra)
     con.done(f"{args.id} is final. Listen in the game before committing.", **result)
+
+
+def cmd_reject(args, con: Console) -> None:
+    con.title(f"Rejecting takes of {args.id}")
+    removed = []
+    for n in args.numbers:
+        found = sorted(take_dir(args.id, args.music).glob(f"take-{n}.*"))
+        if not found:
+            con.warn(f"no take {n} of {args.id}", id=args.id, take=n)
+        for f in found:
+            f.unlink()
+            removed.append(rel(f))
+            con.ok(f"deleted {rel(f)}", id=args.id, take=n, file=rel(f))
+    left = take_numbers(args.id, args.music)
+    con.done(f"{len(removed)} take(s) rejected; {len(left)} left for {args.id}.", removed=removed, left=left)
 
 
 # ── command line ─────────────────────────────────────────────────────────────
@@ -417,7 +460,7 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="elevenlabs.py", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--json", action="store_true", help="print one JSON document instead of prose (for agents)")
-    sub = p.add_subparsers(dest="command", required=True, metavar="{models,list,generate,pick}")
+    sub = p.add_subparsers(dest="command", required=True, metavar="{models,list,generate,pick,reject}")
 
     m = sub.add_parser("models", help="where requests go and which models they use")
     m.set_defaults(run=cmd_models)
@@ -440,13 +483,19 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--dry-run", action="store_true", help="show the requests without sending them")
     g.set_defaults(run=cmd_generate)
 
-    k = sub.add_parser("pick", help="import a take into the score through import.py")
+    k = sub.add_parser("pick", help="import a take (or, for music, every take) into the score")
     k.add_argument("--music", action="store_true", help="a music take")
     k.add_argument("id", help="cue or track id")
-    k.add_argument("take", type=int, help="take number")
+    k.add_argument("take", help="take number, or `all` to pool every music take still on disk")
     k.add_argument("import_args", nargs=argparse.REMAINDER,
-                   help="passed to import.py: --start 6.4 --bars 16 for music, --length 120 for a cue")
+                   help="passed to import.py: --add to join a music pool, --start 6.4, --length 120 for a cue")
     k.set_defaults(run=cmd_pick)
+
+    r = sub.add_parser("reject", help="delete takes you will not use")
+    r.add_argument("--music", action="store_true", help="music takes")
+    r.add_argument("id", help="cue or track id")
+    r.add_argument("numbers", type=int, nargs="+", metavar="take", help="take numbers")
+    r.set_defaults(run=cmd_reject)
     return p
 
 

@@ -5,9 +5,13 @@
 # ///
 """Bring a generated or recorded file into The Realms score as a delivery clip.
 
-  music  Cut a whole number of bars from a source track, fold the tail over
-         the head so the loop has no seam, level to -20 dBFS active RMS, and
-         encode Ogg Opus that fits the TAP music bus (at most 60 s, 1 MiB).
+  music  Cut a source track to whole bars (by default as much of it as fits,
+         up to three minutes), fold the tail over the head so the loop has
+         no seam, level to -20 dBFS active RMS, and encode Ogg Opus at
+         48 kbps that fits the TAP music bus (at most 180 s, 1 MiB).
+         --add puts the result in the track's pool of variants instead of
+         replacing its main file; the game crossfades between them.
+  drop   Remove a variant from a track's pool.
   cue    Trim leading silence, cut to the score's duration (at most 2 s),
          level to -22 dBFS and write both TAP clip formats, Ogg Opus and raw
          s16le PCM.
@@ -16,6 +20,8 @@ Both mark the entry "final" in score.json. Listen in the game before you
 commit (AUDIO-DIRECTION.md, Review checklist).
 
     assets/audio/import.py music town ~/Downloads/town.mp3 --start 8.2
+    assets/audio/import.py music town ~/Downloads/town-2.mp3 --add   # another take for the pool
+    assets/audio/import.py drop town 3                               # remove music/town.3.opus
     assets/audio/import.py music victory ~/Downloads/fanfare.wav --length 7.5
     assets/audio/import.py cue blade-hit ~/Downloads/blade.mp3
     assets/audio/import.py --json cue blade-hit take.opus   # one JSON document, for agents
@@ -41,7 +47,7 @@ from _console import Console, Problem
 HERE = Path(__file__).resolve().parent
 RATE = 48_000
 MAX_MUSIC_BYTES = 1 << 20
-MAX_MUSIC_SECONDS = 60
+MAX_MUSIC_SECONDS = 180  # tap.MaxMusicSeconds
 MAX_CUE_MS = 2000  # TAP clip limit
 
 
@@ -109,21 +115,70 @@ def entry(kind, ident):
     raise Problem(f"{ident!r} is not a {kind} entry in score.json", hint="add it to score.json first, or check the spelling")
 
 
+def source_seconds(source):
+    """Length of a source file in seconds, from FFprobe."""
+    if not shutil.which("ffprobe"):
+        raise Problem("FFprobe is not installed", hint="it comes with FFmpeg, e.g. `brew install ffmpeg`")
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(source)],
+                         capture_output=True, text=True)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        raise Problem(f"could not read the length of {source}", hint=out.stderr.strip()[-300:])
+
+
+def music_length(args, track):
+    """Seconds to keep: --length, else --bars, else as many whole bars of the
+    score's tempo as the source holds after --start, up to the limit."""
+    if args.length:
+        return args.length, "--length"
+    bar = args.beats * 60 / (args.bpm or track["bpm"])
+    if args.bars:
+        return args.bars * bar, f"{args.bars} bars"
+    if not Path(args.source).exists():
+        raise Problem(f"no such file: {args.source}")
+    room = source_seconds(args.source) - args.start
+    room -= args.seam_ms / 1000 if track["loop"] else 0
+    room = min(room, MAX_MUSIC_SECONDS)
+    bars = int(room // bar) if track["loop"] else 0
+    if track["loop"] and bars >= 4:
+        return bars * bar, f"{bars} whole bars at {args.bpm or track['bpm']} BPM"
+    return max(1.0, room - (0 if track["loop"] else args.tail)), "the whole source"
+
+
+def score_text():
+    return (HERE / "score.json").read_text(encoding="utf-8")
+
+
+def set_variants(ident, variants):
+    """Rewrite one track's "variants" list in place, keeping score.json's layout."""
+    path = HERE / "score.json"
+    text = score_text()
+    head = re.compile(r'(\{"id": "' + re.escape(ident) + r'", "file": "[^"]*",)( "variants": \[[^\]]*\],)?')
+    listed = "" if not variants else ' "variants": [' + ", ".join(json.dumps(v) for v in variants) + "],"
+    text, count = head.subn(lambda m: m.group(1) + listed, text, count=1)
+    if not count:
+        raise Problem(f"could not find music {ident!r} in score.json to update its variants")
+    path.write_text(text, encoding="utf-8")
+
+
+def variant_file(track, number):
+    stem = Path(track["file"])
+    return str(stem.with_name(f"{stem.stem}.{number}{stem.suffix}"))
+
+
 def import_music(args, con):
     """Cut, seam, level and encode a music loop or stinger. Returns what was written."""
     track = entry("music", args.id)
     channels = 1 if args.mono else 2
-    if args.length:
-        seconds = args.length
-    else:
-        bpm = args.bpm or track["bpm"]
-        bars = args.bars or track["bars"]
-        seconds = bars * args.beats * 60 / bpm
+    if args.add and not track["loop"]:
+        raise Problem(f"{args.id} is a stinger", hint="only looping tracks rotate between variants")
+    seconds, basis = music_length(args, track)
     if seconds > MAX_MUSIC_SECONDS:
         raise Problem(f"{seconds:.1f} s is longer than the {MAX_MUSIC_SECONDS} s music limit", hint="use fewer --bars or a shorter --length")
     seam = args.seam_ms / 1000 if track["loop"] else 0
     tail = 0 if track["loop"] else args.tail
-    con.step(f"cutting {seconds:.2f} s from {Path(args.source).name} at {args.start:g} s"
+    con.step(f"cutting {seconds:.2f} s ({basis}) from {Path(args.source).name} at {args.start:g} s"
              + (f", {args.seam_ms} ms loop seam" if seam else f", {tail:g} s ring-out"))
     with con.working("decoding"):
         samples = decode(args.source, channels, args.start, seconds + seam + tail)
@@ -148,8 +203,14 @@ def import_music(args, con):
             if f > n - fade:
                 samples[i] *= (n - f) / fade
     samples = level(samples, args.rms, -1)
-    out = HERE / track["file"]
-    for bitrate in (args.bitrate, "64k", "48k", "32k"):
+    variants = list(track.get("variants", []))
+    if args.add:
+        taken = {track["file"], *variants}
+        number = next(n for n in range(2, 100) if variant_file(track, n) not in taken)
+        out = HERE / variant_file(track, number)
+    else:
+        out = HERE / track["file"]
+    for bitrate in dict.fromkeys((args.bitrate, "40k", "32k", "24k")):
         with con.working(f"encoding Ogg Opus at {bitrate}"):
             encode(samples, channels, out, bitrate)
         if out.stat().st_size <= MAX_MUSIC_BYTES:
@@ -157,11 +218,31 @@ def import_music(args, con):
         con.warn(f"{out.stat().st_size:,} bytes at {bitrate} is over the 1 MiB music limit; trying lower")
     else:
         raise Problem("could not fit the music bus's 1 MiB limit", hint="cut fewer --bars")
+    if args.add:
+        variants.append(str(out.relative_to(HERE)))
+        set_variants(args.id, variants)
     was = mark_final("music", args.id)
     result = {"kind": "music", "id": args.id, "file": str(out.relative_to(HERE)), "seconds": round(seconds, 3),
+              "pool": [track["file"], *variants], "added": bool(args.add),
               "channels": channels, "bytes": out.stat().st_size, "bitrate": bitrate, "loop": bool(track["loop"]),
               "status": "final", "was": was}
-    con.ok(f"{result['file']}: {seconds:.2f} s, {channels} ch, {result['bytes']:,} bytes at {bitrate}", **result)
+    con.ok(f"{result['file']}: {seconds:.2f} s, {channels} ch, {result['bytes']:,} bytes at {bitrate}"
+           + (f"; the pool now has {len(result['pool'])} takes" if args.add else ""), **result)
+    return result
+
+
+def drop_variant(args, con):
+    """Remove variant N (music/<id>.N.opus) from a track's pool and delete its file."""
+    track = entry("music", args.id)
+    file = variant_file(track, args.number)
+    variants = list(track.get("variants", []))
+    if file not in variants:
+        raise Problem(f"{file} is not in {args.id}'s pool", hint=f"the pool is {', '.join([track['file'], *variants])}")
+    variants.remove(file)
+    set_variants(args.id, variants)
+    (HERE / file).unlink(missing_ok=True)
+    result = {"kind": "drop", "id": args.id, "file": file, "pool": [track["file"], *variants]}
+    con.ok(f"dropped {file}; {args.id} now has {len(result['pool'])} take(s)", **result)
     return result
 
 
@@ -194,25 +275,29 @@ def import_cue(args, con):
 def parser():
     p = argparse.ArgumentParser(prog="import.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--json", action="store_true", help="print one JSON document instead of prose (for agents)")
-    sub = p.add_subparsers(dest="kind", required=True, metavar="{music,cue}")
+    sub = p.add_subparsers(dest="kind", required=True, metavar="{music,cue,drop}")
     music = sub.add_parser("music", help="import a music loop or stinger")
     music.add_argument("id", help="track id from score.json, e.g. town")
     music.add_argument("source", help="any file FFmpeg reads")
     music.add_argument("--start", type=float, default=0.0, help="seconds into the source where the loop begins (a downbeat)")
     music.add_argument("--bpm", type=float, help="tempo of the source (default: the score's bpm)")
-    music.add_argument("--bars", type=int, help="bars to keep (default: the score's bars)")
+    music.add_argument("--bars", type=int, help="bars to keep (default: as many whole bars as the source holds, up to 180 s)")
     music.add_argument("--beats", type=int, default=4, help="beats per bar (default 4)")
     music.add_argument("--length", type=float, help="seconds to keep instead of bars (stingers)")
     music.add_argument("--seam-ms", type=int, default=250, help="loop crossfade in ms (default 250)")
     music.add_argument("--tail", type=float, default=1.5, help="ring-out kept after a stinger, seconds (default 1.5)")
     music.add_argument("--mono", action="store_true", help="encode one channel")
-    music.add_argument("--bitrate", default="96k", help="first Opus bitrate to try (default 96k)")
+    music.add_argument("--bitrate", default="48k", help="first Opus bitrate to try (default 48k, plenty for the period)")
+    music.add_argument("--add", action="store_true", help="add to the track's pool of variants instead of replacing its main file")
     music.add_argument("--rms", type=float, default=-20.0, help="active-signal RMS target in dBFS (default -20)")
     cue = sub.add_parser("cue", help="import an effect cue")
     cue.add_argument("id", help="cue id from score.json, e.g. blade-hit")
     cue.add_argument("source", help="any file FFmpeg reads")
     cue.add_argument("--start", type=float, default=0.0, help="seconds into the source to start looking for the sound")
     cue.add_argument("--length", type=int, help="milliseconds to keep (default: the score's duration_ms, at most 2000)")
+    drop = sub.add_parser("drop", help="remove a variant from a music track's pool")
+    drop.add_argument("id", help="track id, e.g. town")
+    drop.add_argument("number", type=int, help="the variant's number: 3 drops music/town.3.opus")
     return p
 
 
@@ -221,6 +306,10 @@ def main(argv=None):
     con = Console(f"import {args.kind}", args.json)
 
     def body():
+        if args.kind == "drop":
+            con.title(f"Dropping variant {args.number} of {args.id}")
+            con.done("Pool updated.", **drop_variant(args, con))
+            return
         con.title(f"Importing {args.kind} {args.id}", str(args.source))
         result = (import_music if args.kind == "music" else import_cue)(args, con)
         con.done(f"{args.id} is final; listen in the game before committing.", **result)

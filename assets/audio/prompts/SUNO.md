@@ -28,11 +28,13 @@ Suno has no public API. As of December 2026 it is talking to a small group of pa
    assets/audio/import.py music <id> ~/Downloads/<file> --start <seconds> --bpm <tempo>
    ```
 
-   The script keeps the score's bar count, folds a 250 ms crossfade over the
-   loop point, levels the result to −20 dBFS active RMS and encodes Opus. The
-   result is at most 60 s and 1 MiB, which is the TAP music-bus limit. Use
-   `--bars` for a shorter loop and `--length` for a stinger. Listen to the
-   loop point at least three times before you commit.
+   The script keeps as many whole bars as the take holds, up to 180 s, folds
+   a 250 ms crossfade over the loop point, levels the result to −20 dBFS
+   active RMS and encodes Opus at 48 kbps within the TAP music-bus limit
+   (180 s, 1 MiB). Use `--bars` for a shorter loop and `--length` for a
+   stinger. Add `--add` to put a second, third or later take in the track's
+   pool instead of replacing it: the game crossfades between pooled takes.
+   Listen to the loop point at least three times before you commit.
 
 The **Style** text avoids artist and franchise names. Suno rejects them, and
 The Realms should sound like itself. Each style begins with the shared palette
