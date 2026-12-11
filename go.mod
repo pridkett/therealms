@@ -6,8 +6,8 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/pridkett/agentterm v0.0.0-20261211131626-470a1d9c46a3
-	github.com/pridkett/bbs-common v0.7.1-0.20261211221258-7ae4b2a4ef8c
-	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261211221406-c59e9d891ebd
+	github.com/pridkett/bbs-common v0.7.1-0.20261211222125-b8374dde4224
+	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261211222130-1069668f8eac
 	go.starlark.net v0.0.0-20261204002516-d911e04ae551
 	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
