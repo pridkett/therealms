@@ -168,6 +168,9 @@ func (a artwork) paintRaisedWalls(dst *image.RGBA, data world.WestgateScene, cam
 // wallOccluderAt is the raised walls' caps alone, at size pixels a square,
 // for laying over the figures; nil where a site has no raised walls.
 func (a artwork) wallOccluderAt(data world.WestgateScene, camera image.Rectangle, size int) *image.RGBA {
+	if back := a.backdropFor(data); back != nil {
+		return backdropFront(back, camera, size)
+	}
 	if _, _, ok := a.raisedWalls(data); !ok {
 		return nil
 	}

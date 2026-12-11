@@ -374,7 +374,9 @@ func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actor
 func (a artwork) groundAt(data world.WestgateScene, camera image.Rectangle, size int) *image.RGBA {
 	res := a.groundRes(data)
 	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*res, camera.Dy()*res))
-	if data.Site == expedition.AmbushSite && a.ambushGround != nil {
+	if back := a.backdropFor(data); back != nil {
+		a.paintBackdrop(dst, back, data, camera)
+	} else if data.Site == expedition.AmbushSite && a.ambushGround != nil {
 		a.paintAmbushGround(dst, data, camera)
 	} else {
 		a.paintBattleTiles(dst, data, camera, res)
@@ -400,6 +402,8 @@ func (a artwork) groundAt(data world.WestgateScene, camera image.Rectangle, size
 // painted tiles' own 128 where a site has them, else the older 32.
 func (a artwork) groundRes(data world.WestgateScene) int {
 	switch {
+	case a.backdropFor(data) != nil:
+		return sheetCell
 	case data.Site == expedition.AmbushSite && a.ambushGround != nil:
 		return tileSize
 	case scenePalette(data) != "":

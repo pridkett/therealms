@@ -21,6 +21,14 @@ func TestWriteBackdropGuides(t *testing.T) {
 	if dir == "" {
 		t.Skip("BACKDROP_GUIDES is not set")
 	}
+	for name, scene := range guideScenes(t) {
+		writeGuide(t, dir, name, scene)
+	}
+}
+
+// guideScenes is every battle map with painted art, at its start.
+func guideScenes(t *testing.T) map[string]world.WestgateScene {
+	t.Helper()
 	scenes := map[string]world.WestgateScene{}
 	pump, err := expedition.New(expedition.ApproachToll, 4, 3)
 	if err != nil {
@@ -41,9 +49,15 @@ func TestWriteBackdropGuides(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		scenes[site.ID] = wholeScene(s)
+		if site.ID != expedition.AmbushSite {
+			scenes[site.ID] = wholeScene(s)
+		}
 	}
-	for name, scene := range scenes {
+	return scenes
+}
+
+func writeGuide(t *testing.T, dir, name string, scene world.WestgateScene) {
+	{
 		var text strings.Builder
 		plan := image.NewRGBA(image.Rect(0, 0, expedition.Width*sheetCell, expedition.Height*sheetCell))
 		for y, row := range scene.Tiles {
@@ -108,4 +122,32 @@ func guideMark(tile expedition.Tile) (byte, color.RGBA) {
 		return 'O', color.RGBA{220, 215, 200, 255}
 	}
 	return '.', color.RGBA{220, 215, 200, 255}
+}
+
+func TestEveryBattleMapHasItsPaintedBackdrop(t *testing.T) {
+	base, err := loadArt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, scene := range guideScenes(t) {
+		assets := base
+		switch {
+		case name == "drowned-orchard":
+			assets, err = loadOrchardArt(base)
+		case name != "pump-house":
+			assets, err = loadSignatureArt(base, scene.Site)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if assets.backdropFor(scene) == nil {
+			t.Errorf("%s should be drawn from its painted backdrop", name)
+			continue
+		}
+		camera := image.Rect(1, 1, expedition.Width+1, expedition.Height+1)
+		img := assets.sceneAt(scene, camera, nil, 64)
+		if dir := os.Getenv("SPRITE_DUMP"); dir != "" {
+			writePNG(t, dir+"/backdrop-"+name+".png", img)
+		}
+	}
 }
