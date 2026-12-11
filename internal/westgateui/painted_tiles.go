@@ -1,0 +1,98 @@
+package westgateui
+
+import (
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/draw"
+	"strings"
+
+	imagescale "golang.org/x/image/draw"
+
+	"github.com/pridkett/therealms/internal/expedition"
+)
+
+// paintedTiles reads a site's painted sheets and the tiles.json that maps
+// each board key to its variants, each a stack of 128-pixel cells.
+func paintedTiles(site string) (map[string][]image.Image, error) {
+	dir := "bestiary/sites/" + site + "/"
+	var manifest struct {
+		Format string              `json:"format"`
+		Tiles  map[string][]string `json:"tiles"`
+	}
+	raw, err := readBestiary(dir + "tiles.json")
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Format != "realms.painted-tiles.v1" {
+		return nil, fmt.Errorf("%stiles.json: not a painted tile map: %v", dir, err)
+	}
+	sheets := map[string]image.Image{}
+	tiles := make(map[string][]image.Image, len(manifest.Tiles))
+	for key, variants := range manifest.Tiles {
+		for _, variant := range variants {
+			cell := image.NewRGBA(image.Rect(0, 0, sheetCell, sheetCell))
+			for _, layer := range strings.Split(variant, "+") {
+				var sheet string
+				var col, row int
+				if _, err := fmt.Sscan(layer, &sheet, &col, &row); err != nil {
+					return nil, fmt.Errorf("%stiles.json: %s has a bad layer %q", dir, key, layer)
+				}
+				img := sheets[sheet]
+				if img == nil {
+					var ok bool
+					if img, ok = bestiaryImage(dir + sheet + ".png"); !ok {
+						return nil, fmt.Errorf("%stiles.json: %s names a missing sheet %q", dir, key, sheet)
+					}
+					sheets[sheet] = img
+				}
+				at := img.Bounds().Min.Add(image.Pt(col, row).Mul(sheetCell))
+				if !image.Rect(0, 0, sheetCell, sheetCell).Add(at).In(img.Bounds()) {
+					return nil, fmt.Errorf("%stiles.json: %s reaches past %s.png", dir, key, sheet)
+				}
+				draw.Draw(cell, cell.Bounds(), img, at, draw.Over)
+			}
+			tiles[key] = append(tiles[key], cell)
+		}
+	}
+	return tiles, nil
+}
+
+// paintedVariant picks one of a key's variants for a square, the same each
+// time, so floors vary without flickering.
+func paintedVariant(variants []image.Image, p expedition.Point) image.Image {
+	hash := uint32(p.X)*0x9e3779b1 ^ uint32(p.Y)*0x85ebca77
+	return variants[int((hash^hash>>15)%uint32(len(variants)))]
+}
+
+// drawAt draws key on a square of res pixels: painted art scaled to fit,
+// older 32-pixel art enlarged without smoothing.
+func (a atlas) drawAt(dst draw.Image, key string, at image.Point, res int, p expedition.Point) {
+	rect := image.Rect(0, 0, res, res).Add(at)
+	if variants := a.painted[key]; len(variants) > 0 && a.overrides[key] == nil {
+		src := paintedVariant(variants, p)
+		if src.Bounds().Dx() == res {
+			draw.Draw(dst, rect, src, src.Bounds().Min, draw.Over)
+		} else {
+			imagescale.ApproxBiLinear.Scale(dst, rect, src, src.Bounds(), draw.Over, nil)
+		}
+		return
+	}
+	if res == tileSize {
+		a.draw(dst, key, at)
+		return
+	}
+	tile := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
+	a.draw(tile, key, image.Point{})
+	imagescale.NearestNeighbor.Scale(dst, rect, tile, tile.Bounds(), draw.Over, nil)
+}
+
+// withPainted gives an atlas the painted tiles of a site, when they load.
+func (a atlas) withPainted(site string) atlas {
+	tiles, err := paintedTiles(site)
+	if err != nil {
+		return a
+	}
+	a.painted = tiles
+	return a
+}

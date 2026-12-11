@@ -1,0 +1,105 @@
+{
+  "format": "realms.painted-tiles.v1",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row'. Rows of terrain: tannery, archive, ferry fort, sunbreak hall.",
+  "tiles": {
+    "tannery-floor": [
+      "terrain 0 0",
+      "terrain 1 0",
+      "terrain 2 0",
+      "terrain 3 0"
+    ],
+    "tannery-wall": [
+      "terrain 4 0",
+      "terrain 5 0",
+      "terrain 6 0",
+      "terrain 7 0"
+    ],
+    "tannery-cover": [
+      "terrain 8 0",
+      "terrain 9 0",
+      "terrain 10 0",
+      "terrain 11 0"
+    ],
+    "archive-floor": [
+      "terrain 0 1",
+      "terrain 1 1",
+      "terrain 2 1",
+      "terrain 3 1"
+    ],
+    "archive-wall": [
+      "terrain 4 1",
+      "terrain 5 1",
+      "terrain 6 1",
+      "terrain 7 1"
+    ],
+    "archive-cover": [
+      "terrain 8 1",
+      "terrain 9 1",
+      "terrain 10 1",
+      "terrain 11 1"
+    ],
+    "ferry-floor": [
+      "terrain 0 2",
+      "terrain 1 2",
+      "terrain 2 2",
+      "terrain 3 2"
+    ],
+    "ferry-wall": [
+      "terrain 4 2",
+      "terrain 5 2",
+      "terrain 6 2",
+      "terrain 7 2"
+    ],
+    "ferry-cover": [
+      "terrain 8 2",
+      "terrain 9 2",
+      "terrain 10 2",
+      "terrain 11 2"
+    ],
+    "castle-floor": [
+      "terrain 0 3",
+      "terrain 1 3",
+      "terrain 2 3",
+      "terrain 3 3"
+    ],
+    "castle-wall": [
+      "terrain 4 3",
+      "terrain 5 3",
+      "terrain 6 3",
+      "terrain 7 3"
+    ],
+    "castle-cover": [
+      "terrain 8 3",
+      "terrain 9 3",
+      "terrain 10 3",
+      "terrain 11 3"
+    ],
+    "rolling-bookcase": [
+      "objects 0 0"
+    ],
+    "rolling-bookcase-moved": [
+      "objects 1 0"
+    ],
+    "tide-ledger": [
+      "objects 2 0"
+    ],
+    "lectern": [
+      "objects 3 0"
+    ],
+    "portcullis-lever": [
+      "objects 4 0"
+    ],
+    "portcullis-lever-down": [
+      "objects 5 0"
+    ],
+    "raised-portcullis": [
+      "objects 6 0"
+    ],
+    "lowered-portcullis": [
+      "objects 7 0"
+    ],
+    "window-recess": [
+      "objects 0 1"
+    ]
+  }
+}

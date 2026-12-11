@@ -64,6 +64,10 @@ func (a atlas) sample(key string, x, y int) color.RGBA {
 	src, ok := a.cells[key]
 	if override := a.overrides[key]; override != nil {
 		img, src, ok = override, override.Bounds().Min, true
+	} else if variants := a.painted[key]; len(variants) > 0 {
+		// Painted tiles are four times finer; read the matching texel.
+		b := variants[0].Bounds()
+		return color.RGBAModel.Convert(variants[0].At(b.Min.X+x*b.Dx()/tileSize, b.Min.Y+y*b.Dy()/tileSize)).(color.RGBA)
 	}
 	if !ok {
 		return color.RGBA{}

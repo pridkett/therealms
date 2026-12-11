@@ -83,13 +83,19 @@ func castStatus(actors []expedition.Actor, active string) string {
 }
 
 func drawSpellCells(dst draw.Image, camera image.Rectangle, cells []expedition.Point, tint color.NRGBA) {
+	drawSpellCellsAt(dst, camera, cells, tint, tileSize)
+}
+
+// drawSpellCellsAt tints cells on ground painted at res pixels a square.
+func drawSpellCellsAt(dst draw.Image, camera image.Rectangle, cells []expedition.Point, tint color.NRGBA, res int) {
 	ink := image.NewUniform(tint)
+	inset := res / tileSize
 	for _, cell := range cells {
 		if !image.Pt(cell.X, cell.Y).In(camera) {
 			continue
 		}
-		at := tileOffset(camera, cell)
-		draw.Draw(dst, image.Rect(1, 1, tileSize-1, tileSize-1).Add(at), ink, image.Point{}, draw.Over)
+		at := image.Pt((cell.X-camera.Min.X)*res, (cell.Y-camera.Min.Y)*res)
+		draw.Draw(dst, image.Rect(inset, inset, res-inset, res-inset).Add(at), ink, image.Point{}, draw.Over)
 	}
 }
 

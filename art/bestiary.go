@@ -9,6 +9,6 @@ import "embed"
 // "bestiary/" or "references/".
 //
 //go:embed bestiary/manifest.json bestiary/creatures/*/portrait.png bestiary/people/*/portrait.png
-//go:embed bestiary/creatures/*/sheet*.png bestiary/people/kit/*.png bestiary/sites/*/*.png
+//go:embed bestiary/creatures/*/sheet*.png bestiary/people/kit/*.png bestiary/sites/*/*.png bestiary/sites/*/tiles.json
 //go:embed references/mooring-drake-v1.png references/reed-slinger-v1.png references/silt-runner-v1.png
 var BestiaryAssets embed.FS

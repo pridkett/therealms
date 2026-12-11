@@ -1,0 +1,25 @@
+{
+  "format": "realms.painted-tiles.v1",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row'.",
+  "tiles": {
+    "stone": ["terrain 0 0", "terrain 1 0", "terrain 2 0", "terrain 3 0"],
+    "wall": ["terrain 0 1", "terrain 1 1", "terrain 2 1", "terrain 3 1"],
+    "wet-boards": ["terrain 4 0", "terrain 5 0", "terrain 6 0", "terrain 7 0"],
+    "plank-boards": ["terrain 4 1"],
+    "drained-stone": ["terrain 5 1"],
+    "water-north": ["terrain 6 1"],
+    "water-south": ["terrain 7 1"],
+    "bridge": ["terrain 6 1 + objects 0 0"],
+    "stair": ["terrain 5 1 + objects 1 0"],
+    "stair-rubble": ["objects 2 0"],
+    "gate-closed": ["objects 3 0"],
+    "gate-open": ["objects 4 0"],
+    "spillway-set": ["objects 5 0"],
+    "spillway-open": ["objects 6 0"],
+    "lever": ["objects 7 0"],
+    "shelter": ["objects 0 1"],
+    "salvage": ["objects 1 1"],
+    "salvage-open": ["objects 2 1"],
+    "exit": ["objects 3 1"]
+  }
+}

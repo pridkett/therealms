@@ -1,0 +1,30 @@
+{
+  "format": "realms.painted-tiles.v1",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row'.",
+  "tiles": {
+    "stone": ["terrain 0 0", "terrain 1 0", "terrain 2 0", "terrain 3 0"],
+    "stone-damp": ["terrain 4 0", "terrain 5 0", "terrain 6 0", "terrain 7 0"],
+    "wall": ["terrain 0 1", "terrain 1 1", "terrain 0 1", "terrain 1 1", "terrain 0 1", "terrain 1 1", "terrain 2 1", "terrain 3 1"],
+    "wet-boards": ["terrain 4 1"],
+    "drained-stone": ["terrain 5 1"],
+    "water-north": ["terrain 6 1"],
+    "water-south": ["terrain 7 1"],
+    "bridge": ["terrain 6 1 + objects 3 0"],
+    "stair": ["terrain 2 2"],
+    "drag-marks": ["terrain 0 2"],
+    "damp-moss": ["terrain 1 2"],
+    "jamb": ["objects 0 0"],
+    "door-open": ["objects 1 0"],
+    "door-closed": ["objects 2 0"],
+    "rail": ["objects 4 0"],
+    "bollard": ["objects 5 0"],
+    "winch-rest": ["objects 6 0"],
+    "winch-turned": ["objects 7 0"],
+    "pin-set": ["objects 0 1"],
+    "pin-free": ["objects 1 1"],
+    "locker": ["objects 2 1"],
+    "locker-open": ["objects 3 1"],
+    "bin": ["objects 4 1"],
+    "hose": ["objects 7 1"]
+  }
+}

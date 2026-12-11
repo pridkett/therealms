@@ -50,21 +50,22 @@ func loadSignatureArt(assets artwork, site string) (artwork, error) {
 		return artwork{}, err
 	}
 	assets.signature, err = loadAtlasFrom(art.SignatureAssets, directory+"tiles.png", manifest.atlasLayout)
+	assets.signature = assets.signature.withPainted("signature")
 	assets.actorSpecs.Animations["troll-rise"] = manifest.Animations["troll-rise"]
 	assets.decals = nil
 	return assets, err
 }
 
-func (a artwork) drawSignatureTerrain(dst draw.Image, at image.Point, palette string, tile expedition.Tile) {
+func (a artwork) drawSignatureTerrain(dst draw.Image, at image.Point, palette string, tile expedition.Tile, res int, p expedition.Point) {
 	floor := palette + "-floor"
 	if tile.Kind == expedition.Wall && tile.Object != "lowered-portcullis" {
 		floor = palette + "-wall"
 	}
-	a.signature.draw(dst, floor, at)
+	a.signature.drawAt(dst, floor, at, res, p)
 	if tile.Object != "" {
-		a.signature.draw(dst, tile.Object, at)
+		a.signature.drawAt(dst, tile.Object, at, res, p)
 	} else if tile.Cover {
-		a.signature.draw(dst, palette+"-cover", at)
+		a.signature.drawAt(dst, palette+"-cover", at, res, p)
 	}
 }
 

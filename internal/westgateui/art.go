@@ -32,6 +32,9 @@ type atlas struct {
 	cells     map[string]image.Point
 	overrides map[string]image.Image
 	dyes      map[string]map[uint32]bool
+	// painted holds the bestiary's painted tiles, each key's variants at
+	// 128 pixels; they win over the 32-pixel cells.
+	painted map[string][]image.Image
 }
 
 type roomArt struct {
@@ -87,6 +90,7 @@ func loadArt() (artwork, error) {
 	if assets.room, err = loadAtlas("tiles/westgate-pump-house/tiles.png", room.atlasLayout); err != nil {
 		return assets, err
 	}
+	assets.room = assets.room.withPainted("pump-house")
 	if assets.pieces, err = loadAtlas("tiles/westgate-actors/pieces.png", assets.actorSpecs.atlasLayout); err != nil {
 		return assets, err
 	}
@@ -139,6 +143,11 @@ func (a atlas) draw(dst draw.Image, key string, at image.Point) {
 	rect := image.Rect(0, 0, tileSize, tileSize).Add(at)
 	if replacement := a.overrides[key]; replacement != nil {
 		draw.Draw(dst, rect, replacement, replacement.Bounds().Min, draw.Over)
+		return
+	}
+	if variants := a.painted[key]; len(variants) > 0 {
+		src := variants[0]
+		imagescale.ApproxBiLinear.Scale(dst, rect, src, src.Bounds(), draw.Over, nil)
 		return
 	}
 	if src, ok := a.cells[key]; ok {
@@ -351,19 +360,45 @@ func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actor
 // groundAt paints the board without its figures: terrain, fixtures, fog and
 // the spell and threat areas, at size pixels a square.
 func (a artwork) groundAt(data world.WestgateScene, camera image.Rectangle, size int) *image.RGBA {
-	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*tileSize, camera.Dy()*tileSize))
+	res := a.groundRes(data)
+	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*res, camera.Dy()*res))
 	if data.Site == expedition.AmbushSite && a.ambushGround != nil {
 		a.paintAmbushGround(dst, data, camera)
 	} else {
-		a.paintBattleTiles(dst, data, camera)
+		a.paintBattleTiles(dst, data, camera, res)
 	}
 	for _, area := range data.Areas {
-		drawSpellCells(dst, camera, area.Cells, color.NRGBA{R: 113, G: 197, B: 79, A: 114})
+		drawSpellCellsAt(dst, camera, area.Cells, color.NRGBA{R: 113, G: 197, B: 79, A: 114}, res)
 	}
 	if data.Threat != nil && len(data.Threat.Cells) > 0 {
-		drawSpellCells(dst, camera, data.Threat.Cells, color.NRGBA{R: 241, G: 111, B: 49, A: 139})
+		drawSpellCellsAt(dst, camera, data.Threat.Cells, color.NRGBA{R: 241, G: 111, B: 49, A: 139}, res)
 	}
-	return scaleTile(dst, camera.Size().Mul(size))
+	if res == tileSize {
+		return scaleTile(dst, camera.Size().Mul(size))
+	}
+	if res == size {
+		return dst
+	}
+	out := image.NewRGBA(image.Rectangle{Max: camera.Size().Mul(size)})
+	imagescale.ApproxBiLinear.Scale(out, out.Bounds(), dst, dst.Bounds(), draw.Src, nil)
+	return out
+}
+
+// groundRes is how many pixels a square of ground is painted at: the
+// painted tiles' own 128 where a site has them, else the older 32.
+func (a artwork) groundRes(data world.WestgateScene) int {
+	switch {
+	case data.Site == expedition.AmbushSite && a.ambushGround != nil:
+		return tileSize
+	case scenePalette(data) != "":
+		if len(a.signature.painted) > 0 {
+			return sheetCell
+		}
+		return tileSize
+	case len(a.room.painted) > 0:
+		return sheetCell
+	}
+	return tileSize
 }
 
 // sceneFigures lists the figures standing on the visible board, in drawing
@@ -447,35 +482,35 @@ func scaleTile(src *image.RGBA, size image.Point) *image.RGBA {
 	return dst
 }
 
-func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, camera image.Rectangle) {
+func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, camera image.Rectangle, res int) {
 	for y := camera.Min.Y; y < camera.Max.Y; y++ {
 		for x := camera.Min.X; x < camera.Max.X; x++ {
 			p := expedition.Point{X: x, Y: y}
-			at := tileOffset(camera, p)
+			at := image.Pt((p.X-camera.Min.X)*res, (p.Y-camera.Min.Y)*res)
 			tile := data.Tiles[y-1][x-1]
 			if tile.Kind == "" {
-				a.paintBattleFog(dst, at, p)
+				a.paintBattleFogAt(dst, at, p, res)
 				continue
 			}
 			base, feature := terrain(tile, p, data)
 			if prefix := scenePalette(data); prefix != "" {
-				a.drawSignatureTerrain(dst, at, prefix, tile)
+				a.drawSignatureTerrain(dst, at, prefix, tile, res, p)
 			} else {
-				a.room.draw(dst, base, at)
+				a.room.drawAt(dst, base, at, res, p)
 			}
 			if data.Site != world.DuelSite {
 				for _, decal := range a.decals[p] {
-					a.room.draw(dst, decal, at)
+					a.room.drawAt(dst, decal, at, res, p)
 				}
 			}
 			if feature == "door-open" || feature == "door-closed" {
-				a.room.draw(dst, "jamb", at)
+				a.room.drawAt(dst, "jamb", at, res, p)
 			}
 			if scenePalette(data) == "" || tile.Exit {
-				a.room.draw(dst, feature, at)
+				a.room.drawAt(dst, feature, at, res, p)
 			}
 			if tile.Remembered {
-				drawRemembered(dst, at)
+				drawRememberedAt(dst, at, res)
 			}
 		}
 	}

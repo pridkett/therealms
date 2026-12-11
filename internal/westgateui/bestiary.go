@@ -45,6 +45,8 @@ func bestiaryArtID(e expedition.BestiaryEntry) string {
 	return e.ID
 }
 
+func readBestiary(name string) ([]byte, error) { return fs.ReadFile(art.BestiaryAssets, name) }
+
 func bestiaryImage(name string) (image.Image, bool) {
 	raw, err := fs.ReadFile(art.BestiaryAssets, name)
 	if err != nil {
