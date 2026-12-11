@@ -38,6 +38,9 @@ type sprite struct {
 	art *image.RGBA
 	at  image.Point
 	z   int32
+	// clip, when set, is the screen area the sprite may show in: the part
+	// outside it is cut from the placement's source.
+	clip image.Rectangle
 }
 
 type spriteLayer struct {
@@ -119,8 +122,17 @@ func (l *spriteLayer) present(sprites []sprite, warm []*image.RGBA, square int, 
 	}
 	next := make(map[uint32]kitty.Placement, len(sprites))
 	for i, s := range sprites {
+		at, source := s.at, image.Rect(0, 0, square, square)
+		if !s.clip.Empty() {
+			shown := source.Add(at).Intersect(s.clip)
+			if shown.Empty() {
+				continue
+			}
+			source, at = shown.Sub(at), shown.Min
+		}
 		where := l.sheet.Place(l.slots[keys[i]], kitty.Placement{PlacementID: s.id, Z: s.z,
-			Col: s.at.X/cell.X + 1, Row: s.at.Y/cell.Y + 1, Offset: image.Pt(s.at.X%cell.X, s.at.Y%cell.Y)})
+			Col: at.X/cell.X + 1, Row: at.Y/cell.Y + 1, Offset: image.Pt(at.X%cell.X, at.Y%cell.Y)})
+		where.Source = source.Add(where.Source.Min)
 		next[s.id] = where
 		old, was := l.shown[s.id]
 		if was && old.ImageID != where.ImageID {

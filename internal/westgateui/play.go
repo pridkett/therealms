@@ -84,6 +84,7 @@ type board struct {
 	viewKey      viewKey                    // which first-person view projection holds
 	depthArt     map[string]*image.RGBA     // padded first-person sprites, by name
 	billboards   map[string]billboardMaster // first-person figure art
+	goalsShown   []int                      // which goals the sidebar has room for
 	paintFigures bool                       // paint figures into the image even where sprites work
 	ground       groundKey
 	figureScene  world.WestgateScene
@@ -198,6 +199,9 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 			b.layout = arrangeView(g, b.layout.camera, b.focus, b.firstPerson)
 		} else {
 			b.layout = arrangeTactical(g, b.layout.camera, b.focus, b.firstPerson)
+		}
+		if !b.layout.camera.Empty() {
+			b.layout.camera = fitCamera(b.layout.camera, siteBounds(b.data), b.focus)
 		}
 		if b.layout != b.placedView {
 			b.repaint, b.focusDirty = true, true
@@ -713,6 +717,11 @@ func (b *board) key(key door.Key) (bool, error) {
 					}
 				}
 			}
+		}
+	}
+	if col, row, wheel, click := key.Mouse(); click && wheel != 0 && !b.firstPerson {
+		if _, ok := b.hit(col, row); ok {
+			return false, b.scrollMap(wheel)
 		}
 	}
 	if col, row, wheel, click := key.Mouse(); click && wheel == 0 {

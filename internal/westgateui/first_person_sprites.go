@@ -94,6 +94,10 @@ func (b *board) firstPersonSprites() []scaledSprite {
 	if bird, ok := b.depthBird(now); ok {
 		sprites = append(sprites, bird)
 	}
+	// Nothing reaches past the view's frame.
+	for i := range sprites {
+		sprites[i].clip = b.layout.mapPixels
+	}
 	return sprites
 }
 
@@ -158,10 +162,10 @@ func (b *board) billboard(actor expedition.Actor, at floorPoint, now time.Time) 
 		b.keepDepthArt(name, art)
 	}
 	rect := b.toDevice(image.Rect(left, top, left+side, top+side))
-	if b.lively() {
+	if b.lively() && actor.Condition() == expedition.Conscious {
 		rect = rect.Sub(image.Pt(0, breathLift(actor.ID, now, rect.Dy()/2)))
 	}
-	return scaledSprite{id: figureID(actor.ID), art: art, at: rect, z: depthZ(depth), name: name}, true
+	return scaledSprite{id: figureID(actor.ID), art: art, at: rect, z: depthZ(depth), name: name, clip: b.layout.mapPixels}, true
 }
 
 func containsByte(s []byte, c byte) bool {

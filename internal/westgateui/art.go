@@ -269,6 +269,15 @@ func paintBattleIcon(dst draw.Image, at image.Point, size int, sprite image.Imag
 }
 
 func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
+	if a.showsFallen(actor, threat, frame) {
+		layDown(dst, at, tileSize, func(tile *image.RGBA) { a.drawStanding(tile, image.Point{}, actor, threat, frame) })
+		return
+	}
+	a.drawStanding(dst, at, actor, threat, frame)
+}
+
+// drawStanding draws a figure in its own pose, alive or fallen.
+func (a artwork) drawStanding(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
 	if sprite := ambushActorSprite(a.runners, actor); sprite != nil {
 		paintBattleIcon(dst, at, tileSize, sprite)
 		return
@@ -378,6 +387,9 @@ func (a artwork) figureTile(data world.WestgateScene, actor expedition.Actor, fr
 		if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
 			tile := image.NewRGBA(image.Rect(0, 0, size, size))
 			paintBattleIcon(tile, image.Point{}, size, renderBattleIcon(look))
+			if a.showsFallen(actor, data.Threat, frame) {
+				tile = fallen(tile)
+			}
 			if data.Site == world.DuelSite {
 				drawDuelSide(tile, image.Point{}, size, actor.DuelSide)
 			}

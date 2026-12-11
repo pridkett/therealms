@@ -147,7 +147,7 @@ func (b *board) boardSprites() []sprite {
 		}
 	}
 	if at, wing, ok := b.bird.at(time.Now()); ok && b.lively() {
-		sprites = append(sprites, sprite{id: spriteBird, art: b.birdDrawing(b.bird.kind, wing, b.bird.end.X < b.bird.from.X, size), at: at, z: zSky})
+		sprites = append(sprites, sprite{id: spriteBird, art: b.birdDrawing(b.bird.kind, wing, b.bird.end.X < b.bird.from.X, size), at: at, z: zSky, clip: b.layout.mapPixels})
 	}
 	if b.moves != nil && !b.reduced {
 		if e, progress, ok := b.moves.showing(time.Now()); ok {

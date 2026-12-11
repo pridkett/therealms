@@ -46,6 +46,8 @@ type WestgateScene struct {
 	Site            string `json:"site,omitempty"`
 	Title           string `json:"title,omitempty"`
 	Objective       string `json:"objective,omitempty"`
+	// Goals are what the site asks of the party, with what is done.
+	Goals []expedition.Goal `json:"goals,omitempty"`
 	// Look and Outdoors tell the screen how to draw a signature room.
 	Look             string                   `json:"look,omitempty"`
 	Outdoors         bool                     `json:"outdoors,omitempty"`
