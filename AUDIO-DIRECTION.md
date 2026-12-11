@@ -12,7 +12,7 @@ The machinery lives in three places:
 | What | Where |
 | --- | --- |
 | Which sound plays when, track settings and event mappings | [assets/audio/score.json](assets/audio/score.json), the single source of truth |
-| Generation prompts | [Suno music prompts](assets/audio/prompts/SUNO.md) and [ElevenLabs effect prompts](assets/audio/prompts/ELEVENLABS.md) |
+| Generation prompts | Music: [Suno](assets/audio/prompts/SUNO.md) and [ElevenLabs](assets/audio/prompts/ELEVENLABS-MUSIC.md), the same tracks in each. Effects: [ElevenLabs](assets/audio/prompts/ELEVENLABS.md) |
 | Playback | [internal/doorsound](internal/doorsound) (effects and music buses), [internal/westgateui/sound.go](internal/westgateui/sound.go) (battle board), scene calls in [internal/lobby](internal/lobby) |
 | Placeholders, generation and import | [assets/audio/placeholders.py](assets/audio/placeholders.py), [assets/audio/elevenlabs.py](assets/audio/elevenlabs.py) and [assets/audio/import.py](assets/audio/import.py) |
 
@@ -188,9 +188,13 @@ To replace a placeholder:
 1. Generate with the prompt for that ID. For effects,
    `python3 assets/audio/elevenlabs.py generate <id>` calls the ElevenLabs
    API with the prompt in [ELEVENLABS.md](assets/audio/prompts/ELEVENLABS.md),
-   and `elevenlabs.py pick <id> <take>` imports the take you choose. Music is
-   made by hand on Suno's website from [SUNO.md](assets/audio/prompts/SUNO.md),
-   because Suno has no public API.
+   and `elevenlabs.py pick <id> <take>` imports the take you choose. For
+   music, either run `elevenlabs.py generate --music <id>` with
+   [ELEVENLABS-MUSIC.md](assets/audio/prompts/ELEVENLABS-MUSIC.md), or work by
+   hand on Suno's website from [SUNO.md](assets/audio/prompts/SUNO.md), since
+   Suno has no public API. Both prompt files describe the same tracks: change
+   them together. Set `ELEVENLABS_PROXY_URL` and `ELEVENLABS_PROXY_KEY` to go
+   through simple-llm-proxy instead of using an ElevenLabs key.
 2. Import music, and any effect not imported by `pick`, with
    `python3 assets/audio/import.py music|cue <id> <file> [...]`.
    It cuts, folds the loop seam, levels, encodes and marks the entry `final`.
