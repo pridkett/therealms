@@ -50,7 +50,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		var items []screen.Item
 		for i, near := range view.Neighbors {
 			detail := fmt.Sprintf("%d movement · %s", overlandNeighborCost(view, i), near.Terrain)
-			items = append(items, screen.Item{Key: byte('1' + i), Label: near.Name, Detail: detail})
+			items = append(items, screen.Item{Key: neighborKey(view, i), Label: near.Name, Detail: detail})
 		}
 		items = append(items, screen.Item{Key: 'V', Label: "View surveyed terrain"})
 		if view.Location.Interior == expedition.AmbushSite {

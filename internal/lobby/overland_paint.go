@@ -336,7 +336,7 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 		top := listTop + p.u(27)
 		for i, adjacent := range m.view.Neighbors {
 			choice := cursor
-			key := door.Key('1' + i)
+			key := m.neighborKey(i)
 			if choice.hex == adjacent.At && choice.key == 0 {
 				choice.key = key
 			}
@@ -454,7 +454,7 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, cells []overlandCell
 		if cell.at == here {
 			paintOverlandPin(p, cell.center)
 		} else if index, neighbor := m.neighbors[cell.at]; neighbor {
-			paintOverlandNumber(p, cell, index, cell.at == cursor.hex)
+			paintOverlandNumber(p, cell, rune(m.neighborKey(index)), cell.at == cursor.hex)
 		} else if known && !tile.Passable && (cursor.scale == overlandLocal || cell.at == cursor.hex || overlandDistance(cell.at, here) == 1) {
 			paintOverlandCross(p, cell.center)
 		}
@@ -547,7 +547,7 @@ func paintOverlandTown(p *founderPainter, at image.Point, width int, home bool) 
 	p.fill(image.Rect(at.X-doorway, at.Y+1, at.X+doorway, bottom), founderWell)
 }
 
-func paintOverlandNumber(p *founderPainter, cell overlandCell, index int, selected bool) {
+func paintOverlandNumber(p *founderPainter, cell overlandCell, key rune, selected bool) {
 	radius := min(p.u(9), max(3, (cell.outline[2].X-cell.outline[5].X)/6))
 	at := cell.center.Add(image.Pt(radius, radius/2))
 	ink := founderPaper
@@ -558,7 +558,7 @@ func paintOverlandNumber(p *founderPainter, cell overlandCell, index int, select
 	p.panel(box, founderWell, founderBrass)
 	for size := 14; size >= 8; size-- {
 		if p.u(size) <= box.Dy()-1 || size == 8 {
-			p.write(box, fmt.Sprint(index+1), size, true, ink, true)
+			p.write(box, string(key), size, true, ink, true)
 			break
 		}
 	}

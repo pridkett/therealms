@@ -424,7 +424,7 @@ func TestWorldOverviewFindsDistantHomeAndPansWithoutTravel(t *testing.T) {
 	for q := 0; q <= party.Q; q++ {
 		known = append(known, frontier.Tile{At: travel.Hex{Q: q}, Terrain: "plains", Road: true, Passable: true})
 	}
-	menu := screen.Menu{Title: "Westgate overland map", Items: []screen.Item{{Key: '1', Label: "West"}}}
+	menu := screen.Menu{Title: "Westgate overland map", Items: []screen.Item{{Key: '4', Label: "West"}}}
 	chart := newOverlandMap(view, menu, known, "", town)
 	var cursor overlandCursor
 	cursor.recenter(party)
@@ -455,7 +455,8 @@ func TestWorldOverviewFindsDistantHomeAndPansWithoutTravel(t *testing.T) {
 		t.Fatal("previewing the home route spent movement")
 	}
 	chart.view.Remaining = 12
-	if action, _ := chart.activate(&cursor, 'G'); action != '1' {
+	// West is always key 4, whichever sides are open.
+	if action, _ := chart.activate(&cursor, 'G'); action != '4' {
 		t.Fatal("the home route did not offer the first step")
 	}
 	cursor.partyMoved(view.Neighbors[0].At)
@@ -486,5 +487,30 @@ func TestWorldOverviewFindsDistantHomeAndPansWithoutTravel(t *testing.T) {
 	}
 	if action, _ := chart.input(viewport, frame, &cursor, input.MouseKey(65, col, row)); action != 0 || cursor.scale != overlandOverview {
 		t.Fatal("scrolling down did not zoom out to the overview")
+	}
+}
+
+func TestOverlandKeysStayWithTheirDirection(t *testing.T) {
+	origin := travel.Hex{Q: 5, R: 2}
+	// The southwest side (key 5) is blocked, so only five sides are open.
+	view := world.TravelView{Location: world.Location{Hex: travel.Landmark{At: origin}}}
+	for i, at := range frontier.Neighborhood(origin) {
+		if i != 4 {
+			view.Neighbors = append(view.Neighbors, travel.Landmark{At: at, Cost: 1})
+		}
+	}
+	var keys string
+	for i := range view.Neighbors {
+		keys += string(rune(neighborKey(view, i)))
+	}
+	if keys != "12346" {
+		t.Fatalf("open sides took keys %q, want south to stay on 6", keys)
+	}
+	chart := newOverlandMap(view, screen.Menu{}, nil, "")
+	if index, ok := chart.neighborIndex('6'); !ok || view.Neighbors[index].At != (travel.Hex{Q: 5, R: 3}) {
+		t.Fatalf("key 6 picked neighbor %d (%v)", index, ok)
+	}
+	if _, ok := chart.neighborIndex('5'); ok {
+		t.Fatal("the blocked side still had a key")
 	}
 }
