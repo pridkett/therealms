@@ -399,7 +399,7 @@ func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, cam
 				continue
 			}
 			base, feature := terrain(tile, p, data)
-			if prefix := signaturePalette(data.Site); prefix != "" {
+			if prefix := scenePalette(data); prefix != "" {
 				a.drawSignatureTerrain(dst, at, prefix, tile)
 			} else {
 				a.room.draw(dst, base, at)
@@ -412,7 +412,7 @@ func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, cam
 			if feature == "door-open" || feature == "door-closed" {
 				a.room.draw(dst, "jamb", at)
 			}
-			if signaturePalette(data.Site) == "" || tile.Exit {
+			if scenePalette(data) == "" || tile.Exit {
 				a.room.draw(dst, feature, at)
 			}
 			if tile.Remembered {

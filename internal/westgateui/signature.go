@@ -7,7 +7,17 @@ import (
 
 	"github.com/pridkett/therealms/art"
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/world"
 )
+
+// scenePalette is the tile set a signature room is drawn with, or "" for
+// any other encounter. Rooms name their own; older scenes fall back by site.
+func scenePalette(data world.WestgateScene) string {
+	if data.Look != "" {
+		return data.Look
+	}
+	return signaturePalette(data.Site)
+}
 
 func signaturePalette(site string) string {
 	switch site {

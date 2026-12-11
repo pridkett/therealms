@@ -1,6 +1,6 @@
 {
-  "schema": "realms.signature-pack.v1",
-  "version": "1.1.0",
+  "schema": "realms.signature-pack.v2",
+  "version": "2.0.0",
   "origin": "Original The Realms project content",
   "headlines": {
     "departed": "{site}: mission complete",
@@ -17,6 +17,12 @@
         "Vat passage",
         "Ash-cart doors"
       ],
+      "hex": [
+        1,
+        0
+      ],
+      "look": "tannery",
+      "briefing": "leather",
       "terrain": [
         "################",
         "#......#.......#",
@@ -63,19 +69,23 @@
           },
           "hp": 7,
           "defense": 10,
-          "ap": 4
+          "ap": 4,
+          "xp": 60,
+          "traits": [
+            "rises-once"
+          ]
         }
       ],
       "text": {
         "crew_safe": "{name} reaches safety at the street doors.",
         "crew_safe_clear": "{name} is safe now that the room is clear.",
         "escaped": "{name} leaves the Cinder Tannery.",
-        "troll_fell": "The vat troll collapses into the sludge.",
-        "troll_rose": "The vat troll you cut down drags itself back up out of the sludge, its wounds knitting shut. It is the same beast, and it is on its feet again.",
-        "troll_rose_title": "The vat troll rises",
-        "troll_risen_name": "Vat troll (risen)",
-        "troll_stirs": "Somewhere in the smoke, something heavy hauls itself out of a vat. The troll you felled is moving again.",
-        "troll_stirs_title": "Something stirs in the smoke"
+        "rise_fell": "The vat troll collapses into the sludge.",
+        "rise": "The vat troll you cut down drags itself back up out of the sludge, its wounds knitting shut. It is the same beast, and it is on its feet again.",
+        "rise_title": "The vat troll rises",
+        "risen_name": "Vat troll (risen)",
+        "rise_heard": "Somewhere in the smoke, something heavy hauls itself out of a vat. The troll you felled is moving again.",
+        "rise_heard_title": "Something stirs in the smoke"
       },
       "story": {
         "slain": "The vat troll sinks into the tanning sludge and does not rise again. {who} steps out through the smoke, soot-streaked and shaking, and grips the nearest hand at the street door. The tannery is quiet. The mission is a success.",
@@ -95,6 +105,12 @@
         "Upper catalog aisle",
         "Copyists' aisle"
       ],
+      "hex": [
+        1,
+        -1
+      ],
+      "look": "archive",
+      "briefing": "prayer-book",
       "terrain": [
         "################",
         "#..............#",
@@ -141,7 +157,8 @@
           },
           "hp": 13,
           "defense": 12,
-          "ap": 5
+          "ap": 5,
+          "xp": 40
         }
       ],
       "fixture": {
@@ -164,7 +181,7 @@
         "crew_safe": "{name} reaches safety at the archive doors.",
         "crew_safe_clear": "{name} is safe now that the room is clear.",
         "escaped": "{name} leaves the Lantern Archive.",
-        "bookcase_moved": "The bookcase rolls aside. A clear sightline opens into the archive.",
+        "fixture_used": "The bookcase rolls aside. A clear sightline opens into the archive.",
         "ledger_recovered": "The tide ledger is in your hands."
       },
       "story": {
@@ -185,6 +202,13 @@
         "Ferry quay",
         "Under the west rampart"
       ],
+      "hex": [
+        2,
+        0
+      ],
+      "look": "ferry",
+      "outdoors": true,
+      "briefing": "shield",
       "terrain": [
         "################",
         "#,....#..#.....#",
@@ -240,7 +264,8 @@
           },
           "hp": 11,
           "defense": 12,
-          "ap": 5
+          "ap": 5,
+          "xp": 40
         },
         {
           "id": "south-watch",
@@ -252,7 +277,8 @@
           },
           "hp": 11,
           "defense": 12,
-          "ap": 5
+          "ap": 5,
+          "xp": 40
         }
       ],
       "fixture": {
@@ -271,7 +297,7 @@
         "crew_safe": "{name} reaches safety at the ferry.",
         "crew_safe_clear": "{name} is safe now that the room is clear.",
         "escaped": "{name} leaves the Bellwater Ferry Fort.",
-        "portcullis_lowered": "The portcullis drops. Anyone still east of the gate must use the lower passage."
+        "fixture_used": "The portcullis drops. Anyone still east of the gate must use the lower passage."
       },
       "story": {
         "slain": "The old watch lies quiet at the breach. {who} step aboard, the ferry boy rings twice, and the boat pulls out onto the Bellwater. The mission is a success.",
@@ -291,6 +317,12 @@
         "Audience doors",
         "Window passage"
       ],
+      "hex": [
+        3,
+        0
+      ],
+      "look": "castle",
+      "briefing": "sword",
       "terrain": [
         "################",
         "#.r..r..r......#",
@@ -337,16 +369,20 @@
           },
           "hp": 26,
           "defense": 14,
-          "ap": 4
+          "ap": 4,
+          "xp": 120,
+          "traits": [
+            "breath"
+          ]
         }
       ],
       "text": {
         "crew_safe": "{name} reaches safety at the western doors.",
         "crew_safe_clear": "{name} is safe now that the room is clear.",
         "escaped": "{name} leaves the Sunbreak Audience Hall.",
-        "dragon_breath_windup": "The dragon draws a breath. Deep window recesses lie outside the threatened band.",
-        "dragon_breath_hit": "Dragon breath burns {name} for 5.",
-        "dragon_breath_missed": "The fire rolls past the deep recesses."
+        "breath_windup": "The dragon draws a breath. Deep window recesses lie outside the threatened band.",
+        "breath_hit": "Dragon breath burns {name} for 5.",
+        "breath_missed": "The fire rolls past the deep recesses."
       },
       "story": {
         "slain": "The Sunbreak dragon falls across its own dais and the hall goes still. {who} limps out through the doors, herald's tabard scorched but whole. The mission is a success.",
@@ -397,7 +433,8 @@
           },
           "hp": 6,
           "defense": 10,
-          "ap": 5
+          "ap": 5,
+          "xp": 15
         },
         {
           "id": "ridge-runner",
@@ -409,7 +446,8 @@
           },
           "hp": 6,
           "defense": 10,
-          "ap": 5
+          "ap": 5,
+          "xp": 15
         }
       ],
       "text": {

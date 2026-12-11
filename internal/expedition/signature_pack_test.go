@@ -2,6 +2,7 @@ package expedition
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -66,14 +67,15 @@ func TestSignaturePackRewordsAnEncounterWithoutTheProgram(t *testing.T) {
 
 func TestSignaturePackRefusesBrokenSites(t *testing.T) {
 	for name, edit := range map[string]func(map[string]any){
-		"missing site": func(raw map[string]any) {
-			raw["sites"] = raw["sites"].([]any)[1:]
+		"missing ambush": func(raw map[string]any) {
+			sites := raw["sites"].([]any)
+			raw["sites"] = sites[:len(sites)-1]
 		},
 		"unknown placeholder": func(raw map[string]any) {
 			site(raw, TannerySite)["story"].(map[string]any)["slain"] = "{hero} wins."
 		},
-		"missing line": func(raw map[string]any) {
-			delete(site(raw, TannerySite)["text"].(map[string]any), "troll_rose")
+		"missing trait line": func(raw map[string]any) {
+			delete(site(raw, TannerySite)["text"].(map[string]any), "rise")
 		},
 		"figure in a wall": func(raw map[string]any) {
 			site(raw, TannerySite)["crew"].([]any)[0].(map[string]any)["at"] = map[string]any{"x": 1, "y": 1}
@@ -86,8 +88,20 @@ func TestSignaturePackRefusesBrokenSites(t *testing.T) {
 				terrain[y] = string(row)
 			}
 		},
-		"no troll in the tannery": func(raw map[string]any) {
-			site(raw, TannerySite)["foes"].([]any)[0].(map[string]any)["kind"] = "apparition"
+		"unknown creature": func(raw map[string]any) {
+			site(raw, TannerySite)["foes"].([]any)[0].(map[string]any)["kind"] = "goblin"
+		},
+		"unknown trait": func(raw map[string]any) {
+			site(raw, TannerySite)["foes"].([]any)[0].(map[string]any)["traits"] = []any{"flies"}
+		},
+		"unknown look": func(raw map[string]any) {
+			site(raw, TannerySite)["look"] = "swamp"
+		},
+		"unknown briefing picture": func(raw map[string]any) {
+			site(raw, TannerySite)["briefing"] = "teapot"
+		},
+		"reserved site ID": func(raw map[string]any) {
+			site(raw, TannerySite)["id"] = "drowned-orchard"
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -114,4 +128,58 @@ func TestSignatureRiseCarriesANoticeTitle(t *testing.T) {
 		}
 	}
 	t.Fatalf("the rise should carry its notice: %+v", b.events)
+}
+
+func TestSignaturePackAddsANewSiteWithoutTheProgram(t *testing.T) {
+	data := editedPack(t, func(raw map[string]any) {
+		raw["version"] = "2.1.0"
+		var cellar map[string]any
+		blob, _ := json.Marshal(site(raw, TannerySite))
+		_ = json.Unmarshal(blob, &cellar)
+		cellar["id"], cellar["name"], cellar["hex"], cellar["look"] = "mill-cellar", "Mill Cellar", []any{0, 2}, "archive"
+		// Two foes that rise, and a dragon's breath, in one room.
+		foes := cellar["foes"].([]any)
+		second := map[string]any{"id": "cellar-wyrm", "name": "Cellar wyrm", "kind": "sunbreak-dragon",
+			"at": map[string]any{"x": 13, "y": 3}, "hp": 9, "defense": 11, "ap": 4, "xp": 50, "traits": []any{"breath"}}
+		cellar["foes"] = append(foes, second)
+		text := cellar["text"].(map[string]any)
+		text["breath_windup"], text["breath_hit"], text["breath_missed"] = "It inhales.", "{name} is scorched.", "It misses."
+		raw["sites"] = append(raw["sites"].([]any), cellar)
+	})
+	pack, err := LoadSignaturePack(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, ok := pack.Site("mill-cellar")
+	if !ok || found.Hex != [2]int{0, 2} || found.Name != "Mill Cellar" {
+		t.Fatalf("the new site is missing: %+v", found)
+	}
+	state, err := NewSignatureFrom(pack, "mill-cellar", SignatureNorth, nil, 1, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := battle{state: state}
+	troll, hero := b.actor("vat-troll"), b.actor(state.Active)
+	b.damage(hero.ID, troll, troll.HP, "hit")
+	if b.state.Signature.RevivalRound == 0 {
+		t.Fatal("a foe with rises-once should be due to rise in any site")
+	}
+	if !b.state.Signature.layout().has("cellar-wyrm", Breath) {
+		t.Fatal("the wyrm should breathe")
+	}
+}
+
+func TestSignatureVersionOnePacksStillLoad(t *testing.T) {
+	data, err := os.ReadFile("testdata/signature-v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pack, err := LoadSignaturePack(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tannery, _ := pack.layout(TannerySite)
+	if tannery.Hex != [2]int{1, 0} || !tannery.has("vat-troll", RisesOnce) || tannery.Text["rise"] == "" {
+		t.Fatalf("the version 1 tannery lost its behaviour: %+v", tannery)
+	}
 }

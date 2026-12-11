@@ -181,7 +181,7 @@ func (b *battle) enemyTurn(actor *Actor) {
 		b.emit("parley_offered", actor.ID, "", actor.At, 0, "The toll collector waits to hear terms.", "")
 		return
 	}
-	if actor.Kind == "sunbreak-dragon" && actor.Control == nil {
+	if b.state.Signature != nil && b.state.Signature.layout().has(actor.ID, Breath) && actor.Control == nil {
 		b.dragonBreath(actor)
 		return
 	}

@@ -37,15 +37,18 @@ type WestgatePreview struct {
 // WestgateScene is the visible projection of the saved encounter. The random
 // stream, hidden creatures and pending internal effects stay with the worker.
 type WestgateScene struct {
-	Exploring        bool                     `json:"exploring,omitempty"`
-	Searching        bool                     `json:"searching,omitempty"`
-	ExplorationTime  int                      `json:"exploration_time,omitempty"`
-	ReliefCrew       bool                     `json:"relief_crew,omitempty"`
-	LeverTested      bool                     `json:"lever_tested,omitempty"`
-	SiteRevision     int64                    `json:"site_revision"`
-	Site             string                   `json:"site,omitempty"`
-	Title            string                   `json:"title,omitempty"`
-	Objective        string                   `json:"objective,omitempty"`
+	Exploring       bool   `json:"exploring,omitempty"`
+	Searching       bool   `json:"searching,omitempty"`
+	ExplorationTime int    `json:"exploration_time,omitempty"`
+	ReliefCrew      bool   `json:"relief_crew,omitempty"`
+	LeverTested     bool   `json:"lever_tested,omitempty"`
+	SiteRevision    int64  `json:"site_revision"`
+	Site            string `json:"site,omitempty"`
+	Title           string `json:"title,omitempty"`
+	Objective       string `json:"objective,omitempty"`
+	// Look and Outdoors tell the screen how to draw a signature room.
+	Look             string                   `json:"look,omitempty"`
+	Outdoors         bool                     `json:"outdoors,omitempty"`
 	ArtRevision      string                   `json:"art_revision,omitempty"`
 	PackNamespace    string                   `json:"pack_namespace,omitempty"`
 	PackVersion      string                   `json:"pack_version,omitempty"`

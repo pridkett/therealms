@@ -1,0 +1,428 @@
+{
+  "schema": "realms.signature-pack.v1",
+  "version": "1.1.0",
+  "origin": "Original The Realms project content",
+  "headlines": {
+    "departed": "{site}: mission complete",
+    "withdrew": "{site}: the company withdrew",
+    "defeated": "{site}: the company fell"
+  },
+  "sites": [
+    {
+      "id": "cinder-tannery",
+      "name": "Cinder Tannery",
+      "objective": "Escort apprentice Sella to either street door.",
+      "arrival": "Smoke hangs over the tanning vats. Sella calls from the drying racks.",
+      "routes": [
+        "Vat passage",
+        "Ash-cart doors"
+      ],
+      "terrain": [
+        "################",
+        "#......#.......#",
+        "......,#.......#",
+        "#..##..........#",
+        "#..##..#,......#",
+        "#......#.......#",
+        "#......#..,,...#",
+        "#..##..#.......#",
+        "#..##..........#",
+        "......,#.......#",
+        "#......#.......#",
+        "################"
+      ],
+      "exits": [
+        {
+          "x": 1,
+          "y": 3
+        },
+        {
+          "x": 1,
+          "y": 10
+        }
+      ],
+      "crew": [
+        {
+          "id": "sella",
+          "name": "Sella",
+          "at": {
+            "x": 13,
+            "y": 8
+          },
+          "hp": 6
+        }
+      ],
+      "foes": [
+        {
+          "id": "vat-troll",
+          "name": "Vat troll",
+          "kind": "vat-troll",
+          "at": {
+            "x": 8,
+            "y": 9
+          },
+          "hp": 7,
+          "defense": 10,
+          "ap": 4
+        }
+      ],
+      "text": {
+        "crew_safe": "{name} reaches safety at the street doors.",
+        "crew_safe_clear": "{name} is safe now that the room is clear.",
+        "escaped": "{name} leaves the Cinder Tannery.",
+        "troll_fell": "The vat troll collapses into the sludge.",
+        "troll_rose": "The vat troll you cut down drags itself back up out of the sludge, its wounds knitting shut. It is the same beast, and it is on its feet again.",
+        "troll_rose_title": "The vat troll rises",
+        "troll_risen_name": "Vat troll (risen)",
+        "troll_stirs": "Somewhere in the smoke, something heavy hauls itself out of a vat. The troll you felled is moving again.",
+        "troll_stirs_title": "Something stirs in the smoke"
+      },
+      "story": {
+        "slain": "The vat troll sinks into the tanning sludge and does not rise again. {who} steps out through the smoke, soot-streaked and shaking, and grips the nearest hand at the street door. The tannery is quiet. The mission is a success.",
+        "fled": "{who} stumbles through the street door into clean air while the vat troll bellows somewhere behind the drying racks. Whatever lives in those vats can keep them. {who} is safe, and the mission is a success.",
+        "withdrew": "The company falls back into the street. Behind the smoke, {who} is still calling from the drying racks.",
+        "defeated": "The smoke and the troll are too much. The company is dragged clear of the tannery, and {who} is left behind.",
+        "lost": "{who} never reached the street door. The tannery's smoke will carry that name for a long while.",
+        "partial": "{who} made it out of the tannery."
+      }
+    },
+    {
+      "id": "lantern-archive",
+      "name": "Lantern Archive",
+      "objective": "Recover the tide ledger and guide scholar Oren out.",
+      "arrival": "A voice repeats the shelf numbers. Oren answers from the reading desk.",
+      "routes": [
+        "Upper catalog aisle",
+        "Copyists' aisle"
+      ],
+      "terrain": [
+        "################",
+        "#..............#",
+        "......#..#,....#",
+        "#.....#..#.....#",
+        "#.....#..#.....#",
+        "#.....#..#.....#",
+        "#.....#,.......#",
+        "#.....#..#.....#",
+        "#.....#..#.....#",
+        "......#..#.....#",
+        "#..............#",
+        "################"
+      ],
+      "exits": [
+        {
+          "x": 1,
+          "y": 3
+        },
+        {
+          "x": 1,
+          "y": 10
+        }
+      ],
+      "crew": [
+        {
+          "id": "oren",
+          "name": "Oren",
+          "at": {
+            "x": 13,
+            "y": 6
+          },
+          "hp": 6
+        }
+      ],
+      "foes": [
+        {
+          "id": "index-apparition",
+          "name": "Index apparition",
+          "kind": "apparition",
+          "at": {
+            "x": 10,
+            "y": 7
+          },
+          "hp": 13,
+          "defense": 12,
+          "ap": 5
+        }
+      ],
+      "fixture": {
+        "at": {
+          "x": 6,
+          "y": 7
+        },
+        "feature": "move_bookcase",
+        "object": "rolling-bookcase",
+        "toggle": {
+          "x": 7,
+          "y": 7
+        }
+      },
+      "ledger": {
+        "x": 14,
+        "y": 7
+      },
+      "text": {
+        "crew_safe": "{name} reaches safety at the archive doors.",
+        "crew_safe_clear": "{name} is safe now that the room is clear.",
+        "escaped": "{name} leaves the Lantern Archive.",
+        "bookcase_moved": "The bookcase rolls aside. A clear sightline opens into the archive.",
+        "ledger_recovered": "The tide ledger is in your hands."
+      },
+      "story": {
+        "slain": "The index apparition comes apart like wet paper and the lanterns steady. {who} walks out of the archive with ink on both sleeves and the tide ledger safe. The mission is a success.",
+        "fled": "{who} slips out past the copyists' aisle with the tide ledger while the apparition goes on reciting shelf numbers to no one. The mission is a success.",
+        "withdrew": "The company leaves the archive. Somewhere between the shelves, {who} is still counting aloud.",
+        "defeated": "The lanterns gutter out one by one. The company is pulled from the archive, and {who} stays lost among the stacks.",
+        "lost": "{who} did not leave the archive. The reading desk still has a cup of tea on it.",
+        "partial": "{who} made it out of the archive."
+      }
+    },
+    {
+      "id": "bellwater-fort",
+      "name": "Bellwater Ferry Fort",
+      "objective": "Get both ferry passengers aboard. Use the portcullis to slow the defenders.",
+      "arrival": "The ferry boy rings once. The old watch stir at the east breach.",
+      "routes": [
+        "Ferry quay",
+        "Under the west rampart"
+      ],
+      "terrain": [
+        "################",
+        "#,....#..#.....#",
+        "......#..#.....#",
+        "#..............#",
+        "#.....#..#.....#",
+        "#.....#..#.....#",
+        "#.....#..#.....#",
+        "#.....#..#.....#",
+        "#..............#",
+        "......#..#.....#",
+        "#.....#..#.....#",
+        "################"
+      ],
+      "exits": [
+        {
+          "x": 1,
+          "y": 3
+        },
+        {
+          "x": 1,
+          "y": 10
+        }
+      ],
+      "crew": [
+        {
+          "id": "tovis",
+          "name": "Tovis",
+          "at": {
+            "x": 12,
+            "y": 4
+          },
+          "hp": 6
+        },
+        {
+          "id": "mara-ferry",
+          "name": "Mara",
+          "at": {
+            "x": 12,
+            "y": 9
+          },
+          "hp": 7
+        }
+      ],
+      "foes": [
+        {
+          "id": "north-watch",
+          "name": "North watch defender",
+          "kind": "bellwater-watch",
+          "at": {
+            "x": 12,
+            "y": 2
+          },
+          "hp": 11,
+          "defense": 12,
+          "ap": 5
+        },
+        {
+          "id": "south-watch",
+          "name": "South watch defender",
+          "kind": "bellwater-watch",
+          "at": {
+            "x": 13,
+            "y": 9
+          },
+          "hp": 11,
+          "defense": 12,
+          "ap": 5
+        }
+      ],
+      "fixture": {
+        "at": {
+          "x": 5,
+          "y": 4
+        },
+        "feature": "lower_portcullis",
+        "object": "portcullis-lever",
+        "toggle": {
+          "x": 7,
+          "y": 4
+        }
+      },
+      "text": {
+        "crew_safe": "{name} reaches safety at the ferry.",
+        "crew_safe_clear": "{name} is safe now that the room is clear.",
+        "escaped": "{name} leaves the Bellwater Ferry Fort.",
+        "portcullis_lowered": "The portcullis drops. Anyone still east of the gate must use the lower passage."
+      },
+      "story": {
+        "slain": "The old watch lies quiet at the breach. {who} step aboard, the ferry boy rings twice, and the boat pulls out onto the Bellwater. The mission is a success.",
+        "fled": "The portcullis rattles behind them as {who} scramble aboard and the ferry slides away from the fort. The mission is a success.",
+        "withdrew": "The company pulls back from the fort. The ferry bell rings once more for {who}, and nobody answers it.",
+        "defeated": "The watch holds the breach. The company is hauled away, and {who} are still in the fort.",
+        "lost": "{who} never made it to the ferry.",
+        "partial": "{who} made it aboard the ferry."
+      }
+    },
+    {
+      "id": "sunbreak-hall",
+      "name": "Sunbreak Audience Hall",
+      "objective": "Escort wounded herald Fen through the doors or the recessed passage.",
+      "arrival": "The dragon draws its head low over the dais. Fen answers from the open floor.",
+      "routes": [
+        "Audience doors",
+        "Window passage"
+      ],
+      "terrain": [
+        "################",
+        "#.r..r..r......#",
+        "......,,.......#",
+        "#...#..........#",
+        "#...#..........#",
+        "#..............#",
+        "#..............#",
+        "#...#..........#",
+        "#...#..........#",
+        "...r..r..r.....#",
+        "#.r..r..r......#",
+        "################"
+      ],
+      "exits": [
+        {
+          "x": 1,
+          "y": 3
+        },
+        {
+          "x": 1,
+          "y": 10
+        }
+      ],
+      "crew": [
+        {
+          "id": "fen",
+          "name": "Fen",
+          "at": {
+            "x": 10,
+            "y": 7
+          },
+          "hp": 4
+        }
+      ],
+      "foes": [
+        {
+          "id": "sunbreak-dragon",
+          "name": "Sunbreak dragon",
+          "kind": "sunbreak-dragon",
+          "at": {
+            "x": 13,
+            "y": 6
+          },
+          "hp": 26,
+          "defense": 14,
+          "ap": 4
+        }
+      ],
+      "text": {
+        "crew_safe": "{name} reaches safety at the western doors.",
+        "crew_safe_clear": "{name} is safe now that the room is clear.",
+        "escaped": "{name} leaves the Sunbreak Audience Hall.",
+        "dragon_breath_windup": "The dragon draws a breath. Deep window recesses lie outside the threatened band.",
+        "dragon_breath_hit": "Dragon breath burns {name} for 5.",
+        "dragon_breath_missed": "The fire rolls past the deep recesses."
+      },
+      "story": {
+        "slain": "The Sunbreak dragon falls across its own dais and the hall goes still. {who} limps out through the doors, herald's tabard scorched but whole. The mission is a success.",
+        "fled": "Fire rolls across the hall a heartbeat too late. {who} is through the passage and out into the daylight. The mission is a success.",
+        "withdrew": "The company retreats from the hall. {who} is still on the open floor, under the dragon's gaze.",
+        "defeated": "The dragon's fire drives the company from the hall. No one is left to reach {who}.",
+        "lost": "{who}'s last message was never delivered.",
+        "partial": "{who} made it out of the hall."
+      }
+    },
+    {
+      "id": "roadside-ambush",
+      "name": "Roadside ambush",
+      "objective": "Drive off the attackers or fall back to the western edge.",
+      "arrival": "A hunting pack rushes from cover. Fight it off or withdraw to the west.",
+      "terrain": [
+        "################",
+        "#..............#",
+        "....,..........#",
+        "#......##......#",
+        "#....,,##..,,..#",
+        "#..............#",
+        "#..............#",
+        "#..,......##...#",
+        "#.........##...#",
+        "....,,.........#",
+        "#..............#",
+        "################"
+      ],
+      "exits": [
+        {
+          "x": 1,
+          "y": 3
+        },
+        {
+          "x": 1,
+          "y": 10
+        }
+      ],
+      "foes": [
+        {
+          "id": "brush-runner",
+          "name": "Brush runner",
+          "kind": "runner",
+          "at": {
+            "x": 7,
+            "y": 3
+          },
+          "hp": 6,
+          "defense": 10,
+          "ap": 5
+        },
+        {
+          "id": "ridge-runner",
+          "name": "Ridge runner",
+          "kind": "runner",
+          "at": {
+            "x": 7,
+            "y": 7
+          },
+          "hp": 6,
+          "defense": 10,
+          "ap": 5
+        }
+      ],
+      "text": {
+        "escaped": "{name} leaves the road."
+      },
+      "story": {
+        "slain": "The attackers are down. The trail is clear.",
+        "withdrew": "The company breaks away from the attackers.",
+        "defeated": "The attackers overrun the company."
+      },
+      "headlines": {
+        "departed": "Roadside ambush: the trail is clear"
+      }
+    }
+  ]
+}

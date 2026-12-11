@@ -1,10 +1,14 @@
 package expedition
 
+import "slices"
+
 // SignatureSite contains the information available before a company enters.
 type SignatureSite struct {
 	ID, Name, Objective, Arrival string
 	Routes                       [2]string
 	Hex                          [2]int
+	// Briefing names the picture shown before entering.
+	Briefing string
 }
 
 const (
@@ -66,3 +70,20 @@ func (p SignaturePack) Site(id string) (SignatureSite, bool) {
 func (s State) SignatureName() string { return s.Signature.layout().Name }
 
 func (s State) SignatureObjective() string { return s.Signature.layout().Objective }
+
+// ValidSignatureID reports whether id could name a signature site.
+func ValidSignatureID(id string) bool {
+	return siteID.MatchString(id) && !slices.Contains(reservedSites, id)
+}
+
+// SignatureSite describes the site this encounter was started at.
+func (s State) SignatureSite() SignatureSite { return s.Signature.layout().site() }
+
+// SignatureLook and SignatureOutdoors tell the screen how to draw the room.
+func (s State) SignatureLook() (string, bool) {
+	layout := s.Signature.layout()
+	if layout.ID == AmbushSite {
+		return "ambush", true
+	}
+	return layout.Look, layout.Outdoors
+}

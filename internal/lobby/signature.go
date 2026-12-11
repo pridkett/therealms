@@ -26,7 +26,7 @@ func runSignatureSites(ctx context.Context, terminal *door.Session, client *worl
 		if i < 0 || i >= len(sites) {
 			return nil
 		}
-		return signatureBriefingArt(sites[i].ID)
+		return signatureBriefingArt(sites[i])
 	})
 	if err != nil || chosen < 0 || chosen >= len(sites) {
 		return err
@@ -50,7 +50,7 @@ func runSignatureSite(ctx context.Context, terminal *door.Session, client *world
 	items = append(items, screen.Item{Key: 'B', Label: "Back"})
 	chosen, err := chooseAdventureArt(terminal, terminal.GetKey, screen.Menu{
 		Title: site.Name, Info: []string{site.Objective, site.Arrival}, Theme: screen.Amber, Items: items,
-	}, func(screen.Item) image.Image { return signatureBriefingArt(site.ID) })
+	}, func(screen.Item) image.Image { return signatureBriefingArt(site) })
 	if err != nil || chosen < 0 || items[chosen].Key == 'B' {
 		return err
 	}

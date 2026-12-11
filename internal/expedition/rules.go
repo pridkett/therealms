@@ -117,15 +117,16 @@ func (b *battle) damage(source string, target *Actor, damage int, message string
 		}
 		if credited := b.creditedVictor(source); credited != "" {
 			b.awardCarriedItem(target.Carried, credited)
-			switch target.Kind {
-			case "vat-troll":
-				if b.state.Signature.Revived {
-					b.state.CombatXP += 60
+			if s := b.state.Signature; s != nil {
+				// A site's pack sets each foe's worth. One that rises is
+				// worth it only once it stays down.
+				if layout := s.layout(); !layout.has(target.ID, RisesOnce) || s.Revived {
+					b.state.CombatXP += layout.foe(target.ID).XP
 				}
-			case "apparition", "bellwater-watch":
-				b.state.CombatXP += 40
-			case "sunbreak-dragon":
-				b.state.CombatXP += 120
+				b.emit("enemy_defeated", source, target.ID, target.At, 0, target.Name+" is defeated.", "")
+				return
+			}
+			switch target.Kind {
 			case "drake":
 				b.state.CombatXP += 120
 			case "slinger":

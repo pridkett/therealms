@@ -34,20 +34,11 @@ func chooseOrchardBriefing(terminal *door.Session, next func() (door.Key, error)
 	return chooseAdventureArt(terminal, next, menu, func(screen.Item) image.Image { return orchardPlate() })
 }
 
-func signatureBriefingArt(site string) image.Image {
-	var item string
-	switch site {
-	case expedition.TannerySite:
-		item = "leather"
-	case expedition.LibrarySite:
-		item = "prayer-book"
-	case expedition.FerrySite:
-		item = "shield"
-	case expedition.CastleSite:
-		item = "sword"
-	default:
+// signatureBriefingArt is the picture a site's pack chose for its briefing.
+func signatureBriefingArt(site expedition.SignatureSite) image.Image {
+	if site.Briefing == "" {
 		return nil
 	}
-	picture, _ := art.FoundingItemReference(item)
+	picture, _ := art.FoundingItemReference(site.Briefing)
 	return picture
 }
