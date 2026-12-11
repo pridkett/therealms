@@ -5,9 +5,9 @@ These prompts cover the same tracks as [SUNO.md](SUNO.md), rewritten for ElevenL
 ## How to generate
 
 ```sh
-python3 assets/audio/elevenlabs.py generate --music title hub --takes 3
-python3 assets/audio/elevenlabs.py generate --music --all --dry-run
-python3 assets/audio/elevenlabs.py pick --music title 2 --start 6.4    # import.py music options follow the take
+assets/audio/elevenlabs.py generate --music title hub --takes 3
+assets/audio/elevenlabs.py generate --music --all --dry-run
+assets/audio/elevenlabs.py pick --music title 2 --start 6.4    # import.py music options follow the take
 ```
 
 - **Request.** The script sends the **Prompt** with `music_length_ms` set from **Length** and `force_instrumental` on.

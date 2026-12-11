@@ -1,13 +1,30 @@
-#!/usr/bin/env python3
-"""Render the original Realms cue masters and TAP delivery clips."""
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["rich>=13"]
+# ///
+"""Render the Westgate pump-house cues and example cues from manifest.json.
 
+Each cue gets a 48 kHz mono WAV master, an Ogg Opus clip and a raw s16le PCM
+clip (the two TAP formats), all named by cue id, next to this script. Output
+is byte-identical for the same Python and FFmpeg.
+
+    assets/audio/render.py
+    assets/audio/render.py --json     # one JSON document, for agents
+"""
+
+import argparse
 import json
+import sys
 import math
 import random
 import struct
 import subprocess
 import wave
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _console import Console  # noqa: E402
 
 
 SAMPLE_RATE = 48_000
@@ -157,7 +174,12 @@ def render(name, milliseconds, effect):
     )
 
 
-def main():
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="render.py", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--json", action="store_true", help="print one JSON document instead of prose (for agents)")
+    args = p.parse_args(argv)
+    con = Console("render", args.json)
     effects = {
         "chain-strain": chain_strain,
         "locking-pin": locking_pin,
@@ -166,11 +188,21 @@ def main():
         "spell": spell,
         "notification": notification,
     }
-    manifest = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
-    for cue in manifest["cues"]:
-        name = cue["id"]
-        render(name, cue["duration_ms"], effects[name])
+
+    def body():
+        con.title("Rendering manifest cues", "manifest.json")
+        manifest = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
+        rendered = []
+        for cue in manifest["cues"]:
+            name = cue["id"]
+            render(name, cue["duration_ms"], effects[name])
+            rendered.append({"id": name, "milliseconds": cue["duration_ms"],
+                             "files": [f"{name}{x}" for x in (".wav", ".opus", ".s16le")]})
+            con.ok(f"{name}: {cue['duration_ms']} ms → .wav .opus .s16le", **rendered[-1])
+        con.done(f"{len(rendered)} cues rendered.", rendered=rendered)
+
+    return con.run(body)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

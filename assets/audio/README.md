@@ -7,9 +7,22 @@ The [cue manifest](manifest.json) lists the three Westgate pump-house effects an
 These original effects use seeded noise, filters and resonant tones. Rebuild the files from the repository root with Python 3 and FFmpeg with `libopus` support.
 
 ```sh
-python3 assets/audio/render.py
+assets/audio/render.py
 ```
 
 Rerendering with the same Python and FFmpeg/libopus versions produces identical files. The manifest sets each clip's duration. The loudness target is active-signal RMS of −22 dBFS, with a sample peak ceiling of −3 dBFS. The delivered Opus clips measured −24.4 to −22.6 dBFS RMS across the whole clip. The longest cue is 1.1 seconds. The largest Opus and PCM payloads are 6,565 and 105,600 bytes.
 
 Use the cue that corresponds to the event visible to the caller. The [terminal audio contract](../../SERVICE.md#optional-terminal-audio) covers negotiation, timing and cleanup.
+
+## Scripts
+
+`elevenlabs.py`, `import.py`, `placeholders.py` and `render.py` are executable
+uv scripts: run them directly (`assets/audio/import.py --help`) and uv installs
+what they need. `python3 <script>` works too, with plainer output. Each one
+explains itself in `--help`. Put `--json` before the command for exactly one
+JSON document on stdout, `{"ok", "command", "summary", "result", "events"}`, or
+`{"ok": false, "error", "hint"}` with exit status 1. This is meant for agents.
+Shared output lives in `_console.py`.
+
+The game plays TAP clips, which are Ogg Opus or raw s16le PCM. It does not play
+Vorbis. ElevenLabs takes are requested as Ogg Opus at 48 kHz to match.

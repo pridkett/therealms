@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["rich>=13"]
+# ///
 """Render procedural placeholder music loops and effect cues for The Realms.
 
 Every entry in score.json whose status is "placeholder" gets a small,
@@ -6,12 +10,16 @@ deterministic stand-in so the score can be wired and heard before real
 recordings arrive. Replace them with import.py; this script never touches an
 entry whose status is anything else.
 
-    python3 assets/audio/placeholders.py            # everything
-    python3 assets/audio/placeholders.py town ui-move
+    assets/audio/placeholders.py                 # every placeholder entry
+    assets/audio/placeholders.py town ui-move    # just these
+    assets/audio/placeholders.py --json          # one JSON document, for agents
 
-Needs Python 3 and FFmpeg with libopus. No third-party Python packages.
+Output is deterministic: the same Python and FFmpeg give byte-identical
+files. Runs with uv (the header above) or plain python3, and needs FFmpeg
+with libopus.
 """
 
+import argparse
 import json
 import math
 import random
@@ -20,6 +28,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _console import Console, Problem  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 TAU = math.tau
@@ -725,34 +736,69 @@ def encode(pcm, rate, out, bitrate):
     with tempfile.NamedTemporaryFile(suffix=".s16le") as raw:
         raw.write(pcm)
         raw.flush()
-        subprocess.run(
+        result = subprocess.run(
             ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", raw.name,
              "-ar", "48000", "-map_metadata", "-1", "-c:a", "libopus", "-application", "audio", "-b:a", bitrate,
              "-frame_duration", "20", "-fflags", "+bitexact", "-flags:a", "+bitexact", str(out)],
-            check=True)
+            capture_output=True)
+        if result.returncode:
+            raise Problem(f"FFmpeg could not encode {out.name}",
+                          hint=result.stderr.decode(errors="replace").strip()[-400:] or "is FFmpeg built with libopus?")
 
 
-def main(only):
+def render_all(only, con):
     score = json.loads((HERE / "score.json").read_text(encoding="utf-8"))
+    known = {e["id"] for e in score["music"] + score["cues"]}
+    if unknown := sorted(set(only) - known):
+        raise Problem(f"not in score.json: {', '.join(unknown)}", hint="check the ids against score.json")
+    rendered, skipped = [], []
     for track in score["music"]:
-        if track["status"] != "placeholder" or only and track["id"] not in only:
+        if only and track["id"] not in only:
+            continue
+        if track["status"] != "placeholder":
+            skipped.append(track["id"])
+            con.info(f"music {track['id']}: {track['status']}, left alone", id=track["id"], status=track["status"])
             continue
         compose, beats = MUSIC[track["id"]]
-        song = Song(track, beats)
-        compose(song)
-        fade = 0 if song.loop else int(0.01 * song.rate)
-        pcm = master(song.buf, -20, -1, fade, int(1.5 * song.rate) if not song.loop else 0)
-        encode(pcm, song.rate, HERE / track["file"], "32k")
-        print("music", track["id"], f"{song.length / song.rate:.1f}s")
+        with con.working(f"composing music {track['id']}"):
+            song = Song(track, beats)
+            compose(song)
+            pcm = master(song.buf, -20, -1, 0 if song.loop else int(0.01 * song.rate),
+                         int(1.5 * song.rate) if not song.loop else 0)
+            encode(pcm, song.rate, HERE / track["file"], "32k")
+        seconds = round(song.length / song.rate, 2)
+        rendered.append({"kind": "music", "id": track["id"], "file": track["file"], "seconds": seconds})
+        con.ok(f"music {track['id']}: {seconds:.1f} s → {track['file']}", **rendered[-1])
     for cue in score["cues"]:
-        if cue["status"] != "placeholder" or only and cue["id"] not in only:
+        if only and cue["id"] not in only:
+            continue
+        if cue["status"] != "placeholder":
+            skipped.append(cue["id"])
+            con.info(f"cue {cue['id']}: {cue['status']}, left alone", id=cue["id"], status=cue["status"])
             continue
         f = Fx(cue["duration_ms"], cue["id"])
         fx(cue["id"], f)
-        pcm = master(f.buf, -22, -3, SFX_RATE // 500, SFX_RATE // 40)
-        encode(pcm, SFX_RATE, HERE / cue["file"], "40k")
-        print("cue", cue["id"])
+        encode(master(f.buf, -22, -3, SFX_RATE // 500, SFX_RATE // 40), SFX_RATE, HERE / cue["file"], "40k")
+        rendered.append({"kind": "cue", "id": cue["id"], "file": cue["file"], "milliseconds": cue["duration_ms"]})
+        con.ok(f"cue {cue['id']}: {cue['duration_ms']} ms → {cue['file']}", **rendered[-1])
+    return rendered, skipped
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="placeholders.py", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--json", action="store_true", help="print one JSON document instead of prose (for agents)")
+    p.add_argument("ids", nargs="*", help="music or cue ids (default: every placeholder)")
+    args = p.parse_args(argv)
+    con = Console("placeholders", args.json)
+
+    def body():
+        con.title("Rendering placeholder audio", ", ".join(args.ids) if args.ids else "every placeholder in score.json")
+        rendered, skipped = render_all(set(args.ids), con)
+        con.done(f"{len(rendered)} rendered, {len(skipped)} final entries left alone.", rendered=rendered, skipped=skipped)
+
+    return con.run(body)
 
 
 if __name__ == "__main__":
-    main(set(sys.argv[1:]))
+    sys.exit(main())
