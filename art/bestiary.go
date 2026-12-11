@@ -2,9 +2,13 @@ package art
 
 import "embed"
 
-// BestiaryAssets holds the bestiary's painted references and battle sheets,
-// and the older creature portraits they replace. Paths start "bestiary/" or
-// "references/".
+// BestiaryAssets holds the painted bestiary: portraits scaled from the
+// references, creature battle sheets, the people kit and the site sheets,
+// with the older creature portraits they replace. The full-size references
+// stay in the repository for repainting but are not built in. Paths start
+// "bestiary/" or "references/".
 //
-//go:embed bestiary references/mooring-drake-v1.png references/reed-slinger-v1.png references/silt-runner-v1.png
+//go:embed bestiary/manifest.json bestiary/creatures/*/portrait.png bestiary/people/*/portrait.png
+//go:embed bestiary/creatures/*/sheet*.png bestiary/people/kit/*.png bestiary/sites/*/*.png
+//go:embed references/mooring-drake-v1.png references/reed-slinger-v1.png references/silt-runner-v1.png
 var BestiaryAssets embed.FS

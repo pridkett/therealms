@@ -313,6 +313,9 @@ func (p *perspective) mark(dst *image.RGBA, focus expedition.Point, path, area [
 
 // billboardArt is the picture a figure shows in first person.
 func (a artwork) billboardArt(data world.WestgateScene, actor expedition.Actor, frame string) *image.RGBA {
+	if painted := paintedCreature(actor, creaturePose(actor, data.Threat, frame)); painted != nil {
+		return painted
+	}
 	if look, ok := battleIdentity(actor); ok && (actor.Figure != nil || !hasPinnedFounderArt(a.pieces, a.actorSpecs, look)) {
 		if a.showsFallen(actor, data.Threat, frame) {
 			return fallen(composedIcon(actor, look), true)

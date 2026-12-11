@@ -16,7 +16,7 @@ import (
 // showsFallen reports whether actor should be drawn lying down: it is dead
 // and its art has no fallen pose of its own.
 func (a artwork) showsFallen(actor expedition.Actor, threat *expedition.Threat, frame string) bool {
-	if actor.Condition() != expedition.Dead || ambushActorSprite(a.runners, actor) != nil {
+	if actor.Condition() != expedition.Dead || ambushActorSprite(a.runners, actor) != nil || creatureSheetID(actor) != "" {
 		return false
 	}
 	return actor.Figure != nil || !strings.HasSuffix(signatureActorFrame(actor, threat, frame), "-fallen")

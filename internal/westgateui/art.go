@@ -291,6 +291,10 @@ func (a artwork) drawStanding(dst draw.Image, at image.Point, actor expedition.A
 		paintBattleIcon(dst, at, tileSize, icon)
 		return
 	}
+	if painted := paintedCreature(actor, creaturePose(actor, threat, frame)); painted != nil {
+		paintBattleIcon(dst, at, tileSize, painted)
+		return
+	}
 	if signatureFrame := signatureActorFrame(actor, threat, frame); signatureFrame != "" {
 		a.signature.draw(dst, signatureFrame, at)
 		return
@@ -392,6 +396,11 @@ func sceneFigures(data world.WestgateScene, camera image.Rectangle) []expedition
 // made for 32-pixel squares is enlarged without smoothing; founders without
 // pinned art are drawn at full resolution.
 func (a artwork) figureTile(data world.WestgateScene, actor expedition.Actor, frame string, size int) *image.RGBA {
+	if painted := paintedCreature(actor, creaturePose(actor, data.Threat, frame)); painted != nil {
+		tile := image.NewRGBA(image.Rect(0, 0, size, size))
+		paintBattleIcon(tile, image.Point{}, size, painted)
+		return tile
+	}
 	if size != tileSize {
 		if look, ok := battleIdentity(actor); ok && (actor.Figure != nil || !hasPinnedFounderArt(a.pieces, a.actorSpecs, look)) {
 			tile := image.NewRGBA(image.Rect(0, 0, size, size))

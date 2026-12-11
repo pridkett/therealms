@@ -1,0 +1,424 @@
+{
+  "format": "realms.bestiary-art.v1",
+  "made": "2026-12-11",
+  "files": [
+    {
+      "path": "creatures/reed-boar/reference.png",
+      "kind": "reference",
+      "entity": "reed-boar",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "creatures/vat-troll/reference.png",
+      "kind": "reference",
+      "entity": "vat-troll",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "creatures/index-apparition/reference.png",
+      "kind": "reference",
+      "entity": "index-apparition",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "creatures/sunbreak-dragon/reference.png",
+      "kind": "reference",
+      "entity": "sunbreak-dragon",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "creatures/brush-runner/reference.png",
+      "kind": "reference",
+      "entity": "brush-runner",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "creatures/ridge-runner/reference.png",
+      "kind": "reference",
+      "entity": "ridge-runner",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "creatures/silt-runner/reference.png",
+      "kind": "reference",
+      "entity": "silt-runner",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "creatures/reed-slinger/reference.png",
+      "kind": "reference",
+      "entity": "reed-slinger",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "creatures/mooring-drake/reference.png",
+      "kind": "reference",
+      "entity": "mooring-drake",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/keeper-halwen/reference.png",
+      "kind": "reference",
+      "entity": "keeper-halwen",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/orchard-pruner/reference.png",
+      "kind": "reference",
+      "entity": "orchard-pruner",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/engineer/reference.png",
+      "kind": "reference",
+      "entity": "engineer",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/toll-collector/reference.png",
+      "kind": "reference",
+      "entity": "toll-collector",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/bellwater-watch/reference.png",
+      "kind": "reference",
+      "entity": "bellwater-watch",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/sella/reference.png",
+      "kind": "reference",
+      "entity": "sella",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/oren/reference.png",
+      "kind": "reference",
+      "entity": "oren",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/tovis/reference.png",
+      "kind": "reference",
+      "entity": "tovis",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/mara-ferry/reference.png",
+      "kind": "reference",
+      "entity": "mara-ferry",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "people/fen-herald/reference.png",
+      "kind": "reference",
+      "entity": "fen-herald",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "path": "creatures/reed-boar/sheet.png",
+      "kind": "battle-sheet",
+      "entity": "reed-boar",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "creatures/vat-troll/sheet.png",
+      "kind": "battle-sheet",
+      "entity": "vat-troll",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "creatures/index-apparition/sheet.png",
+      "kind": "battle-sheet",
+      "entity": "index-apparition",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "creatures/sunbreak-dragon/sheet.png",
+      "kind": "battle-sheet",
+      "entity": "sunbreak-dragon",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "creatures/brush-runner/sheet.png",
+      "kind": "battle-sheet",
+      "entity": "brush-runner",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "creatures/ridge-runner/sheet.png",
+      "kind": "battle-sheet",
+      "entity": "ridge-runner",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "creatures/silt-runner/sheet.png",
+      "kind": "battle-sheet",
+      "entity": "silt-runner",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "creatures/reed-slinger/sheet.png",
+      "kind": "battle-sheet",
+      "entity": "reed-slinger",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "creatures/reed-slinger/sheet-alt.png",
+      "kind": "battle-sheet",
+      "entity": "reed-slinger",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "creatures/mooring-drake/sheet.png",
+      "kind": "battle-sheet",
+      "entity": "mooring-drake",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "people/kit/held.png",
+      "kind": "people-kit",
+      "entity": "kit",
+      "size": [
+        1024,
+        128
+      ],
+      "grid": [
+        8,
+        1
+      ]
+    },
+    {
+      "path": "people/kit/worn.png",
+      "kind": "people-kit",
+      "entity": "kit",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    },
+    {
+      "path": "people/kit/fallen-check.png",
+      "kind": "composition-check",
+      "entity": "kit",
+      "size": [
+        512,
+        128
+      ],
+      "grid": [
+        4,
+        1
+      ]
+    },
+    {
+      "path": "sites/drowned-orchard/terrain.png",
+      "kind": "site-terrain",
+      "entity": "drowned-orchard",
+      "size": [
+        1024,
+        384
+      ],
+      "grid": [
+        8,
+        3
+      ]
+    },
+    {
+      "path": "sites/drowned-orchard/objects.png",
+      "kind": "site-objects",
+      "entity": "drowned-orchard",
+      "size": [
+        1024,
+        384
+      ],
+      "grid": [
+        8,
+        3
+      ]
+    },
+    {
+      "path": "sites/pump-house/terrain.png",
+      "kind": "site-terrain",
+      "entity": "pump-house",
+      "size": [
+        1024,
+        384
+      ],
+      "grid": [
+        8,
+        3
+      ]
+    },
+    {
+      "path": "sites/pump-house/objects.png",
+      "kind": "site-objects",
+      "entity": "pump-house",
+      "size": [
+        1024,
+        384
+      ],
+      "grid": [
+        8,
+        3
+      ]
+    },
+    {
+      "path": "sites/signature/terrain.png",
+      "kind": "site-terrain",
+      "entity": "signature",
+      "size": [
+        1536,
+        512
+      ],
+      "grid": [
+        12,
+        4
+      ]
+    },
+    {
+      "path": "sites/signature/objects.png",
+      "kind": "site-objects",
+      "entity": "signature",
+      "size": [
+        1024,
+        256
+      ],
+      "grid": [
+        8,
+        2
+      ]
+    }
+  ]
+}

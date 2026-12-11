@@ -88,15 +88,15 @@ func TestAmbushArtDistinguishesTerrainAndDefeatedRunners(t *testing.T) {
 			t.Fatalf("terrain %s uses %d appearances, want 4", tile.Kind, len(frames))
 		}
 	}
-	seen := map[image.Rectangle]bool{}
+	seen := map[image.Image]bool{}
 	for _, id := range []string{"brush-runner", "ridge-runner"} {
 		for _, hp := range []int{6, 0} {
 			actor := expedition.Actor{ID: id, Team: expedition.Foes, HP: hp, MaxHP: 6}
 			sprite := ambushActorSprite(assets.runners, actor)
-			if sprite == nil || seen[sprite.Bounds()] {
+			if sprite == nil || seen[sprite] {
 				t.Fatalf("%s at %d HP recycled an ambush sprite", id, hp)
 			}
-			seen[sprite.Bounds()] = true
+			seen[sprite] = true
 		}
 	}
 }

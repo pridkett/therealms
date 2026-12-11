@@ -26,8 +26,13 @@ func TestBestiaryShowsEachEntryAndItsArtSource(t *testing.T) {
 	}
 	frame := book.paint(image.Pt(2400, 1400), bestiaryKey(boar))
 	text := strings.Join(frame.text, "\n")
-	if !strings.Contains(text, "Reed boar") || !strings.Contains(text, westgateui.BestiaryScriptDrawn) || !strings.Contains(text, "No portrait yet") {
-		t.Fatalf("the boar's page should say its art is still script-drawn: %s", text)
+	if !strings.Contains(text, "Reed boar") || !strings.Contains(text, "Painted battle sheet") || !strings.Contains(text, "Painted reference") {
+		t.Fatalf("the boar's page should show its painted sheet and reference: %s", text)
+	}
+	for _, e := range entries {
+		if art := book.artFor(e); art.IconSource == westgateui.BestiaryScriptDrawn || art.Portrait == nil {
+			t.Errorf("%s is still script-drawn or lacks a portrait: %s, %s", e.ID, art.IconSource, art.PortraitSource)
+		}
 	}
 	if art := book.artFor(entries[drake]); art.Portrait == nil || art.Standing == nil || art.Fallen == nil {
 		t.Fatal("the drake should show its earlier painted portrait and its icons")

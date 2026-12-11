@@ -126,9 +126,11 @@ func (b *bestiaryBook) paint(size image.Point, focus door.Key) founderFrame {
 func (b *bestiaryBook) paintEntry(p *founderPainter, box image.Rectangle, e expedition.BestiaryEntry, art westgateui.BestiaryArt) {
 	paintFounderPanel(p, box)
 	in := box.Inset(p.u(14))
-	// The portrait takes the left, at a portrait's 2:3.
-	portraitW := min(in.Dx()*36/100, in.Dy()*2/3)
-	portrait := image.Rect(in.Min.X, in.Min.Y, in.Min.X+portraitW, in.Min.Y+portraitW*3/2)
+	// The portrait takes the left at a portrait's 2:3, its source beneath.
+	tall := in.Dy() - p.u(24)
+	wide := min(tall*2/3, in.Dx()*36/100)
+	tall = wide * 3 / 2
+	portrait := image.Rect(in.Min.X, in.Min.Y, in.Min.X+wide, in.Min.Y+tall)
 	p.fill(portrait, founderWell)
 	paintFounderEdge(p, portrait, founderBronze)
 	if art.Portrait != nil {
@@ -139,7 +141,7 @@ func (b *bestiaryBook) paintEntry(p *founderPainter, box image.Rectangle, e expe
 	p.write(image.Rect(portrait.Min.X, portrait.Max.Y+p.u(4), portrait.Max.X, portrait.Max.Y+p.u(22)),
 		art.PortraitSource, 11, false, founderMuted, true)
 
-	x := portrait.Max.X + p.u(18)
+	x := portrait.Max.X + p.u(20)
 	y := in.Min.Y
 	line := func(h int) image.Rectangle {
 		r := image.Rect(x, y, in.Max.X, y+h)
@@ -156,59 +158,51 @@ func (b *bestiaryBook) paintEntry(p *founderPainter, box image.Rectangle, e expe
 		p.write(line(p.u(20)), strings.Join(e.Names, ", "), 13, false, founderMuted, false)
 	}
 	y += p.u(8)
-	stats := []struct {
+	chip := image.Rect(x, y, x+p.u(70), y+p.u(42))
+	for _, s := range []struct {
 		label string
 		value int
-	}{{"HP", e.HP}, {"Defense", e.Defense}, {"AP", e.AP}, {"XP", e.XP}}
-	chip := image.Rect(x, y, x+p.u(78), y+p.u(46))
-	for _, s := range stats {
+	}{{"HP", e.HP}, {"Defense", e.Defense}, {"AP", e.AP}, {"XP", e.XP}} {
 		if s.value == 0 {
 			continue
 		}
 		p.panel(chip, founderWell, founderLine)
-		p.write(image.Rect(chip.Min.X, chip.Min.Y+p.u(3), chip.Max.X, chip.Min.Y+p.u(19)), s.label, 11, false, founderMuted, true)
-		p.write(image.Rect(chip.Min.X, chip.Min.Y+p.u(18), chip.Max.X, chip.Max.Y-p.u(2)), fmt.Sprint(s.value), 18, true, founderPaper, true)
-		chip = chip.Add(image.Pt(p.u(86), 0))
+		p.write(image.Rect(chip.Min.X, chip.Min.Y+p.u(2), chip.Max.X, chip.Min.Y+p.u(17)), s.label, 11, false, founderMuted, true)
+		p.write(image.Rect(chip.Min.X, chip.Min.Y+p.u(16), chip.Max.X, chip.Max.Y-p.u(2)), fmt.Sprint(s.value), 17, true, founderPaper, true)
+		chip = chip.Add(image.Pt(p.u(78), 0))
 	}
-	y = chip.Max.Y + p.u(16)
+	if len(e.Traits) > 0 {
+		p.write(image.Rect(chip.Min.X+p.u(4), chip.Min.Y, in.Max.X, chip.Max.Y), "Traits · "+strings.Join(e.Traits, ", "), 12, false, founderPaper, false)
+	}
+	y = chip.Max.Y + p.u(14)
 
-	// The battle icons: standing and fallen as the board draws them now, then
-	// the painted sheet's poses when there is one.
-	iconSize := p.u(72)
-	p.write(line(p.u(20)), "Battle icons", 12, true, founderGold, false)
-	p.write(line(p.u(20)), art.IconSource, 12, false, founderMuted, false)
-	cell := image.Rect(x, y, x+iconSize, y+iconSize)
-	show := func(img image.Image, label string) {
-		if img == nil || cell.Max.X > in.Max.X {
-			return
+	// The battle icons in one row: every painted pose, or standing and
+	// fallen for figures composed from parts.
+	p.write(line(p.u(20)), "Battle icons · "+art.IconSource, 12, true, founderGold, false)
+	y += p.u(4)
+	icons := art.Poses
+	if len(icons) == 0 {
+		icons = []westgateui.BestiaryPose{{Name: "Standing", Image: art.Standing}, {Name: "Fallen", Image: art.Fallen}}
+	}
+	gap := p.u(6)
+	size := min(p.u(90), (in.Max.X-x+gap)/8-gap)
+	for i, icon := range icons {
+		if icon.Image == nil {
+			continue
 		}
+		at := image.Pt(x+i*(size+gap), y)
+		cell := image.Rectangle{Min: at, Max: at.Add(image.Pt(size, size))}
 		p.fill(cell, color.NRGBA{20, 32, 43, 255})
 		paintFounderEdge(p, cell, founderLine)
-		p.illustration(cell.Inset(p.u(4)), img, imagescale.NearestNeighbor)
-		p.write(image.Rect(cell.Min.X, cell.Max.Y+p.u(2), cell.Max.X, cell.Max.Y+p.u(18)), label, 11, false, founderMuted, true)
-		cell = cell.Add(image.Pt(iconSize+p.u(8), 0))
+		p.illustration(cell.Inset(p.u(2)), icon.Image, imagescale.CatmullRom)
+		p.write(image.Rect(cell.Min.X-gap/2, cell.Max.Y+p.u(1), cell.Max.X+gap/2, cell.Max.Y+p.u(17)), icon.Name, 10, false, founderMuted, true)
 	}
-	show(art.Standing, "Standing")
-	show(art.Fallen, "Fallen")
-	if sheet, ok := art.Sheet.(interface {
-		SubImage(image.Rectangle) image.Image
-	}); ok {
-		poses := []string{"Idle", "Breath", "Stride", "Tell", "Strike", "Hurt", "Fallen", "Special"}
-		b := art.Sheet.Bounds()
-		w := b.Dx() / len(poses)
-		for i, pose := range poses {
-			show(sheet.SubImage(image.Rect(b.Min.X+i*w, b.Min.Y, b.Min.X+(i+1)*w, b.Min.Y+w)), pose)
-		}
-	}
-	y += iconSize + p.u(30)
+	y += size + p.u(26)
 
-	if len(e.Traits) > 0 {
-		p.write(line(p.u(20)), "Traits · "+strings.Join(e.Traits, ", "), 13, false, founderPaper, false)
-	}
 	for _, text := range []struct{ label, body string }{
 		{"Habitat", e.Habitat}, {"Motive", e.Motive}, {"On meeting", e.Introduction},
 	} {
-		if text.body == "" || y >= in.Max.Y {
+		if text.body == "" || y+p.u(36) > in.Max.Y {
 			continue
 		}
 		p.write(line(p.u(18)), text.label, 12, true, founderGold, false)

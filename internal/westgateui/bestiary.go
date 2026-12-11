@@ -20,6 +20,7 @@ type BestiaryArt struct {
 	Standing       *image.RGBA
 	Fallen         *image.RGBA
 	Sheet          image.Image // the painted battle sheet, when there is one
+	Poses          []BestiaryPose
 	IconSource     string
 }
 
@@ -59,7 +60,7 @@ func LoadBestiaryArt(e expedition.BestiaryEntry, size int) (BestiaryArt, error) 
 	var out BestiaryArt
 	id := bestiaryArtID(e)
 	for _, group := range []string{"creatures", "people"} {
-		if img, ok := bestiaryImage("bestiary/" + group + "/" + id + "/reference.png"); ok && out.Portrait == nil {
+		if img, ok := bestiaryImage("bestiary/" + group + "/" + id + "/portrait.png"); ok && out.Portrait == nil {
 			out.Portrait, out.PortraitSource = img, "Painted reference"
 		}
 		if img, ok := bestiaryImage("bestiary/" + group + "/" + id + "/sheet.png"); ok && out.Sheet == nil {
@@ -95,12 +96,28 @@ func LoadBestiaryArt(e expedition.BestiaryEntry, size int) (BestiaryArt, error) 
 	switch {
 	case standing.Figure != nil:
 		out.IconSource = BestiaryComposed
-	case out.Sheet != nil:
-		out.IconSource = "Painted battle sheet"
 	case ambushActorSprite(assets.runners, standing) != nil:
 		out.IconSource = "Painted roadside master"
+	case out.Sheet != nil && creatureSheetID(standing) != "":
+		out.IconSource = "Painted battle sheet"
 	default:
 		out.IconSource = BestiaryScriptDrawn
 	}
+	if id := creatureSheetID(standing); id != "" || ambushActorSprite(assets.runners, standing) != nil {
+		if id == "" {
+			id = standing.ID
+		}
+		for i, name := range []string{"Idle", "Breath", "Stride", "Tell", "Strike", "Hurt", "Fallen", "Special"} {
+			if img := sheetPose(id, false, i); img != nil {
+				out.Poses = append(out.Poses, BestiaryPose{Name: name, Image: img})
+			}
+		}
+	}
 	return out, nil
+}
+
+// BestiaryPose is one pose of a painted battle sheet.
+type BestiaryPose struct {
+	Name  string
+	Image image.Image
 }

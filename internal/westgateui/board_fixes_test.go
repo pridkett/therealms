@@ -44,21 +44,21 @@ func TestDeadFiguresAreLaidDownAndStill(t *testing.T) {
 	for i := range b.figureScene.Actors {
 		if b.figureScene.Actors[i].ID == "brush-runner" {
 			b.figureScene.Actors[i].HP = -10
-			b.figureScene.Actors[i].Kind = "boar"
-			b.figureScene.Actors[i].ID = "boar-1"
+			b.figureScene.Actors[i].Kind = "stray"
+			b.figureScene.Actors[i].ID = "stray-1"
 			dead = b.figureScene.Actors[i]
 		}
 	}
 	if dead.Condition() != expedition.Dead {
-		t.Fatalf("the test boar should be dead, not %v", dead.Condition())
+		t.Fatalf("the test stray should be dead, not %v", dead.Condition())
 	}
 	if !b.assets.showsFallen(dead, nil, "") {
-		t.Fatal("a dead boar has no fallen pose of its own and should be laid down")
+		t.Fatal("a dead stray has no fallen pose of its own and should be laid down")
 	}
 	start := time.Unix(1_700_000_000, 0)
 	first, ok := b.billboard(dead, squareCentre(dead.At), start)
 	if !ok {
-		t.Fatal("the boar should be in view")
+		t.Fatal("the stray should be in view")
 	}
 	for ms := 0; ms < 4000; ms += 100 {
 		s, _ := b.billboard(dead, squareCentre(dead.At), start.Add(time.Duration(ms)*time.Millisecond))
