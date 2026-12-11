@@ -26,3 +26,19 @@ Shared output lives in `_console.py`.
 
 The game plays TAP clips, which are Ogg Opus or raw s16le PCM. It does not play
 Vorbis. ElevenLabs takes are requested as Ogg Opus at 48 kHz to match.
+
+## Reviewing takes in a browser
+
+`elevenlabs.py ui` opens a local page at 127.0.0.1:8790. It has a Music tab and
+an Effects tab, and each entry shows its prompt and what the game plays now.
+- **Music:** tick the takes to keep, then Save. Ticked takes join the track's
+  pool and unticked ones are deleted. You can also tick pooled takes to drop
+  them.
+- **Effects:** choose one take, or none.
+- **Generate another** asks for one more take with the same prompt and
+  settings.
+
+The page is one HTML document with stock `<audio>` players, served by the
+standard library's `http.server`. It lives in `_review.py`, which knows nothing
+about The Realms: it serves any object with `state`, `audio`, `generate` and
+`apply` methods, so other games can reuse it.

@@ -39,6 +39,7 @@ Commands
     assets/audio/elevenlabs.py generate --music hub --takes 4
     assets/audio/elevenlabs.py reject --music hub 3       # drop the weak ones
     assets/audio/elevenlabs.py pick --music hub all       # every take left joins hub's pool
+    assets/audio/elevenlabs.py ui                         # or do all of it in a browser page
 
 Music rotates: a looping track keeps a pool of takes, and the game crossfades
 from one to the next, so keep every take that is good enough. `pick --music
@@ -456,11 +457,109 @@ def cmd_reject(args, con: Console) -> None:
 
 # ── command line ─────────────────────────────────────────────────────────────
 
+# ── review page ──────────────────────────────────────────────────────────────
+
+class Library:
+    """The Realms' takes, prompts and score, as _review.serve expects them."""
+
+    def __init__(self, model_args: dict[str, str | None], fmt: str):
+        self.con = Console("ui", json_mode=True)  # collects events quietly
+        self.endpoint = Endpoint(self.con)
+        self.model_args, self.fmt = model_args, fmt
+        self.models: dict[str, str | None] = {}
+
+    def describe(self) -> str:
+        return f"takes from {self.endpoint.describe()} · {rel(TAKES)}/"
+
+    def entry(self, music: bool, ident: str, prompt: dict, scored: dict) -> dict:
+        if music:
+            files = [scored.get("file", f"music/{ident}.opus"), *scored.get("variants", [])]
+            current = [{"file": f, "label": "main take" if i == 0 else f"take {Path(f).suffixes[0][1:]}",
+                        "removable": i > 0} for i, f in enumerate(files) if (HERE / f).is_file()]
+            detail = f"{scored.get('used_for', '')} · asks for {prompt['duration']:g} s"
+        else:
+            file = scored.get("file", f"sfx/{ident}.opus")
+            current = [{"file": file, "label": "in the game", "removable": False}] if (HERE / file).is_file() else []
+            detail = f"{prompt['category']} · {prompt['duration']:g} s · {scored.get('trigger', '')}"
+        takes = [{"take": n, "file": rel(sorted(take_dir(ident, music).glob(f"take-{n}.*"))[0])}
+                 for n in take_numbers(ident, music)]
+        return {"id": ident, "status": scored.get("status", "not in score"), "prompt": prompt["prompt"],
+                "detail": detail, "current": current, "takes": takes}
+
+    def state(self) -> dict:
+        groups = []
+        for music in (True, False):
+            prompts, score = load_prompts(music), score_entries(music)
+            groups.append({"kind": "music" if music else "sfx", "title": "Music" if music else "Effects",
+                           "single": not music,
+                           "entries": [self.entry(music, i, c, score.get(i, {})) for i, c in prompts.items()]})
+        return {"title": "The Realms · audio review", "groups": groups}
+
+    def audio(self, name: str) -> Path | None:
+        path = (HERE / name).resolve()
+        allowed = any(path.is_relative_to(HERE / d) for d in ("takes", "music", "sfx"))
+        return path if allowed and path.suffix in (".opus", ".ogg", ".mp3", ".wav") else None
+
+    def generate(self, kind: str, ident: str) -> dict:
+        music = kind == "music"
+        prompts = load_prompts(music)
+        if ident not in prompts:
+            raise Problem(f"no prompt for {ident}")
+        self.endpoint.require_key()
+        if kind not in self.models:
+            self.models[kind] = self.endpoint.resolve(kind, self.model_args.get(kind))[0]
+        n = max(take_numbers(ident, music), default=0) + 1
+        folder = take_dir(ident, music)
+        folder.mkdir(parents=True, exist_ok=True)
+        TAKES.mkdir(exist_ok=True)
+        (TAKES / ".gitignore").write_text("*\n")
+        audio, meta = self.endpoint.generate(kind, self.endpoint.body(kind, prompts[ident], self.models[kind]), self.fmt)
+        out = folder / f"take-{n}{extension(self.fmt)}"
+        out.write_bytes(audio)
+        print(f"✓ {ident} take {n}: {rel(out)} ({len(audio):,} bytes)")
+        return {"take": n, "file": rel(out), **meta}
+
+    def apply(self, kind: str, ident: str, keep: list[int], drop: list[str]) -> dict:
+        music = kind == "music"
+        importer = importlib.import_module("import")
+        if not music and len(keep) > 1:
+            raise Problem("an effect cue keeps one take")
+        dropped = []
+        for file in drop:
+            number = Path(file).suffixes[0][1:] if len(Path(file).suffixes) > 1 else ""
+            if not number.isdigit():
+                raise Problem(f"{file} is not a pooled take")
+            importer.drop_variant(argparse.Namespace(id=ident, number=int(number)), self.con)
+            dropped.append(file)
+        imported = []
+        status = score_entries(music).get(ident, {}).get("status")
+        for i, n in enumerate(sorted(keep)):
+            add = music and not (i == 0 and status == "placeholder")
+            imported.append(import_take(self.con, ident, n, music, ["--add"] if add else []))
+        removed = []
+        for f in takes_on_disk(ident, music):  # kept takes are in the score now; the rest are rejected
+            f.unlink()
+            removed.append(rel(f))
+        summary = f"{ident}: {len(imported)} imported, {len(removed) - len(imported)} rejected, {len(dropped)} dropped"
+        print(f"✓ {summary}")
+        return {"summary": summary, "imported": imported, "dropped": dropped, "removed": removed}
+
+
+def cmd_ui(args, con: Console) -> None:
+    from _review import serve
+    library = Library({"sfx": args.model, "music": args.music_model}, args.format)
+    con.title("Audio review", library.describe())
+    con.info("tick the takes to keep, then Save; unticked takes are deleted. "
+             "“Generate another” asks for one more take with the same prompt.")
+    serve(library, port=args.port, open_browser=not args.no_browser, log=lambda m: print(m, flush=True))
+    con.done("Review page closed.")
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="elevenlabs.py", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--json", action="store_true", help="print one JSON document instead of prose (for agents)")
-    sub = p.add_subparsers(dest="command", required=True, metavar="{models,list,generate,pick,reject}")
+    sub = p.add_subparsers(dest="command", required=True, metavar="{models,list,generate,pick,reject,ui}")
 
     m = sub.add_parser("models", help="where requests go and which models they use")
     m.set_defaults(run=cmd_models)
@@ -496,6 +595,14 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("id", help="cue or track id")
     r.add_argument("numbers", type=int, nargs="+", metavar="take", help="take numbers")
     r.set_defaults(run=cmd_reject)
+
+    u = sub.add_parser("ui", help="open a local web page to listen to takes, keep or reject them, and generate more")
+    u.add_argument("--port", type=int, default=8790, help="local port (default 8790; 0 picks a free one)")
+    u.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
+    u.add_argument("--model", help="effects model id or proxy alias (see `models`)")
+    u.add_argument("--music-model", help="music model id or proxy alias")
+    u.add_argument("--format", default=DEFAULT_FORMAT, help=f"output_format for new takes (default {DEFAULT_FORMAT})")
+    u.set_defaults(run=cmd_ui)
     return p
 
 

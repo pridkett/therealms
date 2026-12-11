@@ -8,6 +8,7 @@ These prompts cover the same tracks as [SUNO.md](SUNO.md), rewritten for ElevenL
 assets/audio/elevenlabs.py generate --music hub --takes 4     # four 150 s takes
 assets/audio/elevenlabs.py reject --music hub 3               # delete the ones that miss
 assets/audio/elevenlabs.py pick --music hub all               # every take left joins the pool
+assets/audio/elevenlabs.py ui                                 # or listen, tick and save in a browser
 assets/audio/elevenlabs.py generate --music --all --dry-run   # what a full pass would request
 ```
 
