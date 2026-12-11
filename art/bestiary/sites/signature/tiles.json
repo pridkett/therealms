@@ -1,6 +1,6 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. Rows of terrain: tannery, archive, ferry fort, sunbreak hall. The painted walls are front views: <site>-wall is drawn only where open floor lies below, and <site>-wall-top fills the rest of a wall. Until top-down wall art is painted (see art/bestiary/TILES.md), wall-top reuses each site's plainest face. overlays lay painted effects on the ground after it is drawn: each names a tile, the ground it may lie on, optional north/south/east/west neighbour grounds (\"*\" globs work), a chance per square, and a blend (over, multiply for shadow and stain, screen for light). seamless grounds blur the seam with neighbours of the same ground.",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. Rows of terrain: tannery, archive, ferry fort, sunbreak hall. The painted walls are front views: <site>-wall is drawn only where open floor lies below, and <site>-wall-top fills the rest of a wall. Until top-down wall art is painted (see art/bestiary/TILES.md), wall-top reuses each site's plainest face. overlays lay painted effects on the ground after it is drawn: each names a tile, the ground it may lie on, optional north/south/east/west neighbour grounds (\"*\" globs work), a chance per square, and a blend (over, multiply for shadow and stain, screen for light). seamless grounds blur the seam with neighbours of the same ground. ferry-floor is cut from the calmest planks, clear of the lamp glow and wet sheen painted into every fort cell, until evenly lit floors are painted.",
   "tiles": {
     "tannery-floor": [
       "terrain 0 0",
@@ -47,14 +47,10 @@
       "terrain 11 1"
     ],
     "ferry-floor": [
-      "terrain 0 2",
-      "terrain 1 2",
-      "terrain 2 2",
-      "terrain 3 2",
-      "terrain 0 2 flip",
-      "terrain 1 2 flip",
-      "terrain 2 2 flip",
-      "terrain 3 2 flip"
+      "terrain 1 2 0 0 88 128 > 0 0 128 128",
+      "terrain 1 2 0 0 88 128 > 0 0 128 128 flip",
+      "terrain 2 2 0 0 44 128 > 0 0 128 128",
+      "terrain 0 2 62 0 84 128 > 0 0 128 128"
     ],
     "ferry-wall": [
       "terrain 4 2",
