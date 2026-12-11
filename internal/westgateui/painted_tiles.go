@@ -69,12 +69,18 @@ func paintedSite(site string) (map[string][]image.Image, []overlayRule, error) {
 					sheets[sheet] = img
 				}
 				at := img.Bounds().Min.Add(image.Pt(col, row).Mul(sheetCell))
-				if !image.Rect(0, 0, sheetCell, sheetCell).Add(at).In(img.Bounds()) {
+				if moved {
+					// A part may come from anywhere on the sheet, for
+					// sheets whose rows are not a square tall.
+					if !from.Add(at).In(img.Bounds()) {
+						return nil, nil, fmt.Errorf("%stiles.json: %s reaches past %s.png", dir, key, sheet)
+					}
+				} else if !image.Rect(0, 0, sheetCell, sheetCell).Add(at).In(img.Bounds()) {
 					return nil, nil, fmt.Errorf("%stiles.json: %s reaches past %s.png", dir, key, sheet)
 				}
 				if moved {
 					whole := image.Rect(0, 0, sheetCell, sheetCell)
-					if !from.In(whole) || !to.In(whole) || from.Empty() || to.Empty() {
+					if !to.In(whole) || from.Empty() || to.Empty() {
 						return nil, nil, fmt.Errorf("%stiles.json: %s moves a part outside its cell", dir, key)
 					}
 					imagescale.CatmullRom.Scale(cell, to, img, from.Add(at), draw.Over, nil)

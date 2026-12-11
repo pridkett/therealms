@@ -1,16 +1,24 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one. seamless grounds blur the seam with neighbours of the same ground. wall-top is the leafy middle of each painted hedge, cut from its front view, until a top-down hedge is painted. wall-cap and wall-face draw the hedges as raised walls; until painted, the cap is the leafy middle and the face the old hedge squashed to half height.",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one. seamless grounds blur the seam with neighbours of the same ground. wall-top is the leafy middle of each painted hedge, cut from its front view, until a top-down hedge is painted. Raised walls (art/bestiary/TILES.md): wall-cap is a wall's top, drawn half a square high over the square north of it; wall-face its front in the lower half of a square, shown where open floor lies south; wall-rim-* edge a cap on its open sides; wall-door-* are ways through east-west walls (closed, open, arch, portcullis) and wall-side-* doors in north-south walls seen from above, with -cap the half square above and -east the mirrored art; wall-face-lamp is a lit face whose wall-lamp-light pool is screened onto the floor below. Shadows, grime and wear are overlays.",
   "tiles": {
     "stone": [
-      "terrain 0 0",
-      "terrain 1 0",
-      "terrain 2 0",
-      "terrain 3 0",
-      "terrain 0 0 flip",
-      "terrain 1 0 flip",
-      "terrain 2 0 flip",
-      "terrain 3 0 flip"
+      "floors 0 0",
+      "floors 1 0",
+      "floors 2 0",
+      "floors 3 0",
+      "floors 4 0",
+      "floors 5 0",
+      "floors 6 0",
+      "floors 7 0",
+      "floors 0 0 flip",
+      "floors 1 0 flip",
+      "floors 2 0 flip",
+      "floors 3 0 flip",
+      "floors 4 0 flip",
+      "floors 5 0 flip",
+      "floors 6 0 flip",
+      "floors 7 0 flip"
     ],
     "wall": [
       "terrain 0 1",
@@ -19,14 +27,22 @@
       "terrain 3 1"
     ],
     "wet-boards": [
-      "terrain 4 0",
-      "terrain 5 0",
-      "terrain 6 0",
-      "terrain 7 0",
-      "terrain 4 0 flip",
-      "terrain 5 0 flip",
-      "terrain 6 0 flip",
-      "terrain 7 0 flip"
+      "floors-litter 0 0",
+      "floors-litter 1 0",
+      "floors-litter 2 0",
+      "floors-litter 3 0",
+      "floors-litter 4 0",
+      "floors-litter 5 0",
+      "floors-litter 6 0",
+      "floors-litter 7 0",
+      "floors-litter 0 0 flip",
+      "floors-litter 1 0 flip",
+      "floors-litter 2 0 flip",
+      "floors-litter 3 0 flip",
+      "floors-litter 4 0 flip",
+      "floors-litter 5 0 flip",
+      "floors-litter 6 0 flip",
+      "floors-litter 7 0 flip"
     ],
     "plank-boards": [
       "terrain 4 1"
@@ -87,20 +103,102 @@
       "terrain 3 1 12 14 116 74 > 0 0 128 128 flip"
     ],
     "wall-cap": [
-      "terrain 0 1 12 14 116 74 > 0 0 128 128",
-      "terrain 1 1 12 14 116 74 > 0 0 128 128",
-      "terrain 2 1 12 14 116 74 > 0 0 128 128",
-      "terrain 3 1 12 14 116 74 > 0 0 128 128",
-      "terrain 0 1 12 14 116 74 > 0 0 128 128 flip",
-      "terrain 1 1 12 14 116 74 > 0 0 128 128 flip",
-      "terrain 2 1 12 14 116 74 > 0 0 128 128 flip",
-      "terrain 3 1 12 14 116 74 > 0 0 128 128 flip"
+      "raised 0 0",
+      "raised 1 0",
+      "raised 2 0",
+      "raised 3 0",
+      "raised 0 0 flip",
+      "raised 1 0 flip",
+      "raised 2 0 flip",
+      "raised 3 0 flip"
+    ],
+    "wall-rim-north": [
+      "raised 4 0"
+    ],
+    "wall-rim-east": [
+      "raised 5 0"
+    ],
+    "wall-rim-west": [
+      "raised 6 0"
+    ],
+    "wall-rim-corner": [
+      "raised 7 0"
     ],
     "wall-face": [
-      "terrain 0 1 0 0 128 128 > 0 64 128 128",
-      "terrain 1 1 0 0 128 128 > 0 64 128 128",
-      "terrain 2 1 0 0 128 128 > 0 64 128 128",
-      "terrain 3 1 0 0 128 128 > 0 64 128 128"
+      "raised 0 0 0 128 128 192 > 0 64 128 128",
+      "raised 1 0 0 128 128 192 > 0 64 128 128",
+      "raised 2 0 0 128 128 192 > 0 64 128 128",
+      "raised 3 0 0 128 128 192 > 0 64 128 128",
+      "raised 4 0 0 128 128 192 > 0 64 128 128",
+      "raised 0 0 0 128 128 192 > 0 64 128 128",
+      "raised 1 0 0 128 128 192 > 0 64 128 128",
+      "raised 2 0 0 128 128 192 > 0 64 128 128",
+      "raised 3 0 0 128 128 192 > 0 64 128 128",
+      "raised 4 0 0 128 128 192 > 0 64 128 128",
+      "raised 5 0 0 128 128 192 > 0 64 128 128",
+      "raised 6 0 0 128 128 192 > 0 64 128 128",
+      "raised 7 0 0 128 128 192 > 0 64 128 128"
+    ],
+    "wall-door-closed": [
+      "raised 0 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "wall-door-open": [
+      "raised 1 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "wall-door-arch": [
+      "raised 2 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "wall-side-closed": [
+      "raised 0 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "wall-side-closed-cap": [
+      "raised 0 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "wall-side-closed-east": [
+      "raised 0 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "wall-side-closed-east-cap": [
+      "raised 0 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "wall-side-open": [
+      "raised 2 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "wall-side-open-cap": [
+      "raised 2 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "wall-side-open-east": [
+      "raised 2 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "wall-side-open-east-cap": [
+      "raised 2 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "wall-side-arch": [
+      "raised 3 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "wall-side-arch-cap": [
+      "raised 3 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "wall-side-arch-east": [
+      "raised 3 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "wall-side-arch-east-cap": [
+      "raised 3 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "wall-shadow-below": [
+      "raised 0 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "wall-shadow-east": [
+      "raised 1 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "wear": [
+      "overlays 0 0",
+      "overlays 1 0",
+      "overlays 2 0",
+      "overlays 3 0",
+      "overlays 4 0",
+      "overlays 5 0",
+      "overlays 6 0",
+      "overlays 7 0"
     ]
   },
   "soft": [
@@ -111,5 +209,37 @@
     "stone",
     "wet-boards",
     "wall-top"
+  ],
+  "overlays": [
+    {
+      "tile": "wall-shadow-below",
+      "on": [
+        "stone",
+        "wet-boards"
+      ],
+      "north": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "wall-shadow-east",
+      "on": [
+        "stone",
+        "wet-boards"
+      ],
+      "west": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "wear",
+      "on": [
+        "stone",
+        "wet-boards"
+      ],
+      "chance": 0.06
+    }
   ]
 }

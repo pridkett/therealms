@@ -1,16 +1,24 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. Rows of terrain: tannery, archive, ferry fort, sunbreak hall. The painted walls are front views: <site>-wall is drawn only where open floor lies below, and <site>-wall-top fills the rest of a wall. Until top-down wall art is painted (see art/bestiary/TILES.md), wall-top is cut from plain stretches of each site's faces: brick, book rows, mossy stone, gilded pillars. overlays lay painted effects on the ground after it is drawn: each names a tile, the ground it may lie on, optional north/south/east/west neighbour grounds (\"*\" globs work), a chance per square, and a blend (over, multiply for shadow and stain, screen for light). seamless grounds blur the seam with neighbours of the same ground. ferry-floor is cut from the calmest planks, clear of the lamp glow and wet sheen painted into every fort cell, until evenly lit floors are painted. Raised walls: <site>-wall-cap is a wall's top, drawn half a square high over the square north of it, and <site>-wall-face its front, in the lower half of a square, shown where open floor lies south. Until the raised-wall art in TILES.md is painted, caps reuse the wall tops and faces are the old front views squashed to half height.",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. Rows of terrain: tannery, archive, ferry fort, sunbreak hall. The painted walls are front views: <site>-wall is drawn only where open floor lies below, and <site>-wall-top fills the rest of a wall. Until top-down wall art is painted (see art/bestiary/TILES.md), wall-top is cut from plain stretches of each site's faces: brick, book rows, mossy stone, gilded pillars. overlays lay painted effects on the ground after it is drawn: each names a tile, the ground it may lie on, optional north/south/east/west neighbour grounds (\"*\" globs work), a chance per square, and a blend (over, multiply for shadow and stain, screen for light). seamless grounds blur the seam with neighbours of the same ground. ferry-floor is cut from the calmest planks, clear of the lamp glow and wet sheen painted into every fort cell, until evenly lit floors are painted. Raised walls (art/bestiary/TILES.md): wall-cap is a wall's top, drawn half a square high over the square north of it; wall-face its front in the lower half of a square, shown where open floor lies south; wall-rim-* edge a cap on its open sides; wall-door-* are ways through east-west walls (closed, open, arch, portcullis) and wall-side-* doors in north-south walls seen from above, with -cap the half square above and -east the mirrored art; wall-face-lamp is a lit face whose wall-lamp-light pool is screened onto the floor below. Shadows, grime and wear are overlays.",
   "tiles": {
     "tannery-floor": [
-      "terrain 0 0",
-      "terrain 1 0",
-      "terrain 2 0",
-      "terrain 3 0",
-      "terrain 0 0 flip",
-      "terrain 1 0 flip",
-      "terrain 2 0 flip",
-      "terrain 3 0 flip"
+      "tannery-floors 0 0",
+      "tannery-floors 1 0",
+      "tannery-floors 2 0",
+      "tannery-floors 3 0",
+      "tannery-floors 4 0",
+      "tannery-floors 5 0",
+      "tannery-floors 6 0",
+      "tannery-floors 7 0",
+      "tannery-floors 0 0 flip",
+      "tannery-floors 1 0 flip",
+      "tannery-floors 2 0 flip",
+      "tannery-floors 3 0 flip",
+      "tannery-floors 4 0 flip",
+      "tannery-floors 5 0 flip",
+      "tannery-floors 6 0 flip",
+      "tannery-floors 7 0 flip"
     ],
     "tannery-wall": [
       "terrain 4 0",
@@ -25,14 +33,22 @@
       "terrain 11 0"
     ],
     "archive-floor": [
-      "terrain 0 1",
-      "terrain 1 1",
-      "terrain 2 1",
-      "terrain 3 1",
-      "terrain 0 1 flip",
-      "terrain 1 1 flip",
-      "terrain 2 1 flip",
-      "terrain 3 1 flip"
+      "archive-floors 0 0",
+      "archive-floors 1 0",
+      "archive-floors 2 0",
+      "archive-floors 3 0",
+      "archive-floors 4 0",
+      "archive-floors 5 0",
+      "archive-floors 6 0",
+      "archive-floors 7 0",
+      "archive-floors 0 0 flip",
+      "archive-floors 1 0 flip",
+      "archive-floors 2 0 flip",
+      "archive-floors 3 0 flip",
+      "archive-floors 4 0 flip",
+      "archive-floors 5 0 flip",
+      "archive-floors 6 0 flip",
+      "archive-floors 7 0 flip"
     ],
     "archive-wall": [
       "terrain 4 1",
@@ -47,10 +63,22 @@
       "terrain 11 1"
     ],
     "ferry-floor": [
-      "terrain 1 2 0 0 88 128 > 0 0 128 128",
-      "terrain 1 2 0 0 88 128 > 0 0 128 128 flip",
-      "terrain 2 2 0 0 44 128 > 0 0 128 128",
-      "terrain 0 2 62 0 84 128 > 0 0 128 128"
+      "ferry-floors 0 0",
+      "ferry-floors 1 0",
+      "ferry-floors 2 0",
+      "ferry-floors 3 0",
+      "ferry-floors 4 0",
+      "ferry-floors 5 0",
+      "ferry-floors 6 0",
+      "ferry-floors 7 0",
+      "ferry-floors 0 0 flip",
+      "ferry-floors 1 0 flip",
+      "ferry-floors 2 0 flip",
+      "ferry-floors 3 0 flip",
+      "ferry-floors 4 0 flip",
+      "ferry-floors 5 0 flip",
+      "ferry-floors 6 0 flip",
+      "ferry-floors 7 0 flip"
     ],
     "ferry-wall": [
       "terrain 4 2",
@@ -65,14 +93,22 @@
       "terrain 11 2"
     ],
     "castle-floor": [
-      "terrain 0 3",
-      "terrain 1 3",
-      "terrain 2 3",
-      "terrain 3 3",
-      "terrain 0 3 flip",
-      "terrain 1 3 flip",
-      "terrain 2 3 flip",
-      "terrain 3 3 flip"
+      "castle-floors 0 0",
+      "castle-floors 1 0",
+      "castle-floors 2 0",
+      "castle-floors 3 0",
+      "castle-floors 4 0",
+      "castle-floors 5 0",
+      "castle-floors 6 0",
+      "castle-floors 7 0",
+      "castle-floors 0 0 flip",
+      "castle-floors 1 0 flip",
+      "castle-floors 2 0 flip",
+      "castle-floors 3 0 flip",
+      "castle-floors 4 0 flip",
+      "castle-floors 5 0 flip",
+      "castle-floors 6 0 flip",
+      "castle-floors 7 0 flip"
     ],
     "castle-wall": [
       "terrain 4 3",
@@ -90,7 +126,7 @@
       "objects 0 0"
     ],
     "rolling-bookcase-moved": [
-      "objects 1 0"
+      "objects-fix 0 0"
     ],
     "tide-ledger": [
       "objects 2 0"
@@ -148,58 +184,423 @@
       "objects 2 1 flip"
     ],
     "tannery-wall-cap": [
-      "terrain 4 0 84 30 112 100 > 0 0 128 128",
-      "terrain 6 0 66 2 126 24 > 0 0 128 128",
-      "terrain 4 0 84 30 112 100 > 0 0 128 128 flip",
-      "terrain 6 0 66 2 126 24 > 0 0 128 128 flip"
+      "tannery-raised 0 0",
+      "tannery-raised 1 0",
+      "tannery-raised 2 0",
+      "tannery-raised 3 0",
+      "tannery-raised 0 0 flip",
+      "tannery-raised 1 0 flip",
+      "tannery-raised 2 0 flip",
+      "tannery-raised 3 0 flip"
+    ],
+    "tannery-wall-rim-north": [
+      "tannery-raised 4 0"
+    ],
+    "tannery-wall-rim-east": [
+      "tannery-raised 5 0"
+    ],
+    "tannery-wall-rim-west": [
+      "tannery-raised 6 0"
+    ],
+    "tannery-wall-rim-corner": [
+      "tannery-raised 7 0"
     ],
     "tannery-wall-face": [
-      "terrain 4 0 0 0 128 128 > 0 64 128 128",
-      "terrain 5 0 0 0 128 128 > 0 64 128 128",
-      "terrain 6 0 0 0 128 128 > 0 64 128 128",
-      "terrain 7 0 0 0 128 128 > 0 64 128 128"
+      "tannery-raised 0 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 1 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 2 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 3 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 4 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 0 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 1 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 2 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 3 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 4 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 5 0 0 128 128 192 > 0 64 128 128",
+      "tannery-raised 7 0 0 128 128 192 > 0 64 128 128"
+    ],
+    "tannery-wall-face-lamp": [
+      "tannery-raised 6 0 0 128 128 192 > 0 64 128 128"
+    ],
+    "tannery-wall-lamp-light": [
+      "tannery-overlays 0 1",
+      "tannery-overlays 1 1",
+      "tannery-overlays 6 1",
+      "tannery-overlays 7 1"
+    ],
+    "tannery-wall-door-closed": [
+      "tannery-raised 0 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "tannery-wall-door-open": [
+      "tannery-raised 1 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "tannery-wall-door-arch": [
+      "tannery-raised 2 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "tannery-wall-side-closed": [
+      "tannery-raised 0 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "tannery-wall-side-closed-cap": [
+      "tannery-raised 0 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "tannery-wall-side-closed-east": [
+      "tannery-raised 0 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "tannery-wall-side-closed-east-cap": [
+      "tannery-raised 0 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "tannery-wall-side-open": [
+      "tannery-raised 2 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "tannery-wall-side-open-cap": [
+      "tannery-raised 2 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "tannery-wall-side-open-east": [
+      "tannery-raised 2 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "tannery-wall-side-open-east-cap": [
+      "tannery-raised 2 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "tannery-wall-side-arch": [
+      "tannery-raised 3 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "tannery-wall-side-arch-cap": [
+      "tannery-raised 3 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "tannery-wall-side-arch-east": [
+      "tannery-raised 3 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "tannery-wall-side-arch-east-cap": [
+      "tannery-raised 3 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "tannery-wall-shadow-below": [
+      "tannery-raised 0 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "tannery-wall-shadow-east": [
+      "tannery-raised 1 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "tannery-wear": [
+      "tannery-overlays 0 0",
+      "tannery-overlays 1 0",
+      "tannery-overlays 2 0",
+      "tannery-overlays 3 0",
+      "tannery-overlays 4 0",
+      "tannery-overlays 5 0",
+      "tannery-overlays 6 0",
+      "tannery-overlays 7 0"
     ],
     "archive-wall-cap": [
-      "terrain 4 1 30 22 76 100 > 0 0 128 128",
-      "terrain 7 1 18 50 58 112 > 0 0 128 128",
-      "terrain 7 1 82 50 122 112 > 0 0 128 128",
-      "terrain 4 1 30 22 76 100 > 0 0 128 128 flip",
-      "terrain 7 1 18 50 58 112 > 0 0 128 128 flip",
-      "terrain 7 1 82 50 122 112 > 0 0 128 128 flip"
+      "archive-raised 0 0",
+      "archive-raised 1 0",
+      "archive-raised 2 0",
+      "archive-raised 3 0",
+      "archive-raised 0 0 flip",
+      "archive-raised 1 0 flip",
+      "archive-raised 2 0 flip",
+      "archive-raised 3 0 flip"
+    ],
+    "archive-wall-rim-north": [
+      "archive-raised 4 0"
+    ],
+    "archive-wall-rim-east": [
+      "archive-raised 5 0"
+    ],
+    "archive-wall-rim-west": [
+      "archive-raised 6 0"
+    ],
+    "archive-wall-rim-corner": [
+      "archive-raised 7 0"
     ],
     "archive-wall-face": [
-      "terrain 4 1 0 0 128 128 > 0 64 128 128",
-      "terrain 5 1 0 0 128 128 > 0 64 128 128",
-      "terrain 6 1 0 0 128 128 > 0 64 128 128",
-      "terrain 7 1 0 0 128 128 > 0 64 128 128"
+      "archive-raised 0 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 1 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 2 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 3 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 4 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 0 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 1 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 2 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 3 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 4 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 6 0 0 128 128 192 > 0 64 128 128",
+      "archive-raised 7 0 0 128 128 192 > 0 64 128 128"
+    ],
+    "archive-wall-face-lamp": [
+      "archive-raised 5 0 0 128 128 192 > 0 64 128 128"
+    ],
+    "archive-wall-lamp-light": [
+      "archive-overlays 0 1",
+      "archive-overlays 1 1",
+      "archive-overlays 6 1",
+      "archive-overlays 7 1"
+    ],
+    "archive-wall-door-closed": [
+      "archive-raised 0 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "archive-wall-door-open": [
+      "archive-raised 1 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "archive-wall-door-arch": [
+      "archive-raised 2 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "archive-wall-side-closed": [
+      "archive-raised 0 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "archive-wall-side-closed-cap": [
+      "archive-raised 0 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "archive-wall-side-closed-east": [
+      "archive-raised 0 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "archive-wall-side-closed-east-cap": [
+      "archive-raised 0 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "archive-wall-side-open": [
+      "archive-raised 2 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "archive-wall-side-open-cap": [
+      "archive-raised 2 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "archive-wall-side-open-east": [
+      "archive-raised 2 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "archive-wall-side-open-east-cap": [
+      "archive-raised 2 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "archive-wall-side-arch": [
+      "archive-raised 3 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "archive-wall-side-arch-cap": [
+      "archive-raised 3 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "archive-wall-side-arch-east": [
+      "archive-raised 3 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "archive-wall-side-arch-east-cap": [
+      "archive-raised 3 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "archive-wall-shadow-below": [
+      "archive-raised 0 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "archive-wall-shadow-east": [
+      "archive-raised 1 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "archive-wear": [
+      "archive-overlays 0 0",
+      "archive-overlays 1 0",
+      "archive-overlays 2 0",
+      "archive-overlays 3 0",
+      "archive-overlays 4 0",
+      "archive-overlays 5 0",
+      "archive-overlays 6 0",
+      "archive-overlays 7 0"
     ],
     "ferry-wall-cap": [
-      "terrain 4 2 2 12 50 60 > 0 0 128 128",
-      "terrain 4 2 76 64 124 112 > 0 0 128 128",
-      "terrain 7 2 0 2 40 60 > 0 0 128 128",
-      "terrain 4 2 2 12 50 60 > 0 0 128 128 flip",
-      "terrain 4 2 76 64 124 112 > 0 0 128 128 flip",
-      "terrain 7 2 0 2 40 60 > 0 0 128 128 flip"
+      "ferry-raised 0 0",
+      "ferry-raised 1 0",
+      "ferry-raised 2 0",
+      "ferry-raised 3 0",
+      "ferry-raised 0 0 flip",
+      "ferry-raised 1 0 flip",
+      "ferry-raised 2 0 flip",
+      "ferry-raised 3 0 flip"
+    ],
+    "ferry-wall-rim-north": [
+      "ferry-raised 4 0"
+    ],
+    "ferry-wall-rim-east": [
+      "ferry-raised 5 0"
+    ],
+    "ferry-wall-rim-west": [
+      "ferry-raised 6 0"
+    ],
+    "ferry-wall-rim-corner": [
+      "ferry-raised 7 0"
     ],
     "ferry-wall-face": [
-      "terrain 4 2 0 0 128 128 > 0 64 128 128",
-      "terrain 4 2 0 0 128 128 > 0 64 128 128 flip",
-      "terrain 4 2 0 0 128 128 > 0 64 128 128",
-      "terrain 5 2 0 0 128 128 > 0 64 128 128"
+      "ferry-raised 0 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 1 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 2 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 3 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 4 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 0 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 1 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 2 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 3 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 4 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 5 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 6 0 0 128 128 192 > 0 64 128 128",
+      "ferry-raised 7 0 0 128 128 192 > 0 64 128 128"
+    ],
+    "ferry-wall-door-closed": [
+      "ferry-raised 0 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "ferry-wall-door-open": [
+      "ferry-raised 1 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "ferry-wall-door-arch": [
+      "ferry-raised 2 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "ferry-wall-door-portcullis": [
+      "ferry-raised 3 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "ferry-wall-side-closed": [
+      "ferry-raised 0 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "ferry-wall-side-closed-cap": [
+      "ferry-raised 0 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "ferry-wall-side-closed-east": [
+      "ferry-raised 0 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "ferry-wall-side-closed-east-cap": [
+      "ferry-raised 0 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "ferry-wall-side-open": [
+      "ferry-raised 2 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "ferry-wall-side-open-cap": [
+      "ferry-raised 2 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "ferry-wall-side-open-east": [
+      "ferry-raised 2 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "ferry-wall-side-open-east-cap": [
+      "ferry-raised 2 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "ferry-wall-side-arch": [
+      "ferry-raised 3 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "ferry-wall-side-arch-cap": [
+      "ferry-raised 3 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "ferry-wall-side-arch-east": [
+      "ferry-raised 3 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "ferry-wall-side-arch-east-cap": [
+      "ferry-raised 3 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "ferry-wall-shadow-below": [
+      "ferry-raised 0 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "ferry-wall-shadow-east": [
+      "ferry-raised 1 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "ferry-wear": [
+      "ferry-overlays 0 0",
+      "ferry-overlays 1 0",
+      "ferry-overlays 2 0",
+      "ferry-overlays 3 0",
+      "ferry-overlays 4 0",
+      "ferry-overlays 5 0",
+      "ferry-overlays 6 0",
+      "ferry-overlays 7 0"
     ],
     "castle-wall-cap": [
-      "terrain 4 3 8 20 44 120 > 0 0 128 128",
-      "terrain 4 3 84 20 120 120 > 0 0 128 128",
-      "terrain 5 3 4 20 36 120 > 0 0 128 128",
-      "terrain 4 3 8 20 44 120 > 0 0 128 128 flip",
-      "terrain 4 3 84 20 120 120 > 0 0 128 128 flip",
-      "terrain 5 3 4 20 36 120 > 0 0 128 128 flip"
+      "castle-raised 0 0",
+      "castle-raised 1 0",
+      "castle-raised 2 0",
+      "castle-raised 3 0",
+      "castle-raised 0 0 flip",
+      "castle-raised 1 0 flip",
+      "castle-raised 2 0 flip",
+      "castle-raised 3 0 flip"
+    ],
+    "castle-wall-rim-north": [
+      "castle-raised 4 0"
+    ],
+    "castle-wall-rim-east": [
+      "castle-raised 5 0"
+    ],
+    "castle-wall-rim-west": [
+      "castle-raised 6 0"
+    ],
+    "castle-wall-rim-corner": [
+      "castle-raised 7 0"
     ],
     "castle-wall-face": [
-      "terrain 4 3 0 0 128 128 > 0 64 128 128",
-      "terrain 5 3 0 0 128 128 > 0 64 128 128",
-      "terrain 6 3 0 0 128 128 > 0 64 128 128",
-      "terrain 7 3 0 0 128 128 > 0 64 128 128"
+      "castle-raised 0 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 1 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 2 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 3 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 4 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 0 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 1 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 2 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 3 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 4 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 6 0 0 128 128 192 > 0 64 128 128",
+      "castle-raised 7 0 0 128 128 192 > 0 64 128 128"
+    ],
+    "castle-wall-face-lamp": [
+      "castle-raised 5 0 0 128 128 192 > 0 64 128 128"
+    ],
+    "castle-wall-lamp-light": [
+      "castle-overlays 0 1",
+      "castle-overlays 1 1",
+      "castle-overlays 6 1",
+      "castle-overlays 7 1"
+    ],
+    "castle-wall-door-closed": [
+      "castle-raised 0 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "castle-wall-door-open": [
+      "castle-raised 1 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "castle-wall-door-arch": [
+      "castle-raised 2 0 0 192 128 256 > 0 64 128 128"
+    ],
+    "castle-wall-side-closed": [
+      "castle-raised 0 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "castle-wall-side-closed-cap": [
+      "castle-raised 0 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "castle-wall-side-closed-east": [
+      "castle-raised 0 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "castle-wall-side-closed-east-cap": [
+      "castle-raised 0 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "castle-wall-side-open": [
+      "castle-raised 2 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "castle-wall-side-open-cap": [
+      "castle-raised 2 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "castle-wall-side-open-east": [
+      "castle-raised 2 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "castle-wall-side-open-east-cap": [
+      "castle-raised 2 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "castle-wall-side-arch": [
+      "castle-raised 3 0 0 320 128 448 > 0 0 128 128"
+    ],
+    "castle-wall-side-arch-cap": [
+      "castle-raised 3 0 0 256 128 384 > 0 0 128 128"
+    ],
+    "castle-wall-side-arch-east": [
+      "castle-raised 3 0 0 320 128 448 > 0 0 128 128 flip"
+    ],
+    "castle-wall-side-arch-east-cap": [
+      "castle-raised 3 0 0 256 128 384 > 0 0 128 128 flip"
+    ],
+    "castle-wall-shadow-below": [
+      "castle-raised 0 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "castle-wall-shadow-east": [
+      "castle-raised 1 0 0 448 128 576 > 0 0 128 128"
+    ],
+    "castle-wear": [
+      "castle-overlays 0 0",
+      "castle-overlays 1 0",
+      "castle-overlays 2 0",
+      "castle-overlays 3 0",
+      "castle-overlays 4 0",
+      "castle-overlays 5 0",
+      "castle-overlays 6 0",
+      "castle-overlays 7 0"
     ]
   },
   "overlays": [
@@ -209,6 +610,114 @@
         "archive-floor"
       ],
       "chance": 0.03
+    },
+    {
+      "tile": "tannery-wall-shadow-below",
+      "on": [
+        "tannery-floor"
+      ],
+      "north": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "tannery-wall-shadow-east",
+      "on": [
+        "tannery-floor"
+      ],
+      "west": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "tannery-wear",
+      "on": [
+        "tannery-floor"
+      ],
+      "chance": 0.06
+    },
+    {
+      "tile": "archive-wall-shadow-below",
+      "on": [
+        "archive-floor"
+      ],
+      "north": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "archive-wall-shadow-east",
+      "on": [
+        "archive-floor"
+      ],
+      "west": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "archive-wear",
+      "on": [
+        "archive-floor"
+      ],
+      "chance": 0.06
+    },
+    {
+      "tile": "ferry-wall-shadow-below",
+      "on": [
+        "ferry-floor"
+      ],
+      "north": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "ferry-wall-shadow-east",
+      "on": [
+        "ferry-floor"
+      ],
+      "west": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "ferry-wear",
+      "on": [
+        "ferry-floor"
+      ],
+      "chance": 0.06
+    },
+    {
+      "tile": "castle-wall-shadow-below",
+      "on": [
+        "castle-floor"
+      ],
+      "north": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "castle-wall-shadow-east",
+      "on": [
+        "castle-floor"
+      ],
+      "west": [
+        "*wall*"
+      ],
+      "blend": "multiply"
+    },
+    {
+      "tile": "castle-wear",
+      "on": [
+        "castle-floor"
+      ],
+      "chance": 0.06
     }
   ],
   "seamless": [

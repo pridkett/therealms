@@ -513,12 +513,17 @@ func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, cam
 			if raised && wallBlock(data, p) {
 				continue // painted with the raised walls, after the floor
 			}
+			// A way through a raised wall is drawn with the walls, over
+			// its floor.
+			_, _, door := a.raisedDoor(data, p)
 			base, feature := terrain(tile, p, data)
 			ground := a.groundKey(data, p)
 			if prefix := scenePalette(data); prefix != "" {
 				a.signature.drawAt(dst, ground, at, res, p)
 				a.signature.drawOverlays(dst, at, res, p, ground, a.groundNeighbours(data, p))
-				a.drawSignatureObject(dst, at, prefix, tile, res, p)
+				if !door {
+					a.drawSignatureObject(dst, at, prefix, tile, res, p)
+				}
 			} else {
 				floor := base
 				if ground == "wall-top" {
@@ -531,6 +536,9 @@ func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, cam
 				for _, decal := range a.decals[p] {
 					a.room.drawAt(dst, decal, at, res, p)
 				}
+			}
+			if door {
+				feature = ""
 			}
 			if feature == "door-open" || feature == "door-closed" {
 				a.room.drawAt(dst, "jamb", at, res, p)
