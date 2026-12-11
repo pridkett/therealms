@@ -80,10 +80,34 @@ func paintedSite(site string) (map[string][]image.Image, []overlayRule, error) {
 }
 
 // paintedVariant picks one of a key's variants for a square, the same each
-// time, so floors vary without flickering.
+// time, so floors vary without flickering. It never repeats the pick of the
+// square to the west or north when it has another to choose.
 func paintedVariant(variants []image.Image, p expedition.Point) image.Image {
-	hash := uint32(p.X)*0x9e3779b1 ^ uint32(p.Y)*0x85ebca77
-	return variants[int((hash^hash>>15)%uint32(len(variants)))]
+	n := len(variants)
+	if n == 1 {
+		return variants[0]
+	}
+	pick := squareHash(p) % uint32(n)
+	west, north := squareHash(expedition.Point{X: p.X - 1, Y: p.Y})%uint32(n), squareHash(expedition.Point{X: p.X, Y: p.Y - 1})%uint32(n)
+	for range n {
+		if pick != west && (pick != north || n == 2) {
+			break
+		}
+		pick = (pick + 1) % uint32(n)
+	}
+	return variants[pick]
+}
+
+// squareHash mixes a square's coordinates so neighbouring squares land far
+// apart (the murmur3 finaliser).
+func squareHash(p expedition.Point) uint32 {
+	h := uint32(p.X)*0x9e3779b1 + uint32(p.Y)*0x85ebca77
+	h ^= h >> 16
+	h *= 0x85ebca6b
+	h ^= h >> 13
+	h *= 0xc2b2ae35
+	h ^= h >> 16
+	return h
 }
 
 // drawAt draws key on a square of res pixels: painted art scaled to fit,

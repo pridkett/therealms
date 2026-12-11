@@ -101,3 +101,25 @@ func TestOverlaysFollowTheirRules(t *testing.T) {
 		t.Fatalf("the signature sites should load their overlays: %v", err)
 	}
 }
+
+func TestPaintedVariantsDoNotRepeatInLines(t *testing.T) {
+	variants := make([]image.Image, 4)
+	for i := range variants {
+		variants[i] = image.NewRGBA(image.Rect(0, 0, i+1, 1))
+	}
+	seen := map[image.Image]int{}
+	for y := 1; y <= 12; y++ {
+		for x := 1; x <= 16; x++ {
+			pick := paintedVariant(variants, expedition.Point{X: x, Y: y})
+			seen[pick]++
+			if raw := variants[squareHash(expedition.Point{X: x - 1, Y: y})%4]; pick == raw {
+				t.Fatalf("square %d,%d repeats the variant to its west", x, y)
+			}
+		}
+	}
+	for i, v := range variants {
+		if seen[v] < 25 {
+			t.Errorf("variant %d is used only %d times of 192", i, seen[v])
+		}
+	}
+}

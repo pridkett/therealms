@@ -58,9 +58,9 @@
     ],
     "ferry-wall": [
       "terrain 4 2",
-      "terrain 5 2",
+      "terrain 4 2 flip",
       "terrain 4 2",
-      "terrain 4 2"
+      "terrain 5 2"
     ],
     "ferry-cover": [
       "terrain 8 2",
@@ -144,7 +144,7 @@
       "on": [
         "archive-floor"
       ],
-      "chance": 0.06
+      "chance": 0.03
     }
   ]
 }
