@@ -4,7 +4,9 @@ import (
 	"context"
 	"image"
 	"os"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -180,7 +182,7 @@ func TestBoardPlacesFiguresFromASpriteSheet(t *testing.T) {
 		t.Fatal(err)
 	}
 	term.take() // the receipt itself may change the readout
-	b.moves.started = b.moves.started.Add(-stepDuration)
+	b.moves.started = time.Now().Add(-stepDuration)
 	b.repaint = true
 	if err := b.paint(nil); err != nil {
 		t.Fatal(err)
@@ -191,6 +193,26 @@ func TestBoardPlacesFiguresFromASpriteSheet(t *testing.T) {
 	}
 	if !strings.Contains(step, "a=p") || len(step) > 200 {
 		t.Fatalf("a step sent %d bytes: %q", len(step), step)
+	}
+
+	// Half way through the second step the figure glides between squares:
+	// a motion frame moves only its placement, by a pixel offset.
+	b.moves.started = time.Now().Add(-stepDuration - stepDuration/2)
+	b.motionDirty = true
+	if err := b.paint(nil); err != nil {
+		t.Fatal(err)
+	}
+	frame := term.take()
+	at, ok := placedAt(frame, figureID(walker), image.Pt(10, 20))
+	if !ok || kittytest.Uploaded(frame) {
+		t.Fatalf("a glide frame should only move %s: %q", walker, frame)
+	}
+	square := func(p expedition.Point) image.Point {
+		return b.layout.mapPixels.Min.Add(image.Pt(p.X, p.Y).Sub(b.layout.camera.Min).Mul(b.layout.tilePixels))
+	}
+	from, to := square(route[0]), square(route[1])
+	if at.X != from.X || at.Y <= from.Y || at.Y >= to.Y {
+		t.Fatalf("mid-glide %s is at %v, want between %v and %v", walker, at, from, to)
 	}
 
 	// A notice covers the board: the figures go back into its image and the
@@ -223,4 +245,29 @@ func writePNG(t *testing.T, path string, img image.Image) {
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+var placement = regexp.MustCompile(`\x1b\[(\d+);(\d+)H\x1b_Ga=p,([^\x1b]*)\x1b\\`)
+
+// placedAt finds the last placement with ID id in output and returns its
+// top-left corner in device pixels.
+func placedAt(output string, id uint32, cell image.Point) (image.Point, bool) {
+	var at image.Point
+	found := false
+	for _, m := range placement.FindAllStringSubmatch(output, -1) {
+		fields := map[string]int{}
+		for _, f := range strings.Split(m[3], ",") {
+			if k, v, ok := strings.Cut(f, "="); ok {
+				n, _ := strconv.Atoi(v)
+				fields[k] = n
+			}
+		}
+		if uint32(fields["p"]) != id {
+			continue
+		}
+		row, _ := strconv.Atoi(m[1])
+		col, _ := strconv.Atoi(m[2])
+		at, found = image.Pt((col-1)*cell.X+fields["X"], (row-1)*cell.Y+fields["Y"]), true
+	}
+	return at, found
 }

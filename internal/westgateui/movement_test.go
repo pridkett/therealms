@@ -46,3 +46,20 @@ func TestMovePlaybackWalksFiguresSquareBySquare(t *testing.T) {
 		t.Fatal("a figure that left the scene should be seen walking out")
 	}
 }
+
+func TestMovePlaybackGlidesBetweenSquares(t *testing.T) {
+	before := []expedition.Actor{{ID: "ida", At: expedition.Point{X: 2, Y: 2}}}
+	after := world.WestgateScene{Actors: []expedition.Actor{{ID: "ida", At: expedition.Point{X: 4, Y: 2}}}}
+	p := newMovePlayback(before, after, []expedition.Event{
+		{Kind: "move", Actor: "ida", At: expedition.Point{X: 3, Y: 2}},
+		{Kind: "move", Actor: "ida", At: expedition.Point{X: 4, Y: 2}},
+	})
+	g, ok := p.gliding(p.started.Add(stepDuration + stepDuration/4))
+	if !ok || g.actor != "ida" || g.from != (expedition.Point{X: 3, Y: 2}) || g.to != (expedition.Point{X: 4, Y: 2}) ||
+		g.progress < .24 || g.progress > .26 {
+		t.Fatalf("a quarter into the second step: %+v %v", g, ok)
+	}
+	if _, ok := p.gliding(p.started.Add(2 * stepDuration)); ok || !p.done(p.started.Add(2*stepDuration)) {
+		t.Fatal("the walk should be over after two steps")
+	}
+}

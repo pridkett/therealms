@@ -5,6 +5,7 @@ import (
 	"hash/fnv"
 	"image"
 	"strconv"
+	"time"
 
 	"github.com/pridkett/bbs-common/kitty"
 	"github.com/pridkett/therealms/internal/expedition"
@@ -80,12 +81,20 @@ func (b *board) boardSprites() []sprite {
 		}
 	}
 	scene := b.figureScene
+	walk, walking := b.glide(camera)
 	for _, actor := range sceneFigures(scene, camera) {
 		z := zFigure
 		if actor.Condition() == expedition.Dead {
 			z = zGround
 		}
-		sprites = append(sprites, sprite{id: figureID(actor.ID), art: b.figureSprite(scene, actor, size), at: square(actor.At), z: z})
+		at := square(actor.At)
+		if walking && actor.ID == walk.actor && actor.At == walk.from {
+			// Part way to the next square: the placement's pixel offset
+			// carries the figure between squares.
+			step := square(walk.to).Sub(at)
+			at = at.Add(image.Pt(int(float64(step.X)*walk.progress+.5), int(float64(step.Y)*walk.progress+.5)))
+		}
+		sprites = append(sprites, sprite{id: figureID(actor.ID), art: b.figureSprite(scene, actor, size), at: at, z: z})
 	}
 	for i, p := range b.spell.Cells {
 		if inView(p) {
@@ -167,4 +176,30 @@ func (b *board) markerArt(kind string, size int) *image.RGBA {
 	}
 	b.figureArt[key] = art
 	return art
+}
+
+// glide is the step under way during a playback, when both of its squares
+// are on the board and figures may move between squares.
+func (b *board) glide(camera image.Rectangle) (glide, bool) {
+	if b.moves == nil || b.reduced {
+		return glide{}, false
+	}
+	g, ok := b.moves.gliding(time.Now())
+	if !ok || !image.Pt(g.from.X, g.from.Y).In(camera) || !image.Pt(g.to.X, g.to.Y).In(camera) {
+		return glide{}, false
+	}
+	return g, true
+}
+
+// motionWait is how long the board waits for a key between frames: shorter
+// while figures glide, so each square gets a few positions, and longer on a
+// slow simulated line, so the pacer never falls behind.
+func (b *board) motionWait() time.Duration {
+	if !b.spriteMode || b.moves == nil || b.reduced {
+		return 50 * time.Millisecond
+	}
+	if baud := b.port.Ctx.BaudRate; baud > 0 && baud < 9600 {
+		return stepDuration / 2
+	}
+	return stepDuration / 4
 }
