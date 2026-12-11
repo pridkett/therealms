@@ -5,7 +5,7 @@ hedgerows flank the muddy channel. Timber marks the keeper’s crossing and pale
 rubble marks the blocked maintenance stair. The spillway lever changes angle
 when opened. The orchard keeper, pruners, and boar each fit one square.
 
-Rebuild the atlas with Python and Pillow using `python3 art/tiles/drowned-orchard/draw.py`.
+The painted tiles in [art/bestiary/sites/drowned-orchard](../../bestiary/sites/drowned-orchard/) now draw this room; [tiles.json](../../bestiary/sites/drowned-orchard/tiles.json) maps each key below to its painted cells. This 32-pixel atlas keeps only the layout, the focus and threat marks, and a fallback for keys without painted art. It is no longer redrawn by script.
 The arrival picture was generated with the built-in ImageGen tool for The Realms.
 The [master](../../references/drowned-orchard-v1.png) is 1586 × 992. The runtime
 PNG uses nearest-neighbor reduction to 320 × 200.
