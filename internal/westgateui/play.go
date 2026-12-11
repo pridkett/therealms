@@ -352,6 +352,11 @@ func (b *board) drawMap(terminal *screen.KittyScreen, frame image.Image) error {
 		}
 		frame = b.paintDashboard(frame, readout)
 	}
+	if b.layout.padded() && !b.dialogOpen() {
+		panel := image.NewRGBA(image.Rectangle{Max: b.layout.panelPixels.Size()})
+		draw.Draw(panel, b.layout.mapPixels.Sub(b.layout.panelPixels.Min), frame, frame.Bounds().Min, draw.Src)
+		frame = panel
+	}
 	if b.dialogOpen() {
 		frame = b.paintDialog(frame)
 		if err := b.paintDialogText(); err != nil {

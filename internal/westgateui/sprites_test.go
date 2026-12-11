@@ -30,22 +30,22 @@ type spriteTerminal struct {
 
 func openSpriteTerminal(t *testing.T) *spriteTerminal {
 	t.Helper()
-	return openSpriteTerminalWith(t, kitty.FrameCapabilities{})
+	return openSpriteTerminalWith(t, kitty.FrameCapabilities{}, 100, 40)
 }
 
 // openSpriteTerminalWith opens the terminal with the frame features the
 // host verified.
-func openSpriteTerminalWith(t *testing.T, frames kitty.FrameCapabilities) *spriteTerminal {
+func openSpriteTerminalWith(t *testing.T, frames kitty.FrameCapabilities, cols, rows int) *spriteTerminal {
 	t.Helper()
 	t.Setenv("TERM", "xterm-kitty")
 	master, slave, err := pty.Open()
 	if err != nil {
 		t.Skip("no pty:", err)
 	}
-	if err := pty.Setsize(master, &pty.Winsize{Cols: 100, Rows: 40, X: 1000, Y: 800}); err != nil {
+	if err := pty.Setsize(master, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows), X: uint16(cols * 10), Y: uint16(rows * 20)}); err != nil {
 		t.Fatal(err)
 	}
-	session, err := door.Open(door.Context{KittyGraphics: true, KittyFrames: frames, Terminal: doorctx.Terminal{Cols: 100, Rows: 40}}, slave, slave, door.Options{})
+	session, err := door.Open(door.Context{KittyGraphics: true, KittyFrames: frames, Terminal: doorctx.Terminal{Cols: cols, Rows: rows}}, slave, slave, door.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

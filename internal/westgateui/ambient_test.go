@@ -64,7 +64,7 @@ func waterBoard(t *testing.T, term *spriteTerminal) *board {
 }
 
 func TestBoardHandsWaterToTheTerminalToPlay(t *testing.T) {
-	term := openSpriteTerminalWith(t, kitty.FrameCapabilities{Animate: true})
+	term := openSpriteTerminalWith(t, kitty.FrameCapabilities{Animate: true}, 100, 40)
 	b := waterBoard(t, term)
 	if err := b.paint(nil); err != nil {
 		t.Fatal(err)

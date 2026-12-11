@@ -43,16 +43,21 @@ const (
 )
 
 // wantSprites reports whether the board can place its figures as sprites:
-// on the decorated tactical board, with no dialog over it, where one board
-// pixel is one terminal pixel. Elsewhere the figures are painted into the
-// board image as before.
+// on the decorated tactical board or the padded compact map, with no dialog
+// over it, where one board pixel is one terminal pixel. Elsewhere the
+// figures are painted into the board image as before.
 func (b *board) wantSprites() bool {
-	g := b.layout.geometry
-	if b.paintFigures || !b.layout.decorated() || b.firstPerson || b.dialogOpen() || !g.Measured || g.Cells.X < 1 || g.Cells.Y < 1 {
+	g, v := b.layout.geometry, b.layout
+	if b.paintFigures || !(v.decorated() || v.padded()) || b.firstPerson || b.dialogOpen() || !g.Measured || g.Cells.X < 1 || g.Cells.Y < 1 {
 		return false
 	}
-	where, ok := kitty.NewViewport(g.Cells, g.Pixels).FramePlacement(image.Rect(1, 1, g.Cells.X+1, g.Cells.Y+1), 0)
-	return ok && where.MapsPixels(g.Pixels)
+	cells, size := image.Rect(1, 1, g.Cells.X+1, g.Cells.Y+1), g.Pixels
+	if v.padded() {
+		p := v.panel
+		cells, size = image.Rect(p.Col, p.Row, p.Col+p.Cols, p.Row+p.Rows), v.panelPixels.Size()
+	}
+	where, ok := kitty.NewViewport(g.Cells, g.Pixels).FramePlacement(cells, 0)
+	return ok && where.MapsPixels(size)
 }
 
 // presentSprites places the figures and markers over the board image, or
@@ -227,14 +232,17 @@ func (b *board) figureSprite(scene world.WestgateScene, actor expedition.Actor, 
 		Frame  string
 		Site   string
 		Size   int
-	}{posed, scene.Threat, b.figureFrames[actor.ID], scene.Site, size})
+		Marked bool
+	}{posed, scene.Threat, b.figureFrames[actor.ID], scene.Site, size, b.layout.decorated()})
 	if err == nil {
 		if art := b.figureArt[string(key)]; art != nil {
 			return art
 		}
 	}
 	art := b.assets.figureTile(scene, actor, b.figureFrames[actor.ID], size)
-	if _, _, runner := runnerMark(actor); runner {
+	// The roster's letters label runners on the decorated board only, as
+	// the painted board does.
+	if _, _, runner := runnerMark(actor); runner && b.layout.decorated() {
 		marked := image.NewRGBA(art.Bounds())
 		copy(marked.Pix, art.Pix)
 		p := dashboardPainter{RGBA: marked, faces: make(map[[2]int]font.Face), screen: b.layout.geometry.Pixels}
