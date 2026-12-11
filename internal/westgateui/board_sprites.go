@@ -40,6 +40,7 @@ const (
 	spriteEffect uint32 = 3 << 10 // one per square an effect covers
 	spriteBird   uint32 = 5 << 10
 	spriteLoop   uint32 = 6 << 10 // one per square of water, banner or light
+	spriteWall   uint32 = 7 << 10 // one per figure standing behind a raised wall
 )
 
 // wantSprites reports whether the board can place its figures as sprites:
@@ -122,6 +123,26 @@ func (b *board) boardSprites() []sprite {
 			at = at.Add(image.Pt(int(float64(step.X)*walk.progress+.5), int(float64(step.Y)*walk.progress+.5)))
 		}
 		sprites = append(sprites, sprite{id: figureID(actor.ID), art: b.figureSprite(scene, actor, size), at: at, z: z})
+	}
+	// A raised wall's top stands over the square north of it: lay that
+	// part of the wall over any figure there, so the figure stands behind.
+	if b.occluder != nil {
+		seen := map[expedition.Point]bool{}
+		for _, actor := range sceneFigures(scene, camera) {
+			squares := []expedition.Point{actor.At}
+			if walking && actor.ID == walk.actor {
+				squares = append(squares, walk.to)
+			}
+			for _, p := range squares {
+				if seen[p] || !inView(p) {
+					continue
+				}
+				seen[p] = true
+				if art := occluderSquare(b.occluder, camera, p, size); art != nil {
+					sprites = append(sprites, sprite{id: spriteWall + uint32(len(seen)), art: art, at: square(p), z: zWall})
+				}
+			}
+		}
 	}
 	for i, p := range b.spell.Cells {
 		if inView(p) {

@@ -150,3 +150,40 @@ func TestSoftGroundFraysAcrossTheEdge(t *testing.T) {
 		t.Errorf("stone ranks below moss and should not spill onto it, got %v", g)
 	}
 }
+
+func TestRaisedWallsStandOverTheSquareNorthOfThem(t *testing.T) {
+	base, err := loadArt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := expedition.NewSignature(expedition.SignatureSites()[0].ID, expedition.SignatureNorth, nil, 1, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scene := wholeScene(s)
+	assets, err := loadSignatureArt(base, scene.Site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := assets.raisedWalls(scene); !ok {
+		t.Fatal("the signature sites should have raised walls")
+	}
+	camera := image.Rect(1, 1, expedition.Width+1, expedition.Height+1)
+	caps := assets.wallOccluderAt(scene, camera, 32)
+	// The bottom wall's cap reaches into the floor row above it, and only
+	// into its lower half; the row's top half stays clear for the figure's head.
+	floorRow := expedition.Point{X: 5, Y: expedition.Height - 1}
+	if wallBlock(scene, floorRow) || !wallBlock(scene, expedition.Point{X: 5, Y: expedition.Height}) {
+		t.Fatalf("expected open floor above the south wall at %v", floorRow)
+	}
+	square := occluderSquare(caps, camera, floorRow, 32)
+	if square == nil || square.RGBAAt(16, 28).A == 0 {
+		t.Fatal("the south wall's cap should stand over the lower half of the square north of it")
+	}
+	if square.RGBAAt(16, 4).A != 0 {
+		t.Fatal("a cap should not reach the top half of the square north of it")
+	}
+	if occluderSquare(caps, camera, expedition.Point{X: 5, Y: 6}, 32) != nil {
+		t.Fatal("open floor with no wall south of it should not be covered")
+	}
+}

@@ -1,6 +1,6 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one. seamless grounds blur the seam with neighbours of the same ground. wall-top is the leafy middle of each painted hedge, cut from its front view, until a top-down hedge is painted.",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one. seamless grounds blur the seam with neighbours of the same ground. wall-top is the leafy middle of each painted hedge, cut from its front view, until a top-down hedge is painted. wall-cap and wall-face draw the hedges as raised walls; until painted, the cap is the leafy middle and the face the old hedge squashed to half height.",
   "tiles": {
     "stone": [
       "terrain 0 0",
@@ -85,6 +85,22 @@
       "terrain 1 1 12 14 116 74 > 0 0 128 128 flip",
       "terrain 2 1 12 14 116 74 > 0 0 128 128 flip",
       "terrain 3 1 12 14 116 74 > 0 0 128 128 flip"
+    ],
+    "wall-cap": [
+      "terrain 0 1 12 14 116 74 > 0 0 128 128",
+      "terrain 1 1 12 14 116 74 > 0 0 128 128",
+      "terrain 2 1 12 14 116 74 > 0 0 128 128",
+      "terrain 3 1 12 14 116 74 > 0 0 128 128",
+      "terrain 0 1 12 14 116 74 > 0 0 128 128 flip",
+      "terrain 1 1 12 14 116 74 > 0 0 128 128 flip",
+      "terrain 2 1 12 14 116 74 > 0 0 128 128 flip",
+      "terrain 3 1 12 14 116 74 > 0 0 128 128 flip"
+    ],
+    "wall-face": [
+      "terrain 0 1 0 0 128 128 > 0 64 128 128",
+      "terrain 1 1 0 0 128 128 > 0 64 128 128",
+      "terrain 2 1 0 0 128 128 > 0 64 128 128",
+      "terrain 3 1 0 0 128 128 > 0 64 128 128"
     ]
   },
   "soft": [

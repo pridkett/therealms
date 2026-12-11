@@ -66,7 +66,7 @@ const (
 	ambientBanner = "banner"
 	ambientLight  = "light"
 	loopFrames    = 4
-	zSky          = 6 // a bird over everything
+	zSky          = 7 // a bird over everything
 )
 
 // ambientLoop is a square of looping art: water, a banner or a light.

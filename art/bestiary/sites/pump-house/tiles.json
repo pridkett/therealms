@@ -1,6 +1,6 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. A layer 'sheet column row x0 y0 x1 y1 > X0 Y0 X1 Y1' scales part of its cell onto another part: the channel halves keep one kerb each and stretch the water to meet in the middle. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one, cut along its own painted stones and leaves. seamless grounds blur the seam with neighbours of the same ground.",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. A layer 'sheet column row x0 y0 x1 y1 > X0 Y0 X1 Y1' scales part of its cell onto another part: the channel halves keep one kerb each and stretch the water to meet in the middle. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one, cut along its own painted stones and leaves. seamless grounds blur the seam with neighbours of the same ground. wall-cap and wall-face draw raised walls; until painted, the cap is cut from the plaster panels and the face is the old wall squashed to half height.",
   "tiles": {
     "stone": [
       "terrain 0 0",
@@ -94,6 +94,19 @@
     ],
     "bridge-south": [
       "terrain 7 1 0 31 128 100 > 0 0 128 101 + terrain 7 1 0 101 128 128 > 0 101 128 128 + objects 3 0"
+    ],
+    "wall-cap": [
+      "terrain 0 1 24 16 104 56 > 0 0 128 128",
+      "terrain 1 1 24 16 104 56 > 0 0 128 128",
+      "terrain 0 1 24 16 104 56 > 0 0 128 128 flip",
+      "terrain 1 1 24 16 104 56 > 0 0 128 128 flip"
+    ],
+    "wall-face": [
+      "terrain 0 1 0 0 128 128 > 0 64 128 128",
+      "terrain 1 1 0 0 128 128 > 0 64 128 128",
+      "terrain 0 1 0 0 128 128 > 0 64 128 128",
+      "terrain 0 1 0 0 128 128 > 0 64 128 128 flip",
+      "terrain 1 1 0 0 128 128 > 0 64 128 128 flip"
     ]
   },
   "soft": [

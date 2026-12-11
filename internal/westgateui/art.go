@@ -359,6 +359,9 @@ func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actor
 		tile := a.figureTile(data, actor, actorOverrides[actor.ID], size)
 		draw.Draw(dst, tile.Bounds().Add(at), tile, image.Point{}, draw.Over)
 	}
+	if walls := a.wallOccluderAt(data, camera, size); walls != nil {
+		draw.Draw(dst, dst.Bounds(), walls, image.Point{}, draw.Over)
+	}
 	if mark := a.threatMark(data, camera, size); mark != nil {
 		at := image.Pt((data.Threat.At.X-camera.Min.X)*size, (data.Threat.At.Y-camera.Min.Y)*size)
 		draw.Draw(dst, mark.Bounds().Add(at), mark, image.Point{}, draw.Over)
@@ -492,6 +495,12 @@ func scaleTile(src *image.RGBA, size image.Point) *image.RGBA {
 }
 
 func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, camera image.Rectangle, res int) {
+	_, _, raised := a.raisedWalls(data)
+	defer func() {
+		if raised {
+			a.paintRaisedWalls(dst, data, camera, res, false)
+		}
+	}()
 	for y := camera.Min.Y; y < camera.Max.Y; y++ {
 		for x := camera.Min.X; x < camera.Max.X; x++ {
 			p := expedition.Point{X: x, Y: y}
@@ -500,6 +509,9 @@ func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, cam
 			if tile.Kind == "" {
 				a.paintBattleFogAt(dst, at, p, res)
 				continue
+			}
+			if raised && wallBlock(data, p) {
+				continue // painted with the raised walls, after the floor
 			}
 			base, feature := terrain(tile, p, data)
 			ground := a.groundKey(data, p)
