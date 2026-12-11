@@ -6,10 +6,12 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/world"
 )
 
 func runBattleRelief(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("war")
 	current, err := client.BattleRelief(ctx, scope)
 	if err != nil {
 		return err

@@ -46,10 +46,10 @@ func TestPlaybackChoreographsShotsStrikesAndSpells(t *testing.T) {
 	if burst := p.effects[3]; len(burst.cells) != 2 {
 		t.Fatalf("the burst should cover the spell's area: %+v", burst.cells)
 	}
-	if hit := p.cues[0]; hit.event.Cue != "hit" || hit.at != p.effects[1].start {
+	if hit := p.cues[1]; hit.event.Cue != "hit" || hit.at != p.effects[1].start {
 		t.Fatalf("the hit should sound as the stone lands: %+v", p.cues)
 	}
-	if spell := p.cues[1]; spell.at != p.effects[3].start {
+	if spell := p.cues[3]; spell.at != p.effects[3].start {
 		t.Fatalf("the spell should sound as it blooms: %+v", p.cues)
 	}
 	e, progress, ok := p.showing(p.started.Add(stepDuration + 90*time.Millisecond))

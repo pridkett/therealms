@@ -113,7 +113,7 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 	}
 	b := &board{
 		ctx: ctx, port: session, client: client, scope: scope, data: scene, assets: assets, duel: duel, town: town,
-		focus: sceneFocus(scene), sound: effects{player: sound, revision: scene.Revision},
+		focus: sceneFocus(scene), sound: effects{player: sound, revision: scene.Revision, scored: -1},
 	}
 	b.useHostFrames()
 	b.firstPerson = scene.Exploring
@@ -203,6 +203,7 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 		if err := b.paint(terminal); err != nil {
 			return err
 		}
+		b.sound.score(b.data)
 		b.playCues()
 		if b.data.Result != nil && b.menuKind != "report" && b.moves == nil {
 			return nil

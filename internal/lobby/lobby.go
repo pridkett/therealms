@@ -42,7 +42,9 @@ func runLobby(ctx context.Context, session *door.Session, realms []Realm, legacy
 		return notice(session, "No realms are available for your account.")
 	}
 
-	sound := doorsound.New(session)
+	sound := doorsound.ForSession(session)
+	doorsound.SetCurrent(sound)
+	defer doorsound.SetCurrent(nil)
 	for ctx.Err() == nil {
 		available := discoverRealms(ctx, realms, legacy)
 		var subtitle, cover string
@@ -66,6 +68,7 @@ func runLobby(ctx context.Context, session *door.Session, realms []Realm, legacy
 			}
 		}
 		var action door.Key
+		sound.Scene("title")
 		err = screen.WithKitty(session, func(terminal *screen.KittyScreen) error {
 			var err error
 			action, err = show(ctx, terminal, session, subtitle, cover)

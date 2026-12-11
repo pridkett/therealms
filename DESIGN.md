@@ -509,6 +509,8 @@ Spend the animation budget on a chain drawing taut, a spell gathering around a c
 
 Produce clean recordings or original designed effects with a modern mix. For the first expedition use a short iron-chain strain before the drake’s shove, a distinct wooden clack when the pin comes free, and a rush of water when the gate opens. Give the three cues different textures so the player can tell them apart during a busy turn. Match each to an already observable event and a readable visual change. A hidden creature stays hidden for a listener using headphones. Source lossless masters at 48 kHz and derive small delivery clips. Use silence between events, individual sound on/off, and the terminal’s playback level. Skip stale or repeated cues during reconnect and replay. [TAP delivery and tests](SERVICE.md#optional-terminal-audio)
 
+[AUDIO-DIRECTION.md](AUDIO-DIRECTION.md) extends this direction to the whole game. It defines music for every place on a separate music bus, the Realms call leitmotif, effect categories and the prompts used to produce them.
+
 ## Rules and content provenance
 
 Use the Gold Box games as the reference for the transition from exploration to party tactics, and Master of Magic for the relationship between towns, routes, armies and heroes. Develop original names, illustrations, maps and interface art. Wizards publishes SRD 5.1 and 5.2 under CC BY 4.0. The proposed rules baseline is the versioned 5.2.1 document. Select each imported monster, spell or rule from that document, track its source and adaptations, and include the supplied attribution. Track art licenses separately. [Wizards SRD and FAQ](https://www.dndbeyond.com/srd) · [SRD 5.2.1 with attribution text](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)

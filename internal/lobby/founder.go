@@ -10,6 +10,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
@@ -26,6 +27,7 @@ type founderEditor struct {
 }
 
 func runFounder(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, state world.FounderState) error {
+	doorsound.Scene("founding")
 	editor := founderEditor{ctx: ctx, terminal: terminal, client: client, scope: scope, state: state}
 	for ctx.Err() == nil {
 		var stay bool

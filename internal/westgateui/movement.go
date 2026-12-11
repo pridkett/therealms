@@ -56,9 +56,9 @@ func newMovePlayback(before []expedition.Actor, after world.WestgateScene, event
 	}
 	fiery := make(map[string]bool) // an archer who kindled the next arrow
 	for _, event := range events {
-		if event.Cue != "" {
-			p.cues = append(p.cues, timedCue{at: p.length, event: event})
-		}
+		// Every event may sound (the score picks cues by kind too), at the
+		// moment the playback reaches it.
+		p.cues = append(p.cues, timedCue{at: p.length, event: event})
 		if event.Kind == "move" && event.Actor != "" {
 			if p.walk(before, after, event) {
 				at[event.Actor] = event.At
@@ -69,9 +69,6 @@ func newMovePlayback(before []expedition.Actor, after world.WestgateScene, event
 			continue
 		}
 		cue := len(p.cues) - 1
-		if event.Cue == "" {
-			cue = -1
-		}
 		switch event.Kind {
 		case "flaming_shot":
 			fiery[event.Actor] = true
@@ -88,9 +85,7 @@ func newMovePlayback(before []expedition.Actor, after world.WestgateScene, event
 				fiery[event.Actor] = false
 				flight := max(150*time.Millisecond, time.Duration(reach(from, event.At))*45*time.Millisecond)
 				p.effect(effect{kind: shot, from: from, to: event.At}, flight)
-				if cue >= 0 {
-					p.cues[cue].at = p.length // the sound lands with the shot
-				}
+				p.cues[cue].at = p.length // the sound lands with the shot
 				p.effect(effect{kind: impact, from: event.At, to: event.At, amount: event.Amount}, 160*time.Millisecond)
 			} else {
 				p.effect(effect{kind: impact, from: event.At, to: event.At, amount: event.Amount}, 220*time.Millisecond)

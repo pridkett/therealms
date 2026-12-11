@@ -10,6 +10,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/art"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/world"
@@ -126,6 +127,7 @@ func settlementNotes(site world.Settlement) []string {
 }
 
 func inspectLocalSettlement(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("settlement")
 	for {
 		view, err := client.Travel(ctx, scope)
 		if err != nil || view.Settlement == nil {
