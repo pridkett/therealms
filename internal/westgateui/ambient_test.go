@@ -77,6 +77,25 @@ func TestBoardHandsWaterToTheTerminalToPlay(t *testing.T) {
 	if placed := strings.Count(first, "p="+itoa(spriteLoop)) + strings.Count(first, "p="+itoa(spriteLoop+1)) + strings.Count(first, "p="+itoa(spriteLoop+2)); placed != 3 {
 		t.Fatalf("each water square should be placed once, got %d", placed)
 	}
+	// The terminal plays the ripple by itself: the water's squares change
+	// from one moment to the next, the figures beside it do not.
+	screen := kittytest.New(100, 40, image.Pt(10, 20))
+	start := time.Now()
+	screen.SetClock(func() time.Time { return start })
+	screen.Write(first)
+	if screen.Errors() != 0 {
+		t.Fatalf("the terminal rejected %d Kitty commands", screen.Errors())
+	}
+	square := func(p expedition.Point) image.Rectangle {
+		at := b.layout.mapPixels.Min.Add(image.Pt(p.X, p.Y).Sub(b.layout.camera.Min).Mul(b.layout.tilePixels))
+		return image.Rectangle{Min: at, Max: at.Add(image.Pt(b.layout.tilePixels, b.layout.tilePixels))}
+	}
+	pool, beside := square(expedition.Point{X: b.data.Actors[0].At.X, Y: b.data.Actors[0].At.Y + 2}), square(b.data.Actors[0].At)
+	now, later := screen.ImageAt(start), screen.ImageAt(start.Add(loopGap(ambientWater)+loopGap(ambientWater)/2))
+	if sameIn(now, later, pool) || !sameIn(now, later, beside) {
+		t.Fatal("the water should ripple on its own while the rest of the board holds still")
+	}
+
 	// Idling costs nothing: the terminal plays the water.
 	for range 5 {
 		b.motionDirty = true
@@ -172,4 +191,15 @@ func strconvU(n uint32) string {
 			return string(b[i:])
 		}
 	}
+}
+
+func sameIn(a, b *image.RGBA, r image.Rectangle) bool {
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
+				return false
+			}
+		}
+	}
+	return true
 }
