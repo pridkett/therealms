@@ -11,6 +11,7 @@ import (
 // turned to face the way its pack says.
 func composedIcon(actor expedition.Actor, look founder.VisualIdentity) *image.RGBA {
 	icon := renderBattleIcon(look)
+	dress(icon, actor.Figure, look)
 	if actor.Figure != nil && actor.Figure.Faces == "west" {
 		icon = mirrored(icon)
 	}

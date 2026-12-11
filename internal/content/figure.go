@@ -22,4 +22,9 @@ type Figure struct {
 	// Faces is "west" for a figure drawn turned toward the west; figures
 	// face east by default, as the heroes do.
 	Faces string `json:"faces,omitempty"`
+	// Held, Head and Worn dress the figure from the painted people kit:
+	// something in the right hand, headgear, and body pieces.
+	Held string   `json:"held,omitempty"`
+	Head string   `json:"head,omitempty"`
+	Worn []string `json:"worn,omitempty"`
 }

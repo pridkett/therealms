@@ -47,7 +47,7 @@
       "actions": ["offer_safe_passage", "move", "attack"],
       "introduction": "The toll collector raises an empty hand and waits for an offer.",
       "pieces": "westgate-pieces",
-      "figure": {"class": "bard", "ancestry": "human", "gender": "male", "armor": "leather", "weapon": "unarmed", "cloak": "#4a4c55", "hair": "black", "face": "narrow", "facial_hair": "moustache"}
+      "figure": {"class": "bard", "ancestry": "human", "gender": "male", "armor": "leather", "weapon": "unarmed", "cloak": "#4a4c55", "hair": "black", "face": "narrow", "facial_hair": "moustache", "held": "cash-box", "head": "rain-tricorn", "worn": ["oilcloth-coat"]}
     },
     "engineer": {
       "name": "Engineer", "habitat": "The mill works",
@@ -56,7 +56,7 @@
       "target_preferences": ["the loading exit after agreeing to follow"],
       "actions": ["move"], "introduction": "A trapped engineer waves from the far bank.",
       "pieces": "westgate-pieces",
-      "figure": {"class": "fighter", "ancestry": "dwarf", "gender": "female", "armor": "leather", "shield": false, "weapon": "millwright-hook", "cloak": "#3d6c98", "hair": "red", "face": "broad"}
+      "figure": {"class": "fighter", "ancestry": "dwarf", "gender": "female", "armor": "leather", "shield": false, "weapon": "unarmed", "cloak": "#3d6c98", "hair": "red", "face": "broad", "held": "wrench", "head": "goggles", "worn": ["leather-apron"]}
     }
   },
   "interactions": {

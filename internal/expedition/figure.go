@@ -1,7 +1,12 @@
 package expedition
 
 import (
+	"encoding/json"
 	"fmt"
+	"io/fs"
+	"sync"
+
+	"github.com/pridkett/therealms/art"
 	"regexp"
 	"slices"
 
@@ -55,6 +60,23 @@ func FigureLook(f content.Figure) (founder.VisualIdentity, error) {
 	if f.Faces != "" && f.Faces != "east" && f.Faces != "west" {
 		return founder.VisualIdentity{}, fmt.Errorf("figure faces %q; it may face east or west", f.Faces)
 	}
+	parts, err := PeopleKit()
+	if err != nil {
+		return founder.VisualIdentity{}, err
+	}
+	for _, part := range []struct {
+		name  string
+		names []string
+	}{{f.Held, parts.Held}, {f.Head, parts.Head}} {
+		if part.name != "" && !slices.Contains(part.names, part.name) {
+			return founder.VisualIdentity{}, fmt.Errorf("figure part %q is not in the people kit", part.name)
+		}
+	}
+	for _, piece := range f.Worn {
+		if !slices.Contains(parts.Body, piece) {
+			return founder.VisualIdentity{}, fmt.Errorf("figure piece %q is not in the people kit", piece)
+		}
+	}
 	for _, choice := range []struct {
 		value   string
 		allowed []string
@@ -68,6 +90,28 @@ func FigureLook(f content.Figure) (founder.VisualIdentity, error) {
 		Appearance: founder.Appearance{Face: f.Face, Scar: f.Scar, FacialHair: f.FacialHair,
 			HairColor: f.Hair, Palette: f.Cloak}}, nil
 }
+
+// PeopleParts names the painted people kit's parts, in the order of their cells.
+type PeopleParts struct {
+	Format string   `json:"format"`
+	Held   []string `json:"held"`
+	Head   []string `json:"head"`
+	Body   []string `json:"body"`
+	Cloth  []string `json:"cloth"`
+}
+
+// PeopleKit reads the names of the painted people kit.
+var PeopleKit = sync.OnceValues(func() (PeopleParts, error) {
+	var kit PeopleParts
+	raw, err := fs.ReadFile(art.BestiaryAssets, "bestiary/people/kit/kit.json")
+	if err == nil {
+		err = json.Unmarshal(raw, &kit)
+	}
+	if err == nil && kit.Format != "realms.people-kit.v1" {
+		err = fmt.Errorf("people kit has format %q", kit.Format)
+	}
+	return kit, err
+})
 
 // CheckFigure reports whether a pack's figure can be drawn.
 func CheckFigure(f content.Figure) error {

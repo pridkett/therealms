@@ -1,0 +1,8 @@
+{
+  "format": "realms.people-kit.v1",
+  "note": "Names for the people kit's cells, in sheet order. held.png: one row, grip at (64, 72). worn.png: row 1 headgear, brim at (64, 52); row 2 body pieces registered to a figure standing on y = 116. Pieces listed under cloth are painted in neutral grey and take the figure's cloak colour.",
+  "held": ["pruning-hook", "bell-staff", "lantern", "wrench", "spear", "cash-box", "satchel", "rope"],
+  "head": ["sun-hat", "hood", "flat-cap", "kettle-helm", "rain-tricorn", "goggles", "grey-braids", "spectacles"],
+  "body": ["oilcloth-coat", "short-cloak", "leather-apron", "tabard", "smock", "slung-rope", "wave-shield", "arm-sling"],
+  "cloth": ["hood", "oilcloth-coat", "short-cloak", "tabard", "smock"]
+}

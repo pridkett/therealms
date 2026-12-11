@@ -328,7 +328,8 @@ func battleBow(weapon string) bool {
 	return weapon == "shortbow" || weapon == founder.LamplightersBow
 }
 
-func (f *battleFigure) arms() (leftX, leftY, rightX, rightY float32) {
+// hands is where the figure's hands close, before ancestry proportions.
+func (f *battleFigure) hands() (leftX, leftY, rightX, rightY float32) {
 	leftX, leftY, rightX, rightY = 35, 78, 94, 72
 	if battleBow(f.look.WeaponID) {
 		leftX, leftY, rightX, rightY = 77, 71, 100, 69
@@ -337,6 +338,11 @@ func (f *battleFigure) arms() (leftX, leftY, rightX, rightY float32) {
 	} else if f.kit.Shield {
 		leftX, leftY = 37, 75
 	}
+	return leftX, leftY, rightX, rightY
+}
+
+func (f *battleFigure) arms() (leftX, leftY, rightX, rightY float32) {
+	leftX, leftY, rightX, rightY = f.hands()
 	f.stroke(iconInk, 80, 58, 87, 70, 15)
 	f.stroke(iconInk, 86, 70, rightX, rightY, 12)
 	f.stroke(f.clothDark, 80, 59, 87, 69, 10)

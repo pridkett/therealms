@@ -64,7 +64,10 @@
             "weapon": "unarmed",
             "cloak": "#8b5a36",
             "hair": "red",
-            "face": "round"
+            "face": "round",
+            "worn": [
+              "leather-apron"
+            ]
           }
         }
       ],
@@ -163,7 +166,9 @@
             "cloak": "#7c7f88",
             "hair": "gray",
             "face": "narrow",
-            "facial_hair": "beard"
+            "facial_hair": "beard",
+            "held": "satchel",
+            "head": "spectacles"
           }
         }
       ],
@@ -272,7 +277,11 @@
             "cloak": "#c29a2f",
             "hair": "brown",
             "face": "broad",
-            "facial_hair": "beard"
+            "facial_hair": "beard",
+            "head": "flat-cap",
+            "worn": [
+              "short-cloak"
+            ]
           }
         },
         {
@@ -292,7 +301,9 @@
             "weapon": "unarmed",
             "cloak": "#6d3c6a",
             "hair": "black",
-            "face": "narrow"
+            "face": "narrow",
+            "held": "lantern",
+            "head": "hood"
           }
         }
       ],
@@ -314,11 +325,16 @@
             "ancestry": "human",
             "gender": "male",
             "kit": "sword-and-shield",
-            "weapon": "sword",
+            "weapon": "unarmed",
             "cloak": "#2d4f88",
             "hair": "brown",
             "face": "broad",
-            "facial_hair": "beard"
+            "facial_hair": "beard",
+            "held": "spear",
+            "head": "kettle-helm",
+            "worn": [
+              "tabard"
+            ]
           }
         },
         {
@@ -338,10 +354,15 @@
             "ancestry": "half-orc",
             "gender": "female",
             "kit": "sword-and-shield",
-            "weapon": "sword",
+            "weapon": "unarmed",
             "cloak": "#2d4f88",
             "hair": "black",
-            "face": "broad"
+            "face": "broad",
+            "held": "spear",
+            "head": "kettle-helm",
+            "worn": [
+              "tabard"
+            ]
           }
         }
       ],
@@ -430,7 +451,11 @@
             "cloak": "#d1a532",
             "hair": "blond",
             "face": "round",
-            "scar": true
+            "scar": true,
+            "worn": [
+              "tabard",
+              "arm-sling"
+            ]
           }
         }
       ],
