@@ -69,6 +69,16 @@ type board struct {
 	rosterTop      int
 	rosterRows     []battleTarget
 	hitButtons     []battleControl
+
+	// Sprite mode: the board image holds only the ground, and figures and
+	// markers are placed over it from a sprite sheet.
+	sprites      spriteLayer
+	spriteMode   bool
+	paintFigures bool // paint figures into the image even where sprites work
+	ground       groundKey
+	figureScene  world.WestgateScene
+	figureFrames map[string]string
+	figureArt    map[string]*image.RGBA
 }
 
 type animation struct {
@@ -162,7 +172,7 @@ func sceneFocus(scene world.WestgateScene) expedition.Point {
 }
 
 func (b *board) run(terminal *screen.KittyScreen) (err error) {
-	defer func() { err = errors.Join(err, b.frame.Close(b.send)) }()
+	defer func() { err = errors.Join(err, b.send(b.sprites.close()), b.frame.Close(b.send)) }()
 	b.raster = nil
 	b.clear()
 	discardPointer := false
@@ -232,6 +242,9 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 var ErrSmall = errors.New("enlarge the terminal to at least 20 columns and 9 rows")
 
 func (b *board) paint(terminal *screen.KittyScreen) error {
+	if want := b.wantSprites(); want != b.spriteMode {
+		b.spriteMode, b.repaint = want, true
+	}
 	if b.repaint {
 		frame := b.animationFrame()
 		var overrides map[string]string
@@ -241,8 +254,16 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 		if b.firstPerson {
 			b.moves = nil // the first-person view shows the receipt as is
 			b.projection = b.assets.firstPerson(b.data, sceneFocus(b.data), b.facing, overrides)
+		} else if b.spriteMode {
+			b.figureScene, b.figureFrames = b.movingScene(), overrides
+			key := groundOf(b.data, b.layout)
+			if b.background == nil || key != b.ground {
+				b.background = b.assets.groundAt(b.data, b.layout.camera, b.layout.tilePixels)
+				b.ground = key
+			}
 		} else {
 			b.background = b.assets.sceneAt(b.movingScene(), b.layout.camera, overrides, b.layout.tilePixels)
+			b.ground = groundKey{}
 		}
 		if b.layout != b.placedView {
 			b.clear()
@@ -282,6 +303,9 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 		draw.Draw(frame, frame.Bounds(), b.projection.RGBA, image.Point{}, draw.Src)
 		b.projection.mark(frame, b.focus, b.path.Steps, b.spell.Cells, b.data.Threat)
 		return b.drawMap(terminal, frame)
+	}
+	if b.spriteMode {
+		return b.drawMap(terminal, b.background)
 	}
 	return b.drawMap(terminal, b.renderTactical())
 }
@@ -340,7 +364,7 @@ func (b *board) drawMap(terminal *screen.KittyScreen, frame image.Image) error {
 		return err
 	}
 	b.where = where
-	return nil
+	return b.presentSprites()
 }
 
 // useHostFrames turns on the frame features the host verified. With in-place
@@ -353,6 +377,9 @@ func (b *board) useHostFrames() {
 
 // send writes Kitty output and flushes it to the caller.
 func (b *board) send(output string) error {
+	if output == "" {
+		return nil
+	}
 	b.port.Print(output)
 	return b.port.Flush()
 }
@@ -362,6 +389,7 @@ func (b *board) send(output string) error {
 func (b *board) clear() {
 	b.port.Print("\x1b[0m\x1b[2J")
 	b.frame.Invalidate()
+	b.sprites.cleared()
 	b.text.Cleared()
 }
 
@@ -378,6 +406,9 @@ func (b *board) flushText() error {
 		w := b.where
 		area := image.Rect(w.Col, w.Row, w.Col+w.Cols, w.Row+w.Rows)
 		b.frame.Refresh(realmspaint.CellPixels(erased, area, b.raster.Bounds().Size())...)
+		if len(erased) > 0 {
+			b.sprites.disturbed()
+		}
 	}
 	return b.port.Flush()
 }
@@ -511,8 +542,10 @@ func (b *board) paintStatus() error {
 		return err
 	}
 	// Restore any art that the status text displaced.
-	_, err := b.frame.Present(b.raster, b.where, nil, b.send)
-	return err
+	if _, err := b.frame.Present(b.raster, b.where, nil, b.send); err != nil {
+		return err
+	}
+	return b.presentSprites()
 }
 
 func (b *board) paintStatusText(readout battleReadout) error {
