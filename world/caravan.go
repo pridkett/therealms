@@ -7,6 +7,7 @@ import (
 
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/marketpack"
 	"github.com/pridkett/therealms/internal/outpost"
 	"github.com/pridkett/therealms/internal/travel"
 )
@@ -22,6 +23,19 @@ type TradeContact struct {
 type TradeWagon struct {
 	caravan.Wagon
 	ETA time.Time `json:"estimated_arrival,omitempty"`
+	// Name, Place and Destination say where the wagon is in words: its
+	// name from the market pack, the place it stands and where it is bound.
+	Name        string `json:"name,omitempty"`
+	Place       string `json:"place,omitempty"`
+	Destination string `json:"destination,omitempty"`
+}
+
+// Label is the wagon's name, or its ID for a wagon with none.
+func (w TradeWagon) Label() string {
+	if w.Name != "" {
+		return w.Name
+	}
+	return w.ID
 }
 
 type TradeOffer struct {
@@ -46,6 +60,9 @@ type TradeView struct {
 	Outposts   []outpost.State  `json:"outposts"`
 	Sites      []frontier.Offer `json:"eligible_frontier"`
 	Sightings  []TradeWagon     `json:"wagons_on_your_hex"`
+	Town       *TradeTown       `json:"town,omitempty"`
+	// Text is the active market pack: every word the Routes screens say.
+	Text *marketpack.Pack `json:"text,omitempty"`
 }
 
 type TradeCommand struct {

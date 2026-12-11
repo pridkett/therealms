@@ -1,0 +1,151 @@
+package worker
+
+import (
+	"context"
+	"database/sql"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/pridkett/doorgames-common/doormcp"
+	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/marketpack"
+	"github.com/pridkett/therealms/internal/town"
+	"github.com/pridkett/therealms/internal/travel"
+	"github.com/pridkett/therealms/world"
+)
+
+func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
+	initial := instant("2026-12-09T12:00:00Z")
+	config, clock := timedConfig(t, initial)
+	client, stop, ctx := runTimedWorld(t, config)
+	caller := doormcp.Caller{BoardID: "board", PlayerID: 79, World: config.WorldID, Grant: "fetch-market", Play: true}
+	owner := mcpOwner(caller)
+	ruler, scope := foundRecruitTown(t, ctx, client, owner, "Tamsin", "westgate-ford", 2)
+	ref := world.RulerRef{WorldID: config.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID}
+	stop()
+	configureTradeFixture(t, config, initial.Add(50*town.Day), []tradeFixtureTown{
+		{ref, travel.Home, town.Goods{Grain: 12, Timber: 6, Stone: 4, Gold: 40}, town.Goods{Grain: 2}},
+	})
+	client, stop, ctx = runTimedWorld(t, config)
+	defer stop()
+	walkRecruitment(t, ctx, client, scope, "find-the-market", travel.Hex{Q: 1}, travel.Hex{Q: 2}, travel.PumpHouse, frontier.Market)
+	view := getTrade(t, ctx, client, scope)
+	pack := marketpack.MustBuiltin()
+	wagon := view.Wagons[0]
+	if wagon.Name != pack.WagonNames[0] || wagon.Place == "" || wagon.Place != view.Town.Name || view.Text == nil {
+		t.Fatalf("the wagon was not named and placed in words: %+v, town %+v", wagon, view.Town)
+	}
+	if view.Markets[0].Journey != 48*time.Hour {
+		t.Fatalf("four road hexes should take two days, got %v", view.Markets[0].Journey)
+	}
+	order := world.TradeCommand{Directive: "market_buy", Site: world.OldMarchMarket, Wagon: wagon.ID,
+		Cargo: caravan.Cargo{Good: "timber", Units: 3}, Price: 3}
+	sent := tradeOrder(t, ctx, client, scope, "fetch-timber", order)
+	out := sent.View.Wagons[0]
+	if out.Phase != caravan.Fetching || out.Cargo.Units != 0 || out.Destination != "Old March Market" ||
+		sent.View.Markets[0].Stock.Timber != 9 || getTown(t, ctx, client, scope).State.Stores.Gold != 31 {
+		t.Fatalf("a home order did not reserve and send an empty wagon: %+v, %+v", out, sent.View.Markets[0])
+	}
+	clock.Add(int64(2 * town.Day))
+	loading := getTrade(t, ctx, client, scope).Wagons[0]
+	if loading.Phase != caravan.Hauling || loading.Cargo != order.Cargo || loading.At != frontier.Market {
+		t.Fatalf("the wagon did not load its paid order at the market: %+v", loading)
+	}
+	clock.Add(int64(2 * town.Day))
+	home := getTrade(t, ctx, client, scope)
+	if stores := getTown(t, ctx, client, scope).State.Stores; stores.Timber != 9 || stores.Gold != 31 ||
+		!home.Wagons[0].Ready(home.Home) || home.Markets[0].Stock.Gold != 109 {
+		t.Fatalf("the fetched timber did not reach town: %+v, %+v", stores, home)
+	}
+
+	// A recalled fetch puts everything back where it was.
+	order.Cargo.Units = 2
+	recalled := tradeOrder(t, ctx, client, scope, "fetch-then-recall", order)
+	clock.Add(int64(18 * time.Hour))
+	tradeOrder(t, ctx, client, scope, "recall-fetch", world.TradeCommand{Directive: "return", Wagon: wagon.ID})
+	clock.Add(int64(2 * town.Day))
+	back := getTrade(t, ctx, client, scope)
+	if stores := getTown(t, ctx, client, scope).State.Stores; stores.Gold != 31 || stores.Timber != 9 ||
+		back.Markets[0].Stock.Timber != 9 || !back.Wagons[0].Ready(back.Home) {
+		t.Fatalf("a recalled fetch kept gold or stock: %+v, %+v", stores, back)
+	}
+	i := slices.IndexFunc(back.Offers, func(o world.TradeOffer) bool { return o.ID == recalled.View.Offers[len(recalled.View.Offers)-1].ID })
+	if i < 0 || back.Offers[i].State != caravan.Refunded {
+		t.Fatalf("the recalled order was not refunded: %+v", back.Offers)
+	}
+}
+
+func TestMarchMarketHubsTradeOnceKnown(t *testing.T) {
+	initial := instant("2026-12-09T12:00:00Z")
+	config, clock := timedConfig(t, initial)
+	client, stop, ctx := runTimedWorld(t, config)
+	caller := doormcp.Caller{BoardID: "board", PlayerID: 80, World: config.WorldID, Grant: "march-hub", Play: true}
+	owner := mcpOwner(caller)
+	ruler, scope := foundRecruitTown(t, ctx, client, owner, "Odo", "westgate-ford", 2)
+	ref := world.RulerRef{WorldID: config.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID}
+	stop()
+	configureTradeFixture(t, config, initial.Add(50*town.Day), []tradeFixtureTown{
+		{ref, travel.Home, town.Goods{Grain: 12, Timber: 6, Stone: 4, Gold: 60}, town.Goods{Grain: 2}},
+	})
+	editCampFixture(t, config, func(ctx context.Context, tx *sql.Tx) error {
+		for q := 1; q <= 12; q++ {
+			if err := recordExploration(ctx, tx, scope, travel.Hex{Q: q}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	client, stop, ctx = runTimedWorld(t, config)
+	defer stop()
+	scope = resumeTradeRuler(t, ctx, client, ref)
+	view := getTrade(t, ctx, client, scope)
+	hub := slices.IndexFunc(view.Markets, func(m world.NeutralMarket) bool { return m.ID == world.MarchMarketID(2) })
+	if hub < 0 {
+		t.Fatalf("March Market 2 did not open once its hex was known: %+v", view.Markets)
+	}
+	market := view.Markets[hub]
+	if market.Name != "March Market 2" || market.At != (travel.Hex{Q: 12}) || market.Stock != hubFounding(2) ||
+		market.Journey != 6*town.Day {
+		t.Fatalf("March Market 2 = %+v", market)
+	}
+	if pack := view.Text; pack.Hub(2, hubSpecialty(2)).Factor == "" {
+		t.Fatal("March Market 2 has no factor in the market pack")
+	}
+	var timber world.MarketPrice
+	for _, price := range market.Prices {
+		if price.Good == hubSpecialty(2) {
+			timber = price
+		}
+	}
+	if timber.Good != "timber" || timber.Ask != 2 || timber.Bid != 0 {
+		t.Fatalf("the timber yard should sell its timber cheaply: %+v", market.Prices)
+	}
+	tradeOrder(t, ctx, client, scope, "hub-timber", world.TradeCommand{Directive: "market_buy", Site: market.ID,
+		Wagon: view.Wagons[0].ID, Cargo: caravan.Cargo{Good: "timber", Units: 10}, Price: 2})
+	clock.Add(int64(12 * town.Day))
+	after := getTrade(t, ctx, client, scope)
+	if stores := getTown(t, ctx, client, scope).State.Stores; stores.Timber != 16 || stores.Gold != 40 ||
+		after.Markets[hub].Stock.Timber != hubFounding(2).Timber-10 {
+		t.Fatalf("the hub's timber did not come home: %+v, %+v", stores, after.Markets[hub])
+	}
+}
+
+func TestHubSpecialtiesCycleAndPricesStayHonest(t *testing.T) {
+	for number := 2; number < 9; number++ {
+		stock := hubFounding(number)
+		amount := map[string]int{"grain": stock.Grain, "timber": stock.Timber, "stone": stock.Stone}
+		if amount[hubSpecialty(number)] < 30 || amount[hubWants(number)] > 5 || hubSpecialty(number) == hubWants(number) {
+			t.Fatalf("hub %d stock %+v does not show its specialty %s and want %s", number, stock, hubSpecialty(number), hubWants(number))
+		}
+		for _, price := range hubPrices(number) {
+			if price.Ask < 1 || price.Bid >= price.Ask {
+				t.Fatalf("hub %d price %+v lets a wagon buy and sell back at a profit", number, price)
+			}
+		}
+	}
+	if hubSpecialty(2) != "timber" || hubSpecialty(3) != "stone" || hubSpecialty(4) != "grain" || hubSpecialty(5) != "timber" {
+		t.Fatal("specialties should cycle along the March road")
+	}
+}

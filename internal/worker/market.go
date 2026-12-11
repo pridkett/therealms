@@ -5,19 +5,68 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/marketpack"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
 type neutralTrade struct {
-	Market town.Goods       `json:"market"`
-	Abbey  town.Goods       `json:"abbey"`
-	Road   world.RoadCrisis `json:"road"`
+	Market town.Goods `json:"market"`
+	Abbey  town.Goods `json:"abbey"`
+	// Hubs holds the stock of the generated March Markets further east,
+	// seeded the first time anyone trades or looks there.
+	Hubs map[string]*town.Goods `json:"hubs,omitempty"`
+	Road world.RoadCrisis       `json:"road"`
+}
+
+// hubGoods is the order specialties take along the March road: March
+// Market 2 is a timber yard, 3 a quarry town, 4 a granary, then again.
+var hubGoods = [...]string{"timber", "stone", "grain"}
+
+func hubSpecialty(number int) string { return hubGoods[(number-2)%len(hubGoods)] }
+
+// hubWants is the good a hub pays best for: the next one along the cycle.
+func hubWants(number int) string { return hubGoods[(number-1)%len(hubGoods)] }
+
+// hubFounding is a hub's opening stock: plenty of its specialty, little of
+// what it wants, and a little variety from its number so no two match.
+func hubFounding(number int) town.Goods {
+	amounts := map[string]int{
+		hubSpecialty(number): 30 + number*7%9,
+		hubWants(number):     2 + number%3,
+	}
+	for _, good := range hubGoods {
+		if _, set := amounts[good]; !set {
+			amounts[good] = 8 + number*5%5
+		}
+	}
+	return town.Goods{Grain: amounts["grain"], Timber: amounts["timber"], Stone: amounts["stone"], Gold: 100 + number*13%40}
+}
+
+var basePrices = []world.MarketPrice{{Good: "grain", Ask: 2, Bid: 1}, {Good: "timber", Ask: 3, Bid: 2}, {Good: "stone", Ask: 3, Bid: 2}}
+
+// hubPrices sell a hub's specialty a gold cheaper (and do not buy it back)
+// and pay a gold more for what it wants. A wagon hauling one hub's
+// specialty to the next hub that wants it earns a gold a unit for a long
+// road, which is a trade route worth running but no fortune.
+func hubPrices(number int) []world.MarketPrice {
+	prices := slices.Clone(basePrices)
+	for i := range prices {
+		switch prices[i].Good {
+		case hubSpecialty(number):
+			prices[i].Ask, prices[i].Bid = max(1, prices[i].Ask-1), 0
+		case hubWants(number):
+			prices[i].Ask, prices[i].Bid = prices[i].Ask+1, prices[i].Bid+1
+		}
+	}
+	return prices
 }
 
 func foundingMarket() *neutralTrade {
@@ -34,17 +83,29 @@ func (m *neutralTrade) stock(id string) *town.Goods {
 		return &m.Market
 	case world.LanternAbbey:
 		return &m.Abbey
-	default:
+	}
+	number, hub := world.MarchMarketNumber(id)
+	if !hub {
 		return nil
 	}
+	if m.Hubs == nil {
+		m.Hubs = make(map[string]*town.Goods)
+	}
+	if m.Hubs[id] == nil {
+		stock := hubFounding(number)
+		m.Hubs[id] = &stock
+	}
+	return m.Hubs[id]
 }
 
 func (m *neutralTrade) view(id string) (world.NeutralMarket, bool) {
+	if number, hub := world.MarchMarketNumber(id); hub {
+		return world.NeutralMarket{ID: id, Name: fmt.Sprintf("March Market %d", number), At: world.MarchMarketAt(number),
+			Stock: *m.stock(id), Prices: hubPrices(number)}, true
+	}
 	switch id {
 	case world.OldMarchMarket:
-		return world.NeutralMarket{ID: id, Name: "Old March Market", At: frontier.Market, Stock: m.Market, Prices: []world.MarketPrice{
-			{Good: "grain", Ask: 2, Bid: 1}, {Good: "timber", Ask: 3, Bid: 2}, {Good: "stone", Ask: 3, Bid: 2},
-		}}, true
+		return world.NeutralMarket{ID: id, Name: "Old March Market", At: frontier.Market, Stock: m.Market, Prices: slices.Clone(basePrices)}, true
 	case world.LanternAbbey:
 		if m.Road.Losses < 2 {
 			return world.NeutralMarket{}, false
@@ -63,8 +124,31 @@ func knowsMarketHex(ctx context.Context, tx *sql.Tx, scope world.Scope, at trave
 	return known, err
 }
 
+// knownMarketHubs lists the generated March Markets a ruler has on their map.
+func knownMarketHubs(ctx context.Context, tx *sql.Tx, scope world.Scope) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT q FROM frontier_known WHERE world_id=? AND ruler_id=?
+		AND r=0 AND q>=12 AND q%12=0 ORDER BY q`, scope.WorldID, scope.RulerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var q int
+		if err := rows.Scan(&q); err != nil {
+			return nil, err
+		}
+		ids = append(ids, world.MarchMarketID(q/12+1))
+	}
+	return ids, rows.Err()
+}
+
 func addNeutralTrade(ctx context.Context, tx *sql.Tx, state tradeCommandState, view *world.TradeView) error {
-	for _, id := range []string{world.OldMarchMarket, world.LanternAbbey} {
+	hubs, err := knownMarketHubs(ctx, tx, state.scope)
+	if err != nil {
+		return err
+	}
+	for _, id := range append([]string{world.OldMarchMarket, world.LanternAbbey}, hubs...) {
 		market, open := state.ledger.Neutral.view(id)
 		if !open {
 			continue
@@ -73,9 +157,13 @@ func addNeutralTrade(ctx context.Context, tx *sql.Tx, state tradeCommandState, v
 		if err != nil {
 			return err
 		}
-		if known {
-			view.Markets = append(view.Markets, market)
+		if !known {
+			continue
 		}
+		if path, err := knownTradeRoute(ctx, tx, state.scope, state.region, state.home, market.At, nil); err == nil {
+			market.Journey = caravan.Journey(state.region, path)
+		}
+		view.Markets = append(view.Markets, market)
 	}
 	road := state.ledger.Neutral.Road
 	road.AtCrossing = state.loc.Interior == "" && state.loc.Hex.At == road.At
@@ -147,8 +235,17 @@ func (s *store) orderMarket(ctx context.Context, tx *sql.Tx, state *tradeCommand
 	if !buy {
 		price, from, dest, buyer, seller = market.Prices[p].Bid, state.home, market.At, market.ID, state.scope.RulerID
 	}
-	if price <= 0 || price != in.Price || wagon.At != from {
+	// A buyer's empty wagon can set out from home: it fetches the paid
+	// order and hauls it back, all from one order.
+	fetch := buy && wagon.At == state.home && market.At != state.home
+	if price <= 0 || price != in.Price || wagon.At != from && !fetch {
 		return caravan.ErrTerms
+	}
+	var outbound []travel.Hex
+	if fetch {
+		if outbound, err = knownTradeRoute(ctx, tx, state.scope, state.region, state.home, market.At, nil); err != nil {
+			return err
+		}
 	}
 	path, err := knownTradeRoute(ctx, tx, state.scope, state.region, from, dest, in.Path)
 	if err != nil {
@@ -170,11 +267,20 @@ func (s *store) orderMarket(ctx context.Context, tx *sql.Tx, state *tradeCommand
 			return err
 		}
 	}
-	if err := wagon.Dispatch(caravan.Hauling, path, state.now, state.region); err != nil {
-		return err
-	}
 	id := ledger.id("market-sale")
-	wagon.Cargo, wagon.Sale, wagon.AutoReturn = in.Cargo, id, !buy
+	if fetch {
+		// Gold and stock are reserved now, so the price and the goods are
+		// both waiting when the wagon arrives to collect them.
+		if err := wagon.Dispatch(caravan.Fetching, outbound, state.now, state.region); err != nil {
+			return err
+		}
+		wagon.Cargo, wagon.Sale, wagon.AutoReturn = caravan.Cargo{}, id, false
+	} else {
+		if err := wagon.Dispatch(caravan.Hauling, path, state.now, state.region); err != nil {
+			return err
+		}
+		wagon.Cargo, wagon.Sale, wagon.AutoReturn = in.Cargo, id, !buy
+	}
 	ledger.Wagons[wagon.ID] = wagon
 	ledger.Offers[id] = caravan.Sale{ID: id, Buyer: buyer, Seller: seller, Route: path, Town: dest,
 		Cargo: in.Cargo, Price: price, Escrow: amount, State: caravan.InTransit, Wagon: wagon.ID, Changed: state.now}
@@ -190,8 +296,13 @@ func (s *store) repairGrainRoad(ctx context.Context, tx *sql.Tx, state *tradeCom
 		return err
 	}
 	road.Resolved, road.RepairedBy = true, state.scope.RulerID
-	return s.tradeNotice(ctx, tx, state.scope.RulerID, "market:grain-road:repair", "The grain road is repaired",
-		"Your town supplied two timber and one stone. Grain can travel the ford without a watch.", state.now)
+	pack, err := activeMarketPack(ctx, tx, s.worldID)
+	if err != nil {
+		return err
+	}
+	notice := pack.Ford.Notices["repaired"]
+	return s.tradeNotice(ctx, tx, state.scope.RulerID, "market:grain-road:repair", notice.Subject,
+		marketpack.Fill(notice.Text, "timber", strconv.Itoa(road.RepairCost.Timber), "stone", strconv.Itoa(road.RepairCost.Stone)), state.now)
 }
 
 func (s *store) crossGrainRoad(ctx context.Context, tx *sql.Tx, ledger *tradeLedger, wagon *caravan.Wagon,
@@ -199,20 +310,30 @@ func (s *store) crossGrainRoad(ctx context.Context, tx *sql.Tx, ledger *tradeLed
 	road := &ledger.Neutral.Road
 	sale := ledger.Offers[wagon.Sale]
 	if road.Resolved || wagon.At != road.At || from != frontier.Market || wagon.Cargo.Good != "grain" ||
-		sale.Seller != world.OldMarchMarket || sale.State != caravan.InTransit {
+		!world.IsNeutralMarket(sale.Seller) || sale.Seller == world.LanternAbbey || sale.State != caravan.InTransit {
 		return false, nil
 	}
 	guard, err := availableConvoyWatch(ctx, tx, s.worldID, *wagon, "")
 	if err != nil {
 		return false, err
 	}
+	pack, err := activeMarketPack(ctx, tx, s.worldID)
+	if err != nil {
+		return false, err
+	}
+	name := pack.WagonName(wagonSerial(wagon.ID))
+	if name == "" {
+		name = wagon.ID
+	}
 	if guard.ruler != "" {
 		if !slices.Contains(road.Escorts, guard.ruler) {
 			road.Escorts = append(road.Escorts, guard.ruler)
 		}
-		return false, s.tradeNotice(ctx, tx, guard.ruler, "market:"+sale.ID+":escort", "Grain escorted through the ford",
-			"Your company's watch kept the wagon and its grain clear of the washed-out road.", at)
+		notice := pack.Ford.Notices["escort"]
+		return false, s.tradeNotice(ctx, tx, guard.ruler, "market:"+sale.ID+":escort", notice.Subject,
+			marketpack.Fill(notice.Text, "wagon", name), at)
 	}
+	refund := sale.Escrow
 	road.Losses++
 	if err := creditTradeStock(ctx, tx, ledger, s.worldID, sale.Buyer, town.Goods{Gold: sale.Escrow}); err != nil {
 		return false, err
@@ -225,11 +346,17 @@ func (s *store) crossGrainRoad(ctx context.Context, tx *sql.Tx, ledger *tradeLed
 	} else if err := wagon.Dispatch(caravan.Returning, caravanPath(region, wagon.At, wagon.Home), at, region); err != nil {
 		return false, err
 	}
-	subject := "Grain shipment lost at the ford"
-	text := "Water took the grain cargo and the purchase gold was returned. Assign a company to watch the crossing for the next wagon."
+	notice := pack.Ford.Notices["loss"]
 	if road.Losses == 2 {
-		subject = "Grain road disrupted"
-		text = "A second grain shipment failed. Guard the ford, pay for the road repair, or source grain from Lantern Abbey."
+		notice = pack.Ford.Notices["disrupted"]
 	}
-	return true, s.tradeNotice(ctx, tx, sale.Buyer, "market:"+sale.ID+":loss", subject, text, at)
+	return true, s.tradeNotice(ctx, tx, sale.Buyer, "market:"+sale.ID+":loss", notice.Subject,
+		marketpack.Fill(notice.Text, "wagon", name, "gold", strconv.Itoa(refund)), at)
+}
+
+// wagonSerial is the number in a wagon's ID, which picks its name.
+func wagonSerial(id string) int64 {
+	_, digits, _ := strings.Cut(id, "-")
+	serial, _ := strconv.ParseInt(digits, 10, 64)
+	return serial
 }

@@ -3,6 +3,7 @@ package frontier
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/pridkett/therealms/internal/travel"
@@ -235,4 +236,31 @@ func (r Region) Offers(claimed []travel.Hex) []Offer {
 		}
 	}
 	return top
+}
+
+// Distance counts the hexes between two places.
+func Distance(a, b travel.Hex) int {
+	dq, dr := a.Q-b.Q, a.R-b.R
+	return (abs(dq) + abs(dr) + abs(dq+dr)) / 2
+}
+
+// Bearing is the compass direction from one hex to another, as a word such
+// as "east" or "south-west". Axial q runs east and r runs south-east.
+func Bearing(from, to travel.Hex) string {
+	dq, dr := float64(to.Q-from.Q), float64(to.R-from.R)
+	x, y := dq+dr/2, dr*0.8660254
+	if x == 0 && y == 0 {
+		return ""
+	}
+	names := [...]string{"east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"}
+	angle := math.Atan2(y, x)
+	index := int(math.Round(angle/(math.Pi/4))+8) % 8
+	return names[index]
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }

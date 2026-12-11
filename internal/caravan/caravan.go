@@ -27,6 +27,9 @@ type Phase string
 const (
 	Available Phase = "available"
 	Hauling   Phase = "carrying_trade"
+	// Fetching wagons travel empty to a market to collect a paid order and
+	// then haul it home.
+	Fetching  Phase = "fetching_trade"
 	Returning Phase = "returning"
 	Surveying Phase = "surveying"
 	Wandering Phase = "wandering"
@@ -136,6 +139,15 @@ func (w Wagon) ETA(region frontier.Region) time.Time {
 		eta = eta.Add(duration(region, w.Path[i-1], w.Path[i]))
 	}
 	return eta
+}
+
+// Journey is how long a wagon takes to cross a whole route.
+func Journey(region frontier.Region, path []travel.Hex) time.Duration {
+	var total time.Duration
+	for i := 1; i < len(path); i++ {
+		total += duration(region, path[i-1], path[i])
+	}
+	return total
 }
 
 func duration(region frontier.Region, from, to travel.Hex) time.Duration {

@@ -1,6 +1,13 @@
 package world
 
 import (
+	"context"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 )
@@ -8,7 +15,28 @@ import (
 const (
 	OldMarchMarket = "old-march-market"
 	LanternAbbey   = "lantern-abbey"
+	marchMarket    = "march-market-"
 )
+
+// MarchMarketID names the generated market hub with this number. The March
+// road grows one every twelve hexes east: March Market 2 stands at 12,0.
+func MarchMarketID(number int) string { return fmt.Sprintf("%s%d", marchMarket, number) }
+
+// MarchMarketNumber reads a generated market hub's number from its ID.
+func MarchMarketNumber(id string) (int, bool) {
+	digits, found := strings.CutPrefix(id, marchMarket)
+	number, err := strconv.Atoi(digits)
+	return number, found && err == nil && number >= 2 && number <= 1000
+}
+
+// MarchMarketAt is where a generated market hub stands.
+func MarchMarketAt(number int) travel.Hex { return travel.Hex{Q: 12 * (number - 1)} }
+
+// IsNeutralMarket reports whether an ID is a market no ruler owns.
+func IsNeutralMarket(id string) bool {
+	_, hub := MarchMarketNumber(id)
+	return id == OldMarchMarket || id == LanternAbbey || hub
+}
 
 type MarketPrice struct {
 	Good string `json:"good"`
@@ -22,6 +50,20 @@ type NeutralMarket struct {
 	At     travel.Hex    `json:"at"`
 	Stock  town.Goods    `json:"stock"`
 	Prices []MarketPrice `json:"prices"`
+	// Journey is the one-way wagon time from the ruler's town over roads
+	// the ruler knows; zero when no known road reaches the market.
+	Journey time.Duration `json:"journey_from_home,omitempty"`
+}
+
+// TradeTown is what the Routes screen needs to know about the ruler's
+// town: its stores and building plans, so a market can say what helps.
+type TradeTown struct {
+	Name      string     `json:"name"`
+	Stores    town.Goods `json:"stores"`
+	Reserves  town.Goods `json:"reserves"`
+	Shortage  bool       `json:"grain_shortage,omitempty"`
+	Completed []string   `json:"completed_projects,omitempty"`
+	Queued    []string   `json:"queued_projects,omitempty"`
 }
 
 type RoadCrisis struct {
@@ -32,4 +74,21 @@ type RoadCrisis struct {
 	Escorts    []string   `json:"escorts,omitempty"`
 	RepairCost town.Goods `json:"repair_cost"`
 	AtCrossing bool       `json:"at_crossing,omitempty"`
+}
+
+type MarketPackInstall struct {
+	WorldID string `json:"world_id"`
+	Source  []byte `json:"source"`
+}
+
+type MarketPackVersion struct {
+	Version string `json:"version"`
+}
+
+// InstallMarketPack makes a pack the one the Routes screens and trade
+// letters speak from.
+func (c *Client) InstallMarketPack(ctx context.Context, req MarketPackInstall) (MarketPackVersion, error) {
+	var version MarketPackVersion
+	err := c.call(ctx, http.MethodPost, "/v1/admin/market-pack", req, &version)
+	return version, err
 }

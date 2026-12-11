@@ -1,0 +1,133 @@
+{
+  "schema": "realms.market-pack.v1",
+  "version": "1.0.0",
+  "origin": "Original The Realms project content",
+  "routes": {
+    "title": "Routes and caravans",
+    "intro": "Your wagons carry grain, timber and stone between your town, the valley's markets and new settlement sites. Choose a wagon to give it orders, or a market to buy and sell.",
+    "sections": {
+      "wagons": "Your wagons",
+      "markets": "Markets",
+      "sites": "Settlement sites",
+      "troubles": "Road troubles",
+      "trade": "Offers and contacts",
+      "watches": "Convoy watches"
+    },
+    "status": {
+      "available": "Parked at {place}, ready for orders.",
+      "carrying_trade": "Hauling {cargo} to {destination}. Arrives {eta}.",
+      "fetching_trade": "On the road to {destination} to collect {cargo}. Arrives {eta}.",
+      "returning": "Rolling home to {destination}. Arrives {eta}.",
+      "surveying": "Scouting the road toward {destination}. Arrives {eta}.",
+      "wandering": "Wandering the roads near {place}. Next stop {destination}, {eta}.",
+      "captured": "Taken as a prize and held at {place}.",
+      "stopped": "Halted at {place} with {cargo}. Recall it to bring the cargo and payment home.",
+      "carrying_settlers": "Carrying settlers to {destination}. Arrives {eta}.",
+      "delivering_supplies": "Delivering supplies to {destination}. Arrives {eta}.",
+      "battle": "Caught in a fight at {place}. It moves again once the battle ends.",
+      "open_country": "open country {distance} hexes {direction} of {home}",
+      "site": "Unclaimed {resource} land {distance} hexes {direction} of {home}"
+    },
+    "empty": {
+      "markets": "No market is on your map yet. Old March Market stands on the March road, four hexes east of Westgate Ford; travel or send a wagon there to open its stalls to you.",
+      "wagons": "You have no wagons. Every ruler who holds a town receives one."
+    }
+  },
+  "wagon_names": [
+    "Old Bramble", "The Patient Ox", "Swallowtail", "Merry Molly", "Thistledown",
+    "The Brindled Mare", "Ironwheel", "Lark", "Juniper", "The Grey Abbot",
+    "Hob's Folly", "Tallowcart", "Wren", "The Long Haul", "Bellwether", "Quickthorn"
+  ],
+  "markets": {
+    "old-march-market": {
+      "factor": "Maud Penhallow",
+      "role": "Market factor of Old March",
+      "greeting": "\"Westgate colours, is it? Sit, sit. My tally-board says you're short of something, and my yard says I've got it.\"",
+      "about": "Maud keeps the tally-board under the old toll arch, where every honest wagon in the valley pays a copper to cross. Her yard is stacked with grain from the lowland farms, timber floated down from the north woods, and a little dressed stone. She sells at her asking price and buys at her bid, and she never haggles twice.",
+      "portrait": "market"
+    },
+    "lantern-abbey": {
+      "factor": "Brother Anselm Wick",
+      "role": "Cellarer of Lantern Abbey",
+      "greeting": "\"The Abbey's cellars were filled for lean years. It seems the lean years have found you. Take what the brothers can spare.\"",
+      "about": "Lantern Abbey keeps a grain store against famine. Since the ford took two loads, Brother Anselm has opened the cellars to rulers on the south road. His grain comes by a dry road and never crosses the flooded ford.",
+      "portrait": "abbey"
+    }
+  },
+  "hubs": [
+    {
+      "factor": "Ottilie Crane",
+      "role": "Timber reeve of the eastern yards",
+      "greeting": "\"Smell that? Fresh-cut larch. I have more of it than I can sell, and less stone than I can stand.\"",
+      "about": "The eastern yards sit on the edge of old forest, where the log rafts beach. Ottilie sells timber cheaply and pays well for stone to wall her sawpits.",
+      "specialty": "timber", "portrait": "market"
+    },
+    {
+      "factor": "Garrick Slate",
+      "role": "Quarrymaster of the March road",
+      "greeting": "\"Stone's cheap where it's dug, friend. Food isn't. My cutters eat like oxen.\"",
+      "about": "Garrick's cutters work the grey quarries above the road. His stone is the cheapest in the valley, and he buys grain dear to keep his crews fed through the cold months.",
+      "specialty": "stone", "portrait": "market"
+    },
+    {
+      "factor": "Widow Hesketh",
+      "role": "Keeper of the drovers' granary",
+      "greeting": "\"Grain I have, and plenty. What I don't have is a roof that doesn't leak. Bring me timber and we'll both sleep easier.\"",
+      "about": "Drovers bring their harvest to the widow's long granary. She sells grain cheaply and pays well for timber to mend her barns before the rains.",
+      "specialty": "grain", "portrait": "market"
+    }
+  ],
+  "goods": {
+    "grain": {
+      "use": "Feeds your households. A town short of grain stops growing, and settler stores need grain before a wagon can found a new outpost.",
+      "need": "{project} needs {need} grain; your stores hold {have}.",
+      "spare": "Your stores hold {have} grain, enough for what you have planned."
+    },
+    "timber": {
+      "use": "Raises buildings. Barracks, the guild and the settler stores are framed in timber, and outposts burn it as they grow.",
+      "need": "{project} needs {need} timber; your stores hold {have}.",
+      "spare": "Your stores hold {have} timber, enough for what you have planned."
+    },
+    "stone": {
+      "use": "Builds what must last: the temple infirmary, the guild halls and the timber landing. Your own land may not yield it.",
+      "need": "{project} needs {need} stone; your stores hold {have}.",
+      "spare": "Your stores hold {have} stone, enough for what you have planned."
+    }
+  },
+  "ford": {
+    "title": "The drowned ford",
+    "reporter": "Hesper Marl, a carter who lost her own load there",
+    "report": "\"The winch at the old pump house stopped, and the river came up over the ford like a tide. I lost six sacks and nearly my mule. Anyone hauling grain home from Old March has to cross there.\"",
+    "stakes": "Grain from Old March must cross the ford at the Westgate Pump House to reach you. An unguarded grain wagon can lose its whole load there. Your gold comes back, but the grain does not.",
+    "stages": {
+      "quiet": "Hesper's warning stands: grain wagons crossing the ford need a guard. Timber and stone ride high enough to cross safely.",
+      "one_loss": "The ford has taken one grain wagon already. Another loss and the road will be called closed.",
+      "disrupted": "Two loads lost. The March Trade Office calls the grain road disrupted, and Lantern Abbey has opened its cellars. You can still guard the ford, or mend it for good.",
+      "repaired": "The ford is mended. Grain crosses dry and needs no guard.",
+      "escorted": "Your company has seen grain safely across before."
+    },
+    "resolutions": {
+      "guard": "Guard the ford. Take your company to the pump house hex and set a watch for a grain wagon. The guards keep the load out of the water, though a fight there can wound them.",
+      "repair": "Mend the ford. Once two loads are lost, stand at the crossing and give 2 timber and 1 stone from your town's stores to raise a causeway. Every ruler's grain crosses safely after that.",
+      "abbey": "Buy from Lantern Abbey. After the second loss, Brother Anselm sells grain from the Abbey's cellars on the south road, which never crosses the ford."
+    },
+    "notices": {
+      "escort": {
+        "subject": "Grain carried safely across the ford",
+        "text": "Your company waded in beside {wagon} and held it against the current. Every sack of grain reached the far bank dry. Hesper Marl says she owes you a drink."
+      },
+      "loss": {
+        "subject": "Grain lost at the drowned ford",
+        "text": "The river took {wagon}'s grain at the pump house crossing. The wagon is safe and Maud Penhallow has returned your {gold} gold. Set a company to watch the ford before the next grain wagon crosses."
+      },
+      "disrupted": {
+        "subject": "The grain road is closed",
+        "text": "A second load of grain is lost at the ford, this time from {wagon}, and your {gold} gold has been returned. The March Trade Office now calls the grain road disrupted. You can guard the crossing, give 2 timber and 1 stone to mend it, or buy grain from Brother Anselm at Lantern Abbey, who has opened the cellars."
+      },
+      "repaired": {
+        "subject": "The ford is mended",
+        "text": "Your masons laid {timber} timber and {stone} stone across the drowned ford. Hesper Marl drove the first cart over and did not get her boots wet. Grain wagons can cross without a guard now."
+      }
+    }
+  }
+}

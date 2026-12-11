@@ -9,6 +9,7 @@ import (
 
 	"github.com/pridkett/therealms/internal/content"
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/marketpack"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -55,6 +56,16 @@ func runContent(ctx context.Context, args []string) error {
 				return err
 			}
 			installed, err := client.InstallSignaturePack(ctx, world.SignaturePackInstall{WorldID: *worldID, Source: data})
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(os.Stdout).Encode(installed)
+		}
+		if packSchema(data) == marketpack.Schema {
+			if _, err := marketpack.Load(data); err != nil {
+				return err
+			}
+			installed, err := client.InstallMarketPack(ctx, world.MarketPackInstall{WorldID: *worldID, Source: data})
 			if err != nil {
 				return err
 			}
@@ -122,6 +133,17 @@ func checkContent(args []string) error {
 				Version string   `json:"version"`
 				Sites   []string `json:"sites"`
 			}{pack.Version, siteNames(pack)})
+		}
+		if packSchema(data) == marketpack.Schema {
+			market, err := marketpack.Load(data)
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(os.Stdout).Encode(struct {
+				Version string `json:"version"`
+				Markets int    `json:"markets"`
+				Hubs    int    `json:"hubs"`
+			}{market.Version, len(market.Markets), len(market.Hubs)})
 		}
 		if isOrchardBundle(data) {
 			orchard, err := expedition.LoadOrchardPack(data)
