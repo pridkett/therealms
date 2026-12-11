@@ -1,171 +1,258 @@
-# The Realms: top-down walls, calmer floors and overlays
+# The Realms: raised walls, doors, floors and overlays
 
 Give this whole file to ImageGen or Codex as one job. It follows
-[PROMPT.md](PROMPT.md): read its **Style** section and **The one rule about
-code** first, and keep to them. Work in the same checkout and save under
-`art/bestiary/sites/`.
+[PROMPT.md](PROMPT.md). Read its **Style** section and **The one rule about
+code** first, and keep to both: every visible pixel comes from the image
+model, and code may only slice, scale, trim, place and check.
+
+Work in the checkout at
+`/Users/pwagstro/Documents/workspace/doorgames/therealms-bestiary-art` and
+save everything under `art/bestiary/sites/`.
+
+---
 
 ## Why this job exists
 
-The battle board is seen from straight above, one square per tile. The first
-signature-site sheet painted every wall as a **front elevation**: a gate, a
-window, a banner, a dock seen from the south. Those look right only on a wall
-that has open floor below it. Everywhere else (the side walls of a room, the
-back of a wall, the middle of a thick wall, a free-standing pillar) they stand
-the wrong way up. Repeated down a column they read as a stack of doors.
+The battle board is a square grid. The first site sheets painted every wall
+as a **front view**: a gate, a window or a banner seen from the south. Used
+for a whole room, those front views stand sideways down the east and west
+walls. Repeated down a wall, they turn into a column of doors. The floors had
+light spots painted in the same place on every tile, so each room read as a
+grid of stamps.
 
-The floors have a second fault: each variant carries a bright patch of light
-in the same place, so a room reads as a grid of identical stamps.
+The board is changing to **raised walls**, as many modern top-down tactics
+games use. The grid stays square and the camera looks straight down the
+board, tilted a little towards the north. Every wall square becomes a solid
+block:
 
-Rooms also look flat because every square is one tile and nothing lies on
-top. The game can now lay painted **overlays** on the ground: shadow under
-walls, stains, puddles, scattered litter, moss, and pools of light. Each
-overlay is a painted image on alpha. The site's `tiles.json` says which
-ground it may lie on, which neighbours it needs (for example a wall to the
-north), how often it appears, and how it blends: over, multiply (for
-shadows and stains), or screen (for light).
+```
+        ┌──────────────┐   ← the wall's TOP (cap), seen from above,
+        │   cap 128×128│     drawn raised: it starts 64 px above its square
+  ──────┼──────────────┼── ← top edge of the wall's own square
+        │              │
+        ├──────────────┤   ← the cap's lower half covers the top of the square
+        │ face 128×64  │   ← the wall's FRONT, only where open floor lies south
+  ──────┴──────────────┴── ← bottom edge of the wall's square: floor begins
+```
 
-The game now draws a wall's **face** only where open floor lies directly
-south of it, and a wall's **top** everywhere else. This job paints the tops,
-plainer faces, calmer floors, and an overlay sheet for every site.
+- The **cap** is the top of the wall seen from directly above. It is drawn
+  **64 px higher** than its square, so a wall stands half a square tall
+  and partly hides whoever is standing just north of it.
+- The **face** is the front of the wall, seen from the south. It is **64 px
+  tall** and fills the lower half of the wall's square. It is drawn only
+  where the square to the south is open, so a long wall shows one band of
+  face along its bottom, never a stack of faces.
+- East and west sides of a wall show no face: the camera looks north. A
+  wall running north–south shows a column of caps with a **rim** along its
+  open edges and one face at its south end.
+- **Doors in east and west walls** are seen edge-on from above: a thick
+  door leaf in the gap between two caps, and swung half into the room when
+  open.
 
-## What to paint
+Figures are 128 px tall and stand with their feet on the bottom of their
+square, like Ida in `art/bestiary/style/ida-battle-icon.png`. A wall is
+about one and a half figures tall.
 
-### `art/bestiary/sites/signature/walls.png`: 1024 × 512, 8 × 4 cells of 128 px
+Light comes from the upper left (north-west). Nothing casts a shadow inside
+a cap or floor cell. Shadows are separate overlays (row 5 below), which the
+game places only where a wall really stands.
 
-One row per site, in this order: Cinder Tannery, Lantern Archive, Bellwater
-Ferry Fort, Sunbreak Audience Hall. Each row has:
+---
 
-- **Columns 1–4: the wall top, seen from directly above.** This is the top
-  of a solid wall mass: coping stones, a brick cap, a timber walkway, or a
-  marble ledge. Each cell must **tile seamlessly with itself and with the
-  other three on every side**, with no border, no shadow along one edge, and
-  no feature that can only point one way. Paint four variants that differ in
-  small details only (a cracked stone, a moss patch, a stain).
-- **Columns 5–8: the wall face, seen from the south.** This is a short front
-  face that fills the lower **two thirds** of the cell. Its top third is the
-  same wall top as columns 1–4, so a face joins the top above it without a
-  seam. Its left and right edges must tile with each other. Paint two
-  **plain** faces (stone or brick courses only), then one with a small
-  feature (a slit window, a torch, a shelf end, a pilaster), then one with
-  the site's signature feature (a sun banner, a lantern niche, a tannery
-  flue, a mooring ring). The plain faces will be used far more often.
+## Sites
 
-Light falls from the top left. There is no cast shadow on the floor; the game
-adds none.
+Paint the same set for each of these six sites. Keep each site's materials
+and colours from its existing sheets and references.
 
-### `art/bestiary/sites/pump-house/walls.png`: 1024 × 128, 8 × 1 cells of 128 px
+| Site | Folder and file prefix | Walls are | Floor is |
+| --- | --- | --- | --- |
+| Westgate pump house | `pump-house/` | timber-framed plaster over limestone footings (see `art/references/river-ward-pump-house-v1.png`) | pale limestone, damp limestone and wet boards |
+| Drowned Orchard | `drowned-orchard/` | dense pear hedges: the cap is a leafy crown with blossom and the odd pear; the face is the hedge's south side, with roots and no stone footing | wet orchard grass and leaf litter |
+| Cinder Tannery | `signature/tannery-` | soot-dark brick with a stone coping | stained flagstones |
+| Lantern Archive | `signature/archive-` | tall oak shelving: the cap shows the tops of the shelf units and books; the face shows shelves of books | polished herringbone parquet |
+| Bellwater Ferry Fort | `signature/ferry-` | mossy fort stone with a walkable parapet: the cap is the parapet walk seen from above | wet quay planks |
+| Sunbreak Audience Hall | `signature/castle-` | pale stone with gilded pillars: the cap is a marble ledge with a gold inlay | gold-veined marble |
 
-The pump house has the same fault: its timber-and-plaster walls are painted
-as front views and stand sideways down the east and west sides of the room.
-Paint one row in the same way as a signature row above:
+For the signature sites, put the prefix in front of each file name, for
+example `signature/tannery-raised.png`.
 
-- Columns 1–4: the wall top, seen from directly above (a timber sill and
-  plaster cap, or a beam walkway), seamless on every side.
-- Columns 5–8: plain timber-and-plaster faces, whose top third is that same
-  top. No doors or machinery: those are separate objects.
+---
 
-### `art/bestiary/sites/signature/floors.png`: 1024 × 512, 8 × 4 cells of 128 px
+## What to paint for each site
 
-The same four rows. Each row has **eight floor variants** for that site, seen
-from directly above:
+### 1. `raised.png`: 1024 × 576
+
+Eight columns of 128 px. The rows are different heights, as listed.
+
+**Row 1, y 0–127: caps and rims (128 × 128 cells).**
+
+- Columns 1–4: four **cap** variants seen from directly above. They must
+  tile seamlessly with each other on every side and be evenly lit. They
+  differ only in small details, such as a cracked coping stone, a moss
+  patch, a different book spine or a blossom. Paint no doors, windows or
+  banners in a cap.
+- Column 5: the **north rim**, on alpha: the cap's edge where open floor
+  lies to the north. It is a lit lip along the top 12–16 px of the cell,
+  fading to nothing below.
+- Column 6: the **east rim**: the same kind of edge, along the right
+  12–16 px, in light shadow.
+- Column 7: the **west rim**: along the left 12–16 px, lit.
+- Column 8: the **outer-corner rim**: the north and west rims meeting in the
+  top-left corner. Paint the meeting only; the game lays the straight rims
+  too.
+
+**Row 2, y 128–191: faces (128 × 64 cells).**
+
+The front of the wall, seen from the south, filling the whole cell. Its top
+edge meets the cap above it without a seam, and its bottom edge is the line
+where the wall meets the floor. Faces must tile left to right with each
+other.
+
+- Columns 1–5: **plain** faces, with courses, planks, shelves or hedge only.
+  These are used most of the time.
+- Columns 6–7: two faces with a **small feature**: a slit window, a wall
+  torch, a lamp niche, a mooring ring or a flue.
+- Column 8: one face with the site's **signature feature**: a sun banner, a
+  tide-board, a dye rack, the pump-house gauge or a pear espalier.
+
+**Row 3, y 192–255: faces in north and south walls with a way through (128 × 64 cells).**
+
+- Column 1: a **door in the face, closed**, in the site's material.
+- Column 2: the same door **open**, showing darkness or the next room beyond.
+- Column 3: an **archway** with no door, open.
+- Column 4: a **portcullis** in the face, lowered. (Ferry Fort only; the other
+  sites leave this cell empty.)
+- Columns 5–8: empty.
+
+**Row 4, y 256–447: doors in east and west walls (128 × 192 cells).**
+
+Each cell is one wall square, cap included: the top 64 px are the raised
+part, and the bottom 128 px are the square itself. Paint the door for a
+**west** wall, with the room to the east (the right of the cell). The game
+mirrors it for east walls.
+
+- Column 1: **closed.** The caps on either side are cut back to frame a
+  gap. A heavy door leaf, seen edge-on from above, fills the gap: a thick
+  plank edge with iron straps and hinges, under a lintel beam that bridges
+  the cap. Below it is a strip of threshold stone or sill. It must read as
+  a shut door at 32 px.
+- Column 2: **ajar.** The same leaf, swung about 30 degrees into the room,
+  hinge at the north. Part of its face catches the light, and a sliver of
+  dark gap shows.
+- Column 3: **open.** The leaf swung flat against the north side of the
+  gap, face lit. The threshold is clear to walk through.
+- Column 4: **archway.** No door: the gap and lintel only, with the threshold.
+- Columns 5–8: empty.
+
+**Row 5, y 448–575: wall shadows (128 × 128 cells, on alpha).**
+
+Soft shadows cast on the floor by a raised wall. Paint them in neutral dark
+grey on alpha; the game multiplies them over the floor. They have no hard
+edges.
+
+- Column 1: **below a face.** Shadow along the top of a floor square whose
+  north neighbour is a wall. It is darkest at the top edge and gone by about
+  a third of the way down.
+- Column 2: **east of a wall.** The wall stands to the west; the shadow
+  lies along the left edge and fades out by a quarter of the way across.
+- Column 3: **inner corner.** Walls to the north and the west; the two
+  shadows meet without doubling up.
+- Column 4: **end of a wall.** The wall to the north ends at this square's
+  west edge; its shadow fades out towards the east.
+- Columns 5–8: empty.
+
+### 2. `floors.png`: 1024 × 128
+
+Eight floor variants, 128 × 128, seen from directly above.
 
 - Every variant tiles seamlessly with every other.
-- Lighting is **even across the cell**, with no bright spot, beam or
-  vignette.
-- Variation comes from material only: a different plank, a stain, a crack,
-  a nail, a puddle, a scuff. Keep it low in contrast, so that figures stand
-  out against it.
-- Planks and flagstones run in the same direction in every variant of a
-  row, and their joints meet across cell edges.
+- The lighting is **even across the cell**: no bright spot, beam, sheen or
+  vignette. Light belongs to the overlays.
+- Variation comes from the material only: a different plank, a stain, a
+  crack, a nail, a scuff. Keep it low in contrast, so figures stand out.
+- Planks and flagstone courses run the same way in every variant, and their
+  joints meet across cell edges.
 
-### `art/bestiary/sites/drowned-orchard/hedges.png`: 1024 × 128, 8 × 1 cells of 128 px
+At the pump house, paint `floors.png` for the pale limestone and
+`floors-damp.png` (same layout) for damp limestone. Its wet boards are
+already fine. In the orchard, paint `floors.png` for the grass and
+`floors-litter.png` for grass with fallen pears and leaf litter.
 
-The orchard's hedges are front views with a stone footing, so a thick hedge
-reads as a stack of boxes. The game makes a stopgap top from each hedge's
-leafy middle. Paint the real thing:
+### 3. `overlays.png`: 1024 × 384, 8 × 3 cells of 128 px, on alpha
 
-- Columns 1–4: the hedge seen from directly above, a dense crown of pear
-  leaves and blossom, seamless on every side and evenly lit.
-- Columns 5–8: the hedge's south face, whose top third is that same crown,
-  with no stone footing.
+Flat marks and light that the game lays on the floor according to rules,
+such as "on floor below a wall torch" or "on one square in eight". Every
+overlay fades softly to nothing at its own edges and never shows a square
+outline. Nothing in an overlay may look like an obstacle or cover.
 
-### Overlays: `art/bestiary/sites/<site>/overlays.png`, 1024 × 512, 8 × 4 cells of 128 px
+- **Row 1: wear and stains.** Eight marks that suit the site:
+  - Pump house: water rings, rust, oil, a coil of wet rope, footprints.
+  - Orchard: fallen pears, mud, clover, a dropped pruning glove.
+  - Tannery: dye and lye stains, soot, scorch marks.
+  - Archive: ink spills, scattered paper, a worn rug edge, dust.
+  - Ferry fort: puddles, rope, wet footprints, fish scales.
+  - Hall: gold dust, petals, a scuff, a fallen ribbon.
+- **Row 2: light.** Warm and cool light pools, painted in mid-tones on alpha;
+  the game screens them over the floor.
+  - Columns 1–2: a pool cast **south from a wall torch or lamp** in the face
+    above. It is brightest at the top edge.
+  - Columns 3–4: a **round pool** from a brazier or candle stand.
+  - Columns 5–6: a cool **window shaft** falling south-east.
+  - Columns 7–8: the torch pool again, slightly brighter and slightly
+    dimmer, as flicker frames.
+- **Row 3: edges.** Transitions where two grounds meet:
+  - Columns 1–4: grime or moss creeping from a wall foot, one each for north,
+    east, west and south.
+  - Columns 5–8: the site's second ground (damp stone, leaf litter, a rug or
+    puddle edge) creeping onto its first, one each for north, east, west and
+    south.
 
-Paint one sheet for each of `drowned-orchard`, `pump-house` and
-`signature`. Every overlay is painted on **alpha** and lies flat on the
-ground, seen from directly above. Every overlay fades softly to nothing at
-its own edges, so it never shows a square outline. Nothing in an overlay may
-look like an obstacle or cover, because players read the board for those.
+---
 
-The rows of each sheet are:
+## Also, in the existing sheets
 
-1. **Wall-foot shadows (row 1).** A soft shadow cast onto the floor by a wall
-   on the **north** of the square, dark at the top edge and gone by the
-   middle. Paint it in neutral dark grey; it is multiplied over the floor.
-   - Columns 1–2: two straight variants.
-   - Columns 3–4: the same shadow for a wall on the west side of the square.
-   - Columns 5–6: an inner corner, with walls on both the north and the west.
-   - Columns 7–8: a shadow fading out to the east, for the end of a wall.
-2. **Wear and stains (row 2).** Eight flat marks that suit the site:
-   - Tannery: dye and lye stains, soot, scorch marks.
-   - Archive: ink spills, scattered paper, a worn rug edge, dust.
-   - Ferry fort: puddles, rope, wet footprints, fish scales.
-   - Audience hall: a sun mosaic fragment, gold dust, petals, a scuff.
-   - Orchard: fallen pears, leaf litter, mud, clover.
-   - Pump house: water rings, rust, drag marks, oil.
+In `signature/objects.png`, row 1 column 2 (**rolling bookcase, moved
+aside**) came back identical to column 1. Paint it again with the same
+bookcase rolled half out of its cell to the west, its wheels turned and its
+back panel showing. Save it as `signature/objects-fix.png` (128 × 128).
 
-   The signature sheet has four sites, so use rows 2 to 4 differently. Row
-   2 holds two marks for each site, in the order tannery, archive, fort,
-   hall.
-3. **Light (row 3).** Soft pools of warm light, as cast by a torch, brazier
-   or window onto the floor beneath: two round pools, two that fall from a
-   wall to the north, two cool window shafts, and two flickers of the round
-   pool (the same pool, slightly brighter and slightly dimmer). Paint the
-   light in warm or cool mid-tones on alpha; it is screened over the floor.
-4. **Edges (row 4).** Transitions laid where two grounds meet: moss or grime
-   creeping from a wall foot, a wet sheen beside water, grass tufts at the
-   edge of stone. Two each for north, south, east and west edges.
-
-   On the signature sheet, rows 3 and 4 hold two marks for each of the four
-   sites, so that every site ends up with six. Its light and edges go in a
-   second sheet, `overlays-2.png`, of the same size, laid out as rows 3 and
-   4 above, followed by two empty rows.
+---
 
 ## Checking your work
 
-Before you finish:
+Before you finish, for each site:
 
-1. Tile each row's four wall tops into a 4 × 4 block in random order. No seam
-   or repeat should show.
-2. Put a face under a top. The face's top third and the top above it should
-   join without a seam.
-3. Tile each row's eight floors into an 8 × 6 block in random order. The eye
-   should not find a grid.
-4. Lay each overlay over the floors it suits. It must have no hard edge and
-   no square outline, and figures must still stand out.
+1. **Wall run.** Lay a 6-wide wall: six caps, raised 64 px, over six faces.
+   Below it, add floor with the row 5 shadow under the face. The caps should
+   read as one continuous wall top. The faces should read as one wall. There
+   should be no doors or banners in the caps.
+2. **Pillar.** Lay a wall square with floor on all four sides: a cap with
+   the north, east and west rims, and a face. It should read as a solid
+   block standing on the floor.
+3. **Side door.** Lay a north–south wall three squares long with the row 4
+   door in the middle, in all three states. The door must read as closed,
+   ajar or open at 128 px and at 32 px.
+4. **Floors.** Tile eight floors into an 8 × 6 block in random order. The eye
+   should not find a grid, a stripe or a repeated light.
+5. **Overlays.** Lay each overlay over the floors it suits. It must show no
+   hard edge and no square outline, and figures must still stand out.
 
-Look at all three at 32 px per square as well as at 128 px.
+Look at all of these at 32 px per square as well as at 128.
+
+---
 
 ## When you finish
 
 Print:
 
 ```
-WALLS COMPLETE
-sites/signature/walls.png <width>×<height>
-sites/signature/floors.png <width>×<height>
-sites/pump-house/walls.png <width>×<height>
-sites/drowned-orchard/hedges.png <width>×<height>
-sites/signature/overlays.png <width>×<height>
-sites/signature/overlays-2.png <width>×<height>
-sites/drowned-orchard/overlays.png <width>×<height>
-sites/pump-house/overlays.png <width>×<height>
+TILES COMPLETE
+<path> <width>×<height>
+… one line for each file …
+MISSING
+<path> or none
 ```
 
-The game maps the new cells in `sites/signature/tiles.json`:
-`<site>-wall-top` gets columns 1–4, `<site>-wall` gets columns 5–8
-(at the pump house, `wall-top` and `wall`), and
-`<site>-floor` gets all eight floors. The overlays are given their rules
-(where they lie, how often, how they blend). That mapping is done when the
-art is imported. Do not edit code.
+The game maps the new cells in each site's `tiles.json`, and draws raised
+walls, rims, side doors, shadows and light pools by rule. That mapping is
+done when the art is imported. Do not edit code.
