@@ -1,0 +1,100 @@
+package westgateui
+
+import (
+	"bytes"
+	"image"
+	"image/png"
+	"io/fs"
+
+	"github.com/pridkett/therealms/art"
+	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/world"
+)
+
+// BestiaryArt is what the administration bestiary shows of an entry: its
+// reference portrait, its battle icon standing and fallen, and where each
+// came from, so it is plain which art is painted and which still awaits it.
+type BestiaryArt struct {
+	Portrait       image.Image // nil when none has been made
+	PortraitSource string
+	Standing       *image.RGBA
+	Fallen         *image.RGBA
+	Sheet          image.Image // the painted battle sheet, when there is one
+	IconSource     string
+}
+
+// BestiaryScriptDrawn is the icon source of an entry still drawn by the old
+// tile scripts.
+const BestiaryScriptDrawn = "Script-drawn tile, awaiting a painted sheet"
+
+// bestiaryArtID is the name an entry's art is filed under in art/bestiary.
+func bestiaryArtID(e expedition.BestiaryEntry) string {
+	switch e.ID {
+	case "orchard-keeper":
+		return "keeper-halwen"
+	case "apparition":
+		return "index-apparition"
+	case "fen":
+		return "fen-herald"
+	}
+	return e.ID
+}
+
+func bestiaryImage(name string) (image.Image, bool) {
+	raw, err := fs.ReadFile(art.BestiaryAssets, name)
+	if err != nil {
+		return nil, false
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	return img, err == nil
+}
+
+// LoadBestiaryArt draws an entry's battle icons with its site's art and
+// finds its portrait and sheet.
+func LoadBestiaryArt(e expedition.BestiaryEntry, size int) (BestiaryArt, error) {
+	var out BestiaryArt
+	id := bestiaryArtID(e)
+	for _, group := range []string{"creatures", "people"} {
+		if img, ok := bestiaryImage("bestiary/" + group + "/" + id + "/reference.png"); ok && out.Portrait == nil {
+			out.Portrait, out.PortraitSource = img, "Painted reference"
+		}
+		if img, ok := bestiaryImage("bestiary/" + group + "/" + id + "/sheet.png"); ok && out.Sheet == nil {
+			out.Sheet = img
+		}
+	}
+	if out.Portrait == nil {
+		if img, ok := bestiaryImage("references/" + id + "-v1.png"); ok {
+			out.Portrait, out.PortraitSource = img, "Earlier painted portrait"
+		} else {
+			out.PortraitSource = "No portrait yet"
+		}
+	}
+	assets, err := loadArt()
+	if err == nil {
+		switch {
+		case e.Site == world.OrchardSite:
+			assets, err = loadOrchardArt(assets)
+		case e.Site != "westgate-pump-house":
+			assets, err = loadSignatureArt(assets, e.Site)
+		}
+	}
+	if err != nil {
+		return out, err
+	}
+	scene := world.WestgateScene{Site: e.Site}
+	standing := e.Actor
+	standing.HP, standing.Escaped, standing.Concealed = max(1, standing.MaxHP), false, false
+	fallen := standing
+	fallen.HP = 0
+	out.Standing = assets.figureTile(scene, standing, "", size)
+	out.Fallen = assets.figureTile(scene, fallen, "", size)
+	switch {
+	case out.Sheet != nil:
+		out.IconSource = "Painted battle sheet"
+	case ambushActorSprite(assets.runners, standing) != nil:
+		out.IconSource = "Painted roadside master"
+	default:
+		out.IconSource = BestiaryScriptDrawn
+	}
+	return out, nil
+}
