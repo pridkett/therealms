@@ -8,6 +8,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/westgateui"
 	"github.com/pridkett/therealms/world"
@@ -16,6 +17,7 @@ import (
 const equipmentKeys = "123456789ACDEFGHIJKLMNOPSUVWXYZ"
 
 func runEquipment(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("market")
 	page := 0
 	var notice string
 	for {
@@ -177,7 +179,9 @@ func equipmentItem(ctx context.Context, terminal *door.Session, client *world.Cl
 	if err != nil || (order.Action != "salvage" && order.HeroID == "") {
 		return "", err
 	}
-	if _, err := client.OrderEquipment(ctx, order); err != nil {
+	_, err = client.OrderEquipment(ctx, order)
+	doorsound.Result(err, "gear")
+	if err != nil {
 		var remote *world.RemoteError
 		if errors.As(err, &remote) {
 			return remote.Message, nil

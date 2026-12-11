@@ -10,6 +10,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"golang.org/x/image/font"
 )
 
@@ -62,7 +63,16 @@ func chooseAdventureWorkspace(terminal *door.Session, next func() (door.Key, err
 					canvas.redraw()
 					break
 				}
+				before := state.focused
 				index, done, redraw := state.read(key, view, frame)
+				switch _, _, hover := key.MouseHover(); {
+				case done && index < 0:
+					doorsound.Cue("ui-back")
+				case done:
+					doorsound.Cue("ui-select")
+				case state.focused != before && !hover:
+					doorsound.Cue("ui-move")
+				}
 				if done {
 					selected = index
 					return nil

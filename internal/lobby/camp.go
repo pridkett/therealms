@@ -29,6 +29,7 @@ func runCamp(ctx context.Context, terminal *door.Session, client *world.Client, 
 	}
 	var notice string
 	for {
+		doorsound.Scene("camp")
 		action, err := chooseCamp(terminal, view, notice)
 		if err != nil {
 			return false, err

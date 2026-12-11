@@ -34,6 +34,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 	var cursor overlandCursor
 	refreshSignatureSites(ctx, client, scope)
 	for {
+		doorsound.Scene("travel")
 		view, err := client.Travel(ctx, scope)
 		if err != nil {
 			return err
@@ -150,6 +151,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		receipt, err := client.MoveOverland(ctx, world.TravelMove{
 			Scope: scope, CommandID: rand.Text(), Revision: view.Location.Revision, To: view.Neighbors[selected].At,
 		})
+		doorsound.Result(err, "march")
 		if err != nil {
 			var refusal *world.RemoteError
 			if !errors.As(err, &refusal) {

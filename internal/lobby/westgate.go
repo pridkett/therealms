@@ -41,6 +41,11 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		if err != nil {
 			return err
 		}
+		if position.Settlement != nil {
+			doorsound.Scene("settlement")
+		} else {
+			doorsound.Scene("hub")
+		}
 		items := adventureHubItems(scene, company.Confirmed)
 		if position.Location.Interior == expedition.AmbushSite {
 			for i := range items {

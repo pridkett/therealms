@@ -8,10 +8,12 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/world"
 )
 
 func runGuildInstruction(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("founding")
 	var message string
 	for {
 		view, err := client.GuildInstruction(ctx, scope)
@@ -102,6 +104,7 @@ func instructionLesson(ctx context.Context, terminal *door.Session, client *worl
 		order.Action, order.Discipline = "induct", school.Discipline
 	}
 	receipt, err := client.OrderInstruction(ctx, order)
+	doorsound.Result(err, "level-up")
 	if err != nil {
 		var remote *world.RemoteError
 		if errors.As(err, &remote) {

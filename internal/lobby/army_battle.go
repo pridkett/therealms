@@ -10,11 +10,13 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/armybattle"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
 func fieldBattleMenu(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("war")
 	for {
 		view, err := client.FieldBattles(ctx, scope)
 		if err != nil {
@@ -77,6 +79,7 @@ func fieldBattleMenu(ctx context.Context, terminal *door.Session, client *world.
 }
 
 func playFieldBattle(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, id string) error {
+	doorsound.Scene("war")
 	var notice string
 	for {
 		view, err := client.FieldBattles(ctx, scope)
@@ -131,6 +134,7 @@ func playFieldBattle(ctx context.Context, terminal *door.Session, client *world.
 		}
 		_, err = client.OrderFieldBattle(ctx, world.FieldBattleOrder{Scope: scope, CommandID: rand.Text(),
 			Battle: id, Revision: current.Revision, Order: order})
+		doorsound.Result(err, "war-horn")
 		var remote *world.RemoteError
 		switch {
 		case err == nil:

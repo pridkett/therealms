@@ -8,11 +8,13 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
 )
 
 func runRecruitment(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("founding")
 	var notice string
 	for {
 		view, err := client.Recruitment(ctx, scope)
@@ -90,7 +92,9 @@ func runRecruitment(ctx context.Context, terminal *door.Session, client *world.C
 			command.Action = "reroll"
 		}
 		notice = ""
-		if _, err := client.OrderRecruit(ctx, command); err != nil {
+		_, err = client.OrderRecruit(ctx, command)
+		doorsound.Result(err, "recruit")
+		if err != nil {
 			var remote *world.RemoteError
 			if !errors.As(err, &remote) {
 				return err

@@ -71,19 +71,24 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	term.send(t, "M")
 	inbox := term.waitFor(t, len(opened), "Welcome to The Realms")
 	term.send(t, "1")
-	message := term.waitFor(t, len(inbox), "\x1b_Aa=p,")
+	shown := term.waitFor(t, len(inbox), "In-game only")
+	// The selection click may sound at once; the notification follows the
+	// letter's first visible frame.
+	message := term.waitFor(t, len(shown), "\x1b_Aa=p,")
 	letter := message[len(inbox):]
-	visible, soundAt := strings.Index(letter, "In-game only"), strings.Index(letter, "\x1b_Aa=p,")
+	visible, soundAt := strings.Index(letter, "In-game only"), strings.LastIndex(letter, "\x1b_Aa=p,")
 	if visible < 0 || visible >= soundAt || !strings.Contains(letter[visible:soundAt], "\x1b_Ga=T,") {
 		t.Fatal("notification was played before the graphical letter became visible")
 	}
+	// Menu clicks also sound, so later checks look for this cue's own ID.
+	notification := lastCuePlay(letter)
 	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 92, Rows: 24, X: 736, Y: 384}); err != nil {
 		t.Fatal(err)
 	}
 	redrawn := term.waitFor(t, len(message), "In-game only")
 	term.send(t, "\r")
 	inboxAgain := term.waitFor(t, len(redrawn), "0 unread")
-	if strings.Contains(inboxAgain[len(message):], "\x1b_Aa=p,") {
+	if strings.Contains(inboxAgain[len(message):], notification) {
 		t.Fatal("resizing a message replayed the notification")
 	}
 	term.send(t, "B")
@@ -100,7 +105,7 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	savedMessage := term.waitFor(t, len(readInbox), "In-game only")
 	term.send(t, "\r")
 	reclosed := term.waitFor(t, len(savedMessage), "0 unread")
-	if strings.Contains(reclosed[len(sameRuler):], "\x1b_Aa=") {
+	if strings.Contains(reclosed[len(sameRuler):], notification) {
 		t.Fatal("reopening a saved message sent audio")
 	}
 	term.send(t, "B")
@@ -167,4 +172,14 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	reopened = term.waitFor(t, len(paused), "Your rulers")
 	term.send(t, "Q")
 	term.waitExit(t)
+}
+
+// lastCuePlay returns the TAP play prefix, with its cue ID, of the last cue
+// played in output.
+func lastCuePlay(output string) string {
+	play := output[strings.LastIndex(output, "\x1b_Aa=p,"):]
+	if end := strings.Index(play[len("\x1b_Aa=p,"):], ","); end >= 0 {
+		return play[:len("\x1b_Aa=p,")+end+1]
+	}
+	return play
 }

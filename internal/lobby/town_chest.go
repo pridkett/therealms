@@ -8,10 +8,12 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/world"
 )
 
 func runTownChest(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("market")
 	var notice string
 	for {
 		chest, err := client.TownChest(ctx, scope)
@@ -46,6 +48,7 @@ func runTownChest(ctx context.Context, terminal *door.Session, client *world.Cli
 		order.Scope, order.CommandID = scope, rand.Text()
 		order.Origin, order.At, order.Revision = chest.Origin, chest.At, chest.Revision
 		done, err := client.OrderChest(ctx, order)
+		doorsound.Result(err, "coins")
 		if err != nil {
 			var remote *world.RemoteError
 			if !errors.As(err, &remote) {

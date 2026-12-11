@@ -26,6 +26,7 @@ func playCampaignEncounter(ctx context.Context, terminal *door.Session, client *
 }
 
 func manageTown(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("town")
 	var notice string
 	for {
 		view, err := client.Town(ctx, scope)
@@ -156,6 +157,7 @@ func manageTown(ctx context.Context, terminal *door.Session, client *world.Clien
 			order.Directive, order.Reserves = "reserves", reserves
 		}
 		receipt, err := client.OrderTown(ctx, order)
+		doorsound.Result(err, "build")
 		var remote *world.RemoteError
 		switch {
 		case err == nil:
@@ -295,6 +297,7 @@ func showConstructionQueue(ctx context.Context, terminal *door.Session, client *
 			order.Directive, order.Project = "prioritize", job.Project.ID
 		}
 		receipt, err := client.OrderTown(ctx, order)
+		doorsound.Result(err, "build")
 		var remote *world.RemoteError
 		switch {
 		case err == nil:
