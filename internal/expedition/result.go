@@ -82,7 +82,7 @@ func (b *battle) finishSignatureIfDone() {
 	case b.state.rescueComplete():
 		b.withdrawParty()
 		b.finish(Departed)
-	case foesDown && !stranded && s.Site != LibrarySite:
+	case foesDown && !stranded && s.layout().Ledger == nil:
 		// Nobody is left to fight or to save.
 		b.withdrawParty()
 		b.finish(Withdrew)

@@ -5,6 +5,8 @@ type SignatureSite struct {
 	ID, Name, Objective, Arrival string
 	Routes                       [2]string
 	Hex                          [2]int
+	// Briefing names the picture shown before entering.
+	Briefing string
 }
 
 const (

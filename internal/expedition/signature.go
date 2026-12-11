@@ -98,7 +98,7 @@ func (s State) signatureTile(at Point) Tile {
 		return Tile{Kind: Boards, Passable: true, Cost: 1, Object: f.Object}
 	}
 	if f := layout.Fixture; f != nil && at == f.Toggle && s.Signature.Changed {
-		if layout.ID == FerrySite {
+		if f.Feature == LowerPortcullis {
 			return Tile{Kind: Wall, Object: "lowered-portcullis", Opaque: true}
 		}
 		return Tile{Kind: Floor, Passable: true, Cost: 1}
@@ -230,29 +230,29 @@ func (b *battle) operateSignature(actor *Actor, action Action, at Point) {
 	switch action {
 	case MoveBookcase:
 		s.Changed = true
-		b.emit("bookcase_moved", actor.ID, layout.Fixture.Object, at, 0, layout.say("bookcase_moved", actor.Name), "locking-pin")
+		b.emit("bookcase_moved", actor.ID, layout.Fixture.Object, at, 0, layout.say("fixture_used", actor.Name), "locking-pin")
 	case RecoverLedger:
 		s.Ledger = true
 		b.emit("ledger_recovered", actor.ID, "tide-ledger", at, 0, layout.say("ledger_recovered", actor.Name), "notification")
 	case LowerPortcullis:
 		s.Changed = true
-		b.emit("portcullis_lowered", actor.ID, layout.Fixture.Object, at, 0, layout.say("portcullis_lowered", actor.Name), "locking-pin")
+		b.emit("portcullis_lowered", actor.ID, layout.Fixture.Object, at, 0, layout.say("fixture_used", actor.Name), "locking-pin")
 	}
 }
 
 func (b *battle) signatureFall(actor *Actor) {
-	if b.state.Signature == nil || actor.Kind != "vat-troll" {
+	if b.state.Signature == nil || !b.state.Signature.layout().has(actor.ID, RisesOnce) {
 		return
 	}
 	if !b.state.Signature.Revived {
 		b.state.Signature.RevivalRound = b.state.Round + 1
 	}
-	b.emit("troll_fell", actor.ID, "", actor.At, 0, b.state.Signature.layout().say("troll_fell", actor.Name), "hit")
+	b.emit("troll_fell", actor.ID, "", actor.At, 0, b.state.Signature.layout().say("rise_fell", actor.Name), "hit")
 }
 
 func (b *battle) signatureRise(actor *Actor) bool {
 	s := b.state.Signature
-	if s == nil || actor.Kind != "vat-troll" || s.RevivalRound == 0 || b.state.Round < s.RevivalRound {
+	if s == nil || !s.layout().has(actor.ID, RisesOnce) || s.RevivalRound == 0 || b.state.Round < s.RevivalRound {
 		return false
 	}
 	if occupant(b.state, actor.At) != nil {
@@ -270,13 +270,13 @@ func (b *battle) signatureRise(actor *Actor) bool {
 	s.Revived, s.RevivalRound = true, 0
 	actor.HP = actor.MaxHP
 	layout := s.layout()
-	actor.Name = layout.say("troll_risen_name", actor.Name)
-	b.emit("troll_rose", actor.ID, "", actor.At, 0, layout.say("troll_rose", actor.Name), "chain-strain")
-	b.events[len(b.events)-1].Title = layout.say("troll_rose_title", actor.Name)
+	actor.Name = layout.say("risen_name", actor.Name)
+	b.emit("troll_rose", actor.ID, "", actor.At, 0, layout.say("rise", actor.Name), "chain-strain")
+	b.events[len(b.events)-1].Title = layout.say("rise_title", actor.Name)
 	if !b.state.signatureSight(actor.At) {
 		// Out of sight, the company still hears it get up.
-		b.emit("troll_stirs", "", "", Point{}, 0, layout.say("troll_stirs", actor.Name), "chain-strain")
-		b.events[len(b.events)-1].Title = layout.say("troll_stirs_title", actor.Name)
+		b.emit("troll_stirs", "", "", Point{}, 0, layout.say("rise_heard", actor.Name), "chain-strain")
+		b.events[len(b.events)-1].Title = layout.say("rise_heard_title", actor.Name)
 	}
 	return true
 }
@@ -290,11 +290,11 @@ func (b *battle) dragonBreath(actor *Actor) {
 			target := &b.state.Actors[i]
 			if target.Team != Foes && target.Condition() == Conscious && !target.Escaped && slices.Contains(area.Cells, target.At) {
 				hit = true
-				b.damage(actor.ID, target, 5, b.state.Signature.layout().say("dragon_breath_hit", target.Name))
+				b.damage(actor.ID, target, 5, b.state.Signature.layout().say("breath_hit", target.Name))
 			}
 		}
 		if !hit {
-			b.emit("dragon_breath_missed", actor.ID, "", area.At, 0, b.state.Signature.layout().say("dragon_breath_missed", actor.Name), "gate-rush")
+			b.emit("dragon_breath_missed", actor.ID, "", area.At, 0, b.state.Signature.layout().say("breath_missed", actor.Name), "gate-rush")
 		}
 		return
 	}
@@ -315,6 +315,6 @@ func (b *battle) dragonBreath(actor *Actor) {
 	if len(cells) > 0 {
 		b.state.Threat = &Threat{Actor: actor.ID, At: target.At, Kind: "dragon-breath", Cells: cells}
 		b.emit("dragon_breath_windup", actor.ID, target.ID, target.At, 0,
-			b.state.Signature.layout().say("dragon_breath_windup", target.Name), "chain-strain")
+			b.state.Signature.layout().say("breath_windup", target.Name), "chain-strain")
 	}
 }
