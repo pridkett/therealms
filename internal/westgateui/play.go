@@ -74,7 +74,10 @@ type board struct {
 	// markers are placed over it from a sprite sheet.
 	sprites      spriteLayer
 	spriteMode   bool
-	motionDirty  bool // sprites moved between frames of a playback
+	motionDirty  bool          // sprites moved between frames of a playback
+	warm         []*image.RGBA // effect frames sent ahead for warmFor
+	warmFor      *movePlayback
+	warmSize     int
 	paintFigures bool // paint figures into the image even where sprites work
 	ground       groundKey
 	figureScene  world.WestgateScene
@@ -197,10 +200,7 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 		if err := b.paint(terminal); err != nil {
 			return err
 		}
-		if len(b.cues) > 0 {
-			b.sound.play(b.data.Revision, b.cues)
-			b.cues = nil
-		}
+		b.playCues()
 		if b.data.Result != nil && b.menuKind != "report" && b.moves == nil {
 			return nil
 		}
@@ -217,11 +217,15 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 		}
 		if !ready {
 			discardPointer = false
-			if b.animationFrame() != b.lastFrame || b.moves != nil && b.moves.step(time.Now()) != b.movesShown {
+			now := time.Now()
+			if b.animationFrame() != b.lastFrame || b.moves != nil && (b.moves.step(now) != b.movesShown || b.moves.done(now)) {
 				b.repaint, b.focusDirty = true, true
 			} else if b.moves != nil && b.spriteMode {
 				b.motionDirty = true
 			}
+			continue
+		}
+		if b.skipPlayback(key) {
 			continue
 		}
 		if key == door.KeyResize || b.port.Geometry() != g {

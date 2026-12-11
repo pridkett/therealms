@@ -36,6 +36,7 @@ const (
 	spriteThreat uint32 = 2
 	spriteAim    uint32 = 1 << 10 // one per aimed square
 	spriteRoute  uint32 = 2 << 10 // one per step of the previewed route
+	spriteEffect uint32 = 3 << 10 // one per square an effect covers
 )
 
 // wantSprites reports whether the board can place its figures as sprites:
@@ -59,7 +60,7 @@ func (b *board) presentSprites() error {
 	}
 	g := b.layout.geometry
 	cell := image.Pt(g.Pixels.X/g.Cells.X, g.Pixels.Y/g.Cells.Y)
-	out, err := b.sprites.present(b.boardSprites(), b.layout.tilePixels, cell)
+	out, err := b.sprites.present(b.boardSprites(), b.effectWarmup(), b.layout.tilePixels, cell)
 	if err != nil {
 		return err
 	}
@@ -107,7 +108,80 @@ func (b *board) boardSprites() []sprite {
 	if inView(b.focus) {
 		sprites = append(sprites, sprite{id: spriteFocus, art: b.markerArt("focus", size), at: square(b.focus), z: zFocus})
 	}
+	if b.moves != nil && !b.reduced {
+		if e, progress, ok := b.moves.showing(time.Now()); ok {
+			for i, cell := range effectSquares(e, progress, square, inView) {
+				sprites = append(sprites, sprite{id: spriteEffect + uint32(i), art: b.effectSprite(e, progress, size), at: cell, z: zEffect})
+			}
+		}
+	}
 	return sprites
+}
+
+// effectSquares is where an effect's art sits on the board: a shot part way
+// along its flight, a burst on each square of its area, anything else on its
+// target. Squares off the board are left out.
+func effectSquares(e effect, progress float64, square func(expedition.Point) image.Point, inView func(expedition.Point) bool) []image.Point {
+	if effectFrames(e.kind) == 1 && e.from != e.to {
+		if !inView(e.from) && !inView(e.to) {
+			return nil
+		}
+		a, b := square(e.from), square(e.to)
+		return []image.Point{a.Add(image.Pt(int(float64(b.X-a.X)*progress+.5), int(float64(b.Y-a.Y)*progress+.5)))}
+	}
+	cells := e.cells
+	if len(cells) == 0 {
+		cells = []expedition.Point{e.to}
+	}
+	var at []image.Point
+	for _, c := range cells {
+		if inView(c) {
+			at = append(at, square(c))
+		}
+	}
+	return at
+}
+
+// effectSprite draws the frame of an effect shown at progress.
+func (b *board) effectSprite(e effect, progress float64, size int) *image.RGBA {
+	frame := min(effectFrames(e.kind)-1, int(progress*float64(effectFrames(e.kind))))
+	return b.effectFrame(e, frame, size)
+}
+
+func (b *board) effectFrame(e effect, frame, size int) *image.RGBA {
+	direction := 0
+	if e.from != e.to {
+		direction = heading(e.from, e.to)
+	}
+	amount := min(e.amount, 8)
+	key := "effect:" + e.kind + "@" + strconv.Itoa(size) + "/" + strconv.Itoa(frame) + "/" + strconv.Itoa(direction) + "/" + strconv.Itoa(amount)
+	if art := b.figureArt[key]; art != nil {
+		return art
+	}
+	art := effectArt(e.kind, frame, direction, amount, size)
+	if b.figureArt == nil {
+		b.figureArt = make(map[string]*image.RGBA)
+	}
+	b.figureArt[key] = art
+	return art
+}
+
+// effectWarmup lists every frame the playback's effects will show, so the
+// first frame of a receipt sends them all in one sheet.
+func (b *board) effectWarmup() []*image.RGBA {
+	if b.moves == nil || b.reduced || len(b.moves.effects) == 0 {
+		return nil
+	}
+	if b.warmFor == b.moves && b.warmSize == b.layout.tilePixels {
+		return b.warm
+	}
+	b.warmFor, b.warmSize, b.warm = b.moves, b.layout.tilePixels, nil
+	for _, e := range b.moves.effects {
+		for frame := range effectFrames(e.kind) {
+			b.warm = append(b.warm, b.effectFrame(e, frame, b.layout.tilePixels))
+		}
+	}
+	return b.warm
 }
 
 // figureID gives each figure its own placement, above the marker IDs.

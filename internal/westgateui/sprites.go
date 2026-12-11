@@ -23,6 +23,7 @@ const (
 	zFigure int32 = 2
 	zAim    int32 = 3 // route dots, aim and threat, over the figures they cross
 	zFocus  int32 = 4
+	zEffect int32 = 5 // shots, strikes and spells, over everything
 )
 
 // sheetLimit caps how many squares a sheet keeps. A new sheet carries the
@@ -60,10 +61,12 @@ func artKey(art *image.RGBA) [32]byte {
 	return key
 }
 
-// present shows exactly these sprites. cell is the terminal's cell size in
-// device pixels; the board image must map one image pixel to one device
-// pixel. It returns the output to send, if any.
-func (l *spriteLayer) present(sprites []sprite, square int, cell image.Point) (string, error) {
+// present shows exactly these sprites. warm is art about to be shown, such
+// as the frames of a receipt's effects: it joins the sheet now, so the
+// frames that follow place it without another upload. cell is the
+// terminal's cell size in device pixels; the board image must map one image
+// pixel to one device pixel. It returns the output to send, if any.
+func (l *spriteLayer) present(sprites []sprite, warm []*image.RGBA, square int, cell image.Point) (string, error) {
 	var out strings.Builder
 	keys := make([][32]byte, len(sprites))
 	missing := false
@@ -73,8 +76,19 @@ func (l *spriteLayer) present(sprites []sprite, square int, cell image.Point) (s
 			missing = true
 		}
 	}
+	all, allKeys := sprites, keys
+	if len(warm) > 0 {
+		all, allKeys = slices.Clone(sprites), slices.Clone(keys)
+		for _, art := range warm {
+			key := artKey(art)
+			if _, ok := l.slots[key]; !ok {
+				missing = true
+			}
+			all, allKeys = append(all, sprite{art: art}), append(allKeys, key)
+		}
+	}
 	if missing || l.sheet.Tile != image.Pt(square, square) {
-		if err := l.rebuild(sprites, keys, square, &out); err != nil {
+		if err := l.rebuild(all, allKeys, square, &out); err != nil {
 			return "", err
 		}
 	}
@@ -118,8 +132,10 @@ func (l *spriteLayer) rebuild(sprites []sprite, keys [][32]byte, square int, out
 		// Keep the earlier squares where they were, while they fit with
 		// every square needed now.
 		need := 0
+		counted := make(map[[32]byte]bool)
 		for i := range sprites {
-			if _, ok := l.slots[keys[i]]; !ok {
+			if _, ok := l.slots[keys[i]]; !ok && !counted[keys[i]] {
+				counted[keys[i]] = true
 				need++
 			}
 		}

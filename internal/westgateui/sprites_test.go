@@ -176,7 +176,7 @@ func TestBoardPlacesFiguresFromASpriteSheet(t *testing.T) {
 	}
 	events := []expedition.Event{{Kind: "move", Actor: walker, At: route[0]}, {Kind: "move", Actor: walker, At: route[1]}}
 	b.data = after
-	b.moves = newMovePlayback(before, after, events)
+	b.moves = newMovePlayback(before, after, events, true)
 	b.repaint = true
 	if err := b.paint(nil); err != nil {
 		t.Fatal(err)
