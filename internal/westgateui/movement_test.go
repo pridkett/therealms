@@ -18,7 +18,7 @@ func TestMovePlaybackWalksFiguresSquareBySquare(t *testing.T) {
 		{Kind: "crew_safe", Actor: "sella", At: expedition.Point{X: 1, Y: 10}},
 		{Kind: "move", Actor: "unseen", At: expedition.Point{X: 9, Y: 9}},
 	}
-	p := newMovePlayback(before, after, events)
+	p := newMovePlayback(before, after, events, false)
 	if p == nil || len(p.steps) != 2 {
 		t.Fatalf("expected Sella's two steps only: %+v", p)
 	}
@@ -37,11 +37,11 @@ func TestMovePlaybackWalksFiguresSquareBySquare(t *testing.T) {
 	if p.step(p.started.Add(5*stepDuration)) != 2 {
 		t.Fatal("playback should stop at its last step")
 	}
-	if newMovePlayback(before, after, nil) != nil {
+	if newMovePlayback(before, after, nil, false) != nil {
 		t.Fatal("no moves, no playback")
 	}
 	gone := world.WestgateScene{}
-	walking := newMovePlayback(before, gone, events)
+	walking := newMovePlayback(before, gone, events, false)
 	if walking == nil || len(walking.scene(gone, 1).Actors) != 1 || len(walking.scene(gone, 2).Actors) != 0 {
 		t.Fatal("a figure that left the scene should be seen walking out")
 	}
@@ -53,7 +53,7 @@ func TestMovePlaybackGlidesBetweenSquares(t *testing.T) {
 	p := newMovePlayback(before, after, []expedition.Event{
 		{Kind: "move", Actor: "ida", At: expedition.Point{X: 3, Y: 2}},
 		{Kind: "move", Actor: "ida", At: expedition.Point{X: 4, Y: 2}},
-	})
+	}, false)
 	g, ok := p.gliding(p.started.Add(stepDuration + stepDuration/4))
 	if !ok || g.actor != "ida" || g.from != (expedition.Point{X: 3, Y: 2}) || g.to != (expedition.Point{X: 4, Y: 2}) ||
 		g.progress < .24 || g.progress > .26 {

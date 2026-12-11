@@ -14,6 +14,7 @@ import (
 
 	"github.com/creack/pty"
 	"github.com/pridkett/bbs-common/doorctx"
+	"github.com/pridkett/bbs-common/kitty"
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/kittytest"
@@ -29,15 +30,22 @@ type spriteTerminal struct {
 
 func openSpriteTerminal(t *testing.T) *spriteTerminal {
 	t.Helper()
+	return openSpriteTerminalWith(t, kitty.FrameCapabilities{}, 100, 40)
+}
+
+// openSpriteTerminalWith opens the terminal with the frame features the
+// host verified.
+func openSpriteTerminalWith(t *testing.T, frames kitty.FrameCapabilities, cols, rows int) *spriteTerminal {
+	t.Helper()
 	t.Setenv("TERM", "xterm-kitty")
 	master, slave, err := pty.Open()
 	if err != nil {
 		t.Skip("no pty:", err)
 	}
-	if err := pty.Setsize(master, &pty.Winsize{Cols: 100, Rows: 40, X: 1000, Y: 800}); err != nil {
+	if err := pty.Setsize(master, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows), X: uint16(cols * 10), Y: uint16(rows * 20)}); err != nil {
 		t.Fatal(err)
 	}
-	session, err := door.Open(door.Context{KittyGraphics: true, Terminal: doorctx.Terminal{Cols: 100, Rows: 40}}, slave, slave, door.Options{})
+	session, err := door.Open(door.Context{KittyGraphics: true, KittyFrames: frames, Terminal: doorctx.Terminal{Cols: cols, Rows: rows}}, slave, slave, door.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,6 +124,7 @@ func TestBoardPlacesFiguresFromASpriteSheet(t *testing.T) {
 	render := func(composite bool) (*image.RGBA, string, *board, *spriteTerminal) {
 		term := openSpriteTerminal(t)
 		b := spriteBoard(t, term, composite)
+		b.port.Ctx.BaudRate = 9600 // no breathing: the figures hold still for the comparison
 		if err := b.paint(nil); err != nil {
 			t.Fatal(err)
 		}
@@ -176,7 +185,7 @@ func TestBoardPlacesFiguresFromASpriteSheet(t *testing.T) {
 	}
 	events := []expedition.Event{{Kind: "move", Actor: walker, At: route[0]}, {Kind: "move", Actor: walker, At: route[1]}}
 	b.data = after
-	b.moves = newMovePlayback(before, after, events)
+	b.moves = newMovePlayback(before, after, events, true)
 	b.repaint = true
 	if err := b.paint(nil); err != nil {
 		t.Fatal(err)

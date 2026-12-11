@@ -14,6 +14,7 @@ import (
 type effects struct {
 	player   *doorsound.Player
 	revision int64
+	heard    map[string]bool // cues of this revision already played or passed over
 
 	scored   int64 // scene revision the music last followed; -1 before the first
 	site     string
@@ -26,18 +27,27 @@ type effects struct {
 // speaks and the rest stay quiet (AUDIO-DIRECTION.md, One voice per beat).
 var categoryRank = map[string]int{"ui": 0, "movement": 1, "economy": 2, "combat": 3, "magic": 4, "world": 5, "creature": 6}
 
+// play sounds the most consequential cue of a beat. A receipt's playback
+// hands its events over beat by beat as the board shows them, so one
+// revision may call play several times; a cue already heard, or passed over
+// for a louder one, does not sound again. The revision the board opened on
+// counts as heard.
 func (s *effects) play(revision int64, events []expedition.Event) {
-	if revision <= s.revision {
+	if revision < s.revision || revision == s.revision && s.heard == nil {
 		return
 	}
-	s.revision = revision
+	if revision > s.revision {
+		s.revision, s.heard = revision, make(map[string]bool)
+	}
 	score := audio.LoadScore()
 	best, bestRank := "", -1
+	var beat []string
 	for _, event := range events {
 		name := s.cueFor(score, event)
-		if name == "" {
+		if name == "" || s.heard[name] {
 			continue
 		}
+		beat = append(beat, name)
 		rank := 0
 		if spec, ok := score.CueSpec(name); ok {
 			rank = categoryRank[spec.Category]
@@ -46,7 +56,12 @@ func (s *effects) play(revision int64, events []expedition.Event) {
 			best, bestRank = name, rank
 		}
 	}
-	s.player.Play(best)
+	for _, name := range beat {
+		s.heard[name] = true
+	}
+	if best != "" {
+		s.player.Play(best)
+	}
 }
 
 func (s *effects) cueFor(score *audio.Score, event expedition.Event) string {

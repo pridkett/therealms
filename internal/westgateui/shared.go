@@ -64,7 +64,7 @@ func (b *board) installScene(scene world.WestgateScene, events []expedition.Even
 	b.data, b.cues = scene, events
 	b.moves = nil
 	if !b.reduced {
-		b.moves = newMovePlayback(before, scene, events)
+		b.moves = newMovePlayback(before, scene, events, b.spriteMode)
 	}
 	b.path, b.spell, b.status = expedition.MovePreview{}, expedition.SpellPreview{}, ""
 	if oldActive != scene.Active && !b.waitingForAlly() {

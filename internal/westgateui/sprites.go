@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/pridkett/bbs-common/kitty"
 )
@@ -23,6 +24,7 @@ const (
 	zFigure int32 = 2
 	zAim    int32 = 3 // route dots, aim and threat, over the figures they cross
 	zFocus  int32 = 4
+	zEffect int32 = 5 // shots, strikes and spells, over everything
 )
 
 // sheetLimit caps how many squares a sheet keeps. A new sheet carries the
@@ -46,6 +48,26 @@ type spriteLayer struct {
 	keys    [][32]byte       // the content key of each square
 	shown   map[uint32]kitty.Placement
 	stale   bool // placements may have been erased; send them all again
+
+	keyed map[*image.RGBA][32]byte // content keys of art already hashed
+
+	loopShown map[uint32]kitty.Placement
+	loopPNG   map[string][][]byte // encoded frames of each loop, by its key
+	loopStale bool
+}
+
+// key is art's content key. Art is never changed once drawn, so each
+// drawing is hashed once.
+func (l *spriteLayer) key(art *image.RGBA) [32]byte {
+	if k, ok := l.keyed[art]; ok {
+		return k
+	}
+	if l.keyed == nil || len(l.keyed) > 1024 {
+		l.keyed = make(map[*image.RGBA][32]byte)
+	}
+	k := artKey(art)
+	l.keyed[art] = k
+	return k
 }
 
 func artKey(art *image.RGBA) [32]byte {
@@ -60,21 +82,34 @@ func artKey(art *image.RGBA) [32]byte {
 	return key
 }
 
-// present shows exactly these sprites. cell is the terminal's cell size in
-// device pixels; the board image must map one image pixel to one device
-// pixel. It returns the output to send, if any.
-func (l *spriteLayer) present(sprites []sprite, square int, cell image.Point) (string, error) {
+// present shows exactly these sprites. warm is art about to be shown, such
+// as the frames of a receipt's effects: it joins the sheet now, so the
+// frames that follow place it without another upload. cell is the
+// terminal's cell size in device pixels; the board image must map one image
+// pixel to one device pixel. It returns the output to send, if any.
+func (l *spriteLayer) present(sprites []sprite, warm []*image.RGBA, square int, cell image.Point) (string, error) {
 	var out strings.Builder
 	keys := make([][32]byte, len(sprites))
 	missing := false
 	for i, s := range sprites {
-		keys[i] = artKey(s.art)
+		keys[i] = l.key(s.art)
 		if _, ok := l.slots[keys[i]]; !ok {
 			missing = true
 		}
 	}
+	all, allKeys := sprites, keys
+	if len(warm) > 0 {
+		all, allKeys = slices.Clone(sprites), slices.Clone(keys)
+		for _, art := range warm {
+			key := l.key(art)
+			if _, ok := l.slots[key]; !ok {
+				missing = true
+			}
+			all, allKeys = append(all, sprite{art: art}), append(allKeys, key)
+		}
+	}
 	if missing || l.sheet.Tile != image.Pt(square, square) {
-		if err := l.rebuild(sprites, keys, square, &out); err != nil {
+		if err := l.rebuild(all, allKeys, square, &out); err != nil {
 			return "", err
 		}
 	}
@@ -118,8 +153,10 @@ func (l *spriteLayer) rebuild(sprites []sprite, keys [][32]byte, square int, out
 		// Keep the earlier squares where they were, while they fit with
 		// every square needed now.
 		need := 0
+		counted := make(map[[32]byte]bool)
 		for i := range sprites {
-			if _, ok := l.slots[keys[i]]; !ok {
+			if _, ok := l.slots[keys[i]]; !ok && !counted[keys[i]] {
+				counted[keys[i]] = true
 				need++
 			}
 		}
@@ -153,13 +190,78 @@ func (l *spriteLayer) rebuild(sprites []sprite, keys [][32]byte, square int, out
 	return nil
 }
 
-// hide removes every sprite and keeps the sheet for when they return.
+// loop is a square of art the terminal plays by itself, over and over.
+type loop struct {
+	id     uint32
+	key    string // names its drawings
+	frames []*image.RGBA
+	gap    time.Duration
+	at     image.Point
+	z      int32
+}
+
+// presentLoops shows exactly these loops. Each loop's drawings go up once as
+// one animated image, which every square of that loop then shows; after
+// that, the terminal plays them with nothing more on the line.
+func (l *spriteLayer) presentLoops(loops []loop, cell image.Point) (string, error) {
+	var out strings.Builder
+	next := make(map[uint32]kitty.Placement, len(loops))
+	for _, lp := range loops {
+		pngs, ok := l.loopPNG[lp.key]
+		if !ok {
+			for _, f := range lp.frames {
+				data, err := pngBytes(f)
+				if err != nil {
+					return "", err
+				}
+				pngs = append(pngs, data)
+			}
+			if l.loopPNG == nil {
+				l.loopPNG = make(map[string][][]byte)
+			}
+			l.loopPNG[lp.key] = pngs
+		}
+		id, upload := l.bank.Ensure(pngs[0])
+		if upload != "" {
+			gap := max(1, int(lp.gap/time.Millisecond))
+			out.WriteString(upload)
+			for _, frame := range pngs[1:] {
+				out.WriteString(kitty.AddFrame(id, gap, frame))
+			}
+			out.WriteString(kitty.SetFrameGap(id, 1, gap))
+			out.WriteString(kitty.Animate(id, kitty.AnimationLoop, 0))
+		}
+		where := kitty.Placement{ImageID: id, PlacementID: lp.id, Z: lp.z, Col: lp.at.X/cell.X + 1, Row: lp.at.Y/cell.Y + 1,
+			Offset: image.Pt(lp.at.X%cell.X, lp.at.Y%cell.Y)}
+		next[lp.id] = where
+		old, was := l.loopShown[lp.id]
+		if was && old.ImageID != id {
+			out.WriteString(l.bank.Remove(old))
+			was = false
+		}
+		if !was || old != where || l.loopStale {
+			out.WriteString(l.bank.Place(where))
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(l.loopShown)) {
+		if _, kept := next[id]; !kept {
+			out.WriteString(l.bank.Remove(l.loopShown[id]))
+		}
+	}
+	l.loopShown, l.loopStale = next, false
+	return out.String(), nil
+}
+
+// hide removes every sprite and loop and keeps the art for when they return.
 func (l *spriteLayer) hide() string {
 	var out strings.Builder
 	for _, id := range slices.Sorted(maps.Keys(l.shown)) {
 		out.WriteString(l.bank.Remove(l.shown[id]))
 	}
-	l.shown = nil
+	for _, id := range slices.Sorted(maps.Keys(l.loopShown)) {
+		out.WriteString(l.bank.Remove(l.loopShown[id]))
+	}
+	l.shown, l.loopShown = nil, nil
 	return out.String()
 }
 
@@ -168,16 +270,17 @@ func (l *spriteLayer) hide() string {
 func (l *spriteLayer) cleared() {
 	_ = l.bank.ClearPlacements()
 	l.bank.Lost()
-	l.shown, l.sheet, l.slots, l.squares, l.keys = nil, kitty.Sheet{}, nil, nil, nil
+	l.shown, l.sheet, l.slots, l.squares, l.keys, l.loopShown = nil, kitty.Sheet{}, nil, nil, nil, nil
 }
 
 // disturbed records text written over the board, which on some clients
 // erases images in those cells; the next present resends every placement.
-func (l *spriteLayer) disturbed() { l.stale = true }
+func (l *spriteLayer) disturbed() { l.stale, l.loopStale = true, true }
 
 // close frees every sheet before the board leaves the screen.
 func (l *spriteLayer) close() string {
 	out := l.bank.Reset()
 	l.shown, l.sheet, l.slots, l.squares, l.keys, l.stale = nil, kitty.Sheet{}, nil, nil, nil, false
+	l.loopShown, l.loopStale = nil, false
 	return out
 }

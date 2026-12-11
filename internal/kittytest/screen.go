@@ -7,6 +7,7 @@ import (
 	"image"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/pridkett/agentterm/kitty"
 	"github.com/pridkett/agentterm/render"
@@ -34,9 +35,17 @@ func New(cols, rows int, cell image.Point) *Screen {
 func (s *Screen) Write(output string) { s.term.WriteString(output) }
 
 // Image renders the screen with its text and images.
-func (s *Screen) Image() *image.RGBA {
+func (s *Screen) Image() *image.RGBA { return s.ImageAt(s.store.Clock()) }
+
+// SetClock sets the clock the terminal plays animations by, so a test can
+// render frames at chosen moments.
+func (s *Screen) SetClock(now func() time.Time) { s.store.SetClock(now) }
+
+// ImageAt renders the screen as it shows at, with each animation on the
+// frame it would be playing then.
+func (s *Screen) ImageAt(at time.Time) *image.RGBA {
 	snap := s.term.Snapshot()
-	layers := s.store.Layers(snap.Alt, snap.CellSize)
+	layers := s.store.LayersAt(snap.Alt, snap.CellSize, at)
 	imgs := make([]render.Image, len(layers))
 	for i, l := range layers {
 		imgs[i] = render.Image(l)

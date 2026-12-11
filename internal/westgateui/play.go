@@ -74,7 +74,13 @@ type board struct {
 	// markers are placed over it from a sprite sheet.
 	sprites      spriteLayer
 	spriteMode   bool
-	motionDirty  bool // sprites moved between frames of a playback
+	motionDirty  bool          // sprites moved between frames of a playback
+	warm         []*image.RGBA // effect frames sent ahead for warmFor
+	warmFor      *movePlayback
+	warmSize     int
+	loopArt      map[string][]*image.RGBA // drawings of water, banners and lights
+	bird         birdFlight
+	ambientTick  int64
 	paintFigures bool // paint figures into the image even where sprites work
 	ground       groundKey
 	figureScene  world.WestgateScene
@@ -198,10 +204,7 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 			return err
 		}
 		b.sound.score(b.data)
-		if len(b.cues) > 0 {
-			b.sound.play(b.data.Revision, b.cues)
-			b.cues = nil
-		}
+		b.playCues()
 		if b.data.Result != nil && b.menuKind != "report" && b.moves == nil {
 			return nil
 		}
@@ -218,13 +221,15 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 		}
 		if !ready {
 			discardPointer = false
-			if b.animationFrame() != b.lastFrame || b.moves != nil && b.moves.step(time.Now()) != b.movesShown {
+			now := time.Now()
+			if b.animationFrame() != b.lastFrame || b.moves != nil && (b.moves.step(now) != b.movesShown || b.moves.done(now)) {
 				b.repaint, b.focusDirty = true, true
-			} else if b.moves != nil && b.spriteMode {
+			} else if b.moves != nil && b.spriteMode || b.ambientDue(now) {
 				b.motionDirty = true
 			}
 			continue
 		}
+		b.skipPlayback(key)
 		if key == door.KeyResize || b.port.Geometry() != g {
 			discardPointer = true
 			continue
@@ -347,6 +352,11 @@ func (b *board) drawMap(terminal *screen.KittyScreen, frame image.Image) error {
 			}
 		}
 		frame = b.paintDashboard(frame, readout)
+	}
+	if b.layout.padded() && !b.dialogOpen() {
+		panel := image.NewRGBA(image.Rectangle{Max: b.layout.panelPixels.Size()})
+		draw.Draw(panel, b.layout.mapPixels.Sub(b.layout.panelPixels.Min), frame, frame.Bounds().Min, draw.Src)
+		frame = panel
 	}
 	if b.dialogOpen() {
 		frame = b.paintDialog(frame)

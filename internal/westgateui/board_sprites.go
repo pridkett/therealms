@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"hash/fnv"
 	"image"
+	"math/rand/v2"
 	"strconv"
 	"time"
 
@@ -36,19 +37,27 @@ const (
 	spriteThreat uint32 = 2
 	spriteAim    uint32 = 1 << 10 // one per aimed square
 	spriteRoute  uint32 = 2 << 10 // one per step of the previewed route
+	spriteEffect uint32 = 3 << 10 // one per square an effect covers
+	spriteBird   uint32 = 5 << 10
+	spriteLoop   uint32 = 6 << 10 // one per square of water, banner or light
 )
 
 // wantSprites reports whether the board can place its figures as sprites:
-// on the decorated tactical board, with no dialog over it, where one board
-// pixel is one terminal pixel. Elsewhere the figures are painted into the
-// board image as before.
+// on the decorated tactical board or the padded compact map, with no dialog
+// over it, where one board pixel is one terminal pixel. Elsewhere the
+// figures are painted into the board image as before.
 func (b *board) wantSprites() bool {
-	g := b.layout.geometry
-	if b.paintFigures || !b.layout.decorated() || b.firstPerson || b.dialogOpen() || !g.Measured || g.Cells.X < 1 || g.Cells.Y < 1 {
+	g, v := b.layout.geometry, b.layout
+	if b.paintFigures || !(v.decorated() || v.padded()) || b.firstPerson || b.dialogOpen() || !g.Measured || g.Cells.X < 1 || g.Cells.Y < 1 {
 		return false
 	}
-	where, ok := kitty.NewViewport(g.Cells, g.Pixels).FramePlacement(image.Rect(1, 1, g.Cells.X+1, g.Cells.Y+1), 0)
-	return ok && where.MapsPixels(g.Pixels)
+	cells, size := image.Rect(1, 1, g.Cells.X+1, g.Cells.Y+1), g.Pixels
+	if v.padded() {
+		p := v.panel
+		cells, size = image.Rect(p.Col, p.Row, p.Col+p.Cols, p.Row+p.Rows), v.panelPixels.Size()
+	}
+	where, ok := kitty.NewViewport(g.Cells, g.Pixels).FramePlacement(cells, 0)
+	return ok && where.MapsPixels(size)
 }
 
 // presentSprites places the figures and markers over the board image, or
@@ -59,11 +68,15 @@ func (b *board) presentSprites() error {
 	}
 	g := b.layout.geometry
 	cell := image.Pt(g.Pixels.X/g.Cells.X, g.Pixels.Y/g.Cells.Y)
-	out, err := b.sprites.present(b.boardSprites(), b.layout.tilePixels, cell)
+	out, err := b.sprites.present(b.boardSprites(), append(b.effectWarmup(), b.ambientWarmup()...), b.layout.tilePixels, cell)
 	if err != nil {
 		return err
 	}
-	return b.send(out)
+	loops, err := b.sprites.presentLoops(b.boardLoops(), cell)
+	if err != nil {
+		return err
+	}
+	return b.send(out + loops)
 }
 
 // boardSprites lists every figure and marker on the visible board.
@@ -88,6 +101,9 @@ func (b *board) boardSprites() []sprite {
 			z = zGround
 		}
 		at := square(actor.At)
+		if z == zFigure && actor.Condition() == expedition.Conscious && b.lively() {
+			at.Y -= breathLift(actor.ID, time.Now(), size)
+		}
 		if walking && actor.ID == walk.actor && actor.At == walk.from {
 			// Part way to the next square: the placement's pixel offset
 			// carries the figure between squares.
@@ -107,7 +123,95 @@ func (b *board) boardSprites() []sprite {
 	if inView(b.focus) {
 		sprites = append(sprites, sprite{id: spriteFocus, art: b.markerArt("focus", size), at: square(b.focus), z: zFocus})
 	}
+	if !b.port.KittyFrames().Animate && b.lively() {
+		// Without terminal-side play, banners and lights swap drawings on
+		// the sheet; water, which covers many squares, stays still.
+		now := time.Now()
+		for i, l := range sceneLoops(scene, camera) {
+			if l.kind == ambientWater {
+				continue
+			}
+			frame := int(now.UnixMilli()/loopGap(l.kind).Milliseconds()) % loopFrames
+			sprites = append(sprites, sprite{id: spriteLoop + uint32(i), art: b.loopDrawings(l, scene.Site, size)[frame], at: square(l.at), z: zGround})
+		}
+	}
+	if at, wing, ok := b.bird.at(time.Now()); ok && b.lively() {
+		sprites = append(sprites, sprite{id: spriteBird, art: b.birdDrawing(b.bird.kind, wing, b.bird.end.X < b.bird.from.X, size), at: at, z: zSky})
+	}
+	if b.moves != nil && !b.reduced {
+		if e, progress, ok := b.moves.showing(time.Now()); ok {
+			for i, cell := range effectSquares(e, progress, square, inView) {
+				sprites = append(sprites, sprite{id: spriteEffect + uint32(i), art: b.effectSprite(e, progress, size), at: cell, z: zEffect})
+			}
+		}
+	}
 	return sprites
+}
+
+// effectSquares is where an effect's art sits on the board: a shot part way
+// along its flight, a burst on each square of its area, anything else on its
+// target. Squares off the board are left out.
+func effectSquares(e effect, progress float64, square func(expedition.Point) image.Point, inView func(expedition.Point) bool) []image.Point {
+	if effectFrames(e.kind) == 1 && e.from != e.to {
+		if !inView(e.from) && !inView(e.to) {
+			return nil
+		}
+		a, b := square(e.from), square(e.to)
+		return []image.Point{a.Add(image.Pt(int(float64(b.X-a.X)*progress+.5), int(float64(b.Y-a.Y)*progress+.5)))}
+	}
+	cells := e.cells
+	if len(cells) == 0 {
+		cells = []expedition.Point{e.to}
+	}
+	var at []image.Point
+	for _, c := range cells {
+		if inView(c) {
+			at = append(at, square(c))
+		}
+	}
+	return at
+}
+
+// effectSprite draws the frame of an effect shown at progress.
+func (b *board) effectSprite(e effect, progress float64, size int) *image.RGBA {
+	frame := min(effectFrames(e.kind)-1, int(progress*float64(effectFrames(e.kind))))
+	return b.effectFrame(e, frame, size)
+}
+
+func (b *board) effectFrame(e effect, frame, size int) *image.RGBA {
+	direction := 0
+	if e.from != e.to {
+		direction = heading(e.from, e.to)
+	}
+	amount := min(e.amount, 8)
+	key := "effect:" + e.kind + "@" + strconv.Itoa(size) + "/" + strconv.Itoa(frame) + "/" + strconv.Itoa(direction) + "/" + strconv.Itoa(amount)
+	if art := b.figureArt[key]; art != nil {
+		return art
+	}
+	art := effectArt(e.kind, frame, direction, amount, size)
+	if b.figureArt == nil {
+		b.figureArt = make(map[string]*image.RGBA)
+	}
+	b.figureArt[key] = art
+	return art
+}
+
+// effectWarmup lists every frame the playback's effects will show, so the
+// first frame of a receipt sends them all in one sheet.
+func (b *board) effectWarmup() []*image.RGBA {
+	if b.moves == nil || b.reduced || len(b.moves.effects) == 0 {
+		return nil
+	}
+	if b.warmFor == b.moves && b.warmSize == b.layout.tilePixels {
+		return b.warm
+	}
+	b.warmFor, b.warmSize, b.warm = b.moves, b.layout.tilePixels, nil
+	for _, e := range b.moves.effects {
+		for frame := range effectFrames(e.kind) {
+			b.warm = append(b.warm, b.effectFrame(e, frame, b.layout.tilePixels))
+		}
+	}
+	return b.warm
 }
 
 // figureID gives each figure its own placement, above the marker IDs.
@@ -128,14 +232,17 @@ func (b *board) figureSprite(scene world.WestgateScene, actor expedition.Actor, 
 		Frame  string
 		Site   string
 		Size   int
-	}{posed, scene.Threat, b.figureFrames[actor.ID], scene.Site, size})
+		Marked bool
+	}{posed, scene.Threat, b.figureFrames[actor.ID], scene.Site, size, b.layout.decorated()})
 	if err == nil {
 		if art := b.figureArt[string(key)]; art != nil {
 			return art
 		}
 	}
 	art := b.assets.figureTile(scene, actor, b.figureFrames[actor.ID], size)
-	if _, _, runner := runnerMark(actor); runner {
+	// The roster's letters label runners on the decorated board only, as
+	// the painted board does.
+	if _, _, runner := runnerMark(actor); runner && b.layout.decorated() {
 		marked := image.NewRGBA(art.Bounds())
 		copy(marked.Pix, art.Pix)
 		p := dashboardPainter{RGBA: marked, faces: make(map[[2]int]font.Face), screen: b.layout.geometry.Pixels}
@@ -202,4 +309,110 @@ func (b *board) motionWait() time.Duration {
 		return stepDuration / 2
 	}
 	return stepDuration / 4
+}
+
+// lively reports whether idle life that costs bytes on the line may move:
+// not with reduced motion, and not on a slow simulated line.
+func (b *board) lively() bool {
+	if b.reduced {
+		return false
+	}
+	baud := b.port.Ctx.BaudRate
+	return baud == 0 || baud >= 19200
+}
+
+// boardLoops lists the water, banners and lights the terminal plays by
+// itself, where it can.
+func (b *board) boardLoops() []loop {
+	if b.reduced || !b.port.KittyFrames().Animate {
+		return nil
+	}
+	camera, size, origin := b.layout.camera, b.layout.tilePixels, b.layout.mapPixels.Min
+	var loops []loop
+	for i, l := range sceneLoops(b.figureScene, camera) {
+		if i >= 1<<10 {
+			break
+		}
+		loops = append(loops, loop{id: spriteLoop + uint32(i), key: loopKey(l, b.figureScene.Site, size),
+			frames: b.loopDrawings(l, b.figureScene.Site, size), gap: loopGap(l.kind),
+			at: origin.Add(image.Pt(l.at.X, l.at.Y).Sub(camera.Min).Mul(size)), z: zGround})
+	}
+	return loops
+}
+
+// loopDrawings draws a loop's frames once and keeps them.
+func (b *board) loopDrawings(l ambientLoop, site string, size int) []*image.RGBA {
+	key := loopKey(l, site, size)
+	if frames := b.loopArt[key]; frames != nil {
+		return frames
+	}
+	if b.loopArt == nil {
+		b.loopArt = make(map[string][]*image.RGBA)
+	}
+	frames := loopArt(l.kind, site, l.variant, size)
+	b.loopArt[key] = frames
+	return frames
+}
+
+func (b *board) birdDrawing(kind string, wing int, west bool, size int) *image.RGBA {
+	key := "bird:" + kind + "/" + strconv.Itoa(wing) + "/" + strconv.FormatBool(west) + "@" + strconv.Itoa(size)
+	if art := b.figureArt[key]; art != nil {
+		return art
+	}
+	art := birdArt(kind, wing, west, size)
+	if b.figureArt == nil {
+		b.figureArt = make(map[string]*image.RGBA)
+	}
+	b.figureArt[key] = art
+	return art
+}
+
+// ambientWarmup lists the swapped drawings of banners, lights and the bird,
+// so they join the sheet together rather than one upload at a time.
+func (b *board) ambientWarmup() []*image.RGBA {
+	if !b.lively() {
+		return nil
+	}
+	size := b.layout.tilePixels
+	var warm []*image.RGBA
+	if !b.port.KittyFrames().Animate {
+		seen := make(map[string]bool)
+		for _, l := range sceneLoops(b.figureScene, b.layout.camera) {
+			if key := loopKey(l, b.figureScene.Site, size); l.kind != ambientWater && !seen[key] {
+				seen[key] = true
+				warm = append(warm, b.loopDrawings(l, b.figureScene.Site, size)...)
+			}
+		}
+	}
+	if bird := ambience().Sites[b.figureScene.Site].Bird; bird != nil {
+		for _, west := range []bool{false, true} {
+			warm = append(warm, b.birdDrawing(bird.Kind, 0, west, size), b.birdDrawing(bird.Kind, 1, west, size))
+		}
+	}
+	return warm
+}
+
+// ambientDue reports whether idle life has moved since the board last
+// placed it, and plans the next bird.
+func (b *board) ambientDue(now time.Time) bool {
+	if !b.spriteMode || !b.lively() {
+		return false
+	}
+	scene := b.figureScene
+	if bird := ambience().Sites[scene.Site].Bird; bird != nil && now.After(b.bird.start.Add(birdTime)) {
+		lo, hi := bird.EveryS[0], max(bird.EveryS[0], bird.EveryS[1])
+		wait := time.Duration(lo+rand.IntN(hi-lo+1)) * time.Second
+		area := image.Rectangle{Min: b.layout.mapPixels.Min, Max: b.layout.mapPixels.Min.Add(b.layout.camera.Size().Mul(b.layout.tilePixels))}
+		b.bird = nextBird(bird.Kind, area, b.layout.tilePixels, wait, now)
+	}
+	quantum := int64(250)
+	if _, _, flying := b.bird.at(now); flying {
+		quantum = 70
+	}
+	tick := now.UnixMilli() / quantum
+	if tick == b.ambientTick {
+		return false
+	}
+	b.ambientTick = tick
+	return true
 }

@@ -17,7 +17,11 @@ type viewport struct {
 	turnStrip   bool
 	perspective bool
 	chrome      battlePanels
-	mapPixels   image.Rectangle
+	mapPixels   image.Rectangle // the map on screen, in device pixels
+	// panelPixels is the compact layout's map panel in device pixels, when
+	// the cell size is known: its image is exactly this size, so one image
+	// pixel is one screen pixel.
+	panelPixels image.Rectangle
 }
 
 type battlePanels struct {
@@ -118,8 +122,20 @@ func arrangeView(g door.Geometry, old image.Rectangle, focus expedition.Point, f
 	colsUsed := max(1, (width*cols+g.Pixels.X-1)/max(1, g.Pixels.X))
 	rowsUsed := max(1, (height*rows+g.Pixels.Y-1)/max(1, g.Pixels.Y))
 	v.panel = screen.Placement{Col: (mapCols-colsUsed)/2 + 1, Row: mapRow, Cols: colsUsed, Rows: rowsUsed}
+	if g.Measured && !firstPerson {
+		// Pad the map to the whole cells it covers rather than stretch it,
+		// so its squares land on exact screen pixels.
+		box, ok := g.CellBox(image.Rect(v.panel.Col, v.panel.Row, v.panel.Col+colsUsed, v.panel.Row+rowsUsed))
+		if ok && box.Dx() >= width && box.Dy() >= height {
+			at := box.Min.Add(box.Size().Sub(image.Pt(width, height)).Div(2))
+			v.panelPixels, v.mapPixels = box, image.Rectangle{Min: at, Max: at.Add(image.Pt(width, height))}
+		}
+	}
 	return v
 }
+
+// padded reports whether the compact map panel is padded to whole cells.
+func (v viewport) padded() bool { return !v.decorated() && !v.panelPixels.Empty() }
 
 func clampCamera(origin, focus, length, size int) int {
 	if origin < 1 {
@@ -129,7 +145,7 @@ func clampCamera(origin, focus, length, size int) int {
 }
 
 func (v viewport) logicalCell(col, row, width, height int) (image.Point, bool) {
-	if v.decorated() {
+	if v.decorated() || v.padded() {
 		p, ok := v.pointer(col, row)
 		if !ok || !p.In(v.mapPixels) {
 			return image.Point{}, false
