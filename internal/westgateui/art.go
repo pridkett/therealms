@@ -32,6 +32,12 @@ type atlas struct {
 	cells     map[string]image.Point
 	overrides map[string]image.Image
 	dyes      map[string]map[uint32]bool
+	// painted holds the bestiary's painted tiles, each key's variants at
+	// 128 pixels; they win over the 32-pixel cells.
+	painted map[string][]image.Image
+	// overlays are painted effects laid over the ground: stains, puddles,
+	// shadows under walls, pools of light, chosen square by square.
+	overlays []overlayRule
 }
 
 type roomArt struct {
@@ -87,6 +93,7 @@ func loadArt() (artwork, error) {
 	if assets.room, err = loadAtlas("tiles/westgate-pump-house/tiles.png", room.atlasLayout); err != nil {
 		return assets, err
 	}
+	assets.room = assets.room.withPainted("pump-house")
 	if assets.pieces, err = loadAtlas("tiles/westgate-actors/pieces.png", assets.actorSpecs.atlasLayout); err != nil {
 		return assets, err
 	}
@@ -141,8 +148,16 @@ func (a atlas) draw(dst draw.Image, key string, at image.Point) {
 		draw.Draw(dst, rect, replacement, replacement.Bounds().Min, draw.Over)
 		return
 	}
+	if variants := a.painted[key]; len(variants) > 0 {
+		src := variants[0]
+		imagescale.ApproxBiLinear.Scale(dst, rect, src, src.Bounds(), draw.Over, nil)
+		return
+	}
 	if src, ok := a.cells[key]; ok {
 		draw.Draw(dst, rect, a.bitmap, src, draw.Over)
+	} else if key == "bridge-south" {
+		// The 32-pixel kit has one bridge for both halves of the channel.
+		a.draw(dst, "bridge", at)
 	}
 }
 
@@ -181,6 +196,9 @@ func terrain(t expedition.Tile, p expedition.Point, view world.WestgateScene) (f
 		}
 		return "water-north", ""
 	case expedition.Bridge:
+		if p.Y == 6 {
+			return "bridge-south", ""
+		}
 		return "bridge", ""
 	case expedition.Crossing:
 		return "drained-stone", ""
@@ -245,6 +263,10 @@ func (a actorArt) frameFor(actor expedition.Actor, threat *expedition.Threat) st
 }
 
 func battleIdentity(actor expedition.Actor) (founder.VisualIdentity, bool) {
+	if actor.Figure != nil {
+		look, err := expedition.FigureLook(*actor.Figure)
+		return look, err == nil
+	}
 	class := founder.Class(actor.Kind)
 	if look := actor.Founder; look != nil {
 		return founder.VisualIdentity{Class: class, Ancestry: look.Ancestry, Gender: look.Gender,
@@ -270,7 +292,8 @@ func paintBattleIcon(dst draw.Image, at image.Point, size int, sprite image.Imag
 
 func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
 	if a.showsFallen(actor, threat, frame) {
-		layDown(dst, at, tileSize, func(tile *image.RGBA) { a.drawStanding(tile, image.Point{}, actor, threat, frame) })
+		_, person := battleIdentity(actor)
+		layDown(dst, at, tileSize, person, func(tile *image.RGBA) { a.drawStanding(tile, image.Point{}, actor, threat, frame) })
 		return
 	}
 	a.drawStanding(dst, at, actor, threat, frame)
@@ -280,6 +303,14 @@ func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Acto
 func (a artwork) drawStanding(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
 	if sprite := ambushActorSprite(a.runners, actor); sprite != nil {
 		paintBattleIcon(dst, at, tileSize, sprite)
+		return
+	}
+	if icon := figureIcon(actor); icon != nil {
+		paintBattleIcon(dst, at, tileSize, icon)
+		return
+	}
+	if painted := paintedCreature(actor, creaturePose(actor, threat, frame)); painted != nil {
+		paintBattleIcon(dst, at, tileSize, painted)
 		return
 	}
 	if signatureFrame := signatureActorFrame(actor, threat, frame); signatureFrame != "" {
@@ -323,10 +354,14 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 
 func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actorOverrides map[string]string, size int) *image.RGBA {
 	dst := a.groundAt(data, camera, size)
+	a.drawLanternLight(dst, data, camera, size)
 	for _, actor := range sceneFigures(data, camera) {
 		at := image.Pt((actor.At.X-camera.Min.X)*size, (actor.At.Y-camera.Min.Y)*size)
-		tile := a.figureTile(data, actor, actorOverrides[actor.ID], size)
+		tile := a.litFigure(data, actor.At, a.figureTile(data, actor, actorOverrides[actor.ID], size), size)
 		draw.Draw(dst, tile.Bounds().Add(at), tile, image.Point{}, draw.Over)
+	}
+	if walls := a.wallOccluderAt(data, camera, size); walls != nil {
+		draw.Draw(dst, dst.Bounds(), walls, image.Point{}, draw.Over)
 	}
 	if mark := a.threatMark(data, camera, size); mark != nil {
 		at := image.Pt((data.Threat.At.X-camera.Min.X)*size, (data.Threat.At.Y-camera.Min.Y)*size)
@@ -338,19 +373,49 @@ func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actor
 // groundAt paints the board without its figures: terrain, fixtures, fog and
 // the spell and threat areas, at size pixels a square.
 func (a artwork) groundAt(data world.WestgateScene, camera image.Rectangle, size int) *image.RGBA {
-	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*tileSize, camera.Dy()*tileSize))
-	if data.Site == expedition.AmbushSite && a.ambushGround != nil {
+	res := a.groundRes(data)
+	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*res, camera.Dy()*res))
+	if back := a.backdropFor(data); back != nil {
+		a.paintBackdrop(dst, back, data, camera)
+	} else if data.Site == expedition.AmbushSite && a.ambushGround != nil {
 		a.paintAmbushGround(dst, data, camera)
 	} else {
-		a.paintBattleTiles(dst, data, camera)
+		a.paintBattleTiles(dst, data, camera, res)
 	}
 	for _, area := range data.Areas {
-		drawSpellCells(dst, camera, area.Cells, color.NRGBA{R: 113, G: 197, B: 79, A: 114})
+		drawSpellCellsAt(dst, camera, area.Cells, color.NRGBA{R: 113, G: 197, B: 79, A: 114}, res)
 	}
 	if data.Threat != nil && len(data.Threat.Cells) > 0 {
-		drawSpellCells(dst, camera, data.Threat.Cells, color.NRGBA{R: 241, G: 111, B: 49, A: 139})
+		drawSpellCellsAt(dst, camera, data.Threat.Cells, color.NRGBA{R: 241, G: 111, B: 49, A: 139}, res)
 	}
-	return scaleTile(dst, camera.Size().Mul(size))
+	if res == tileSize {
+		return scaleTile(dst, camera.Size().Mul(size))
+	}
+	if res == size {
+		return dst
+	}
+	out := image.NewRGBA(image.Rectangle{Max: camera.Size().Mul(size)})
+	imagescale.ApproxBiLinear.Scale(out, out.Bounds(), dst, dst.Bounds(), draw.Src, nil)
+	return out
+}
+
+// groundRes is how many pixels a square of ground is painted at: the
+// painted tiles' own 128 where a site has them, else the older 32.
+func (a artwork) groundRes(data world.WestgateScene) int {
+	switch {
+	case a.backdropFor(data) != nil:
+		return sheetCell
+	case data.Site == expedition.AmbushSite && a.ambushGround != nil:
+		return tileSize
+	case scenePalette(data) != "":
+		if len(a.signature.painted) > 0 {
+			return sheetCell
+		}
+		return tileSize
+	case len(a.room.painted) > 0:
+		return sheetCell
+	}
+	return tileSize
 }
 
 // sceneFigures lists the figures standing on the visible board, in drawing
@@ -383,12 +448,17 @@ func sceneFigures(data world.WestgateScene, camera image.Rectangle) []expedition
 // made for 32-pixel squares is enlarged without smoothing; founders without
 // pinned art are drawn at full resolution.
 func (a artwork) figureTile(data world.WestgateScene, actor expedition.Actor, frame string, size int) *image.RGBA {
+	if painted := paintedCreature(actor, creaturePose(actor, data.Threat, frame)); painted != nil {
+		tile := image.NewRGBA(image.Rect(0, 0, size, size))
+		paintBattleIcon(tile, image.Point{}, size, painted)
+		return tile
+	}
 	if size != tileSize {
-		if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
+		if look, ok := battleIdentity(actor); ok && (actor.Figure != nil || !hasPinnedFounderArt(a.pieces, a.actorSpecs, look)) {
 			tile := image.NewRGBA(image.Rect(0, 0, size, size))
-			paintBattleIcon(tile, image.Point{}, size, renderBattleIcon(look))
+			paintBattleIcon(tile, image.Point{}, size, composedIcon(actor, look))
 			if a.showsFallen(actor, data.Threat, frame) {
-				tile = fallen(tile)
+				tile = fallen(tile, true)
 			}
 			if data.Site == world.DuelSite {
 				drawDuelSide(tile, image.Point{}, size, actor.DuelSide)
@@ -429,35 +499,60 @@ func scaleTile(src *image.RGBA, size image.Point) *image.RGBA {
 	return dst
 }
 
-func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, camera image.Rectangle) {
+func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, camera image.Rectangle, res int) {
+	_, _, raised := a.raisedWalls(data)
+	defer func() {
+		if raised {
+			a.paintRaisedWalls(dst, data, camera, res, false)
+		}
+	}()
 	for y := camera.Min.Y; y < camera.Max.Y; y++ {
 		for x := camera.Min.X; x < camera.Max.X; x++ {
 			p := expedition.Point{X: x, Y: y}
-			at := tileOffset(camera, p)
+			at := image.Pt((p.X-camera.Min.X)*res, (p.Y-camera.Min.Y)*res)
 			tile := data.Tiles[y-1][x-1]
 			if tile.Kind == "" {
-				a.paintBattleFog(dst, at, p)
+				a.paintBattleFogAt(dst, at, p, res)
 				continue
 			}
+			if raised && wallBlock(data, p) {
+				continue // painted with the raised walls, after the floor
+			}
+			// A way through a raised wall is drawn with the walls, over
+			// its floor.
+			_, _, door := a.raisedDoor(data, p)
 			base, feature := terrain(tile, p, data)
+			ground := a.groundKey(data, p)
 			if prefix := scenePalette(data); prefix != "" {
-				a.drawSignatureTerrain(dst, at, prefix, tile)
+				a.signature.drawAt(dst, ground, at, res, p)
+				a.signature.drawOverlays(dst, at, res, p, ground, a.groundNeighbours(data, p))
+				if !door {
+					a.drawSignatureObject(dst, at, prefix, tile, res, p)
+				}
 			} else {
-				a.room.draw(dst, base, at)
+				floor := base
+				if ground == "wall-top" {
+					floor = ground
+				}
+				a.room.drawAt(dst, floor, at, res, p)
+				a.room.drawOverlays(dst, at, res, p, ground, a.groundNeighbours(data, p))
 			}
 			if data.Site != world.DuelSite {
 				for _, decal := range a.decals[p] {
-					a.room.draw(dst, decal, at)
+					a.room.drawAt(dst, decal, at, res, p)
 				}
 			}
+			if door {
+				feature = ""
+			}
 			if feature == "door-open" || feature == "door-closed" {
-				a.room.draw(dst, "jamb", at)
+				a.room.drawAt(dst, "jamb", at, res, p)
 			}
 			if scenePalette(data) == "" || tile.Exit {
-				a.room.draw(dst, feature, at)
+				a.room.drawAt(dst, feature, at, res, p)
 			}
 			if tile.Remembered {
-				drawRemembered(dst, at)
+				drawRememberedAt(dst, at, res)
 			}
 		}
 	}

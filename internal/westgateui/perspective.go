@@ -64,6 +64,10 @@ func (a atlas) sample(key string, x, y int) color.RGBA {
 	src, ok := a.cells[key]
 	if override := a.overrides[key]; override != nil {
 		img, src, ok = override, override.Bounds().Min, true
+	} else if variants := a.painted[key]; len(variants) > 0 {
+		// Painted tiles are four times finer; read the matching texel.
+		b := variants[0].Bounds()
+		return color.RGBAModel.Convert(variants[0].At(b.Min.X+x*b.Dx()/tileSize, b.Min.Y+y*b.Dy()/tileSize)).(color.RGBA)
 	}
 	if !ok {
 		return color.RGBA{}
@@ -313,11 +317,14 @@ func (p *perspective) mark(dst *image.RGBA, focus expedition.Point, path, area [
 
 // billboardArt is the picture a figure shows in first person.
 func (a artwork) billboardArt(data world.WestgateScene, actor expedition.Actor, frame string) *image.RGBA {
-	if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
+	if painted := paintedCreature(actor, creaturePose(actor, data.Threat, frame)); painted != nil {
+		return painted
+	}
+	if look, ok := battleIdentity(actor); ok && (actor.Figure != nil || !hasPinnedFounderArt(a.pieces, a.actorSpecs, look)) {
 		if a.showsFallen(actor, data.Threat, frame) {
-			return fallen(renderBattleIcon(look))
+			return fallen(composedIcon(actor, look), true)
 		}
-		return renderBattleIcon(look)
+		return composedIcon(actor, look)
 	}
 	img := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
 	a.drawActor(img, image.Point{}, actor, data.Threat, frame)

@@ -20,6 +20,7 @@ func loadOrchardArt(assets artwork) (artwork, error) {
 		return artwork{}, err
 	}
 	assets.room, err = loadAtlasFrom(art.OrchardAssets, directory+"tiles.png", layout)
+	assets.room = assets.room.withPainted("drowned-orchard")
 	assets.decals = nil
 	return assets, err
 }

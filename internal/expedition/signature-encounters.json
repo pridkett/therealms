@@ -55,7 +55,20 @@
             "x": 13,
             "y": 8
           },
-          "hp": 6
+          "hp": 6,
+          "figure": {
+            "class": "thief",
+            "ancestry": "halfling",
+            "gender": "female",
+            "armor": "leather",
+            "weapon": "unarmed",
+            "cloak": "#8b5a36",
+            "hair": "red",
+            "face": "round",
+            "worn": [
+              "leather-apron"
+            ]
+          }
         }
       ],
       "foes": [
@@ -143,7 +156,20 @@
             "x": 13,
             "y": 6
           },
-          "hp": 6
+          "hp": 6,
+          "figure": {
+            "class": "wizard",
+            "ancestry": "human",
+            "gender": "male",
+            "armor": "robes",
+            "weapon": "unarmed",
+            "cloak": "#7c7f88",
+            "hair": "gray",
+            "face": "narrow",
+            "facial_hair": "beard",
+            "held": "satchel",
+            "head": "spectacles"
+          }
         }
       ],
       "foes": [
@@ -241,7 +267,22 @@
             "x": 12,
             "y": 4
           },
-          "hp": 6
+          "hp": 6,
+          "figure": {
+            "class": "bard",
+            "ancestry": "dwarf",
+            "gender": "male",
+            "armor": "leather",
+            "weapon": "unarmed",
+            "cloak": "#c29a2f",
+            "hair": "brown",
+            "face": "broad",
+            "facial_hair": "beard",
+            "head": "flat-cap",
+            "worn": [
+              "short-cloak"
+            ]
+          }
         },
         {
           "id": "mara-ferry",
@@ -250,7 +291,20 @@
             "x": 12,
             "y": 9
           },
-          "hp": 7
+          "hp": 7,
+          "figure": {
+            "class": "cleric",
+            "ancestry": "half-elf",
+            "gender": "female",
+            "armor": "robes",
+            "shield": false,
+            "weapon": "unarmed",
+            "cloak": "#6d3c6a",
+            "hair": "black",
+            "face": "narrow",
+            "held": "lantern",
+            "head": "hood"
+          }
         }
       ],
       "foes": [
@@ -265,7 +319,23 @@
           "hp": 11,
           "defense": 12,
           "ap": 5,
-          "xp": 40
+          "xp": 40,
+          "figure": {
+            "class": "fighter",
+            "ancestry": "human",
+            "gender": "male",
+            "kit": "sword-and-shield",
+            "weapon": "unarmed",
+            "cloak": "#2d4f88",
+            "hair": "brown",
+            "face": "broad",
+            "facial_hair": "beard",
+            "held": "spear",
+            "head": "kettle-helm",
+            "worn": [
+              "tabard"
+            ]
+          }
         },
         {
           "id": "south-watch",
@@ -278,7 +348,22 @@
           "hp": 11,
           "defense": 12,
           "ap": 5,
-          "xp": 40
+          "xp": 40,
+          "figure": {
+            "class": "fighter",
+            "ancestry": "half-orc",
+            "gender": "female",
+            "kit": "sword-and-shield",
+            "weapon": "unarmed",
+            "cloak": "#2d4f88",
+            "hair": "black",
+            "face": "broad",
+            "held": "spear",
+            "head": "kettle-helm",
+            "worn": [
+              "tabard"
+            ]
+          }
         }
       ],
       "fixture": {
@@ -355,7 +440,23 @@
             "x": 10,
             "y": 7
           },
-          "hp": 4
+          "hp": 4,
+          "figure": {
+            "class": "cleric",
+            "ancestry": "human",
+            "gender": "male",
+            "armor": "leather",
+            "shield": false,
+            "weapon": "unarmed",
+            "cloak": "#d1a532",
+            "hair": "blond",
+            "face": "round",
+            "scar": true,
+            "worn": [
+              "tabard",
+              "arm-sling"
+            ]
+          }
         }
       ],
       "foes": [

@@ -14,7 +14,7 @@ on tile edges so repeated rooms remain readable at native resolution.
 | Window recess | Blue glazing, a pale stone edge and a deep shadow mark one protected walking square. |
 
 The original atlas follows the room specifications in
-[DESIGN.md](../../../DESIGN.md). The source is [draw.py](draw.py). Run
-`python3 art/tiles/signature-encounters/draw.py` from the project root with
-Pillow installed to rebuild both the atlas and the manifest. The renderer uses
+[DESIGN.md](../../../DESIGN.md). The painted tiles in [art/bestiary/sites/signature](../../bestiary/sites/signature/) now draw this room; [tiles.json](../../bestiary/sites/signature/tiles.json) maps each key below to its painted cells. This 32-pixel atlas keeps only the layout, the focus and threat marks, and a fallback for keys without painted art. It is no longer redrawn by script. The creatures now come from their painted sheets in
+[art/bestiary/creatures](../../bestiary/creatures/), and the watch is dressed
+like the heroes. The renderer uses
 the existing founder and civilian assets for the party and rescued figures.

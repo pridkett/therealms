@@ -1,0 +1,21 @@
+################
+#.c..c..c......#
+E.....,,.......#
+#...#..........#
+#...#..........#
+#..............#
+#..............#
+#...#..........#
+#...#..........#
+E..c..c..c.....#
+#.c..c..c......#
+################
+window-recess at column 3, row 2
+window-recess at column 6, row 2
+window-recess at column 9, row 2
+window-recess at column 4, row 10
+window-recess at column 7, row 10
+window-recess at column 10, row 10
+window-recess at column 3, row 11
+window-recess at column 6, row 11
+window-recess at column 9, row 11

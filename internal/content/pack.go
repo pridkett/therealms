@@ -54,6 +54,8 @@ type Creature struct {
 	Pieces       string   `json:"pieces"`
 	Portrait     string   `json:"portrait,omitempty"`
 	Script       string   `json:"script,omitempty"`
+	// Figure draws a person from the heroes' parts instead of Pieces.
+	Figure *Figure `json:"figure,omitempty"`
 }
 
 type Interaction struct {
@@ -83,6 +85,8 @@ type Rules struct {
 	Cues         map[string]bool
 	Width        int
 	Height       int
+	// Figure checks a person's figure against the parts the program has.
+	Figure func(Figure) error
 }
 
 func Load(data []byte, files fs.FS, rules Rules) (Pack, error) {
@@ -150,6 +154,14 @@ func (p Pack) validate(files fs.FS, rules Rules) error {
 			c.HP < 1 || c.Defense < 1 || c.AP < 1 || c.Morale == "" || c.Introduction == "" ||
 			len(c.Actions) == 0 || len(c.Preferences) == 0 {
 			return fmt.Errorf("creature %q has incomplete traits or statistics", id)
+		}
+		if c.Figure != nil {
+			if rules.Figure == nil {
+				return fmt.Errorf("creature %q has a figure, which these rules do not draw", id)
+			}
+			if err := rules.Figure(*c.Figure); err != nil {
+				return fmt.Errorf("creature %q: %w", id, err)
+			}
 		}
 		for _, action := range c.Actions {
 			if !rules.Actions[action] {

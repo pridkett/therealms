@@ -16,16 +16,16 @@ import (
 // showsFallen reports whether actor should be drawn lying down: it is dead
 // and its art has no fallen pose of its own.
 func (a artwork) showsFallen(actor expedition.Actor, threat *expedition.Threat, frame string) bool {
-	if actor.Condition() != expedition.Dead || ambushActorSprite(a.runners, actor) != nil {
+	if actor.Condition() != expedition.Dead || ambushActorSprite(a.runners, actor) != nil || creatureSheetID(actor) != "" {
 		return false
 	}
-	return !strings.HasSuffix(signatureActorFrame(actor, threat, frame), "-fallen")
+	return actor.Figure != nil || !strings.HasSuffix(signatureActorFrame(actor, threat, frame), "-fallen")
 }
 
 // fallen turns a standing figure onto its side, head to the west, or a
-// beast onto its back, and greys it. The body lies along the bottom of the square where its feet
+// beast (a figure wider than tall that is not a person) onto its back, and greys it. The body lies along the bottom of the square where its feet
 // stood, so it stays on its own square.
-func fallen(src *image.RGBA) *image.RGBA {
+func fallen(src *image.RGBA, person bool) *image.RGBA {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	// Where the figure is, so it can be laid down in place.
@@ -41,7 +41,7 @@ func fallen(src *image.RGBA) *image.RGBA {
 	if box.Empty() {
 		return out
 	}
-	if box.Dx() > box.Dy() {
+	if !person && box.Dx() > box.Dy() {
 		// A beast on four legs rolls onto its back, legs in the air.
 		for y := range box.Dy() {
 			for x := range box.Dx() {
@@ -87,9 +87,9 @@ func greyed(c color.RGBA) color.RGBA {
 }
 
 // layDown draws a fallen figure: the standing art, laid on its side.
-func layDown(dst draw.Image, at image.Point, size int, standing func(*image.RGBA)) {
+func layDown(dst draw.Image, at image.Point, size int, person bool, standing func(*image.RGBA)) {
 	tile := image.NewRGBA(image.Rect(0, 0, size, size))
 	standing(tile)
-	lying := fallen(tile)
+	lying := fallen(tile, person)
 	draw.Draw(dst, lying.Bounds().Add(at), lying, image.Point{}, draw.Over)
 }

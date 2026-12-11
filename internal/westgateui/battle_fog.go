@@ -47,10 +47,15 @@ func (a artwork) fogAt(square image.Point, x, y int) color.RGBA {
 }
 
 func (a artwork) paintBattleFog(dst *image.RGBA, at image.Point, square expedition.Point) {
+	a.paintBattleFogAt(dst, at, square, tileSize)
+}
+
+// paintBattleFogAt paints unseen ground on a square of res pixels.
+func (a artwork) paintBattleFogAt(dst *image.RGBA, at image.Point, square expedition.Point, res int) {
 	p := image.Pt(square.X, square.Y)
-	for y := 0; y < tileSize; y++ {
-		for x := 0; x < tileSize; x++ {
-			dst.SetRGBA(at.X+x, at.Y+y, a.fogAt(p, x, y))
+	for y := 0; y < res; y++ {
+		for x := 0; x < res; x++ {
+			dst.SetRGBA(at.X+x, at.Y+y, a.fogAt(p, x*tileSize/res, y*tileSize/res))
 		}
 	}
 }

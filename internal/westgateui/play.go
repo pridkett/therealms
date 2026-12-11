@@ -47,6 +47,7 @@ type board struct {
 	raster         *image.NRGBA
 	where          kitty.FramePlacement
 	background     *image.RGBA
+	occluder       *image.RGBA // raised wall tops, laid over figures behind them
 	repaint        bool
 	statusDirty    bool
 	focusDirty     bool
@@ -90,6 +91,7 @@ type board struct {
 	figureScene  world.WestgateScene
 	figureFrames map[string]string
 	figureArt    map[string]*image.RGBA
+	litArt       map[litKey]*image.RGBA // figures lit where they stand
 }
 
 type animation struct {
@@ -287,10 +289,12 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 			key := groundOf(b.data, b.layout)
 			if b.background == nil || key != b.ground {
 				b.background = b.assets.groundAt(b.data, b.layout.camera, b.layout.tilePixels)
+				b.occluder = b.assets.wallOccluderAt(b.data, b.layout.camera, b.layout.tilePixels)
 				b.ground = key
 			}
 		} else {
 			b.background = b.assets.sceneAt(b.movingScene(), b.layout.camera, overrides, b.layout.tilePixels)
+			b.occluder = nil
 			b.ground = groundKey{}
 		}
 		if b.layout != b.placedView {

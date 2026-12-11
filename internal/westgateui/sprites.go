@@ -22,9 +22,10 @@ import (
 const (
 	zGround int32 = 1 // fallen figures
 	zFigure int32 = 2
-	zAim    int32 = 3 // route dots, aim and threat, over the figures they cross
-	zFocus  int32 = 4
-	zEffect int32 = 5 // shots, strikes and spells, over everything
+	zWall   int32 = 3 // the raised top of a wall, over a figure standing behind it
+	zAim    int32 = 4 // route dots, aim and threat, over the figures they cross
+	zFocus  int32 = 5
+	zEffect int32 = 6 // shots, strikes and spells, over everything
 )
 
 // sheetLimit caps how many squares a sheet keeps. A new sheet carries the

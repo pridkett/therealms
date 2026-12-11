@@ -38,6 +38,12 @@ var ambushRunnerArt = sync.OnceValues(func() ([4]image.Image, error) {
 		at := image.Pt(i%2, i/2).Mul(pixels)
 		sprites[i] = crops.SubImage(image.Rectangle{Min: at, Max: at.Add(image.Pt(pixels, pixels))})
 	}
+	// The bestiary's painted sheets supersede the first roadside masters.
+	for i, id := range []string{"brush-runner", "ridge-runner"} {
+		if idle := sheetPose(id, false, poseIdle); idle != nil {
+			sprites[i], sprites[i+2] = idle, sheetPose(id, false, poseFallen)
+		}
+	}
 	return sprites, nil
 })
 

@@ -38,7 +38,9 @@ type siteAmbience struct {
 		Every int    `json:"every"`
 		Tint  string `json:"tint"`
 	} `json:"lights"`
-	Bird *struct {
+	// Flicker is false where a backdrop's light is daylight, not lamps.
+	Flicker *bool `json:"flicker"`
+	Bird    *struct {
 		Kind   string `json:"kind"`
 		EveryS [2]int `json:"every_s"`
 	} `json:"bird"`
@@ -54,6 +56,8 @@ var ambience = sync.OnceValue(func() ambientConfig {
 	return c
 })
 
+func (s siteAmbience) flickers() bool { return s.Flicker == nil || *s.Flicker }
+
 func cmpOr(n, fallback int) int {
 	if n > 0 {
 		return n
@@ -66,7 +70,7 @@ const (
 	ambientBanner = "banner"
 	ambientLight  = "light"
 	loopFrames    = 4
-	zSky          = 6 // a bird over everything
+	zSky          = 7 // a bird over everything
 )
 
 // ambientLoop is a square of looping art: water, a banner or a light.
@@ -79,6 +83,10 @@ type ambientLoop struct {
 // sceneLoops finds the looping squares in view.
 func sceneLoops(scene world.WestgateScene, camera image.Rectangle) []ambientLoop {
 	site := ambience().Sites[scene.Site]
+	if sceneBackdrop(scene) != nil {
+		// A painted backdrop has its own banners and lamps.
+		site.Banners, site.Lights = nil, nil
+	}
 	var loops []ambientLoop
 	for y := camera.Min.Y; y < camera.Max.Y; y++ {
 		for x := camera.Min.X; x < camera.Max.X; x++ {

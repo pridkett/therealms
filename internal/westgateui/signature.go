@@ -50,21 +50,31 @@ func loadSignatureArt(assets artwork, site string) (artwork, error) {
 		return artwork{}, err
 	}
 	assets.signature, err = loadAtlasFrom(art.SignatureAssets, directory+"tiles.png", manifest.atlasLayout)
+	assets.signature = assets.signature.withPainted("signature")
 	assets.actorSpecs.Animations["troll-rise"] = manifest.Animations["troll-rise"]
 	assets.decals = nil
 	return assets, err
 }
 
-func (a artwork) drawSignatureTerrain(dst draw.Image, at image.Point, palette string, tile expedition.Tile) {
-	floor := palette + "-floor"
-	if tile.Kind == expedition.Wall && tile.Object != "lowered-portcullis" {
-		floor = palette + "-wall"
+// signatureGround is the ground key under a signature-site square.
+func (a artwork) signatureGround(palette string, tile expedition.Tile, face bool) string {
+	if tile.Kind != expedition.Wall || tile.Object != "" {
+		return palette + "-floor"
 	}
-	a.signature.draw(dst, floor, at)
+	// The painted walls are seen from the front, so only a wall with open
+	// floor below it shows its face; the rest of the mass is top.
+	if top := palette + "-wall-top"; !face && len(a.signature.painted[top]) > 0 {
+		return top
+	}
+	return palette + "-wall"
+}
+
+// drawSignatureObject draws a signature square's object or cover.
+func (a artwork) drawSignatureObject(dst draw.Image, at image.Point, palette string, tile expedition.Tile, res int, p expedition.Point) {
 	if tile.Object != "" {
-		a.signature.draw(dst, tile.Object, at)
+		a.signature.drawAt(dst, tile.Object, at, res, p)
 	} else if tile.Cover {
-		a.signature.draw(dst, palette+"-cover", at)
+		a.signature.drawAt(dst, palette+"-cover", at, res, p)
 	}
 }
 

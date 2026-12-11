@@ -2,6 +2,7 @@ package westgateui
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -236,6 +237,11 @@ func founderAccent(palette string) color.RGBA {
 		"slate":  {R: 127, G: 118, B: 167, A: 255},
 	}
 	accent := palettes[palette]
+	var r, g, b uint8
+	if n, _ := fmt.Sscanf(palette, "#%02x%02x%02x", &r, &g, &b); n == 3 {
+		// People in packs may wear any colour; founders keep to the four.
+		accent = color.RGBA{R: r, G: g, B: b, A: 255}
+	}
 	if accent.A == 0 {
 		accent = palettes["river"]
 	}

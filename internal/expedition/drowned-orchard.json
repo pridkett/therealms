@@ -15,7 +15,8 @@
         "name": "Keeper Halwen", "habitat": "Orchard levees and toll bridges", "motive": "Protect the lower houses from the rising water",
         "faction": "orchard-keepers", "hp": 8, "defense": 11, "ap": 5, "morale": "Listens before fighting",
         "target_preferences": ["intruders on the footbridge"], "actions": ["offer_safe_passage", "move", "attack"],
-        "introduction": "The keeper rings her brass bell at the bridge.", "pieces": "orchard-tiles"
+        "introduction": "The keeper rings her brass bell at the bridge.", "pieces": "orchard-tiles",
+        "figure": {"class": "druid", "ancestry": "human", "gender": "female", "armor": "leather", "weapon": "unarmed", "cloak": "#5e7f3c", "hair": "gray", "face": "broad", "scar": true, "faces": "west", "held": "bell-staff", "head": "grey-braids", "worn": ["oilcloth-coat", "slung-rope"]}
       },
       "reed-boar": {
         "name": "Reed boar", "habitat": "Damp orchard brush", "motive": "Drive strangers away from the flooded thicket",
@@ -27,7 +28,8 @@
         "name": "Pruner", "habitat": "Pear rows on the eastern bank", "motive": "Reach the shelter above the flood",
         "faction": "orchard-workers", "hp": 6, "defense": 10, "ap": 3, "morale": "Waits for a guide",
         "target_preferences": ["the dry shelter on the west bank"], "actions": ["move"],
-        "introduction": "A pruner waves through the wet branches.", "pieces": "orchard-tiles"
+        "introduction": "A pruner waves through the wet branches.", "pieces": "orchard-tiles",
+        "figure": {"class": "ranger", "ancestry": "human", "gender": "female", "armor": "leather", "weapon": "unarmed", "cloak": "#a5532d", "hair": "brown", "face": "round", "held": "pruning-hook", "head": "sun-hat", "worn": ["smock"]}
       }
     },
     "interactions": {

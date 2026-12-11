@@ -44,6 +44,7 @@ func runAdministration(ctx context.Context, session *door.Session, base, client 
 		{Key: 'A', Label: "Advance current day"},
 		{Key: 'E', Label: "Edit players"},
 		{Key: 'M', Label: "Mail administration"},
+		{Key: 'Y', Label: "Bestiary"},
 		{Key: 'B', Label: backLabel},
 	}
 	if realm.rootID != "" {
@@ -90,6 +91,8 @@ func runAdministration(ctx context.Context, session *door.Session, base, client 
 			err = runOperatorPlayers(ctx, session, client, worldID, realmName)
 		case 'M':
 			err = runOperatorMail(ctx, session, client, worldID, realmName)
+		case 'Y':
+			err = runOperatorBestiary(session)
 		}
 		if err != nil {
 			return err

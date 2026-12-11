@@ -1,0 +1,17 @@
+################
+#..,.~~..,..####
+#...,.O,..,.####
+#.....~.....####
+#EO,..~.O.,.####
+#...,.~.,...####
+#,...,O,..,.####
+#..,..~....O####
+################
+################
+################
+################
+toll-crossing at column 7, row 3
+orchard-shelter at column 3, row 5
+spillway at column 9, row 5
+maintenance-stair at column 7, row 7
+salvage-basket at column 12, row 8

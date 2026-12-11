@@ -14,8 +14,4 @@ The interaction focus uses open brackets. The threat uses filled triangles. Both
 
 The bollard at (6, 7) and bins at (12, 9) and (13, 9) are art staging choices near the bridge and south-bank engineers. The pin, winch and locker use the expedition's specified positions. Terrain passability in the manifest describes the floor. The scenario assigns fixture footprints, occupants and tactical cover.
 
-Regenerate the original pixel drawings and previews with Python 3 and Pillow.
-
-```sh
-python3 art/tiles/westgate-pump-house/draw.py
-```
+The painted tiles in [art/bestiary/sites/pump-house](../../bestiary/sites/pump-house/) now draw this room; [tiles.json](../../bestiary/sites/pump-house/tiles.json) maps each key below to its painted cells. This 32-pixel atlas keeps only the layout, the focus and threat marks, and a fallback for keys without painted art. It is no longer redrawn by script.

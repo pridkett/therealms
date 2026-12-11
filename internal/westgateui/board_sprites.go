@@ -40,6 +40,9 @@ const (
 	spriteEffect uint32 = 3 << 10 // one per square an effect covers
 	spriteBird   uint32 = 5 << 10
 	spriteLoop   uint32 = 6 << 10 // one per square of water, banner or light
+	spriteWall   uint32 = 7 << 10 // one per figure standing behind a raised wall
+	spriteGlow   uint32 = 8 << 10 // light thrown by lanterns and effects
+	spriteLamp   uint32 = 9 << 10 // flickering painted lamps
 )
 
 // wantSprites reports whether the board can place its figures as sprites:
@@ -121,7 +124,32 @@ func (b *board) boardSprites() []sprite {
 			step := square(walk.to).Sub(at)
 			at = at.Add(image.Pt(int(float64(step.X)*walk.progress+.5), int(float64(step.Y)*walk.progress+.5)))
 		}
-		sprites = append(sprites, sprite{id: figureID(actor.ID), art: b.figureSprite(scene, actor, size), at: at, z: z})
+		sprites = append(sprites, sprite{id: figureID(actor.ID), art: b.litSprite(scene, actor, b.figureSprite(scene, actor, size), size), at: at, z: z})
+		if carriesLight(actor) {
+			if pool := b.glowArt("lantern", lanternLight, 1, size); pool != nil {
+				sprites = append(sprites, sprite{id: spriteGlow + uint32(len(sprites)%512), art: pool, at: at.Sub(image.Pt(size, size)), z: zGround, clip: b.layout.mapPixels})
+			}
+		}
+	}
+	// A raised wall's top stands over the square north of it: lay that
+	// part of the wall over any figure there, so the figure stands behind.
+	if b.occluder != nil {
+		seen := map[expedition.Point]bool{}
+		for _, actor := range sceneFigures(scene, camera) {
+			squares := []expedition.Point{actor.At}
+			if walking && actor.ID == walk.actor {
+				squares = append(squares, walk.to)
+			}
+			for _, p := range squares {
+				if seen[p] || !inView(p) {
+					continue
+				}
+				seen[p] = true
+				if art := occluderSquare(b.occluder, camera, p, size); art != nil {
+					sprites = append(sprites, sprite{id: spriteWall + uint32(len(seen)), art: art, at: square(p), z: zWall})
+				}
+			}
+		}
 	}
 	for i, p := range b.spell.Cells {
 		if inView(p) {
@@ -145,6 +173,10 @@ func (b *board) boardSprites() []sprite {
 			frame := int(now.UnixMilli()/loopGap(l.kind).Milliseconds()) % loopFrames
 			sprites = append(sprites, sprite{id: spriteLoop + uint32(i), art: b.loopDrawings(l, scene.Site, size)[frame], at: square(l.at), z: zGround})
 		}
+		for i, f := range b.lampFlickers(scene, camera, size) {
+			frame := int(now.UnixMilli()/lampGap.Milliseconds()) % len(f.frames)
+			sprites = append(sprites, sprite{id: spriteLamp + uint32(i), art: f.frames[frame], at: square(f.at), z: zGround})
+		}
 	}
 	if at, wing, ok := b.bird.at(time.Now()); ok && b.lively() {
 		sprites = append(sprites, sprite{id: spriteBird, art: b.birdDrawing(b.bird.kind, wing, b.bird.end.X < b.bird.from.X, size), at: at, z: zSky, clip: b.layout.mapPixels})
@@ -153,6 +185,13 @@ func (b *board) boardSprites() []sprite {
 		if e, progress, ok := b.moves.showing(time.Now()); ok {
 			for i, cell := range effectSquares(e, progress, square, inView) {
 				sprites = append(sprites, sprite{id: spriteEffect + uint32(i), art: b.effectSprite(e, progress, size), at: cell, z: zEffect})
+				// The effect lights the floor around it, fading as it ends.
+				if tint, strength, ok := effectLight(e.kind); ok && i < 64 {
+					fade := []float64{1, .7, .4}[min(2, int(progress*3))]
+					if pool := b.glowArt(e.kind+strconv.Itoa(int(fade*10)), tint, strength*fade, size); pool != nil {
+						sprites = append(sprites, sprite{id: spriteGlow + 512 + uint32(i), art: pool, at: cell.Sub(image.Pt(size, size)), z: zGround, clip: b.layout.mapPixels})
+					}
+				}
 			}
 		}
 	}
@@ -340,6 +379,10 @@ func (b *board) boardLoops() []loop {
 	}
 	camera, size, origin := b.layout.camera, b.layout.tilePixels, b.layout.mapPixels.Min
 	var loops []loop
+	for i, f := range b.lampFlickers(b.figureScene, camera, size) {
+		loops = append(loops, loop{id: spriteLamp + uint32(i), key: f.key, frames: f.frames, gap: lampGap,
+			at: origin.Add(image.Pt(f.at.X, f.at.Y).Sub(camera.Min).Mul(size)), z: zGround})
+	}
 	for i, l := range sceneLoops(b.figureScene, camera) {
 		if i >= 1<<10 {
 			break

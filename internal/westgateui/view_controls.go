@@ -3,12 +3,26 @@ package westgateui
 import (
 	"image"
 	"image/color"
+	"image/draw"
 	"slices"
 	"strings"
+
+	imagescale "golang.org/x/image/draw"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/therealms/internal/expedition"
 )
+
+// drawRememberedAt dashes the edge of a remembered square of res pixels.
+func drawRememberedAt(dst *image.RGBA, at image.Point, res int) {
+	if res == tileSize {
+		drawRemembered(dst, at)
+		return
+	}
+	tile := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
+	drawRemembered(tile, image.Point{})
+	imagescale.NearestNeighbor.Scale(dst, image.Rect(0, 0, res, res).Add(at), tile, tile.Bounds(), draw.Over, nil)
+}
 
 func drawRemembered(dst *image.RGBA, at image.Point) {
 	edge := color.RGBA{R: 106, G: 137, B: 148, A: 255}

@@ -68,7 +68,7 @@ func LoadOrchardPack(data []byte) (OrchardPack, error) {
 		return OrchardPack{}, fmt.Errorf("expected one %s pack", OrchardSchema)
 	}
 	manifest, err := content.Load(source.Manifest, art.OrchardAssets, content.Rules{
-		Version: "1.0.0", Width: Width, Height: Height,
+		Version: "1.0.0", Width: Width, Height: Height, Figure: CheckFigure,
 		Actions: map[string]bool{string(Move): true, string(Attack): true, string(OfferSafePassage): true},
 		Interactions: map[string]string{
 			string(FreePin): OrchardStair, string(TurnWinch): OrchardSpillway,
