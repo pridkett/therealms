@@ -35,6 +35,12 @@ func (d direction) dot(o direction) float64 { return d.x*o.x + d.y*o.y }
 type perspective struct {
 	*image.RGBA
 	hits [viewWidth * viewHeight]expedition.Point
+
+	// The view's camera and the nearest wall in each column, so figures can
+	// be projected and hidden behind walls after the scene is painted.
+	eye     direction
+	forward direction
+	walls   [viewWidth]wallHit
 }
 
 func (p *perspective) set(x, y int, c color.RGBA, at expedition.Point) {
@@ -120,7 +126,10 @@ func trace(data world.WestgateScene, origin, ray direction, outdoors bool) wallH
 	return wallHit{depth: viewFar}
 }
 
-func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, facing int, overrides map[string]string) *perspective {
+// firstPerson paints the view from eye. With live set, the actors are left
+// out of the picture, though clicking them still finds their squares: the
+// board shows them as sprites instead.
+func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, facing int, overrides map[string]string, live bool) *perspective {
 	view := &perspective{RGBA: image.NewRGBA(image.Rect(0, 0, viewWidth, viewHeight))}
 	outdoors := data.Outdoors || outdoorSite(data.Site)
 	palette := scenePalette(data)
@@ -199,21 +208,23 @@ func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, fac
 			view.set(x, y, shade(surface, depth), p)
 		}
 	}
-	a.perspectiveFigures(view, data, eye, forward, walls, overrides)
+	view.eye, view.forward, view.walls = origin, forward, walls
+	a.perspectiveFigures(view, data, eye, forward, walls, overrides, live)
 	return view
 }
 
 type billboard struct {
 	at       expedition.Point
+	actor    bool
 	distance float64
 	center   int
 	image    *image.RGBA
 	bottom   int
 }
 
-func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene, eye expedition.Point, forward direction, walls [viewWidth]wallHit, overrides map[string]string) {
+func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene, eye expedition.Point, forward direction, walls [viewWidth]wallHit, overrides map[string]string, live bool) {
 	var figures []billboard
-	add := func(p expedition.Point, paint func() *image.RGBA) {
+	add := func(p expedition.Point, actor bool, paint func() *image.RGBA) {
 		offset := direction{float64(p.X - eye.X), float64(p.Y - eye.Y)}
 		depth := offset.dot(forward)
 		if depth <= 0 || depth >= viewFar {
@@ -233,7 +244,7 @@ func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene,
 				}
 			}
 		}
-		figures = append(figures, billboard{p, depth, center, picture, bottom})
+		figures = append(figures, billboard{p, actor, depth, center, picture, bottom})
 	}
 	for y, row := range data.Tiles {
 		for x, tile := range row {
@@ -242,7 +253,7 @@ func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene,
 				continue
 			}
 			if _, feature := terrain(tile, p, data); feature != "" {
-				add(p, func() *image.RGBA {
+				add(p, false, func() *image.RGBA {
 					img := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
 					a.room.draw(img, feature, image.Point{})
 					return img
@@ -254,14 +265,7 @@ func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene,
 		if actor.Escaped || actor.Destroyed || actor.Crew == expedition.Safe {
 			continue
 		}
-		add(actor.At, func() *image.RGBA {
-			if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
-				return renderBattleIcon(look)
-			}
-			img := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
-			a.drawActor(img, image.Point{}, actor, data.Threat, overrides[actor.ID])
-			return img
-		})
+		add(actor.At, true, func() *image.RGBA { return a.billboardArt(data, actor, overrides[actor.ID]) })
 	}
 	slices.SortStableFunc(figures, func(a, b billboard) int { return cmp.Compare(b.distance, a.distance) })
 	for _, figure := range figures {
@@ -275,7 +279,12 @@ func (a artwork) perspectiveFigures(view *perspective, data world.WestgateScene,
 			}
 			for y := max(0, top); y < min(viewHeight, floor); y++ {
 				c := figure.image.RGBAAt((x-left)*pixels/side, (y-top)*pixels/side)
-				if c.A >= 128 {
+				if c.A < 128 {
+					continue
+				}
+				if live && figure.actor {
+					view.hits[y*viewWidth+x] = figure.at
+				} else {
 					view.set(x, y, shade(c, figure.distance), figure.at)
 				}
 			}
@@ -300,4 +309,14 @@ func (p *perspective) mark(dst *image.RGBA, focus expedition.Point, path, area [
 			}
 		}
 	}
+}
+
+// billboardArt is the picture a figure shows in first person.
+func (a artwork) billboardArt(data world.WestgateScene, actor expedition.Actor, frame string) *image.RGBA {
+	if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
+		return renderBattleIcon(look)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
+	a.drawActor(img, image.Point{}, actor, data.Threat, frame)
+	return img
 }
