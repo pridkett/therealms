@@ -176,3 +176,65 @@ func TestSignatureSightMatchesTheFirstPersonView(t *testing.T) {
 		}
 	}
 }
+
+func TestSignatureTanneryEndsWhenSellaReachesTheDoor(t *testing.T) {
+	state, err := NewSignature(TannerySite, SignatureSouth, nil, 1, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := battle{state: state}
+	sella := b.actor("sella")
+	sella.Crew, sella.Escaped = Safe, true
+	b.finishSignatureIfDone()
+	if b.state.Result == nil || b.state.Result.Outcome != Departed || b.state.Result.CrewSaved != 1 {
+		t.Fatalf("the tannery should end once Sella is safe: %+v", b.state.Result)
+	}
+	if len(b.state.Result.Awards) == 0 {
+		t.Fatal("the company should share the combat award")
+	}
+}
+
+func TestSignatureTanneryEndsWhenTheTrollStaysDown(t *testing.T) {
+	state, err := NewSignature(TannerySite, SignatureSouth, nil, 1, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := battle{state: state}
+	troll, hero := b.actor("vat-troll"), b.actor(state.Active)
+	b.damage(hero.ID, troll, troll.HP, "Ida lands a clean hit.")
+	b.finishSignatureIfDone()
+	if b.state.Result != nil {
+		t.Fatal("a troll that is due to rise has not been beaten")
+	}
+	b.state.Round++
+	b.signatureRise(troll)
+	b.damage(hero.ID, troll, troll.HP, "The vat troll falls again.")
+	b.finishSignatureIfDone()
+	if b.state.Result == nil || b.state.Result.Outcome != Departed || b.state.Result.CrewSaved != 1 {
+		t.Fatalf("the tannery should end once the troll stays down: %+v", b.state.Result)
+	}
+}
+
+func TestSignatureTrollRiseIsHeardOutOfSight(t *testing.T) {
+	state, err := NewSignature(TannerySite, SignatureNorth, nil, 1, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := battle{state: state}
+	troll, hero := b.actor("vat-troll"), b.actor(state.Active)
+	b.damage(hero.ID, troll, troll.HP, "Ida lands a clean hit.")
+	b.state.Round++
+	troll.At = Point{14, 10}
+	before := b.state
+	if !b.signatureRise(troll) || b.state.signatureSight(troll.At) {
+		t.Fatal("the troll should rise out of the company's sight")
+	}
+	visible := SignatureEvents(before, b.state, b.events)
+	if !slices.ContainsFunc(visible, func(e Event) bool { return e.Kind == "troll_stirs" }) ||
+		slices.ContainsFunc(visible, func(e Event) bool { return e.Kind == "troll_rose" }) {
+		t.Fatalf("the company should hear the troll, not see it: %+v", visible)
+	}
+	if troll.Name != "Vat troll (risen)" {
+		t.Fatalf("the risen troll should be marked as the same troll: %q", troll.Name)
+	}
+}

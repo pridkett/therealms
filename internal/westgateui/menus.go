@@ -147,12 +147,6 @@ func showRoster(session *door.Session, scene world.WestgateScene) error {
 	return err
 }
 
-func showResult(session *door.Session, scene world.WestgateScene) error {
-	menu := resultMenu(scene)
-	_, err := screen.Choose(menuPort{session}, session.GetKey, menu)
-	return err
-}
-
 func resultMenu(scene world.WestgateScene) screen.Menu {
 	outcome := scene.Result
 	crossing := "Channel still flooded"
@@ -174,11 +168,15 @@ func resultMenu(scene world.WestgateScene) screen.Menu {
 			info = []string{"The company broke away from the attackers."}
 		}
 	} else if signaturePalette(scene.Site) != "" {
-		title = scene.Title + " report"
-		info = []string{fmt.Sprintf("People brought to safety: %d", outcome.CrewSaved)}
-		if outcome.Outcome == expedition.Departed {
-			info = append(info, "The company completed its objective.")
+		switch outcome.Outcome {
+		case expedition.Departed:
+			title = scene.Title + ": mission complete"
+		case expedition.Defeated:
+			title = scene.Title + ": the company fell"
+		default:
+			title = scene.Title + ": the company withdrew"
 		}
+		info = signatureReport(scene)
 	} else if scene.ReliefCrew {
 		inspection := "Inspection lever still needs testing."
 		if scene.LeverTested {
@@ -194,8 +192,8 @@ func resultMenu(scene world.WestgateScene) screen.Menu {
 		combat = combat.Add(award.CombatExperience())
 		mission = mission.Add(award.MissionExperience())
 	}
-	if combat.Numerator > 0 || mission.Numerator > 0 {
-		info = append(info, fmt.Sprintf("Party XP earned: %s combat · %s mission", combat, mission))
+	if line := experienceLine(combat, mission); line != "" {
+		info = append(info, line)
 	}
 	for _, item := range outcome.Items {
 		info = append(info, "Recovered: "+item.Name)
@@ -203,11 +201,26 @@ func resultMenu(scene world.WestgateScene) screen.Menu {
 	if outcome.Reprieved != "" {
 		info = append(info, "A survivor wakes at the town temple.")
 	}
-	next := "Back to your ruler"
+	next := "Continue"
 	if scene.Site == expedition.AmbushSite {
 		next = "Continue overland"
 	}
 	return screen.Menu{
 		Title: title, Info: info, Items: []screen.Item{{Key: 'B', Label: next}}, Theme: screen.Amber,
 	}
+}
+
+// experienceLine says what the company learned, in words. Mission experience
+// is the bonus some contracts pay for finishing the job; it is left out when
+// the contract pays none.
+func experienceLine(combat, mission founder.Experience) string {
+	switch {
+	case combat.Numerator > 0 && mission.Numerator > 0:
+		return fmt.Sprintf("The company earns %s experience from the fighting and %s more for finishing the job.", combat, mission)
+	case combat.Numerator > 0:
+		return fmt.Sprintf("The company earns %s experience from the fighting, shared among those who walked out.", combat)
+	case mission.Numerator > 0:
+		return fmt.Sprintf("The company earns %s experience for finishing the job.", mission)
+	}
+	return ""
 }

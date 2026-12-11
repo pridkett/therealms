@@ -461,7 +461,7 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 		b.moveAlong(actor, path)
 		b.observeInspectionRack()
 		b.finishDuelIfDecided()
-		b.finishAmbushIfWon()
+		b.finishSignatureIfDone()
 		if b.state.Result == nil && actor.Condition() != Conscious {
 			b.advance()
 		}
@@ -473,7 +473,7 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 	}
 	b.execute(actor, command.Kind, selected)
 	b.finishDuelIfDecided()
-	b.finishAmbushIfWon()
+	b.finishSignatureIfDone()
 	return b.applied(s)
 }
 

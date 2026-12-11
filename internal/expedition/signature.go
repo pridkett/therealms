@@ -256,7 +256,15 @@ func (b *battle) signatureRise(actor *Actor) bool {
 	}
 	s.Revived, s.RevivalRound = true, 0
 	actor.HP = actor.MaxHP
-	b.emit("troll_rose", actor.ID, "", actor.At, 0, "The vat troll heaves itself up behind the line.", "chain-strain")
+	actor.Name = "Vat troll (risen)"
+	b.emit("troll_rose", actor.ID, "", actor.At, 0,
+		"The vat troll you cut down drags itself back up out of the sludge, its wounds knitting shut. "+
+			"It is the same beast, and it is on its feet again.", "chain-strain")
+	if !b.state.signatureSight(actor.At) {
+		// Out of sight, the company still hears it get up.
+		b.emit("troll_stirs", "", "", Point{}, 0,
+			"Somewhere in the smoke, something heavy hauls itself out of a vat. The troll you felled is moving again.", "chain-strain")
+	}
 	return true
 }
 
