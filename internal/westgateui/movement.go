@@ -14,7 +14,17 @@ const stepDuration = 110 * time.Millisecond
 
 type moveStep struct {
 	actor string
+	from  expedition.Point // where the figure stands when the step begins
 	at    expedition.Point
+	start time.Duration // from the start of the playback
+}
+
+// glide is a step in progress: the figure is part way from one square to
+// the next.
+type glide struct {
+	actor    string
+	from, to expedition.Point
+	progress float64 // 0 at from, approaching 1 at to
 }
 
 // movePlayback walks figures across the board one square at a time instead
@@ -25,6 +35,7 @@ type movePlayback struct {
 	steps   []moveStep
 	last    map[string]int
 	started time.Time
+	length  time.Duration // when the last slot ends
 }
 
 func newMovePlayback(before []expedition.Actor, after world.WestgateScene, events []expedition.Event) *movePlayback {
@@ -50,8 +61,15 @@ func newMovePlayback(before []expedition.Actor, after world.WestgateScene, event
 				p.origin[event.Actor] = event.At
 			}
 		}
+		from, walked := p.origin[event.Actor], false
+		for i := len(p.steps) - 1; i >= 0 && !walked; i-- {
+			if p.steps[i].actor == event.Actor {
+				from, walked = p.steps[i].at, true
+			}
+		}
 		p.last[event.Actor] = len(p.steps)
-		p.steps = append(p.steps, moveStep{actor: event.Actor, at: event.At})
+		p.steps = append(p.steps, moveStep{actor: event.Actor, from: from, at: event.At, start: p.length})
+		p.length += stepDuration
 	}
 	if len(p.steps) == 0 {
 		return nil
@@ -62,8 +80,27 @@ func newMovePlayback(before []expedition.Actor, after world.WestgateScene, event
 
 // step reports how many moves have played; it equals len(steps) when done.
 func (p *movePlayback) step(now time.Time) int {
-	return min(len(p.steps), int(now.Sub(p.started)/stepDuration))
+	elapsed := now.Sub(p.started)
+	n := 0
+	for n < len(p.steps) && p.steps[n].start+stepDuration <= elapsed {
+		n++
+	}
+	return n
 }
+
+// gliding is the step under way at now, if any.
+func (p *movePlayback) gliding(now time.Time) (glide, bool) {
+	elapsed := now.Sub(p.started)
+	n := p.step(now)
+	if n >= len(p.steps) || elapsed < p.steps[n].start {
+		return glide{}, false
+	}
+	s := p.steps[n]
+	return glide{actor: s.actor, from: s.from, to: s.at, progress: float64(elapsed-s.start) / float64(stepDuration)}, true
+}
+
+// done reports whether every slot has played.
+func (p *movePlayback) done(now time.Time) bool { return now.Sub(p.started) >= p.length }
 
 // scene places every moving figure where it stands after the first n steps.
 // A figure that is still walking stays on the board even if its final

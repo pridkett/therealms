@@ -74,6 +74,7 @@ type board struct {
 	// markers are placed over it from a sprite sheet.
 	sprites      spriteLayer
 	spriteMode   bool
+	motionDirty  bool // sprites moved between frames of a playback
 	paintFigures bool // paint figures into the image even where sprites work
 	ground       groundKey
 	figureScene  world.WestgateScene
@@ -203,7 +204,7 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 		if b.data.Result != nil && b.menuKind != "report" && b.moves == nil {
 			return nil
 		}
-		key, ready, err := b.port.KeyWithin(50 * time.Millisecond)
+		key, ready, err := b.port.KeyWithin(b.motionWait())
 		if err != nil {
 			return err
 		}
@@ -218,6 +219,8 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 			discardPointer = false
 			if b.animationFrame() != b.lastFrame || b.moves != nil && b.moves.step(time.Now()) != b.movesShown {
 				b.repaint, b.focusDirty = true, true
+			} else if b.moves != nil && b.spriteMode {
+				b.motionDirty = true
 			}
 			continue
 		}
@@ -288,6 +291,11 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 	}
 	if b.statusDirty {
 		return b.paintStatus()
+	}
+	if b.motionDirty {
+		// Only sprites moved: the board image is unchanged.
+		b.motionDirty = false
+		return b.presentSprites()
 	}
 	return nil
 }
