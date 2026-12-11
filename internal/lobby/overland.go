@@ -9,6 +9,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/pointer"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
@@ -44,12 +45,13 @@ type overlandMap struct {
 	neighbors map[travel.Hex]int
 	weighted  bool
 	notice    string
+	ground    *overlandGroundCache
 }
 
 func newOverlandMap(view world.TravelView, base screen.Menu, tiles []frontier.Tile, notice string, sites ...world.Settlement) overlandMap {
 	m := overlandMap{view: view, base: base, notice: notice,
 		terrain: make(map[travel.Hex]frontier.Tile, len(tiles)), neighbors: make(map[travel.Hex]int, len(view.Neighbors)),
-		sites: make(map[travel.Hex]world.Settlement, len(sites))}
+		sites: make(map[travel.Hex]world.Settlement, len(sites)), ground: &overlandGroundCache{}}
 	if view.Settlement != nil {
 		m.sites[view.Settlement.At] = *view.Settlement
 	}
@@ -107,6 +109,9 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 			}
 			for {
 				key, err := terminal.GetKey()
+				if err == nil {
+					key, err = pointer.Latest(terminal, key)
+				}
 				if err != nil {
 					return err
 				}

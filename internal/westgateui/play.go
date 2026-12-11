@@ -17,6 +17,7 @@ import (
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/pointer"
 	"github.com/pridkett/therealms/internal/realmspaint"
 	"github.com/pridkett/therealms/world"
 	imagescale "golang.org/x/image/draw"
@@ -195,6 +196,13 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 		if err != nil {
 			return err
 		}
+		if ready {
+			// Answer only the newest of a burst of pointer moves: each one
+			// can preview a route and repaint the whole board.
+			if key, err = pointer.Latest(b.port, key); err != nil {
+				return err
+			}
+		}
 		if !ready {
 			discardPointer = false
 			if b.animationFrame() != b.lastFrame {
@@ -273,6 +281,11 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 		b.projection.mark(frame, b.focus, b.path.Steps, b.spell.Cells, b.data.Threat)
 		return b.drawMap(terminal, frame)
 	}
+	return b.drawMap(terminal, b.renderTactical())
+}
+
+// renderTactical draws the route, aim and focus over the tactical scene.
+func (b *board) renderTactical() *image.RGBA {
 	camera := b.layout.camera
 	frame := image.NewRGBA(b.background.Bounds())
 	draw.Draw(frame, frame.Bounds(), b.background, image.Point{}, draw.Src)
@@ -286,7 +299,7 @@ func (b *board) paintMap(terminal *screen.KittyScreen) error {
 	outlineAim(overlay, camera, b.spell.Cells)
 	b.assets.room.draw(overlay, "focus", tileOffset(camera, b.focus))
 	imagescale.NearestNeighbor.Scale(frame, frame.Bounds(), overlay, overlay.Bounds(), draw.Over, nil)
-	return b.drawMap(terminal, frame)
+	return frame
 }
 
 func (b *board) drawMap(terminal *screen.KittyScreen, frame image.Image) error {
