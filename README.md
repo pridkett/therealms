@@ -268,6 +268,10 @@ layout, interaction definitions, and art revision. MCP callers can set
 `site` to `drowned-orchard` on `start_expedition`, `get_scene`, `inspect_map`,
 `preview_move`, `preview_spell`, or `act`.
 
+The Cinder Tannery, Lantern Archive, Bellwater Ferry Fort and Sunbreak
+Audience Hall take their maps and words from an installable
+[signature pack](SIGNATURE-ENCOUNTERS.md#editing-the-sites), installed the same way.
+
 See the [Westgate release playtest](PLAYTEST.md) for the launch harness, terminal measurements, and replay checks.
 
 Open **Encounter sites** from the ruler menu for Cinder Tannery, Lantern

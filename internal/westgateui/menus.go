@@ -3,6 +3,7 @@ package westgateui
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/pridkett/doorgames-common/door"
@@ -155,7 +156,10 @@ func resultMenu(scene world.WestgateScene) screen.Menu {
 	}
 	info := []string{fmt.Sprintf("Engineers safe: %d of 2", outcome.CrewSaved), crossing}
 	title := "Westgate expedition report"
-	if scene.Site == world.OrchardSite {
+	if outcome.Headline != "" {
+		// The pack the encounter started from tells its ending.
+		title, info = outcome.Headline, slices.Clone(outcome.Story)
+	} else if scene.Site == world.OrchardSite {
 		title, info = orchardResult(scene)
 	} else if scene.Site == expedition.AmbushSite {
 		title = scene.Title + " report"
@@ -168,15 +172,12 @@ func resultMenu(scene world.WestgateScene) screen.Menu {
 			info = []string{"The company broke away from the attackers."}
 		}
 	} else if signaturePalette(scene.Site) != "" {
-		switch outcome.Outcome {
-		case expedition.Departed:
-			title = scene.Title + ": mission complete"
-		case expedition.Defeated:
-			title = scene.Title + ": the company fell"
-		default:
-			title = scene.Title + ": the company withdrew"
+		// A report saved before endings came from packs.
+		title = scene.Title + " report"
+		info = []string{fmt.Sprintf("People brought to safety: %d", outcome.CrewSaved)}
+		if outcome.Outcome == expedition.Departed {
+			info = append(info, "The company completed its objective.")
 		}
-		info = signatureReport(scene)
 	} else if scene.ReliefCrew {
 		inspection := "Inspection lever still needs testing."
 		if scene.LeverTested {

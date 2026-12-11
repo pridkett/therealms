@@ -397,8 +397,8 @@ func (s State) actorsDrakeConcealed() bool {
 func reachableExit(s State, a Actor) (Point, bool) {
 	routes := [][]Point{loadingExits, galleryExits}
 	if s.Signature != nil {
-		layout, _ := signatureLayoutFor(s.Signature.Site)
-		routes = [][]Point{layout.exits[:]}
+		layout := s.Signature.layout()
+		routes = [][]Point{layout.Exits[:]}
 	} else if s.Orchard != nil {
 		routes = [][]Point{{point(s.Orchard.Pack.Layout.Exit)}}
 	}
@@ -667,11 +667,11 @@ func actions(s State) []Command {
 		}
 	}
 	if s.Signature != nil {
-		layout, _ := signatureLayoutFor(s.Signature.Site)
-		if layout.feature != "" {
-			addAction(layout.feature, layout.object)
+		layout := s.Signature.layout()
+		if layout.Fixture != nil {
+			addAction(layout.Fixture.Feature, layout.Fixture.Object)
 		}
-		if layout.ID == LibrarySite {
+		if layout.Ledger != nil {
 			addAction(RecoverLedger, "tide-ledger")
 		}
 	} else if s.Orchard != nil {

@@ -182,11 +182,11 @@ var OrchardGrounds = travel.Hex{Q: 2}
 
 func (s State) rescueComplete() bool {
 	if s.Signature != nil {
-		layout, _ := signatureLayoutFor(s.Signature.Site)
+		layout := s.Signature.layout()
 		if layout.ID == AmbushSite {
 			return !slices.ContainsFunc(s.Actors, activeAmbusher)
 		}
-		return s.savedCrew() == len(layout.crew) && (layout.ID != LibrarySite || s.Signature.Ledger)
+		return s.savedCrew() == len(layout.Crew) && (layout.Ledger == nil || s.Signature.Ledger)
 	}
 	if s.Orchard != nil {
 		return s.CrossingOpen && s.savedCrew() == 2 && (!s.ReliefCrew || s.LeverTested)

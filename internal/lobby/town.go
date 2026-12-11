@@ -13,7 +13,6 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
-	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/westgateui"
@@ -510,7 +509,7 @@ func showAdventurerRetinue(ctx context.Context, terminal *door.Session, client *
 		case where == world.OrchardSite:
 			where = "With the company at Drowned Orchard"
 		default:
-			if site, ok := expedition.SignatureSiteByID(where); ok {
+			if site, ok := signatureSiteByID(where); ok {
 				where = "With the company at " + site.Name
 			}
 		}

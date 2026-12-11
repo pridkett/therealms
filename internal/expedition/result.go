@@ -3,18 +3,20 @@ package expedition
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 func (b *battle) escape(actor *Actor, exit Point) {
 	actor.Escaped, actor.AP, actor.GuardAP = true, 0, 0
 	place := "pump house"
-	if b.state.Signature != nil {
-		layout, _ := signatureLayoutFor(b.state.Signature.Site)
-		place = layout.Name
-	} else if b.state.Orchard != nil {
+	if b.state.Orchard != nil {
 		place = "orchard"
 	}
-	b.emit("adventurer_escaped", actor.ID, "", exit, 0, actor.Name+" leaves the "+place+".", "")
+	text := actor.Name + " leaves the " + place + "."
+	if b.state.Signature != nil {
+		text = b.state.Signature.layout().say("escaped", actor.Name)
+	}
+	b.emit("adventurer_escaped", actor.ID, "", exit, 0, text, "")
 	b.carryCasualties()
 	b.advance()
 }
@@ -69,7 +71,7 @@ func (b *battle) finishSignatureIfDone() {
 			crew := &b.state.Actors[i]
 			if crew.Team == Crew && crew.Crew != Safe && crew.Condition() == Conscious && !crew.Escaped {
 				crew.Crew, crew.Escaped = Safe, true
-				b.emit("crew_safe", crew.ID, "", crew.At, 0, crew.Name+" is safe now that the room is clear.", "notification")
+				b.emit("crew_safe", crew.ID, "", crew.At, 0, s.layout().say("crew_safe_clear", crew.Name), "notification")
 			}
 		}
 	}
@@ -148,19 +150,9 @@ func (b *battle) finish(outcome Outcome) {
 	}
 	b.state.Active = ""
 	b.state.Result = result
-	if b.state.Signature != nil && b.state.Signature.Site == AmbushSite {
-		message := "The company breaks away from the attackers."
-		if outcome == Departed {
-			message = "The attackers are down. The trail is clear."
-		} else if outcome == Defeated {
-			message = "The attackers overrun the company."
-		}
-		b.emit("expedition_finished", "", "", Point{}, 0, message, "notification")
-		return
-	}
 	if b.state.Signature != nil {
-		b.emit("expedition_finished", "", "", Point{}, result.CrewSaved,
-			fmt.Sprintf("People brought to safety: %d.", result.CrewSaved), "notification")
+		result.Headline, result.Story = b.state.Signature.layout().ending(*result, b.state.Actors)
+		b.emit("expedition_finished", "", "", Point{}, result.CrewSaved, strings.Join(result.Story, " "), "notification")
 		return
 	}
 	if b.state.Orchard != nil {

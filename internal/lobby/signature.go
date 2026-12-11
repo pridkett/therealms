@@ -13,7 +13,7 @@ import (
 )
 
 func runSignatureSites(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, useCompany bool, sound *doorsound.Player) error {
-	sites := expedition.SignatureSites()
+	sites := refreshSignatureSites(ctx, client, scope)
 	items := make([]screen.Item, 0, len(sites)+1)
 	for i, site := range sites {
 		items = append(items, screen.Item{Key: byte('1' + i), Label: site.Name, Detail: site.Objective})

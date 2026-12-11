@@ -145,8 +145,8 @@ func (b *battle) guideEngineer(actor *Actor) {
 	}
 	exits, destination := loadingExits, "the loading doors"
 	if b.state.Signature != nil {
-		layout, _ := signatureLayoutFor(b.state.Signature.Site)
-		exits, destination = layout.exits[:], "the western exits"
+		layout := b.state.Signature.layout()
+		exits, destination = layout.Exits[:], ""
 	} else if b.state.Orchard != nil {
 		exits, destination = []Point{point(b.state.Orchard.Pack.Layout.Shelter)}, "the orchard shelter"
 	}
@@ -155,7 +155,11 @@ func (b *battle) guideEngineer(actor *Actor) {
 	}
 	if actor.Condition() == Conscious && slices.Contains(exits, actor.At) {
 		actor.Crew, actor.Escaped = Safe, true
-		b.emit("crew_safe", actor.ID, "", actor.At, 0, actor.Name+" reaches safety at "+destination+".", "notification")
+		text := actor.Name + " reaches safety at " + destination + "."
+		if b.state.Signature != nil {
+			text = b.state.Signature.layout().say("crew_safe", actor.Name)
+		}
+		b.emit("crew_safe", actor.ID, "", actor.At, 0, text, "notification")
 	}
 }
 

@@ -50,6 +50,16 @@ func runContent(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
+		if packSchema(data) == expedition.SignatureSchema {
+			if _, err := expedition.LoadSignaturePack(data); err != nil {
+				return err
+			}
+			installed, err := client.InstallSignaturePack(ctx, world.SignaturePackInstall{WorldID: *worldID, Source: data})
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(os.Stdout).Encode(installed)
+		}
 		if isOrchardBundle(data) {
 			if _, err := expedition.LoadOrchardPack(data); err != nil {
 				return err
@@ -103,6 +113,16 @@ func checkContent(args []string) error {
 		if readErr != nil {
 			return readErr
 		}
+		if packSchema(data) == expedition.SignatureSchema {
+			pack, err := expedition.LoadSignaturePack(data)
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(os.Stdout).Encode(struct {
+				Version string   `json:"version"`
+				Sites   []string `json:"sites"`
+			}{pack.Version, siteNames(pack)})
+		}
 		if isOrchardBundle(data) {
 			orchard, err := expedition.LoadOrchardPack(data)
 			if err != nil {
@@ -119,6 +139,21 @@ func checkContent(args []string) error {
 }
 
 func isOrchardBundle(data []byte) bool {
+	return packSchema(data) == expedition.OrchardSchema
+}
+
+func packSchema(data []byte) string {
 	var header struct{ Schema string }
-	return json.Unmarshal(data, &header) == nil && header.Schema == expedition.OrchardSchema
+	if json.Unmarshal(data, &header) != nil {
+		return ""
+	}
+	return header.Schema
+}
+
+func siteNames(pack expedition.SignaturePack) []string {
+	var names []string
+	for _, site := range pack.Sites {
+		names = append(names, site.Name)
+	}
+	return names
 }
