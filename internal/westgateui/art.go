@@ -354,9 +354,10 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 
 func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actorOverrides map[string]string, size int) *image.RGBA {
 	dst := a.groundAt(data, camera, size)
+	a.drawLanternLight(dst, data, camera, size)
 	for _, actor := range sceneFigures(data, camera) {
 		at := image.Pt((actor.At.X-camera.Min.X)*size, (actor.At.Y-camera.Min.Y)*size)
-		tile := a.figureTile(data, actor, actorOverrides[actor.ID], size)
+		tile := a.litFigure(data, actor.At, a.figureTile(data, actor, actorOverrides[actor.ID], size), size)
 		draw.Draw(dst, tile.Bounds().Add(at), tile, image.Point{}, draw.Over)
 	}
 	if walls := a.wallOccluderAt(data, camera, size); walls != nil {

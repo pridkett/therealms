@@ -91,6 +91,7 @@ type board struct {
 	figureScene  world.WestgateScene
 	figureFrames map[string]string
 	figureArt    map[string]*image.RGBA
+	litArt       map[litKey]*image.RGBA // figures lit where they stand
 }
 
 type animation struct {

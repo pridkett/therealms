@@ -26,6 +26,9 @@ const backdropTop = sheetCell
 type backdrop struct {
 	ground, front, light *image.RGBA
 	walls                []string // guide.txt's rows, to check the board matches
+
+	lampsOnce sync.Once
+	lamps     []expedition.Point // squares where painted lamps shine brightest
 }
 
 var backdrops sync.Map // folder → *backdrop, or nil where there is none
@@ -76,6 +79,11 @@ func (a artwork) backdropFor(data world.WestgateScene) *backdrop {
 	if len(a.room.overrides) > 0 || len(a.signature.overrides) > 0 {
 		return nil
 	}
+	return sceneBackdrop(data)
+}
+
+// sceneBackdrop is backdropFor without regard to installed art.
+func sceneBackdrop(data world.WestgateScene) *backdrop {
 	if data.Site == expedition.AmbushSite || data.Site == world.DuelSite || len(data.Tiles) != expedition.Height {
 		return nil
 	}

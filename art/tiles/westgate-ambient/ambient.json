@@ -2,7 +2,7 @@
   "water": {"gap_ms": 260},
   "breath": {"period_ms": 2800},
   "sites": {
-    "sunbreak-hall": {"banners": {"every": 3, "colors": ["#8e2b27", "#d8b45a"]}},
+    "sunbreak-hall": {"banners": {"every": 3, "colors": ["#8e2b27", "#d8b45a"]}, "flicker": false},
     "bellwater-fort": {
       "banners": {"every": 4, "colors": ["#2c5878", "#e6dfca"]},
       "bird": {"kind": "gull", "every_s": [35, 80]}
