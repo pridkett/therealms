@@ -239,9 +239,17 @@ the doorgames-common session. See also
   least recently used one.
 - **Music bus.** Only terminals that negotiate the `rg-mix-1` extension have
   one. These include the Renegade web terminal and TAP-enabled Ghostty. Music
-  is Ogg Opus at 48 kHz, mono or stereo, ≤ 60 s and ≤ 1 MiB, and loops with
-  `L=forever`. Without the extension, music stays silent and effects behave
-  exactly as before.
+  is Ogg Opus at 48 kHz, mono or stereo, ≤ 180 s and ≤ 1 MiB (48 kbps stereo
+  fits), and loops with `L=forever`. Without the extension, music stays
+  silent and effects behave exactly as before.
+- **Music pools.** A looping track may list `variants` in score.json: more
+  takes of the same piece. The player starts a scene on a random take and,
+  as it nears its end, crossfades (the track's `fade_ms`, at least 3 s) into
+  the next. It checks the clock once a second while the caller waits at a
+  prompt, and on every settled frame. At most two takes are resident: the
+  one playing and the one fading in. A one-take track simply loops, as
+  before. Generating music costs little compared to composing it, so keep
+  every take that fits and reject only the ones that miss.
 - **Failure.** Any write failure silences the rest of the connection. A
   hangup still follows the normal reconnect rule.
 - **Mute.** `S` on the battle board toggles all sound and stops the music

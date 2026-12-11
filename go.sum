@@ -50,8 +50,16 @@ github.com/pridkett/agentterm v0.0.0-20261211131626-470a1d9c46a3 h1:vm/xfnRT1mnj
 github.com/pridkett/agentterm v0.0.0-20261211131626-470a1d9c46a3/go.mod h1:Ug2jbpdZVNBkKCdWrliHx35T9hqxPrOidEvSWoVMwaA=
 github.com/pridkett/bbs-common v0.7.1-0.20261211032428-1e4c60024638 h1:uSbbsm4yaH3Cye6Zz4ag6OFUTUo25jlOsaM1zrpzMl4=
 github.com/pridkett/bbs-common v0.7.1-0.20261211032428-1e4c60024638/go.mod h1:qbMjiEChrJ2/dJzq5tHBJlQyF6dl390TSh2o7SlGDBk=
+github.com/pridkett/bbs-common v0.7.1-0.20261211221258-7ae4b2a4ef8c h1:Q3Ok9NDT7+bNfYZ5kzz+KPu64RKrsShHM4Hy3jG7nik=
+github.com/pridkett/bbs-common v0.7.1-0.20261211221258-7ae4b2a4ef8c/go.mod h1:qbMjiEChrJ2/dJzq5tHBJlQyF6dl390TSh2o7SlGDBk=
+github.com/pridkett/bbs-common v0.7.1-0.20261211222125-b8374dde4224 h1:/px934M0rIByXS3/Nrm+GL7Y3NPqxk0ngFzkqIRoyXg=
+github.com/pridkett/bbs-common v0.7.1-0.20261211222125-b8374dde4224/go.mod h1:CAA5OHN5Ezhwq/BXLJ3DZnmtUQ038JsVKMcHAZ/sox0=
 github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261210232016-6d15ccddf801 h1:c1o0DKuQosI15cl751hRp8SDfwxv8hv4hq/E2PktEa0=
 github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261210232016-6d15ccddf801/go.mod h1:M0DQHOyEcIjXNXH0sbrnRRHbACQQtZdU8A7VIaZCF3Y=
+github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261211221406-c59e9d891ebd h1:E88BTEKhqmfMbnuPPJt+hlO4EPqMG0fFgryuLMkKi10=
+github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261211221406-c59e9d891ebd/go.mod h1:GCXGdBH/sfWrb3SS1Z5mPg6yDxgPbi1lfcLfMjU3HiM=
+github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261211222130-1069668f8eac h1:zFYZUmVL7OZB8yxTwRkxndS/4OZCAwJ9Z5uN3ooH7v0=
+github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261211222130-1069668f8eac/go.mod h1:JMymnukd9nArFlLYfkGpw8jtfB7FZ7ykA4buGdd84cA=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec/go.mod h1:qqbHyh8v60DhA7CoWK5oRCqLrMHRGoxYCSS9EjAz6Eo=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=
