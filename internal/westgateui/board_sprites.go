@@ -48,7 +48,7 @@ const (
 // figures are painted into the board image as before.
 func (b *board) wantSprites() bool {
 	g, v := b.layout.geometry, b.layout
-	if b.paintFigures || !(v.decorated() || v.padded()) || b.firstPerson || b.dialogOpen() || !g.Measured || g.Cells.X < 1 || g.Cells.Y < 1 {
+	if b.paintFigures || !(v.decorated() || v.padded()) || b.dialogOpen() || !g.Measured || g.Cells.X < 1 || g.Cells.Y < 1 {
 		return false
 	}
 	cells, size := image.Rect(1, 1, g.Cells.X+1, g.Cells.Y+1), g.Pixels
@@ -68,7 +68,14 @@ func (b *board) presentSprites() error {
 	}
 	g := b.layout.geometry
 	cell := image.Pt(g.Pixels.X/g.Cells.X, g.Pixels.Y/g.Cells.Y)
-	out, err := b.sprites.present(b.boardSprites(), append(b.effectWarmup(), b.ambientWarmup()...), b.layout.tilePixels, cell)
+	var tactical []sprite
+	var standing []scaledSprite
+	if b.firstPerson {
+		standing = b.firstPersonSprites()
+	} else {
+		tactical = b.boardSprites()
+	}
+	out, err := b.sprites.present(tactical, append(b.effectWarmup(), b.ambientWarmup()...), b.layout.tilePixels, cell)
 	if err != nil {
 		return err
 	}
@@ -76,7 +83,11 @@ func (b *board) presentSprites() error {
 	if err != nil {
 		return err
 	}
-	return b.send(out + loops)
+	scaled, err := b.sprites.presentScaled(standing, cell, g.Pixels)
+	if err != nil {
+		return err
+	}
+	return b.send(out + loops + scaled)
 }
 
 // boardSprites lists every figure and marker on the visible board.
@@ -199,7 +210,7 @@ func (b *board) effectFrame(e effect, frame, size int) *image.RGBA {
 // effectWarmup lists every frame the playback's effects will show, so the
 // first frame of a receipt sends them all in one sheet.
 func (b *board) effectWarmup() []*image.RGBA {
-	if b.moves == nil || b.reduced || len(b.moves.effects) == 0 {
+	if b.moves == nil || b.reduced || b.firstPerson || len(b.moves.effects) == 0 {
 		return nil
 	}
 	if b.warmFor == b.moves && b.warmSize == b.layout.tilePixels {
@@ -324,7 +335,7 @@ func (b *board) lively() bool {
 // boardLoops lists the water, banners and lights the terminal plays by
 // itself, where it can.
 func (b *board) boardLoops() []loop {
-	if b.reduced || !b.port.KittyFrames().Animate {
+	if b.reduced || b.firstPerson || !b.port.KittyFrames().Animate {
 		return nil
 	}
 	camera, size, origin := b.layout.camera, b.layout.tilePixels, b.layout.mapPixels.Min
@@ -370,7 +381,7 @@ func (b *board) birdDrawing(kind string, wing int, west bool, size int) *image.R
 // ambientWarmup lists the swapped drawings of banners, lights and the bird,
 // so they join the sheet together rather than one upload at a time.
 func (b *board) ambientWarmup() []*image.RGBA {
-	if !b.lively() {
+	if !b.lively() || b.firstPerson {
 		return nil
 	}
 	size := b.layout.tilePixels
@@ -403,7 +414,11 @@ func (b *board) ambientDue(now time.Time) bool {
 		lo, hi := bird.EveryS[0], max(bird.EveryS[0], bird.EveryS[1])
 		wait := time.Duration(lo+rand.IntN(hi-lo+1)) * time.Second
 		area := image.Rectangle{Min: b.layout.mapPixels.Min, Max: b.layout.mapPixels.Min.Add(b.layout.camera.Size().Mul(b.layout.tilePixels))}
-		b.bird = nextBird(bird.Kind, area, b.layout.tilePixels, wait, now)
+		size := b.layout.tilePixels
+		if b.firstPerson {
+			area, size = b.depthSky(), b.depthBirdSize()
+		}
+		b.bird = nextBird(bird.Kind, area, size, wait, now)
 	}
 	quantum := int64(250)
 	if _, _, flying := b.bird.at(now); flying {

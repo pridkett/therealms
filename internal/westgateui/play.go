@@ -81,7 +81,10 @@ type board struct {
 	loopArt      map[string][]*image.RGBA // drawings of water, banners and lights
 	bird         birdFlight
 	ambientTick  int64
-	paintFigures bool // paint figures into the image even where sprites work
+	viewKey      viewKey                    // which first-person view projection holds
+	depthArt     map[string]*image.RGBA     // padded first-person sprites, by name
+	billboards   map[string]billboardMaster // first-person figure art
+	paintFigures bool                       // paint figures into the image even where sprites work
 	ground       groundKey
 	figureScene  world.WestgateScene
 	figureFrames map[string]string
@@ -261,8 +264,20 @@ func (b *board) paint(terminal *screen.KittyScreen) error {
 			overrides = map[string]string{b.animation.actor: frame}
 		}
 		if b.firstPerson {
-			b.moves = nil // the first-person view shows the receipt as is
-			b.projection = b.assets.firstPerson(b.data, sceneFocus(b.data), b.facing, overrides)
+			if !b.spriteMode {
+				b.moves = nil // the painted view shows the receipt as is
+			}
+			// The view itself changes only with the receipt, the eye or the
+			// facing; figures moving in it are sprites.
+			key := viewKey{revision: b.data.Revision, eye: sceneFocus(b.data), facing: b.facing, frame: frame, live: b.spriteMode}
+			if len(b.data.Tiles) > 0 && len(b.data.Tiles[0]) > 0 {
+				key.tiles = &b.data.Tiles[0][0]
+			}
+			if b.projection == nil || key != b.viewKey {
+				b.projection = b.assets.firstPerson(b.data, key.eye, b.facing, overrides, b.spriteMode)
+				b.viewKey = key
+			}
+			b.figureScene, b.figureFrames = b.movingScene(), overrides
 		} else if b.spriteMode {
 			b.figureScene, b.figureFrames = b.movingScene(), overrides
 			key := groundOf(b.data, b.layout)

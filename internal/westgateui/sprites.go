@@ -54,6 +54,10 @@ type spriteLayer struct {
 	loopShown map[uint32]kitty.Placement
 	loopPNG   map[string][][]byte // encoded frames of each loop, by its key
 	loopStale bool
+
+	scaledShown map[uint32]kitty.Placement
+	scaledPNG   map[string][]byte
+	scaledStale bool
 }
 
 // key is art's content key. Art is never changed once drawn, so each
@@ -108,7 +112,7 @@ func (l *spriteLayer) present(sprites []sprite, warm []*image.RGBA, square int, 
 			all, allKeys = append(all, sprite{art: art}), append(allKeys, key)
 		}
 	}
-	if missing || l.sheet.Tile != image.Pt(square, square) {
+	if len(all) > 0 && (missing || l.sheet.Tile != image.Pt(square, square)) {
 		if err := l.rebuild(all, allKeys, square, &out); err != nil {
 			return "", err
 		}
@@ -261,7 +265,10 @@ func (l *spriteLayer) hide() string {
 	for _, id := range slices.Sorted(maps.Keys(l.loopShown)) {
 		out.WriteString(l.bank.Remove(l.loopShown[id]))
 	}
-	l.shown, l.loopShown = nil, nil
+	for _, id := range slices.Sorted(maps.Keys(l.scaledShown)) {
+		out.WriteString(l.bank.Remove(l.scaledShown[id]))
+	}
+	l.shown, l.loopShown, l.scaledShown = nil, nil, nil
 	return out.String()
 }
 
@@ -270,17 +277,18 @@ func (l *spriteLayer) hide() string {
 func (l *spriteLayer) cleared() {
 	_ = l.bank.ClearPlacements()
 	l.bank.Lost()
-	l.shown, l.sheet, l.slots, l.squares, l.keys, l.loopShown = nil, kitty.Sheet{}, nil, nil, nil, nil
+	l.shown, l.sheet, l.slots, l.squares, l.keys, l.loopShown, l.scaledShown = nil, kitty.Sheet{}, nil, nil, nil, nil, nil
 }
 
 // disturbed records text written over the board, which on some clients
 // erases images in those cells; the next present resends every placement.
-func (l *spriteLayer) disturbed() { l.stale, l.loopStale = true, true }
+func (l *spriteLayer) disturbed() { l.stale, l.loopStale, l.scaledStale = true, true, true }
 
 // close frees every sheet before the board leaves the screen.
 func (l *spriteLayer) close() string {
 	out := l.bank.Reset()
 	l.shown, l.sheet, l.slots, l.squares, l.keys, l.stale = nil, kitty.Sheet{}, nil, nil, nil, false
 	l.loopShown, l.loopStale = nil, false
+	l.scaledShown, l.scaledStale = nil, false
 	return out
 }
