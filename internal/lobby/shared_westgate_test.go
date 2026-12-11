@@ -68,8 +68,10 @@ func TestHostedSharedWestgateHandsControlBetweenCallers(t *testing.T) {
 	}
 	actingBefore, watchingBefore := len(acting.output.String()), len(watching.output.String())
 	acting.send(t, "E")
-	watching.waitFor(t, watchingBefore, "Your turn")
+	// Read the acting caller first: its board keeps animating, and a PTY
+	// nobody drains would stall it before the turn reaches the server.
 	acting.waitFor(t, actingBefore, "Ally's turn")
+	watching.waitFor(t, watchingBefore, "Your turn")
 
 	for _, terminal := range []*terminalHarness{leadTerminal, guestTerminal} {
 		pressSharedDoor(t, terminal, "Q", "Resume Westgate Pump House")
