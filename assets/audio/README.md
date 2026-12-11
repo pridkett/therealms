@@ -21,7 +21,7 @@ uv scripts: run them directly (`assets/audio/import.py --help`) and uv installs
 what they need. `python3 <script>` works too, with plainer output. Each one
 explains itself in `--help`. Put `--json` before the command for exactly one
 JSON document on stdout, `{"ok", "command", "summary", "result", "events"}`, or
-`{"ok": false, "error", "hint"}` with exit status 1. This is meant for agents.
+`{"ok": false, "error", "hint"}` with exit status 1. This is meant for agents. On a terminal the JSON is indented and colored; piped, it is one compact line.
 Shared output lives in `_console.py`.
 
 The game plays TAP clips, which are Ogg Opus or raw s16le PCM. It does not play

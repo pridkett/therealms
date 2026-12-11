@@ -13,7 +13,8 @@ Every script reports through one Console, which speaks in one of two ways:
 
   On failure it is {"ok": false, "command": ..., "error": ..., "hint": ...}
   and the exit status is 1. Nothing else is written to stdout. FFmpeg's own
-  errors still go to stderr.
+  errors still go to stderr. When stdout is a terminal the document is
+  indented and colored for reading; piped or captured, it is one compact line.
 
 Scripts raise Problem(message, hint=...) for failures a person can fix.
 Console.run turns a Problem into a readable message or a JSON error.
@@ -124,11 +125,18 @@ class Console:
 
     # -- endings -----------------------------------------------------------
 
+    def emit(self, document: dict[str, Any]) -> None:
+        """Write the one JSON document: pretty on a terminal, one line otherwise."""
+        text = json.dumps(document, default=str, ensure_ascii=False)
+        if RICH and sys.stdout.isatty():
+            RichConsole().print_json(text, indent=2)
+        else:
+            print(text)
+
     def done(self, summary: str, **result: Any) -> None:
         if self.json:
-            print(json.dumps({"ok": True, "command": self.command, "summary": summary, "result": result,
-                              "seconds": round(time.monotonic() - self.started, 3), "events": self.events},
-                             default=str))
+            self.emit({"ok": True, "command": self.command, "summary": summary, "result": result,
+                       "seconds": round(time.monotonic() - self.started, 3), "events": self.events})
         elif self.rich:
             self.rich.print(f"[bold green]Done.[/bold green] {summary}")
         else:
@@ -136,8 +144,8 @@ class Console:
 
     def fail(self, problem: Problem) -> None:
         if self.json:
-            print(json.dumps({"ok": False, "command": self.command, "error": problem.message,
-                              "hint": problem.hint, **problem.data, "events": self.events}, default=str))
+            self.emit({"ok": False, "command": self.command, "error": problem.message,
+                       "hint": problem.hint, **problem.data, "events": self.events})
         elif self.rich:
             body = f"[bold]{problem.message}[/bold]" + (f"\n\n[dim]{problem.hint}[/dim]" if problem.hint else "")
             RichConsole(stderr=True).print(Panel(body, title="[red]stopped[/red]", border_style="red"))
