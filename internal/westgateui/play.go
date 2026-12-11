@@ -84,6 +84,7 @@ type board struct {
 	viewKey      viewKey                    // which first-person view projection holds
 	depthArt     map[string]*image.RGBA     // padded first-person sprites, by name
 	billboards   map[string]billboardMaster // first-person figure art
+	goalsShown   []int                      // which goals the sidebar has room for
 	paintFigures bool                       // paint figures into the image even where sprites work
 	ground       groundKey
 	figureScene  world.WestgateScene

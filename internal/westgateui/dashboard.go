@@ -118,7 +118,9 @@ func (b *board) paintDashboard(field image.Image, readout battleReadout) image.I
 			b.paintRunnerMarkers(&p)
 		}
 	}
-	b.paintCombatants(&p, v.chrome.roster)
+	roster, goals := b.splitRoster(&p, v.chrome.roster)
+	b.paintCombatants(&p, roster)
+	b.paintGoals(&p, goals)
 	b.paintTurnReadout(&p, v.chrome.dashboard, readout)
 	b.paintBattleButtons(&p, v.chrome.actions)
 	return p.RGBA
@@ -187,6 +189,10 @@ func combatantStatus(a expedition.Actor) string {
 	switch {
 	case a.Crew == expedition.Safe:
 		return "Safe"
+	case a.Crew == expedition.Waiting && a.Condition() == expedition.Conscious:
+		return "Waiting for an escort"
+	case a.Crew == expedition.Escorting && a.Condition() == expedition.Conscious:
+		return "Following"
 	case a.Condition() == expedition.Dead || a.Destroyed:
 		return "Defeated"
 	case a.Escaped:
