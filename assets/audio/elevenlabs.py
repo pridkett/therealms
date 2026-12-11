@@ -1,45 +1,59 @@
-#!/usr/bin/env python3
-"""Generate The Realms effects and music with the ElevenLabs API, directly or
-through simple-llm-proxy.
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["rich>=13"]
+# ///
+"""Generate The Realms effects and music with ElevenLabs, directly or through
+simple-llm-proxy, and import the takes you like into the score.
 
-Effect prompts come from prompts/ELEVENLABS.md and music prompts from
-prompts/ELEVENLABS-MUSIC.md, so those files stay the one place a sound is
-described. Each cue or track gets several takes in assets/audio/takes/.
-Listen, pick one, and `pick` imports it through import.py, which marks the
-entry final in score.json.
+How it fits together
 
-Direct to ElevenLabs:
+    prompts/ELEVENLABS.md        64 effect cues   ─┐
+    prompts/ELEVENLABS-MUSIC.md  17 music tracks  ─┤ generate ─▶ takes/<id>/take-N.opus
+                                                    │                   │ listen
+    score.json  (status: placeholder → final)  ◀────┴──── pick ◀────────┘ (runs import.py)
 
-    export ELEVENLABS_API_KEY=...            # elevenlabs.io > Profile > API keys
+Takes arrive as Ogg Opus at 48 kHz, the codec and rate the game ships, so
+nothing is resampled or transcoded through MP3 on the way in. TAP clients play
+Ogg Opus and raw s16le PCM only (no Vorbis). import.py trims and levels the
+take, then writes those delivery formats.
 
-Through simple-llm-proxy (https://github.com/pridkett/simple-llm-proxy), which
-holds the ElevenLabs key itself and authenticates with an app key:
+Where requests go
 
-    export ELEVENLABS_PROXY_URL=https://proxy.example.com
-    export ELEVENLABS_PROXY_KEY=...          # an app key allowed the aliases below
-    export ELEVENLABS_SFX_MODEL=game-sfx     # proxy model aliases (these are the defaults)
-    export ELEVENLABS_MUSIC_MODEL=game-music
+    direct        ELEVENLABS_API_KEY=...       (elevenlabs.io > Profile > API keys)
+    proxy         ELEVENLABS_PROXY_URL=https://your-simple-llm-proxy
+                  ELEVENLABS_PROXY_KEY=...     (an app key; the proxy holds the real one)
+                  ELEVENLABS_SFX_MODEL / ELEVENLABS_MUSIC_MODEL  proxy aliases, found
+                  automatically when the key has exactly one sfx or music alias
 
-Then:
+The proxy URL wins when both are set.
 
-    python3 assets/audio/elevenlabs.py models          # proxy aliases this key may use
-    python3 assets/audio/elevenlabs.py list [--music]
-    python3 assets/audio/elevenlabs.py generate ui-move ui-select
-    python3 assets/audio/elevenlabs.py generate --category combat --takes 3
-    python3 assets/audio/elevenlabs.py generate --all --dry-run
-    python3 assets/audio/elevenlabs.py pick ui-move 2
-    python3 assets/audio/elevenlabs.py generate --music title --takes 3
-    python3 assets/audio/elevenlabs.py pick --music title 2 --start 6.4
+Commands
 
-Only Python 3's standard library is needed to call the API. FFmpeg with
-libopus is needed to import, as for import.py. Takes are not committed.
+    assets/audio/elevenlabs.py models                    # where requests go, aliases this key may use
+    assets/audio/elevenlabs.py list [--music]            # every cue or track, status, takes on disk
+    assets/audio/elevenlabs.py generate ui-move ui-select
+    assets/audio/elevenlabs.py generate --category combat --takes 3
+    assets/audio/elevenlabs.py generate --all --dry-run  # the exact requests, nothing sent
+    assets/audio/elevenlabs.py pick ui-move 2
+    assets/audio/elevenlabs.py generate --music title --takes 3
+    assets/audio/elevenlabs.py pick --music title 2 --start 6.4
+
+For agents: put --json before the command (`elevenlabs.py --json list`) to get
+exactly one JSON document on stdout: {"ok", "command", "summary", "result",
+"events"}, or {"ok": false, "error", "hint"} with exit status 1.
+
+Runs with uv (directly, thanks to the header above) or plain python3; rich is
+only for looks. Importing needs FFmpeg with libopus. Takes are git-ignored.
 """
 
+from __future__ import annotations
+
 import argparse
+import importlib
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 import urllib.error
@@ -47,311 +61,406 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from _console import Console, Problem  # noqa: E402
+
 PROMPTS = HERE / "prompts" / "ELEVENLABS.md"
 MUSIC_PROMPTS = HERE / "prompts" / "ELEVENLABS-MUSIC.md"
 TAKES = HERE / "takes"
+
 DIRECT_URL = "https://api.elevenlabs.io"
 KEY_ENV = "ELEVENLABS_API_KEY"
 PROXY_URL_ENV = "ELEVENLABS_PROXY_URL"
 PROXY_KEY_ENV = "ELEVENLABS_PROXY_KEY"
-# mp3_44100_128 works on every plan; PCM and WAV at 44.1 kHz need Pro.
-DEFAULT_FORMAT = "mp3_44100_128"
-DEFAULT_MODEL = "eleven_text_to_sound_v2"  # direct effects; music uses the API's default model
-PROXY_MODELS = {"sfx": ("ELEVENLABS_SFX_MODEL", "game-sfx"), "music": ("ELEVENLABS_MUSIC_MODEL", "game-music")}
+
+# Ogg Opus at 48 kHz is what the game ships, so takes need no resample and
+# skip a lossy MP3 generation. Use --format mp3_44100_128 if a plan refuses it.
+DEFAULT_FORMAT = "opus_48000_128"
+FORMATS = {"opus": ".opus", "mp3": ".mp3", "wav": ".wav", "pcm": ".pcm"}
+DEFAULT_SFX_MODEL = "eleven_text_to_sound_v2"  # direct only; music uses the API's default
+
+# kind: (path, alias env var, README default alias, words that identify an alias)
+KINDS = {
+    "sfx": ("/v1/sound-generation", "ELEVENLABS_SFX_MODEL", "game-sfx", ("sfx", "sound", "effect")),
+    "music": ("/v1/music", "ELEVENLABS_MUSIC_MODEL", "game-music", ("music", "song")),
+}
 
 
-def parse_prompts(text, source=PROMPTS):
-    """Return {id: {prompt, duration, influence, loop, category}} from the
-    markdown: a '# Category' heading, then '## id' sections with Prompt and
-    Duration (effects) or Length (music) lines."""
-    cues, category, current = {}, None, None
+# ── prompts and the score ────────────────────────────────────────────────────
+
+def parse_prompts(text: str, source: Path = PROMPTS) -> dict[str, dict]:
+    """Read '## id' sections (under '# Category' headings for effects) with a
+    Prompt line and either Duration (effects) or Length (music)."""
+    entries: dict[str, dict] = {}
+    category, current = None, None
     for line in text.splitlines():
         if line.startswith("# ") and not line.startswith("# ElevenLabs"):
             category, current = line[2:].strip().lower(), None
         elif line.startswith("## "):
             ident = line[3:].strip()
-            current = None if " " in ident else cues.setdefault(ident, {"category": category})
+            current = None if " " in ident else entries.setdefault(ident, {"category": category})
         elif current is not None:
             if m := re.match(r"- \*\*Prompt:\*\* (.+)", line):
                 current["prompt"] = m.group(1).strip()
             elif m := re.match(r"- \*\*Duration:\*\* ([\d.]+) s · \*\*Prompt influence:\*\* ([\d.]+) · \*\*Loop:\*\* (\w+)", line):
-                current["duration"] = float(m.group(1))
-                current["influence"] = float(m.group(2))
-                current["loop"] = m.group(3) == "on"
+                current.update(duration=float(m.group(1)), influence=float(m.group(2)), loop=m.group(3) == "on")
             elif m := re.match(r"- \*\*Length:\*\* (\d+) s · \*\*Instrumental:\*\* (\w+)", line):
-                current["duration"] = float(m.group(1))
-                current["instrumental"] = m.group(2) == "yes"
-    missing = [i for i, c in cues.items() if "prompt" not in c or "duration" not in c]
+                current.update(duration=float(m.group(1)), instrumental=m.group(2) == "yes")
+    missing = [i for i, c in entries.items() if "prompt" not in c or "duration" not in c]
     if missing:
-        raise SystemExit(f"{source.name}: no Prompt or Duration/Length line for {', '.join(missing)}")
-    return cues
+        raise Problem(f"{source.name} has no Prompt or Duration/Length line for {', '.join(missing)}",
+                      hint=f"fix those sections in {source.relative_to(HERE)}")
+    return entries
 
 
-def load(music):
+def load_prompts(music: bool) -> dict[str, dict]:
     source = MUSIC_PROMPTS if music else PROMPTS
     return parse_prompts(source.read_text(encoding="utf-8"), source)
 
 
-def score_entries(music=False):
+def score_entries(music: bool) -> dict[str, dict]:
     score = json.loads((HERE / "score.json").read_text(encoding="utf-8"))
     return {c["id"]: c for c in score["music" if music else "cues"]}
 
 
-def select(args, prompts, score):
+def select(args, prompts: dict, score: dict) -> list[str]:
+    """Named ids always; --category/--all skip entries already final unless --force."""
+    source = (MUSIC_PROMPTS if args.music else PROMPTS).name
     if args.ids:
         unknown = [i for i in args.ids if i not in prompts]
         if unknown:
-            raise SystemExit(f"no prompt for {', '.join(unknown)} in {(MUSIC_PROMPTS if args.music else PROMPTS).name} (see `list`)")
-        chosen = args.ids
-    elif args.category:
+            raise Problem(f"no prompt for {', '.join(unknown)} in {source}",
+                          hint=f"`elevenlabs.py list{' --music' if args.music else ''}` shows the ids")
+        return list(args.ids)
+    if args.category:
         chosen = [i for i, c in prompts.items() if c["category"] == args.category.lower()]
         if not chosen:
             cats = sorted({c["category"] for c in prompts.values()})
-            raise SystemExit(f"no cues in category {args.category!r}; categories: {', '.join(cats)}")
+            raise Problem(f"no cues in category {args.category!r}", hint=f"categories: {', '.join(cats)}")
     elif args.all:
         chosen = list(prompts)
     else:
-        raise SystemExit("name cue ids, --category NAME or --all")
-    if not args.force and not args.ids:
-        chosen = [i for i in chosen if score.get(i, {}).get("status") != "final"]
-    return chosen
+        raise Problem("nothing selected", hint="name ids, or use --category NAME or --all")
+    return chosen if args.force else [i for i in chosen if score.get(i, {}).get("status") != "final"]
 
+
+# ── where requests go ────────────────────────────────────────────────────────
 
 class Endpoint:
-    """Where requests go: ElevenLabs itself, or simple-llm-proxy in front of it."""
+    """ElevenLabs itself, or simple-llm-proxy in front of it. They differ in
+    auth (xi-api-key vs a bearer app key) and in how a model is named
+    (model_id vs a proxy alias in "model"); paths and bodies are the same."""
 
-    def __init__(self):
-        proxy = os.environ.get(PROXY_URL_ENV, "").rstrip("/")
+    def __init__(self, con: Console):
+        self.con = con
+        proxy = os.environ.get(PROXY_URL_ENV, "").strip().rstrip("/")
         self.proxy = bool(proxy)
         self.base = proxy or DIRECT_URL
-        self.key = os.environ.get(PROXY_KEY_ENV if self.proxy else KEY_ENV)
+        self.key_env = PROXY_KEY_ENV if self.proxy else KEY_ENV
+        self.key = os.environ.get(self.key_env, "").strip()
+        self._models: list[str] | None = None
 
-    def describe(self):
+    def describe(self) -> str:
         return f"simple-llm-proxy at {self.base}" if self.proxy else "ElevenLabs directly"
 
-    def require_key(self):
-        if not self.key:
-            if self.proxy:
-                raise SystemExit(f"set ${PROXY_KEY_ENV} to an app key for the proxy at {self.base}")
-            raise SystemExit(f"set ${KEY_ENV} to an ElevenLabs API key (elevenlabs.io > Profile > API keys), "
-                             f"or ${PROXY_URL_ENV} and ${PROXY_KEY_ENV} to go through simple-llm-proxy")
-
-    def headers(self):
-        auth = {"Authorization": f"Bearer {self.key}"} if self.proxy else {"xi-api-key": self.key}
-        return {**auth, "Content-Type": "application/json", "Accept": "audio/*"}
-
-    def model_field(self, kind, model):
-        """The proxy picks a deployment by alias in "model"; ElevenLabs takes
-        "model_id". None leaves the API's default."""
+    def require_key(self) -> None:
+        if self.key:
+            return
         if self.proxy:
-            env, default = PROXY_MODELS[kind]
-            return {"model": model or os.environ.get(env, default)}
-        return {"model_id": model} if model else {}
+            raise Problem(f"${PROXY_KEY_ENV} is not set", hint=f"set it to an app key for the proxy at {self.base}")
+        raise Problem(f"${KEY_ENV} is not set",
+                      hint=f"set it to an ElevenLabs API key, or set ${PROXY_URL_ENV} and ${PROXY_KEY_ENV} "
+                           "to go through simple-llm-proxy")
 
-    def models(self):
-        """The model aliases this proxy key may use (GET /v1/models)."""
-        if getattr(self, "_models", None) is None:
-            req = urllib.request.Request(f"{self.base}/v1/models", headers={"Authorization": f"Bearer {self.key}"})
+    def headers(self) -> dict[str, str]:
+        auth = {"Authorization": f"Bearer {self.key}"} if self.proxy else {"xi-api-key": self.key}
+        return {**auth, "Content-Type": "application/json", "Accept": "audio/*", "User-Agent": "realms-audio"}
+
+    def models(self) -> list[str]:
+        """Aliases this app key may use, from the proxy's GET /v1/models."""
+        if self._models is None:
+            req = urllib.request.Request(f"{self.base}/v1/models", headers=self.headers())
             try:
                 with urllib.request.urlopen(req, timeout=30) as resp:
                     self._models = [m["id"] for m in json.load(resp).get("data", [])]
+            except urllib.error.HTTPError as err:
+                raise Problem(f"the proxy refused to list models (HTTP {err.code})",
+                              hint=f"check ${PROXY_KEY_ENV}: {err.read().decode(errors='replace')[:200]}")
             except (urllib.error.URLError, ValueError, KeyError) as err:
-                raise SystemExit(f"could not list models at {self.base}/v1/models: {err}")
+                raise Problem(f"could not list models at {self.base}/v1/models", hint=str(err))
         return self._models
 
-    def resolve(self, kind, model):
-        """Pick the proxy alias for kind: --model, then the environment
-        variable, then the default name if this key may use it, then the one
-        alias whose name says sfx/sound or music."""
-        env, default = PROXY_MODELS[kind]
-        chosen = model or os.environ.get(env)
-        if chosen:
-            return chosen
+    def resolve(self, kind: str, model: str | None) -> tuple[str | None, str]:
+        """Pick the model and say why: --model, the alias env var, the README
+        default if the key has it, or the key's one alias that names the kind."""
+        _, env, default, words = KINDS[kind]
+        if model:
+            return model, "--model"
+        if not self.proxy:
+            return (DEFAULT_SFX_MODEL, "default") if kind == "sfx" else (None, "API default")
+        if os.environ.get(env):
+            return os.environ[env], f"${env}"
         available = self.models()
         if default in available:
-            return default
-        words = ("music",) if kind == "music" else ("sfx", "sound", "effect")
+            return default, "proxy default"
         matches = [m for m in available if any(w in m.lower() for w in words)]
         if len(matches) == 1:
-            print(f"using proxy model {matches[0]!r} for {kind} (set ${env} to choose another)")
-            return matches[0]
-        listing = ", ".join(available) or "none"
-        raise SystemExit(f"the proxy has no {default!r} model for this key. Models this key may use: {listing}. "
-                         f"Set ${env} (or --model) to the {kind} alias from the proxy's config, "
-                         f"and make sure the app key's allowed_models includes it.")
+            return matches[0], "the key's only matching alias"
+        raise Problem(f"no {kind} model alias for this key",
+                      hint=f"aliases this key may use: {', '.join(available) or 'none'}. "
+                           f"Set ${env} (or --model) to the {kind} alias in the proxy's config, "
+                           "and add it to the app key's allowed_models.",
+                      available=available)
+
+    def body(self, kind: str, entry: dict, model: str | None) -> dict:
+        if kind == "music":
+            body = {"prompt": entry["prompt"], "music_length_ms": int(entry["duration"] * 1000),
+                    "force_instrumental": entry.get("instrumental", True)}
+        else:
+            body = {"text": entry["prompt"], "duration_seconds": max(0.5, min(30.0, entry["duration"])),
+                    "prompt_influence": entry["influence"], "loop": entry["loop"]}
+        if model:
+            body["model" if self.proxy else "model_id"] = model
+        return body
+
+    def generate(self, kind: str, body: dict, fmt: str, retries: int = 4) -> tuple[bytes, dict]:
+        """POST one generation. Returns the audio and what the server said about it."""
+        url = f"{self.base}{KINDS[kind][0]}?output_format={fmt}"
+        data = json.dumps(body).encode()
+        for attempt in range(retries + 1):
+            req = urllib.request.Request(url, data=data, method="POST", headers=self.headers())
+            try:
+                with urllib.request.urlopen(req, timeout=600) as resp:
+                    meta = {k: resp.headers[h] for k, h in (("accounting_id", "X-LLM-Accounting-ID"),
+                            ("character_cost", "character-cost"), ("song_id", "song-id")) if resp.headers.get(h)}
+                    return resp.read(), meta
+            except urllib.error.HTTPError as err:
+                detail = err.read().decode(errors="replace")[:500]
+                if err.code in (429, 500, 502, 503, 504) and attempt < retries:
+                    wait = 2 ** attempt * 2
+                    self.con.warn(f"HTTP {err.code} from {self.describe()}, retrying in {wait} s", status=err.code)
+                    time.sleep(wait)
+                    continue
+                if err.code == 404 and self.proxy and "model_not_found" in detail:
+                    raise Problem(f"the proxy has no model {body.get('model')!r}",
+                                  hint=f"aliases this key may use: {', '.join(self.models()) or 'none'}. "
+                                       f"Set ${KINDS[kind][1]} or --model.")
+                if err.code in (401, 403):
+                    raise Problem(f"{self.describe()} refused the key (HTTP {err.code})",
+                                  hint=f"check ${self.key_env}. {detail}")
+                if err.code == 422 or "output_format" in detail:
+                    raise Problem(f"{self.describe()} rejected the request (HTTP {err.code})",
+                                  hint=f"{detail}  If it names the format, try --format mp3_44100_128.")
+                raise Problem(f"{self.describe()} answered HTTP {err.code}", hint=detail)
+            except urllib.error.URLError as err:
+                if attempt < retries:
+                    time.sleep(2 ** attempt * 2)
+                    continue
+                raise Problem(f"could not reach {self.describe()}", hint=str(err.reason))
+        raise Problem("the API kept failing", hint="try again later")
 
 
-def request(endpoint, path, body, fmt, retries=4):
-    """POST one generation; return the audio bytes."""
-    url = f"{endpoint.base}{path}?output_format={fmt}"
-    data = json.dumps(body).encode()
-    for attempt in range(retries + 1):
-        req = urllib.request.Request(url, data=data, method="POST", headers=endpoint.headers())
-        try:
-            with urllib.request.urlopen(req, timeout=600) as resp:
-                audio = resp.read()
-                if ident := resp.headers.get("X-LLM-Accounting-ID"):
-                    print(f"    accounting id {ident}")
-                return audio
-        except urllib.error.HTTPError as err:
-            detail = err.read().decode(errors="replace")[:500]
-            if err.code in (429, 500, 502, 503, 504) and attempt < retries:
-                wait = 2 ** attempt * 2
-                print(f"  HTTP {err.code}, retrying in {wait}s", file=sys.stderr)
-                time.sleep(wait)
-                continue
-            if err.code == 404 and endpoint.proxy and "model_not_found" in detail:
-                listing = ", ".join(endpoint.models()) or "none"
-                raise SystemExit(f"the proxy has no model {body.get('model')!r}. Models this key may use: {listing}. "
-                                 "Set $ELEVENLABS_SFX_MODEL / $ELEVENLABS_MUSIC_MODEL or --model.")
-            if err.code in (401, 403):
-                env = PROXY_KEY_ENV if endpoint.proxy else KEY_ENV
-                raise SystemExit(f"{endpoint.describe()} refused the key (HTTP {err.code}). Check ${env}. {detail}")
-            raise SystemExit(f"{endpoint.describe()} HTTP {err.code}: {detail}")
-        except urllib.error.URLError as err:
-            if attempt < retries:
-                time.sleep(2 ** attempt * 2)
-                continue
-            raise SystemExit(f"could not reach {endpoint.describe()}: {err.reason}")
-    raise SystemExit("the API kept failing; try again later")
+# ── takes ────────────────────────────────────────────────────────────────────
+
+def extension(fmt: str) -> str:
+    return FORMATS.get(fmt.split("_")[0], ".bin")
 
 
-def body_for(c, music, endpoint, model):
-    if music:
-        body = {"prompt": c["prompt"], "music_length_ms": int(c["duration"] * 1000),
-                "force_instrumental": c.get("instrumental", True)}
-        return {**body, **endpoint.model_field("music", model)}
-    body = {"text": c["prompt"], "duration_seconds": max(0.5, min(30.0, c["duration"])),
-            "prompt_influence": c["influence"], "loop": c["loop"]}
-    return {**body, **endpoint.model_field("sfx", model or (None if endpoint.proxy else DEFAULT_MODEL))}
-
-
-def extension(fmt):
-    return {"mp3": ".mp3", "opus": ".ogg", "wav": ".wav", "pcm": ".pcm"}.get(fmt.split("_")[0], ".bin")
-
-
-def take_dir(ident, music):
+def take_dir(ident: str, music: bool) -> Path:
     return TAKES / "music" / ident if music else TAKES / ident
 
 
-def find_take(ident, n, music):
+def takes_on_disk(ident: str, music: bool) -> list[Path]:
+    folder = take_dir(ident, music)
+    return sorted(folder.glob("take-*")) if folder.exists() else []
+
+
+def rel(path: Path) -> str:
+    try:
+        return str(path.relative_to(HERE))
+    except ValueError:
+        return str(path)
+
+
+def import_take(con: Console, ident: str, n: int, music: bool, extra: list[str] = ()) -> dict:
+    """Run import.py on a take, in this process so its result joins ours."""
     found = sorted(take_dir(ident, music).glob(f"take-{n}.*"))
     if not found:
-        raise SystemExit(f"no take {n} for {ident} in {take_dir(ident, music)}; run generate first")
-    return found[0]
+        raise Problem(f"no take {n} for {ident}", hint=f"run `elevenlabs.py generate{' --music' if music else ''} {ident}` first")
+    if found[0].suffix == ".pcm":
+        raise Problem("raw PCM takes carry no header to import", hint="generate with an opus, wav or mp3 --format")
+    importer = importlib.import_module("import")
+    kind = "music" if music else "cue"
+    args = importer.parser().parse_args([kind, ident, str(found[0]), *extra])
+    con.step(f"importing {rel(found[0])} as {kind} {ident}")
+    return (importer.import_music if music else importer.import_cue)(args, con)
 
 
-def import_take(ident, n, music, extra=()):
-    path = find_take(ident, n, music)
-    if path.suffix == ".pcm":
-        raise SystemExit("raw PCM takes cannot be imported; generate with an mp3, opus or wav --format")
-    cmd = [sys.executable, str(HERE / "import.py"), "music" if music else "cue", ident, str(path), *extra]
-    subprocess.run(cmd, check=True)
+# ── commands ─────────────────────────────────────────────────────────────────
+
+def cmd_models(args, con: Console) -> None:
+    endpoint = Endpoint(con)
+    con.title("ElevenLabs routing", endpoint.describe())
+    rows = []
+    if endpoint.proxy:
+        endpoint.require_key()
+        available = endpoint.models()
+        for kind in KINDS:
+            try:
+                model, why = endpoint.resolve(kind, None)
+            except Problem:
+                model, why = None, "none found"
+            rows.append((kind, model or "—", why))
+        con.table("Selected models", ["Kind", "Model", "Chosen by"], rows)
+        con.table("Aliases this key may use", ["Alias"], [(m,) for m in available])
+        con.done(f"{len(available)} alias(es) available through {endpoint.base}.",
+                 endpoint=endpoint.base, proxy=True, available=available,
+                 selected={r[0]: {"model": None if r[1] == "—" else r[1], "chosen_by": r[2]} for r in rows})
+    else:
+        rows = [("sfx", DEFAULT_SFX_MODEL, "default (or eleven_text_to_sound_v3 with --model)"),
+                ("music", "API default", "ElevenLabs picks")]
+        con.table("Selected models", ["Kind", "Model", "Chosen by"], rows)
+        con.info(f"set ${PROXY_URL_ENV} and ${PROXY_KEY_ENV} to go through simple-llm-proxy")
+        con.done("Requests go straight to ElevenLabs.", endpoint=endpoint.base, proxy=False,
+                 key_set=bool(endpoint.key), selected={r[0]: r[1] for r in rows})
 
 
-def generate(args):
-    prompts, score = load(args.music), score_entries(args.music)
+def cmd_list(args, con: Console) -> None:
+    prompts, score = load_prompts(args.music), score_entries(args.music)
+    what = "music tracks" if args.music else "effect cues"
+    con.title(f"The Realms {what}", rel(MUSIC_PROMPTS if args.music else PROMPTS))
+    rows = []
+    for ident, c in prompts.items():
+        rows.append((ident, c["category"] or "music", score.get(ident, {}).get("status", "not in score"),
+                     len(takes_on_disk(ident, args.music)), c["duration"]))
+    records = con.table(what.capitalize(), ["Id", "Category", "Status", "Takes", "Seconds"], rows)
+    final = sum(r[2] == "final" for r in rows)
+    con.done(f"{len(rows)} {what}, {final} final, {len(rows) - final} still placeholders.",
+             kind="music" if args.music else "sfx", entries=records)
+
+
+def cmd_generate(args, con: Console) -> None:
+    kind = "music" if args.music else "sfx"
+    prompts, score = load_prompts(args.music), score_entries(args.music)
     chosen = select(args, prompts, score)
+    endpoint = Endpoint(con)
+    noun = "track" if args.music else "cue"
+    con.title(f"Generating {noun} takes", endpoint.describe())
     if not chosen:
-        print("nothing to generate: every selected entry is final (use --force or name the ids)")
+        con.done("Nothing to generate: every selected entry is final (name ids or use --force).", generated=[])
         return
-    endpoint = Endpoint()
+    if endpoint.proxy and not args.dry_run:
+        endpoint.require_key()
+    model, why = endpoint.resolve(kind, args.model) if endpoint.key or not endpoint.proxy else (args.model, "unchecked")
     seconds = sum(prompts[i]["duration"] for i in chosen) * args.takes
-    kind = "track" if args.music else "cue"
-    if endpoint.proxy and endpoint.key:
-        args.model = endpoint.resolve("music" if args.music else "sfx", args.model)
-    print(f"{len(chosen)} {kind}(s) × {args.takes} take(s), about {seconds:.1f} s of audio, {args.format}, via {endpoint.describe()}")
+    con.info(f"{len(chosen)} {noun}(s) × {args.takes} take(s) ≈ {seconds:.0f} s of audio as {args.format}, "
+             f"model {model or 'API default'} ({why})", entries=len(chosen), takes=args.takes,
+             audio_seconds=seconds, format=args.format, model=model)
     if args.dry_run:
-        for i in chosen:
-            print(f"  {i}: {json.dumps(body_for(prompts[i], args.music, endpoint, args.model))}")
+        requests = [{"id": i, "path": KINDS[kind][0], "query": {"output_format": args.format},
+                     "body": endpoint.body(kind, prompts[i], model)} for i in chosen]
+        con.table("Requests (not sent)", ["Id", "Seconds", "Prompt"],
+                  ((r["id"], f"{prompts[r['id']]['duration']:g}", prompts[r["id"]]["prompt"][:70] + "…") for r in requests))
+        con.done(f"Dry run: {len(requests) * args.takes} request(s) would be sent to {endpoint.base}.",
+                 endpoint=endpoint.base, requests=requests, takes=args.takes)
         return
     endpoint.require_key()
-    path = "/v1/music" if args.music else "/v1/sound-generation"
     TAKES.mkdir(exist_ok=True)
     (TAKES / ".gitignore").write_text("*\n")
+    generated, imported = [], []
     for ident in chosen:
-        body = body_for(prompts[ident], args.music, endpoint, args.model)
+        body = endpoint.body(kind, prompts[ident], model)
         folder = take_dir(ident, args.music)
         folder.mkdir(parents=True, exist_ok=True)
         for n in range(1, args.takes + 1):
             out = folder / f"take-{n}{extension(args.format)}"
             if out.exists() and not args.force:
-                print(f"  {ident} take {n}: kept {out.relative_to(HERE)}")
+                con.info(f"{ident} take {n}: kept {rel(out)}", id=ident, take=n, file=rel(out), kept=True)
+                generated.append({"id": ident, "take": n, "file": rel(out), "kept": True})
                 continue
-            out.write_bytes(request(endpoint, path, body, args.format))
-            print(f"  {ident} take {n}: {out.relative_to(HERE)}")
+            with con.working(f"{ident} take {n} of {args.takes}"):
+                audio, meta = endpoint.generate(kind, body, args.format)
+            out.write_bytes(audio)
+            record = {"id": ident, "take": n, "file": rel(out), "bytes": len(audio), **meta}
+            generated.append(record)
+            con.ok(f"{ident} take {n}: {rel(out)} ({len(audio):,} bytes"
+                   + (f", accounting {meta['accounting_id']}" if "accounting_id" in meta else "") + ")", **record)
         if args.pick:
-            import_take(ident, args.pick, args.music)
+            imported.append(import_take(con, ident, args.pick, args.music))
+    hint = None
     if not args.pick:
-        hint = " --start <downbeat seconds>" if args.music else ""
-        print(f"listen in {TAKES}, then: python3 {Path(__file__).name} pick{' --music' if args.music else ''} <id> <take>{hint}")
+        hint = (f"listen in {rel(TAKES)}/{'music/' if args.music else ''}<id>/, then "
+                f"`elevenlabs.py pick{' --music' if args.music else ''} <id> <take>"
+                + (" --start <downbeat seconds>`" if args.music else "`"))
+        con.info(hint)
+    con.done(f"{sum(not g.get('kept') for g in generated)} new take(s) for {len(chosen)} {noun}(s).",
+             endpoint=endpoint.base, model=model, format=args.format, generated=generated, imported=imported, next=hint)
 
 
-def list_cues(args):
-    prompts, score = load(args.music), score_entries(args.music)
-    for ident, c in prompts.items():
-        status = score.get(ident, {}).get("status", "not in score")
-        folder = take_dir(ident, args.music)
-        takes = len(list(folder.glob("take-*"))) if folder.exists() else 0
-        print(f"{c['category'] or 'music':<10} {ident:<22} {status:<12} {takes} take(s)  {c['duration']:g} s")
-
-
-def list_models(args):
-    endpoint = Endpoint()
-    if not endpoint.proxy:
-        print("direct to ElevenLabs: effects use eleven_text_to_sound_v2 (or v3 with --model); music uses the API default.")
-        print(f"set ${PROXY_URL_ENV} and ${PROXY_KEY_ENV} to list a simple-llm-proxy's models")
-        return
-    endpoint.require_key()
-    for kind in ("sfx", "music"):
-        env, default = PROXY_MODELS[kind]
-        print(f"{kind}: ${env} = {os.environ.get(env) or '(unset, default ' + default + ')'}")
-    print("models this key may use:")
-    for m in endpoint.models():
-        print(f"  {m}")
-
-
-def pick(args):
+def cmd_pick(args, con: Console) -> None:
     extra = list(args.import_args)
     if extra[:1] == ["--"]:
         extra = extra[1:]
-    import_take(args.id, args.take, args.music, extra)
+    con.title(f"Picking take {args.take} of {args.id}")
+    result = import_take(con, args.id, args.take, args.music, extra)
+    con.done(f"{args.id} is final. Listen in the game before committing.", **result)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = p.add_subparsers(dest="command", required=True)
-    ls = sub.add_parser("list", help="cues or tracks, their status and takes")
+# ── command line ─────────────────────────────────────────────────────────────
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="elevenlabs.py", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--json", action="store_true", help="print one JSON document instead of prose (for agents)")
+    sub = p.add_subparsers(dest="command", required=True, metavar="{models,list,generate,pick}")
+
+    m = sub.add_parser("models", help="where requests go and which models they use")
+    m.set_defaults(run=cmd_models)
+
+    ls = sub.add_parser("list", help="every cue or track with its status and takes on disk")
     ls.add_argument("--music", action="store_true", help="music tracks instead of effect cues")
-    ls.set_defaults(run=list_cues)
-    sub.add_parser("models", help="the proxy models this key may use, and which are selected").set_defaults(run=list_models)
-    g = sub.add_parser("generate", help="request takes")
-    g.add_argument("ids", nargs="*", help="cue or track ids (default: use --category or --all)")
+    ls.set_defaults(run=cmd_list)
+
+    g = sub.add_parser("generate", help="request takes from ElevenLabs")
+    g.add_argument("ids", nargs="*", help="cue or track ids (or use --category / --all)")
     g.add_argument("--music", action="store_true", help="music tracks from ELEVENLABS-MUSIC.md")
-    g.add_argument("--category", help="every placeholder cue in a category, e.g. combat")
-    g.add_argument("--all", action="store_true", help="every placeholder cue or track")
+    g.add_argument("--category", help="every unfinished cue in a category, e.g. combat")
+    g.add_argument("--all", action="store_true", help="every unfinished cue or track")
     g.add_argument("--takes", type=int, default=4, help="variations per entry (default 4)")
-    g.add_argument("--model", help="model id (direct, e.g. eleven_text_to_sound_v3) or proxy alias "
-                   "(default: $ELEVENLABS_SFX_MODEL / $ELEVENLABS_MUSIC_MODEL, else game-sfx / game-music)")
-    g.add_argument("--format", default=DEFAULT_FORMAT, help=f"output_format (default {DEFAULT_FORMAT})")
-    g.add_argument("--force", action="store_true", help="regenerate existing takes and include final entries")
-    g.add_argument("--pick", type=int, help="import this take of each entry straight away (effects; music needs --start)")
+    g.add_argument("--model", help="model id (direct) or alias (proxy); see `models`")
+    g.add_argument("--format", default=DEFAULT_FORMAT,
+                   help=f"ElevenLabs output_format (default {DEFAULT_FORMAT}, the game's own codec and rate)")
+    g.add_argument("--force", action="store_true", help="redo existing takes and include final entries")
+    g.add_argument("--pick", type=int, metavar="N", help="import take N of each entry straight away (best for effects)")
     g.add_argument("--dry-run", action="store_true", help="show the requests without sending them")
-    g.set_defaults(run=generate)
-    k = sub.add_parser("pick", help="import a take into the score")
-    k.add_argument("--music", action="store_true", help="a music take (import.py music)")
-    k.add_argument("id")
-    k.add_argument("take", type=int)
+    g.set_defaults(run=cmd_generate)
+
+    k = sub.add_parser("pick", help="import a take into the score through import.py")
+    k.add_argument("--music", action="store_true", help="a music take")
+    k.add_argument("id", help="cue or track id")
+    k.add_argument("take", type=int, help="take number")
     k.add_argument("import_args", nargs=argparse.REMAINDER,
-                   help="passed to import.py, e.g. --start 6.4 --bars 16 for music or --length 120 for a cue")
-    k.set_defaults(run=pick)
-    args = p.parse_args()
-    if getattr(args, "takes", 1) < 1:
-        raise SystemExit("--takes must be at least 1")
-    if getattr(args, "category", None) and args.music:
-        raise SystemExit("--category applies to effects; music has no categories")
-    args.run(args)
+                   help="passed to import.py: --start 6.4 --bars 16 for music, --length 120 for a cue")
+    k.set_defaults(run=cmd_pick)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    con = Console(args.command, args.json)
+
+    def body() -> None:
+        if getattr(args, "takes", 1) < 1:
+            raise Problem("--takes must be at least 1")
+        if getattr(args, "category", None) and args.music:
+            raise Problem("--category applies to effects", hint="music has no categories; name track ids or use --all")
+        fmt = getattr(args, "format", DEFAULT_FORMAT)
+        if fmt.split("_")[0] not in FORMATS:
+            raise Problem(f"unknown format {fmt!r}", hint="use opus_48000_128, mp3_44100_128, wav_48000 or pcm_48000")
+        args.run(args, con)
+
+    return con.run(body)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

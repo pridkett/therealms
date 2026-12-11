@@ -186,7 +186,7 @@ recording or a finished original design, such as the six pump-house cues from
 To replace a placeholder:
 
 1. Generate with the prompt for that ID. For effects,
-   `python3 assets/audio/elevenlabs.py generate <id>` calls the ElevenLabs
+   `assets/audio/elevenlabs.py generate <id>` calls the ElevenLabs
    API with the prompt in [ELEVENLABS.md](assets/audio/prompts/ELEVENLABS.md),
    and `elevenlabs.py pick <id> <take>` imports the take you choose. For
    music, either run `elevenlabs.py generate --music <id>` with
@@ -196,7 +196,7 @@ To replace a placeholder:
    them together. Set `ELEVENLABS_PROXY_URL` and `ELEVENLABS_PROXY_KEY` to go
    through simple-llm-proxy instead of using an ElevenLabs key.
 2. Import music, and any effect not imported by `pick`, with
-   `python3 assets/audio/import.py music|cue <id> <file> [...]`.
+   `assets/audio/import.py music|cue <id> <file> [...]`.
    It cuts, folds the loop seam, levels, encodes and marks the entry `final`.
 3. Run `go test ./assets/audio`. It checks that every ID has a file, fits its
    TAP bus and has a prompt.

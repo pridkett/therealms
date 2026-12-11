@@ -11,17 +11,17 @@ export ELEVENLABS_API_KEY=...                                   # direct: eleven
 # or through simple-llm-proxy, which holds the ElevenLabs key:
 #   export ELEVENLABS_PROXY_URL=https://your-proxy  ELEVENLABS_PROXY_KEY=<app key>
 #   (model aliases: ELEVENLABS_SFX_MODEL, default game-sfx; ELEVENLABS_MUSIC_MODEL, default game-music)
-python3 assets/audio/elevenlabs.py list                         # cues, status, takes so far
-python3 assets/audio/elevenlabs.py generate --category combat   # 4 takes of each placeholder cue
-python3 assets/audio/elevenlabs.py generate ui-move ui-select --takes 6
-python3 assets/audio/elevenlabs.py generate --all --dry-run     # what would be requested, and how much audio
-python3 assets/audio/elevenlabs.py pick ui-move 3               # import take 3
+assets/audio/elevenlabs.py list                         # cues, status, takes so far
+assets/audio/elevenlabs.py generate --category combat   # 4 takes of each placeholder cue
+assets/audio/elevenlabs.py generate ui-move ui-select --takes 6
+assets/audio/elevenlabs.py generate --all --dry-run     # what would be requested, and how much audio
+assets/audio/elevenlabs.py pick ui-move 3               # import take 3
 ```
 
 - **Takes.** Takes land in `assets/audio/takes/<id>/take-N.mp3`, which is git-ignored. Keep the take whose attack is immediate and whose texture is distinct from its neighbours in the same category. A hit should never be mistaken for a block.
 - **Picking.** `pick` runs the import below and marks the cue final. To import without listening, pass `--pick N` to `generate`.
 - **Finished cues are skipped.** `--all` and `--category` pass over cues that are already final. Name a cue, or add `--force`, to redo it.
-- **Model and format.** Directly, the default model is `eleven_text_to_sound_v2`; `--model eleven_text_to_sound_v3` selects the newer one. Through the proxy, `--model` is a proxy alias, and the alias picks the ElevenLabs model. The default format is `mp3_44100_128`, which every plan allows. PCM or WAV at 44.1 kHz needs the Pro plan.
+- **Model and format.** Directly, the default model is `eleven_text_to_sound_v2`; `--model eleven_text_to_sound_v3` selects the newer one. Through the proxy, `--model` is a proxy alias, and the alias picks the ElevenLabs model. The default format is `opus_48000_128`: Ogg Opus at 48 kHz, the codec and rate the game ships, so a take is never resampled or passed through MP3. If your plan refuses it, use `--format mp3_44100_128`, which every plan allows.
 - **Loop is always off.** Every cue here is a one-shot.
 - **Proxy.** With `ELEVENLABS_PROXY_URL` set, requests go to the proxy's `/v1/sound-generation` with `Authorization: Bearer $ELEVENLABS_PROXY_KEY` and `model` set to the alias. The proxy prints an accounting ID for each request. Give the app key `allowed_models` for the aliases it needs. `elevenlabs.py models` lists the aliases the key may use. When `game-sfx` or `game-music` is not among them, the script uses the one alias whose name says sfx, sound or music, or else stops and lists them all.
 - **Music.** The same script generates music from [ELEVENLABS-MUSIC.md](ELEVENLABS-MUSIC.md) with `--music`.
@@ -29,7 +29,7 @@ python3 assets/audio/elevenlabs.py pick ui-move 3               # import take 3
 To use the website instead, open **Sound Effects**, paste the **Prompt**, set **Duration** and **Prompt influence** (0.6 means 60%) and leave **Loop** off. Then import the download the same way the script does, which trims leading silence, cuts to the score's `duration_ms`, levels to −22 dBFS RMS and writes Opus and PCM:
 
 ```sh
-python3 assets/audio/import.py cue <id> ~/Downloads/<file>
+assets/audio/import.py cue <id> ~/Downloads/<file>
 ```
 
 Every effect must stay under 2 s, the TAP clip limit. The six original cues (`hit`, `spell`, `notification`, `chain-strain`, `locking-pin`, `gate-rush`) are finished designs rendered by `render.py`. They have no prompts here.

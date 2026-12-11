@@ -25,7 +25,7 @@ Suno has no public API. As of December 2026 it is talking to a small group of pa
    Note its time in seconds. Then import:
 
    ```sh
-   python3 assets/audio/import.py music <id> ~/Downloads/<file> --start <seconds> --bpm <tempo>
+   assets/audio/import.py music <id> ~/Downloads/<file> --start <seconds> --bpm <tempo>
    ```
 
    The script keeps the score's bar count, folds a 250 ms crossfade over the
