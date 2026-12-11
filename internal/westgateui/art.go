@@ -494,7 +494,8 @@ func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, cam
 			}
 			base, feature := terrain(tile, p, data)
 			if prefix := scenePalette(data); prefix != "" {
-				a.drawSignatureTerrain(dst, at, prefix, tile, res, p)
+				face := y < len(data.Tiles) && data.Tiles[y][x-1].Kind != "" && data.Tiles[y][x-1].Kind != expedition.Wall
+				a.drawSignatureTerrain(dst, at, prefix, tile, res, p, face)
 			} else {
 				a.room.drawAt(dst, base, at, res, p)
 			}

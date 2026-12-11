@@ -13,7 +13,8 @@ import (
 )
 
 // paintedTiles reads a site's painted sheets and the tiles.json that maps
-// each board key to its variants, each a stack of 128-pixel cells.
+// each board key to its variants, each a stack of 128-pixel cells; a
+// variant ending in "flip" is mirrored, for more floor from the same art.
 func paintedTiles(site string) (map[string][]image.Image, error) {
 	dir := "bestiary/sites/" + site + "/"
 	var manifest struct {
@@ -32,6 +33,7 @@ func paintedTiles(site string) (map[string][]image.Image, error) {
 	for key, variants := range manifest.Tiles {
 		for _, variant := range variants {
 			cell := image.NewRGBA(image.Rect(0, 0, sheetCell, sheetCell))
+			variant, flip := strings.CutSuffix(strings.TrimSpace(variant), " flip")
 			for _, layer := range strings.Split(variant, "+") {
 				var sheet string
 				var col, row int
@@ -51,6 +53,9 @@ func paintedTiles(site string) (map[string][]image.Image, error) {
 					return nil, fmt.Errorf("%stiles.json: %s reaches past %s.png", dir, key, sheet)
 				}
 				draw.Draw(cell, cell.Bounds(), img, at, draw.Over)
+			}
+			if flip {
+				cell = mirrored(cell)
 			}
 			tiles[key] = append(tiles[key], cell)
 		}
