@@ -118,10 +118,12 @@ func (m overlandMap) paintOverview(p *founderPainter, atlas *regionalAtlas, fram
 		}
 	}
 	from := project(origin)
+	frame.trail = marchRoute{points: []image.Point{from}, spacing: p.u(14), radius: p.u(2), clip: panel}
 	for _, at := range route {
 		to := project(at)
 		overlandLine(clipped.NRGBA, from, to, p.u(4), founderWell)
 		overlandLine(clipped.NRGBA, from, to, p.u(2), overlandTrail)
+		frame.trail.points = append(frame.trail.points, to)
 		from = to
 	}
 	if cursor.hex != origin && (home == nil || cursor.hex != home.At) {

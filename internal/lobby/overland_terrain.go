@@ -194,7 +194,8 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 	}
 	clipped := *p
 	clipped.NRGBA = p.NRGBA.SubImage(panel).(*image.NRGBA)
-	m.paintOverlandRoutes(&clipped, atlas, frame.projection, frame.cells, cursor, route)
+	frame.trail = marchRoute{points: m.paintOverlandRoutes(&clipped, atlas, frame.projection, frame.cells, cursor, route),
+		spacing: p.u(22), radius: p.u(3), clip: panel}
 }
 
 func (m overlandMap) paintGround(p *founderPainter, atlas *regionalAtlas, frame *overlandFrame, center travel.Hex, radius int) {

@@ -467,8 +467,10 @@ func (m overlandMap) overlandRoadEdges(atlas *regionalAtlas, tile frontier.Tile)
 	return road
 }
 
+// paintOverlandRoutes returns the route's points from the party on, as far
+// as the route stays on the chart.
 func (m overlandMap) paintOverlandRoutes(p *founderPainter, atlas *regionalAtlas, projection overlandProjection,
-	cells []overlandCell, cursor overlandCursor, route []travel.Hex) {
+	cells []overlandCell, cursor overlandCursor, route []travel.Hex) (trail []image.Point) {
 	here := m.view.Location.Hex.At
 	positions := make(map[travel.Hex]image.Point, len(cells))
 	for _, cell := range cells {
@@ -485,6 +487,7 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, atlas *regionalAtlas
 		}
 	}
 	from := here
+	walking := true
 	for _, to := range route {
 		a, aOK := positions[from]
 		b, bOK := positions[to]
@@ -492,6 +495,14 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, atlas *regionalAtlas
 			overlandLine(p.NRGBA, a, b, p.u(5), founderWell)
 			overlandLine(p.NRGBA, a, b, p.u(2), overlandTrail)
 			paintFounderDiamond(p, a.Add(b).Div(2), p.u(4), overlandTrail)
+			if walking {
+				if len(trail) == 0 {
+					trail = append(trail, a)
+				}
+				trail = append(trail, b)
+			}
+		} else {
+			walking = false
 		}
 		from = to
 	}
@@ -511,6 +522,7 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, atlas *regionalAtlas
 			paintOverlandCross(p, cell.center)
 		}
 	}
+	return trail
 }
 
 func paintOverlandSelection(p *founderPainter, outline []image.Point, party bool) {
