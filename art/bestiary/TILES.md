@@ -79,6 +79,17 @@ from directly above:
 - Planks and flagstones run in the same direction in every variant of a
   row, and their joints meet across cell edges.
 
+### `art/bestiary/sites/drowned-orchard/hedges.png`: 1024 × 128, 8 × 1 cells of 128 px
+
+The orchard's hedges are front views with a stone footing, so a thick hedge
+reads as a stack of boxes. The game makes a stopgap top from each hedge's
+leafy middle. Paint the real thing:
+
+- Columns 1–4: the hedge seen from directly above, a dense crown of pear
+  leaves and blossom, seamless on every side and evenly lit.
+- Columns 5–8: the hedge's south face, whose top third is that same crown,
+  with no stone footing.
+
 ### Overlays: `art/bestiary/sites/<site>/overlays.png`, 1024 × 512, 8 × 4 cells of 128 px
 
 Paint one sheet for each of `drowned-orchard`, `pump-house` and
@@ -145,6 +156,7 @@ WALLS COMPLETE
 sites/signature/walls.png <width>×<height>
 sites/signature/floors.png <width>×<height>
 sites/pump-house/walls.png <width>×<height>
+sites/drowned-orchard/hedges.png <width>×<height>
 sites/signature/overlays.png <width>×<height>
 sites/signature/overlays-2.png <width>×<height>
 sites/drowned-orchard/overlays.png <width>×<height>

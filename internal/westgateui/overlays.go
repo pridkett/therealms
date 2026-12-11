@@ -31,6 +31,9 @@ type overlayRule struct {
 	// soft, when set, makes this the site's edge blender: grounds later in
 	// the list spill over the edges of earlier ones.
 	soft []string
+	// seamless grounds blur the seam with their own neighbours, so a field
+	// of one ground reads as one painting rather than a grid of squares.
+	seamless []string
 }
 
 func (r overlayRule) check() error {
@@ -85,8 +88,8 @@ func (r overlayRule) applies(ground string, around neighbours, p expedition.Poin
 // drawOverlays lays every overlay that applies to a square, in order.
 func (a atlas) drawOverlays(dst *image.RGBA, at image.Point, res int, p expedition.Point, ground string, around neighbours) {
 	for _, rule := range a.overlays {
-		if rule.soft != nil {
-			a.softEdges(dst, at, res, p, ground, around, rule.soft)
+		if rule.soft != nil || rule.seamless != nil {
+			a.softEdges(dst, at, res, p, ground, around, rule.soft, rule.seamless)
 			continue
 		}
 		if !rule.applies(ground, around, p) {
@@ -176,14 +179,20 @@ func (a artwork) groundNeighbours(data world.WestgateScene, p expedition.Point) 
 // stone fray into the floor instead of ending on a square line. The spill
 // uses the neighbour's own painting, cut by a mask that follows its light
 // and dark, so the edge takes the shape of stones and leaves.
-func (a atlas) softEdges(dst *image.RGBA, at image.Point, res int, p expedition.Point, ground string, around neighbours, order []string) {
+func (a atlas) softEdges(dst *image.RGBA, at image.Point, res int, p expedition.Point, ground string, around neighbours, order, seamless []string) {
 	rank := slices.Index(order, ground)
-	if rank < 0 {
-		return
-	}
+	same := slices.Contains(seamless, ground)
 	steps := [4]image.Point{{0, -1}, {0, 1}, {1, 0}, {-1, 0}}
 	for side, key := range around {
-		if slices.Index(order, key) <= rank {
+		// Within one seamless ground each side lends the other half of
+		// the seam; across soft grounds the later one spills over.
+		mix := 0.0
+		switch {
+		case same && key == ground:
+			mix = 0.5
+		case rank >= 0 && slices.Index(order, key) > rank:
+			mix = 1
+		default:
 			continue
 		}
 		next := expedition.Point{X: p.X + steps[side].X, Y: p.Y + steps[side].Y}
@@ -204,8 +213,15 @@ func (a atlas) softEdges(dst *image.RGBA, at image.Point, res int, p expedition.
 				}
 				i := layer.PixOffset(mx, my)
 				light := (float64(layer.Pix[i]) + float64(layer.Pix[i+1]) + float64(layer.Pix[i+2])) / 765
-				reach := 1 - d/0.55 + (light-0.5)*1.1
-				alpha := min(1, max(0, (reach-0.35)/0.3))
+				var alpha float64
+				if mix < 1 {
+					// A narrow band, half and half at the seam, following
+					// the painting's light so the join wanders.
+					alpha = mix * min(1, max(0, 1-d/0.22+(light-0.5)*0.5))
+				} else {
+					reach := 1 - d/0.55 + (light-0.5)*1.1
+					alpha = min(1, max(0, (reach-0.35)/0.3))
+				}
 				if alpha == 0 {
 					continue
 				}

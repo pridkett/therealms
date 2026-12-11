@@ -1,6 +1,6 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. A layer 'sheet column row x0 y0 x1 y1 > X0 Y0 X1 Y1' scales part of its cell onto another part: the channel halves keep one kerb each and stretch the water to meet in the middle. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one, cut along its own painted stones and leaves.",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. A layer 'sheet column row x0 y0 x1 y1 > X0 Y0 X1 Y1' scales part of its cell onto another part: the channel halves keep one kerb each and stretch the water to meet in the middle. soft lists grounds whose edges fray into each other; a ground later in the list spills over the edge of an earlier one, cut along its own painted stones and leaves. seamless grounds blur the seam with neighbours of the same ground.",
   "tiles": {
     "stone": [
       "terrain 0 0",
@@ -101,5 +101,10 @@
     "stone",
     "stone-damp",
     "damp-moss"
+  ],
+  "seamless": [
+    "stone",
+    "stone-damp",
+    "wet-boards"
   ]
 }

@@ -28,6 +28,7 @@ func paintedSite(site string) (map[string][]image.Image, []overlayRule, error) {
 		Tiles    map[string][]string `json:"tiles"`
 		Overlays []overlayRule       `json:"overlays"`
 		Soft     []string            `json:"soft"`
+		Seamless []string            `json:"seamless"`
 	}
 	raw, err := readBestiary(dir + "tiles.json")
 	if err != nil {
@@ -101,8 +102,13 @@ func paintedSite(site string) (map[string][]image.Image, []overlayRule, error) {
 			return nil, nil, fmt.Errorf("%stiles.json: soft ground %q has no painted cells", dir, key)
 		}
 	}
-	if len(manifest.Soft) > 1 {
-		manifest.Overlays = append(manifest.Overlays, overlayRule{Tile: "", On: manifest.Soft, soft: manifest.Soft})
+	for _, key := range manifest.Seamless {
+		if len(tiles[key]) == 0 {
+			return nil, nil, fmt.Errorf("%stiles.json: seamless ground %q has no painted cells", dir, key)
+		}
+	}
+	if len(manifest.Soft) > 1 || len(manifest.Seamless) > 0 {
+		manifest.Overlays = append([]overlayRule{{On: manifest.Soft, soft: manifest.Soft, seamless: manifest.Seamless}}, manifest.Overlays...)
 	}
 	return tiles, manifest.Overlays, nil
 }

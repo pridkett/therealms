@@ -1,6 +1,6 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. Rows of terrain: tannery, archive, ferry fort, sunbreak hall. The painted walls are front views: <site>-wall is drawn only where open floor lies below, and <site>-wall-top fills the rest of a wall. Until top-down wall art is painted (see art/bestiary/TILES.md), wall-top reuses each site's plainest face. overlays lay painted effects on the ground after it is drawn: each names a tile, the ground it may lie on, optional north/south/east/west neighbour grounds (\"*\" globs work), a chance per square, and a blend (over, multiply for shadow and stain, screen for light).",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. Rows of terrain: tannery, archive, ferry fort, sunbreak hall. The painted walls are front views: <site>-wall is drawn only where open floor lies below, and <site>-wall-top fills the rest of a wall. Until top-down wall art is painted (see art/bestiary/TILES.md), wall-top reuses each site's plainest face. overlays lay painted effects on the ground after it is drawn: each names a tile, the ground it may lie on, optional north/south/east/west neighbour grounds (\"*\" globs work), a chance per square, and a blend (over, multiply for shadow and stain, screen for light). seamless grounds blur the seam with neighbours of the same ground.",
   "tiles": {
     "tannery-floor": [
       "terrain 0 0",
@@ -146,5 +146,11 @@
       ],
       "chance": 0.03
     }
+  ],
+  "seamless": [
+    "tannery-floor",
+    "archive-floor",
+    "ferry-floor",
+    "castle-floor"
   ]
 }
