@@ -1,0 +1,76 @@
+package expedition
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+
+	"github.com/pridkett/therealms/internal/content"
+	"github.com/pridkett/therealms/internal/founder"
+)
+
+// figureWeapons are the things a figure's hands can hold: every weapon the
+// founders' battle figure knows how to draw.
+var figureWeapons = []string{"unarmed", "shortbow", founder.LamplightersBow, "sword", "rapier", "dagger",
+	"axe", "mace", "spark", "thorn", "quarterstaff", founder.MillwrightHook, founder.ReedSling}
+
+var cloakColour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// FigureLook turns a pack's figure into the look the battle figure draws.
+func FigureLook(f content.Figure) (founder.VisualIdentity, error) {
+	class := founder.Class(f.Class)
+	if !slices.ContainsFunc(founder.Classes(), func(c founder.ClassOption) bool { return c.ID == class }) {
+		return founder.VisualIdentity{}, fmt.Errorf("figure class %q is not a founder class", f.Class)
+	}
+	ancestry := founder.Ancestry(f.Ancestry)
+	if !slices.ContainsFunc(founder.Ancestries(), func(a founder.AncestryOption) bool { return a.ID == ancestry }) {
+		return founder.VisualIdentity{}, fmt.Errorf("figure ancestry %q is not a founder ancestry", f.Ancestry)
+	}
+	gender := founder.Gender(f.Gender)
+	if f.Gender != "" && !slices.Contains(founder.Genders(), gender) {
+		return founder.VisualIdentity{}, fmt.Errorf("figure gender %q is unknown", f.Gender)
+	}
+	kits := founder.Kits(class)
+	kit := kits[0]
+	if f.Kit != "" {
+		i := slices.IndexFunc(kits, func(k founder.Kit) bool { return k.ID == f.Kit })
+		if i < 0 {
+			return founder.VisualIdentity{}, fmt.Errorf("figure kit %q is not a %s kit", f.Kit, f.Class)
+		}
+		kit = kits[i]
+	}
+	weapon := kit.Weapon.ID
+	if f.Weapon != "" {
+		if !slices.Contains(figureWeapons, f.Weapon) {
+			return founder.VisualIdentity{}, fmt.Errorf("figure weapon %q cannot be drawn", f.Weapon)
+		}
+		weapon = f.Weapon
+	}
+	if f.Armor != "" && !slices.Contains([]string{"chain-shirt", "leather", "robes"}, f.Armor) {
+		return founder.VisualIdentity{}, fmt.Errorf("figure armor %q is unknown", f.Armor)
+	}
+	if f.Cloak != "" && !slices.Contains(founder.Palettes(), f.Cloak) && !cloakColour.MatchString(f.Cloak) {
+		return founder.VisualIdentity{}, fmt.Errorf("figure cloak %q is neither a palette nor a #rrggbb colour", f.Cloak)
+	}
+	if f.Faces != "" && f.Faces != "east" && f.Faces != "west" {
+		return founder.VisualIdentity{}, fmt.Errorf("figure faces %q; it may face east or west", f.Faces)
+	}
+	for _, choice := range []struct {
+		value   string
+		allowed []string
+	}{{f.Hair, founder.HairColors()}, {f.Face, founder.FaceShapes()}, {f.FacialHair, founder.FacialHairStyles()}} {
+		if choice.value != "" && !slices.Contains(choice.allowed, choice.value) {
+			return founder.VisualIdentity{}, fmt.Errorf("figure choice %q is not one of %v", choice.value, choice.allowed)
+		}
+	}
+	return founder.VisualIdentity{Class: class, Ancestry: ancestry, Gender: gender.Effective(),
+		KitID: kit.ID, ArmorID: f.Armor, Shield: f.Shield, WeaponID: weapon,
+		Appearance: founder.Appearance{Face: f.Face, Scar: f.Scar, FacialHair: f.FacialHair,
+			HairColor: f.Hair, Palette: f.Cloak}}, nil
+}
+
+// CheckFigure reports whether a pack's figure can be drawn.
+func CheckFigure(f content.Figure) error {
+	_, err := FigureLook(f)
+	return err
+}

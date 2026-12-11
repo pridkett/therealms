@@ -135,7 +135,9 @@ type Actor struct {
 	Stabilized bool         `json:"stabilized,omitempty"`
 	Crew       CrewStatus   `json:"crew,omitempty"`
 
-	Founder    *FounderLoadout `json:"founder,omitempty"`
+	Founder *FounderLoadout `json:"founder,omitempty"`
+	// Figure draws a person who is not a founder from the founders' parts.
+	Figure     *content.Figure `json:"figure,omitempty"`
 	Ammunition int             `json:"ammunition,omitempty"`
 	Kindled    bool            `json:"kindled,omitempty"`
 	DuelSide   Team            `json:"duel_side,omitempty"`

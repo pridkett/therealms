@@ -245,6 +245,10 @@ func (a actorArt) frameFor(actor expedition.Actor, threat *expedition.Threat) st
 }
 
 func battleIdentity(actor expedition.Actor) (founder.VisualIdentity, bool) {
+	if actor.Figure != nil {
+		look, err := expedition.FigureLook(*actor.Figure)
+		return look, err == nil
+	}
 	class := founder.Class(actor.Kind)
 	if look := actor.Founder; look != nil {
 		return founder.VisualIdentity{Class: class, Ancestry: look.Ancestry, Gender: look.Gender,
@@ -270,7 +274,8 @@ func paintBattleIcon(dst draw.Image, at image.Point, size int, sprite image.Imag
 
 func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
 	if a.showsFallen(actor, threat, frame) {
-		layDown(dst, at, tileSize, func(tile *image.RGBA) { a.drawStanding(tile, image.Point{}, actor, threat, frame) })
+		_, person := battleIdentity(actor)
+		layDown(dst, at, tileSize, person, func(tile *image.RGBA) { a.drawStanding(tile, image.Point{}, actor, threat, frame) })
 		return
 	}
 	a.drawStanding(dst, at, actor, threat, frame)
@@ -280,6 +285,10 @@ func (a artwork) drawActor(dst draw.Image, at image.Point, actor expedition.Acto
 func (a artwork) drawStanding(dst draw.Image, at image.Point, actor expedition.Actor, threat *expedition.Threat, frame string) {
 	if sprite := ambushActorSprite(a.runners, actor); sprite != nil {
 		paintBattleIcon(dst, at, tileSize, sprite)
+		return
+	}
+	if icon := figureIcon(actor); icon != nil {
+		paintBattleIcon(dst, at, tileSize, icon)
 		return
 	}
 	if signatureFrame := signatureActorFrame(actor, threat, frame); signatureFrame != "" {
@@ -384,11 +393,11 @@ func sceneFigures(data world.WestgateScene, camera image.Rectangle) []expedition
 // pinned art are drawn at full resolution.
 func (a artwork) figureTile(data world.WestgateScene, actor expedition.Actor, frame string, size int) *image.RGBA {
 	if size != tileSize {
-		if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
+		if look, ok := battleIdentity(actor); ok && (actor.Figure != nil || !hasPinnedFounderArt(a.pieces, a.actorSpecs, look)) {
 			tile := image.NewRGBA(image.Rect(0, 0, size, size))
-			paintBattleIcon(tile, image.Point{}, size, renderBattleIcon(look))
+			paintBattleIcon(tile, image.Point{}, size, composedIcon(actor, look))
 			if a.showsFallen(actor, data.Threat, frame) {
-				tile = fallen(tile)
+				tile = fallen(tile, true)
 			}
 			if data.Site == world.DuelSite {
 				drawDuelSide(tile, image.Point{}, size, actor.DuelSide)

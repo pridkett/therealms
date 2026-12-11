@@ -2,6 +2,7 @@ package lobby
 
 import (
 	"image"
+	"image/draw"
 	"image/png"
 	"os"
 	"slices"
@@ -40,5 +41,33 @@ func TestBestiaryShowsEachEntryAndItsArtSource(t *testing.T) {
 			_ = png.Encode(f, book.paint(image.Pt(2400, 1400), bestiaryKey(i)).Image)
 			f.Close()
 		}
+	}
+}
+
+func TestBestiaryPeopleAreComposed(t *testing.T) {
+	entries, err := expedition.Bestiary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sheet []image.Image
+	for _, e := range entries {
+		art, err := westgateui.LoadBestiaryArt(e, 128)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Actor.Figure != nil && art.IconSource != westgateui.BestiaryComposed {
+			t.Errorf("%s should say it is composed: %s", e.ID, art.IconSource)
+		}
+		sheet = append(sheet, art.Standing, art.Fallen)
+	}
+	if dir := os.Getenv("SPRITE_DUMP"); dir != "" {
+		out := image.NewRGBA(image.Rect(0, 0, 128*len(sheet)/2, 256))
+		for i, img := range sheet {
+			at := image.Pt(128*(i/2), 128*(i%2))
+			draw.Draw(out, img.Bounds().Add(at), img, image.Point{}, draw.Over)
+		}
+		f, _ := os.Create(dir + "/bestiary-cast.png")
+		_ = png.Encode(f, out)
+		f.Close()
 	}
 }

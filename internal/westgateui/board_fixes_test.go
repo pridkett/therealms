@@ -18,7 +18,7 @@ func TestFallenFiguresLieDownGreyed(t *testing.T) {
 			standing.SetRGBA(x, y, color.RGBA{R: 220, G: 40, B: 30, A: 255})
 		}
 	}
-	lying := fallen(standing)
+	lying := fallen(standing, false)
 	box := image.Rectangle{}
 	for y := range 32 {
 		for x := range 32 {

@@ -85,7 +85,7 @@ func ValidateContent(data []byte) (content.Pack, error) {
 
 func compileWestgatePack(data []byte) (content.Pack, error) {
 	return content.Load(data, art.WestgateAssets, content.Rules{
-		Version: WestgateRulesVersion, Width: Width, Height: Height,
+		Version: WestgateRulesVersion, Width: Width, Height: Height, Figure: CheckFigure,
 		Actions: map[string]bool{string(Move): true, string(Attack): true, string(Defend): true, "shove": true, string(OfferSafePassage): true},
 		Interactions: map[string]string{
 			string(WedgeChain): ChainID, string(FreePin): PinID,
@@ -166,7 +166,7 @@ func wildActor(pack content.Pack, definition, id, name, kind string, team Team, 
 	return Actor{
 		ID: id, Name: name, Kind: kind, Team: team, At: at, Definition: definition,
 		HP: c.HP, MaxHP: c.HP, Defense: c.Defense, MaxAP: c.AP,
-		Motive: c.Motive, Morale: c.Morale,
+		Motive: c.Motive, Morale: c.Morale, Figure: c.Figure,
 	}
 }
 

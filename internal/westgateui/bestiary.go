@@ -27,6 +27,10 @@ type BestiaryArt struct {
 // tile scripts.
 const BestiaryScriptDrawn = "Script-drawn tile, awaiting a painted sheet"
 
+// BestiaryComposed is the icon source of a person dressed from the heroes'
+// parts.
+const BestiaryComposed = "Composed from the heroes' parts"
+
 // bestiaryArtID is the name an entry's art is filed under in art/bestiary.
 func bestiaryArtID(e expedition.BestiaryEntry) string {
 	switch e.ID {
@@ -89,6 +93,8 @@ func LoadBestiaryArt(e expedition.BestiaryEntry, size int) (BestiaryArt, error) 
 	out.Standing = assets.figureTile(scene, standing, "", size)
 	out.Fallen = assets.figureTile(scene, fallen, "", size)
 	switch {
+	case standing.Figure != nil:
+		out.IconSource = BestiaryComposed
 	case out.Sheet != nil:
 		out.IconSource = "Painted battle sheet"
 	case ambushActorSprite(assets.runners, standing) != nil:

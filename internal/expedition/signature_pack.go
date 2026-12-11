@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/pridkett/therealms/art"
+	"github.com/pridkett/therealms/internal/content"
 )
 
 // SignatureSchema identifies a pack of signature encounter sites. A pack
@@ -93,6 +94,8 @@ type SignatureFigure struct {
 	XP int `json:"xp,omitempty"`
 	// Traits give a foe a behaviour: see signatureTraits.
 	Traits []string `json:"traits,omitempty"`
+	// Figure draws a person from the heroes' parts.
+	Figure *content.Figure `json:"figure,omitempty"`
 }
 
 // SignatureFixture is something in the room the company can work: a
@@ -315,6 +318,13 @@ func (l SignatureLayout) validate() error {
 	if !ambush {
 		needText = rescueText
 	}
+	for _, f := range append(slices.Clone(l.Foes), l.Crew...) {
+		if f.Figure != nil {
+			if err := CheckFigure(*f.Figure); err != nil {
+				return fmt.Errorf("%s: %w", f.ID, err)
+			}
+		}
+	}
 	for _, f := range l.Foes {
 		kinds := signatureKinds
 		if ambush {
@@ -460,11 +470,11 @@ func (l SignatureLayout) say(key, name string) string {
 func (l SignatureLayout) actors() (crew, foes []Actor) {
 	for _, f := range l.Crew {
 		crew = append(crew, Actor{ID: f.ID, Name: f.Name, Kind: "engineer", Team: Crew, At: f.At,
-			HP: f.HP, MaxHP: max(7, f.HP), Defense: 10, MaxAP: 5, Crew: Waiting})
+			HP: f.HP, MaxHP: max(7, f.HP), Defense: 10, MaxAP: 5, Crew: Waiting, Figure: f.Figure})
 	}
 	for _, f := range l.Foes {
 		foes = append(foes, Actor{ID: f.ID, Name: f.Name, Kind: f.Kind, Team: Foes, At: f.At,
-			HP: f.HP, MaxHP: f.HP, Defense: f.Defense, MaxAP: f.AP})
+			HP: f.HP, MaxHP: f.HP, Defense: f.Defense, MaxAP: f.AP, Figure: f.Figure})
 	}
 	return crew, foes
 }
