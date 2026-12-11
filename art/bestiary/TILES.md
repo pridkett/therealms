@@ -54,6 +54,17 @@ Ferry Fort, Sunbreak Audience Hall. Each row has:
 Light falls from the top left. There is no cast shadow on the floor; the game
 adds none.
 
+### `art/bestiary/sites/pump-house/walls.png`: 1024 × 128, 8 × 1 cells of 128 px
+
+The pump house has the same fault: its timber-and-plaster walls are painted
+as front views and stand sideways down the east and west sides of the room.
+Paint one row in the same way as a signature row above:
+
+- Columns 1–4: the wall top, seen from directly above (a timber sill and
+  plaster cap, or a beam walkway), seamless on every side.
+- Columns 5–8: plain timber-and-plaster faces, whose top third is that same
+  top. No doors or machinery: those are separate objects.
+
 ### `art/bestiary/sites/signature/floors.png`: 1024 × 512, 8 × 4 cells of 128 px
 
 The same four rows. Each row has **eight floor variants** for that site, seen
@@ -133,6 +144,7 @@ Print:
 WALLS COMPLETE
 sites/signature/walls.png <width>×<height>
 sites/signature/floors.png <width>×<height>
+sites/pump-house/walls.png <width>×<height>
 sites/signature/overlays.png <width>×<height>
 sites/signature/overlays-2.png <width>×<height>
 sites/drowned-orchard/overlays.png <width>×<height>
@@ -140,7 +152,8 @@ sites/pump-house/overlays.png <width>×<height>
 ```
 
 The game maps the new cells in `sites/signature/tiles.json`:
-`<site>-wall-top` gets columns 1–4, `<site>-wall` gets columns 5–8, and
+`<site>-wall-top` gets columns 1–4, `<site>-wall` gets columns 5–8
+(at the pump house, `wall-top` and `wall`), and
 `<site>-floor` gets all eight floors. The overlays are given their rules
 (where they lie, how often, how they blend). That mapping is done when the
 art is imported. Do not edit code.

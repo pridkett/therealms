@@ -508,7 +508,11 @@ func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, cam
 				a.signature.drawOverlays(dst, at, res, p, ground, a.groundNeighbours(data, p))
 				a.drawSignatureObject(dst, at, prefix, tile, res, p)
 			} else {
-				a.room.drawAt(dst, base, at, res, p)
+				floor := base
+				if ground == "wall-top" {
+					floor = ground
+				}
+				a.room.drawAt(dst, floor, at, res, p)
 				a.room.drawOverlays(dst, at, res, p, ground, a.groundNeighbours(data, p))
 			}
 			if data.Site != world.DuelSite {

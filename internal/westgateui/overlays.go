@@ -147,6 +147,14 @@ func (a artwork) groundKey(data world.WestgateScene, p expedition.Point) string 
 		return a.signatureGround(prefix, tile, face)
 	}
 	base, _ := terrain(tile, p, data)
+	if base == "wall" && len(a.room.painted["wall-top"]) > 0 {
+		// As at the signature sites, a painted wall shows its face only
+		// above open floor; the rest of the wall is its top.
+		below := expedition.Point{X: p.X, Y: p.Y + 1}
+		if below.Y > len(data.Tiles) || data.Tiles[below.Y-1][below.X-1].Kind == "" || data.Tiles[below.Y-1][below.X-1].Kind == expedition.Wall {
+			return "wall-top"
+		}
+	}
 	if decals := a.decals[p]; len(decals) > 0 && data.Site != world.DuelSite {
 		// A painted decal covers its square, so it is that square's ground.
 		return decals[len(decals)-1]
