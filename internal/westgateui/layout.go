@@ -59,7 +59,9 @@ func arrangeTactical(g door.Geometry, old image.Rectangle, focus expedition.Poin
 		minTile := max(24, u(29))
 		across := min(expedition.Width, max(1, mapRoom.Dx()/minTile))
 		down := min(expedition.Height, max(1, mapRoom.Dy()/minTile))
-		v.tilePixels = max(1, min(mapRoom.Dx()/across, mapRoom.Dy()/down, 64))
+		// Fill the well on at least one axis. A fixed ceiling here left a
+		// measured high-density terminal with a small map in a wide border.
+		v.tilePixels = max(1, min(mapRoom.Dx()/across, mapRoom.Dy()/down))
 		x := clampCamera(old.Min.X, focus.X, across, expedition.Width)
 		y := clampCamera(old.Min.Y, focus.Y, down, expedition.Height)
 		v.camera = image.Rect(x, y, x+across, y+down)
@@ -100,7 +102,7 @@ func arrangeView(g door.Geometry, old image.Rectangle, focus expedition.Point, f
 		minX := clampCamera(old.Min.X, focus.X, across, expedition.Width)
 		minY := clampCamera(old.Min.Y, focus.Y, down, expedition.Height)
 		v.camera = image.Rect(minX, minY, minX+across, minY+down)
-		v.tilePixels = max(1, min(maxW/across, maxH/down, 64))
+		v.tilePixels = max(1, min(maxW/across, maxH/down))
 		width, height = across*v.tilePixels, down*v.tilePixels
 	} else if scale := min(maxW/width, maxH/height); scale > 1 {
 		width, height = width*scale, height*scale
