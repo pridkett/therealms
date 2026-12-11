@@ -23,6 +23,7 @@ func TestScoreIsComplete(t *testing.T) {
 	}
 	suno, _ := os.ReadFile("prompts/SUNO.md")
 	eleven, _ := os.ReadFile("prompts/ELEVENLABS.md")
+	elevenMusic, _ := os.ReadFile("prompts/ELEVENLABS-MUSIC.md")
 	tracks := map[string]bool{}
 	for _, track := range s.Music {
 		tracks[track.ID] = true
@@ -36,6 +37,9 @@ func TestScoreIsComplete(t *testing.T) {
 		}
 		if !strings.Contains(string(suno), "## "+track.ID+"\n") {
 			t.Errorf("music %s has no Suno prompt", track.ID)
+		}
+		if !strings.Contains(string(elevenMusic), "## "+track.ID+"\n") {
+			t.Errorf("music %s has no ElevenLabs music prompt", track.ID)
 		}
 	}
 	cues := map[string]bool{}

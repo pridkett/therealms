@@ -6,6 +6,9 @@ leitmotif, the instrument palette for each place and how loud each track sits.
 
 ## How to generate
 
+Suno has no public API. As of December 2026 it is talking to a small group of partners about one, with no date for general access. The "Suno API" services online are unofficial wrappers around the website. They break Suno's terms and carry no commercial rights to the output, so do not use them for this game. Generate by hand on the website, as below. To script music generation, use the same tracks in [ELEVENLABS-MUSIC.md](ELEVENLABS-MUSIC.md), which `elevenlabs.py generate --music` sends to ElevenLabs Music. Keep both files in step.
+
+
 1. Open **Create → Custom** in Suno and turn on **Instrumental**.
 2. Paste the **Style** text into *Style of Music*. Each one stays under
    1,000 characters, the field limit Suno reports for v4.5 and later. Older
