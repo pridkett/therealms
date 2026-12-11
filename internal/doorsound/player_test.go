@@ -4,8 +4,11 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/pridkett/bbs-common/tap"
 	"github.com/pridkett/doorgames-common/door"
+	"github.com/pridkett/therealms/assets/audio"
 )
 
 type fakePort struct {
@@ -144,5 +147,89 @@ func TestWriteFailureSilencesTheConnection(t *testing.T) {
 	p.Play("ui-move")
 	if len(port.played) != 0 {
 		t.Fatal("sound kept playing after a failed write")
+	}
+}
+
+// pooled swaps in a score whose "hub" scene has a three-take pool of 30 s
+// takes, and a clock the test moves by hand.
+func pooled(t *testing.T) (*fakePort, *Player, *time.Time) {
+	t.Helper()
+	score := &audio.Score{Format: audio.ScoreFormat, Scenes: map[string]string{"hub": "hub", "camp": "camp"},
+		Music: []audio.Track{
+			{ID: "hub", File: "a", Variants: []string{"b", "c"}, Loop: true, Volume: 40, FadeMS: 2000},
+			{ID: "camp", File: "d", Loop: true},
+		}}
+	take := audio.MusicClips("hub")[0] // any valid clip; its length is what matters
+	_, length, _ := tap.OpusInfo(take.Data)
+	clips := map[string][]door.AudioClip{"hub": {take, take, take}, "camp": {take}}
+	oldScore, oldClips := loadScore, musicClips
+	loadScore = func() *audio.Score { return score }
+	musicClips = func(id string) []door.AudioClip { return clips[id] }
+	t.Cleanup(func() { loadScore, musicClips = oldScore, oldClips })
+	port := &fakePort{audio: true, mix: true}
+	p := New(port)
+	now := time.Unix(1000, 0)
+	p.now = func() time.Time { return now }
+	if length <= minCrossfade {
+		t.Fatalf("test clip is %v, too short to rotate", length)
+	}
+	return port, p, &now
+}
+
+func TestPooledMusicRotatesBeforeItRepeats(t *testing.T) {
+	port, p, now := pooled(t)
+	p.Scene("hub")
+	p.Settle()
+	first := p.playKey
+	length := p.length
+	*now = now.Add(length - minCrossfade - time.Second)
+	p.Tick()
+	if p.playKey != first {
+		t.Fatal("rotated before the take neared its end")
+	}
+	seen := map[string]bool{first: true}
+	for range 2 {
+		*now = now.Add(length)
+		p.Tick()
+		if seen[p.playKey] {
+			t.Fatalf("take %s repeated before the pool was heard", p.playKey)
+		}
+		seen[p.playKey] = true
+		last := port.writes[len(port.writes)-1]
+		if !strings.Contains(last, "F=3000") || !strings.Contains(last, "a=p") {
+			t.Fatalf("no crossfade into the next take: %.80q", last)
+		}
+	}
+	if len(p.tracks) > maxResidentTracks {
+		t.Fatalf("%d takes resident", len(p.tracks))
+	}
+	if _, ok := p.tracks[p.playKey]; !ok {
+		t.Fatal("the playing take was evicted")
+	}
+	*now = now.Add(length)
+	p.Tick()
+	if p.playKey != first {
+		t.Fatalf("after the whole pool, %s plays instead of %s", p.playKey, first)
+	}
+}
+
+func TestSingleTakeTracksJustLoop(t *testing.T) {
+	port, p, now := pooled(t)
+	p.Scene("camp")
+	p.Settle()
+	n := len(port.writes)
+	*now = now.Add(time.Hour)
+	p.Tick()
+	if len(port.writes) != n {
+		t.Fatal("a one-take track was restarted")
+	}
+}
+
+func TestTickAppliesAPendingScene(t *testing.T) {
+	port, p, _ := pooled(t)
+	p.Scene("camp")
+	p.Tick()
+	if p.playing != "camp" || len(port.writes) != 1 {
+		t.Fatalf("tick left the scene change pending: %q", p.playing)
 	}
 }

@@ -9,10 +9,13 @@ import (
 // ScoreFormat is the format tag at the top of score.json.
 const ScoreFormat = "realms.audio-score.v1"
 
-// Track is one music loop or stinger on the music bus.
+// Track is one music loop or stinger on the music bus. A looping track may
+// have a pool of variants: other takes of the same piece that the player
+// crossfades between, so a scene's music changes before it repeats.
 type Track struct {
-	ID      string `json:"id"`
-	File    string `json:"file"`
+	ID       string   `json:"id"`
+	File     string   `json:"file"`
+	Variants []string `json:"variants,omitempty"`
 	Loop    bool   `json:"loop"`
 	Volume  int    `json:"volume"`
 	FadeMS  int    `json:"fade_ms"`
@@ -111,6 +114,9 @@ func (s *Score) Track(id string) (Track, bool) {
 	}
 	return Track{}, false
 }
+
+// Files lists the track's pool: its main file first, then any variants.
+func (t Track) Files() []string { return append([]string{t.File}, t.Variants...) }
 
 // CueSpec finds an effect cue by ID.
 func (s *Score) CueSpec(id string) (CueSpec, bool) {

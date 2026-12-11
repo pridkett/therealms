@@ -57,19 +57,32 @@ func Cue(id string) []door.AudioClip {
 	return out
 }
 
-// MusicClip returns a track's Ogg Opus loop, or false when it has none.
+// MusicClip returns a track's main Ogg Opus clip, or false when it has none.
 func MusicClip(id string) (door.AudioClip, bool) {
+	clips := MusicClips(id)
+	if len(clips) == 0 {
+		return door.AudioClip{}, false
+	}
+	return clips[0], true
+}
+
+// MusicClips returns every readable clip in a track's pool, main file first.
+func MusicClips(id string) []door.AudioClip {
 	track, ok := LoadScore().Track(id)
 	if !ok {
-		return door.AudioClip{}, false
+		return nil
 	}
-	data, err := readFile(track.File)
-	if err != nil {
-		return door.AudioClip{}, false
+	var out []door.AudioClip
+	for _, file := range track.Files() {
+		data, err := readFile(file)
+		if err != nil {
+			continue
+		}
+		channels := 1
+		if c, _, err := tap.OpusInfo(data); err == nil {
+			channels = c
+		}
+		out = append(out, door.AudioClip{Format: door.AudioOpus, SampleRate: 48000, Channels: channels, Data: data})
 	}
-	channels := 1
-	if c, _, err := tap.OpusInfo(data); err == nil {
-		channels = c
-	}
-	return door.AudioClip{Format: door.AudioOpus, SampleRate: 48000, Channels: channels, Data: data}, true
+	return out
 }

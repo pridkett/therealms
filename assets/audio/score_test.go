@@ -27,13 +27,21 @@ func TestScoreIsComplete(t *testing.T) {
 	tracks := map[string]bool{}
 	for _, track := range s.Music {
 		tracks[track.ID] = true
-		clip, ok := MusicClip(track.ID)
-		if !ok || !clip.ValidMusic() {
-			t.Errorf("music %s: missing or does not fit the music bus", track.ID)
-			continue
+		clips := MusicClips(track.ID)
+		if len(clips) != len(track.Files()) {
+			t.Errorf("music %s: %d of %d files readable", track.ID, len(clips), len(track.Files()))
 		}
-		if _, length, err := tap.OpusInfo(clip.Data); err != nil || length > tap.MaxMusicSeconds*time.Second {
-			t.Errorf("music %s: %v long (%v)", track.ID, length, err)
+		if len(track.Variants) > 0 && !track.Loop {
+			t.Errorf("music %s: only looping tracks rotate between variants", track.ID)
+		}
+		for i, clip := range clips {
+			if !clip.ValidMusic() {
+				t.Errorf("music %s %s: does not fit the music bus", track.ID, track.Files()[i])
+				continue
+			}
+			if _, length, err := tap.OpusInfo(clip.Data); err != nil || length > tap.MaxMusicSeconds*time.Second {
+				t.Errorf("music %s %s: %v long (%v)", track.ID, track.Files()[i], length, err)
+			}
 		}
 		if !strings.Contains(string(suno), "## "+track.ID+"\n") {
 			t.Errorf("music %s has no Suno prompt", track.ID)
