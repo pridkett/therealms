@@ -93,11 +93,23 @@ func FigureLook(f content.Figure) (founder.VisualIdentity, error) {
 
 // PeopleParts names the painted people kit's parts, in the order of their cells.
 type PeopleParts struct {
-	Format string   `json:"format"`
-	Held   []string `json:"held"`
-	Head   []string `json:"head"`
-	Body   []string `json:"body"`
-	Cloth  []string `json:"cloth"`
+	Format string            `json:"format"`
+	Held   []string          `json:"held"`
+	Head   []string          `json:"head"`
+	Body   []string          `json:"body"`
+	Cloth  []string          `json:"cloth"`
+	Fit    map[string]KitFit `json:"fit"`
+}
+
+// KitFit says where a worn piece sits on a 128-pixel hero: its painted
+// outline scaled to Width, its top or bottom at that height, centred at
+// 64 + DX. Open pieces show the face through their dark inside.
+type KitFit struct {
+	Width  float32 `json:"width"`
+	Top    float32 `json:"top"`
+	Bottom float32 `json:"bottom"`
+	DX     float32 `json:"dx"`
+	Open   bool    `json:"open"`
 }
 
 // PeopleKit reads the names of the painted people kit.
