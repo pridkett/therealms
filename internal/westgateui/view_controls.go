@@ -85,8 +85,5 @@ func (b *board) stepInView(p expedition.Point, key door.Key) expedition.Point {
 	case door.KeyDown:
 		sign = -1
 	}
-	return expedition.Point{
-		X: max(1, min(expedition.Width, p.X+sign*int(step.x))),
-		Y: max(1, min(expedition.Height, p.Y+sign*int(step.y))),
-	}
+	return keepInSite(expedition.Point{X: p.X + sign*int(step.x), Y: p.Y + sign*int(step.y)}, siteBounds(b.data))
 }

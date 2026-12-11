@@ -28,6 +28,8 @@ type scaledSprite struct {
 	at   image.Rectangle
 	z    int32
 	name string // names art for caching; art with one name never changes
+	// clip, when set, is the screen area the sprite may show in.
+	clip image.Rectangle
 }
 
 // padded puts content in the middle of a transparent square twice its size.
@@ -69,15 +71,22 @@ func (l *spriteLayer) presentScaled(sprites []scaledSprite, cell, screen image.P
 	var out strings.Builder
 	next := make(map[uint32]kitty.Placement, len(sprites))
 	for _, s := range sprites {
+		bounds := image.Rectangle{Max: screen}
+		if !s.clip.Empty() {
+			bounds = bounds.Intersect(s.clip)
+		}
 		m := s.art.Bounds().Size().Div(2)
 		x, cols, sx, sw, okX := scaledAxis(s.at.Min.X, s.at.Dx(), m.X, cell.X, screen.X)
 		y, rows, sy, sh, okY := scaledAxis(s.at.Min.Y, s.at.Dy(), m.Y, cell.Y, screen.Y)
+		// The box covers whole cells, but only its middle holds art: that
+		// is all that must fit inside the clip.
+		inside := s.at.In(bounds)
 		art, name := s.art, s.name
 		var where kitty.Placement
-		if okX && okY {
+		if okX && okY && inside {
 			where = kitty.Placement{Cols: cols, Rows: rows, Source: image.Rect(sx, sy, sx+sw, sy+sh)}
 		} else {
-			shown := s.at.Intersect(image.Rectangle{Max: screen})
+			shown := s.at.Intersect(bounds)
 			if shown.Empty() {
 				continue
 			}

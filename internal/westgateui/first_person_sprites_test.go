@@ -238,7 +238,7 @@ func TestFirstPersonShotsAndSpellsStandInDepth(t *testing.T) {
 	}
 	b.repaint = true
 	at(shot, .1)
-	early, ok1 := placedCols(at(shot, .2), spriteDepthEffect)
+	early, ok1 := placedCols(at(shot, .4), spriteDepthEffect)
 	late, ok2 := placedCols(at(shot, .9), spriteDepthEffect)
 	if !ok1 || !ok2 || late >= early {
 		t.Fatalf("an arrow flying away should shrink: %d then %d cells", early, late)

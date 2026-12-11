@@ -199,6 +199,9 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 		} else {
 			b.layout = arrangeTactical(g, b.layout.camera, b.focus, b.firstPerson)
 		}
+		if !b.layout.camera.Empty() {
+			b.layout.camera = fitCamera(b.layout.camera, siteBounds(b.data), b.focus)
+		}
 		if b.layout != b.placedView {
 			b.repaint, b.focusDirty = true, true
 			discardPointer = b.placedView.geometry.Cells.X != 0
@@ -713,6 +716,11 @@ func (b *board) key(key door.Key) (bool, error) {
 					}
 				}
 			}
+		}
+	}
+	if col, row, wheel, click := key.Mouse(); click && wheel != 0 && !b.firstPerson {
+		if _, ok := b.hit(col, row); ok {
+			return false, b.scrollMap(wheel)
 		}
 	}
 	if col, row, wheel, click := key.Mouse(); click && wheel == 0 {
