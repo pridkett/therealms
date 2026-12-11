@@ -1,0 +1,16 @@
+{
+  "water": {"gap_ms": 260},
+  "breath": {"period_ms": 2800},
+  "sites": {
+    "sunbreak-hall": {"banners": {"every": 3, "colors": ["#8e2b27", "#d8b45a"]}},
+    "bellwater-fort": {
+      "banners": {"every": 4, "colors": ["#2c5878", "#e6dfca"]},
+      "bird": {"kind": "gull", "every_s": [35, 80]}
+    },
+    "cinder-tannery": {"lights": {"every": 4, "tint": "#ff8a3c"}},
+    "lantern-archive": {"lights": {"every": 3, "tint": "#ffd27a"}},
+    "roadside-ambush": {"bird": {"kind": "crow", "every_s": [40, 90]}},
+    "drowned-orchard": {"bird": {"kind": "crow", "every_s": [45, 90]}},
+    "duel-yard": {"bird": {"kind": "crow", "every_s": [50, 100]}}
+  }
+}
