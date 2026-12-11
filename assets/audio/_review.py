@@ -1,25 +1,30 @@
 """A small local web page for reviewing generated audio takes.
 
 Nothing here knows about The Realms. A script hands serve() a Library, an
-object with five methods:
+object with these methods:
 
-    state()                      -> {"title": str, "groups": [Group, ...]}
-    audio(path)                  -> Path of a file the page may play, or None
-    generate(kind, ident)        -> {"take": int, ...}   one more take, same prompt
-    apply(kind, ident, keep, drop) -> {...}              keep/reject takes, drop pool files
-    (optional) describe()        -> str                  one line for the header
+    state()                         -> {"title": str, "groups": [Group, ...]}
+    audio(path)                     -> Path of a file the page may play, or None
+    generate(kind, ident, settings) -> {"take": int, ...}  one more take
+    update(kind, ident, take, changes) -> {"summary": str, ...}
+          changes holds any of "status", "rating" and "start"
+    describe()  (optional)          -> str, one line for the header
 
-A Group is {"kind": str, "title": str, "single": bool, "entries": [Entry]}.
-"single" means an entry keeps exactly one take (an effect cue); otherwise it
-keeps any number (a music pool). An Entry is
+A Group is {"kind", "title", "single", "entries": [Entry]}; "single" means an
+entry plays one take (an effect), not a pool (music). An Entry is
 
-    {"id", "status", "prompt", "detail",
-     "current": [{"file", "label", "removable"}],   what the game plays now
-     "takes":   [{"take": n, "file"}]}              new takes waiting for review
+    {"id", "status", "detail",
+     "playing": [file, ...],                       what the game plays now
+     "fields":  [{"name", "label", "type", "value", "step", "min", "max"}],
+                                                   the generation settings form
+     "has_start": bool,                            takes have a start offset
+     "takes": [{"take", "file", "status", "rating", "settings", "start",
+                "imported", "created"}]}
 
-The page is one HTML document with plain <audio> players and checkboxes,
-served by http.server from the standard library: no framework, no build, no
-JavaScript dependencies. It binds to 127.0.0.1 only.
+Each take is unreviewed, accepted or rejected, and rated 0-5. The page saves
+every change at once. It is one HTML document with stock <audio> players,
+served by http.server from the standard library: no framework, no build. It
+binds to 127.0.0.1 only.
 """
 
 from __future__ import annotations
@@ -42,29 +47,42 @@ PAGE = r"""<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Audio review</title>
 <style>
-  :root { color-scheme: light dark; --line: #8884; --muted: #888; --accent: #b07a2a; }
-  body { font: 15px/1.45 system-ui, sans-serif; max-width: 70rem; margin: 0 auto; padding: 1rem 1.25rem 4rem; }
+  :root { color-scheme: light dark; --line: #8884; --muted: #888; --accent: #b07a2a; --ok: #3a8a3a; --no: #b33; }
+  body { font: 15px/1.45 system-ui, sans-serif; max-width: 72rem; margin: 0 auto; padding: 1rem 1.25rem 4rem; }
   header { display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; border-bottom: 2px solid var(--accent); }
   header h1 { margin: .2rem 0; font-size: 1.4rem; }
-  header .where { color: var(--muted); }
+  .muted, header .where { color: var(--muted); font-size: .85rem; }
   nav { margin: .75rem 0; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
   nav button.on { background: var(--accent); color: white; }
-  input[type=search] { flex: 1; min-width: 12rem; padding: .3rem .5rem; }
+  input[type=search] { flex: 1; min-width: 10rem; padding: .3rem .5rem; }
   section.entry { border: 1px solid var(--line); border-radius: 8px; padding: .6rem .8rem; margin: .7rem 0; }
-  section.entry h2 { font-size: 1.05rem; margin: 0; display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
-  .status { font-size: .75rem; padding: .05rem .4rem; border-radius: 1rem; border: 1px solid var(--line); }
-  .status.final { border-color: #3a8a3a; color: #3a8a3a; }
-  .detail, .prompt { color: var(--muted); font-size: .85rem; margin: .2rem 0; }
-  .prompt { max-height: 2.9em; overflow: hidden; cursor: pointer; }
-  .prompt.open { max-height: none; }
-  .row { display: flex; align-items: center; gap: .6rem; margin: .25rem 0; flex-wrap: wrap; }
-  .row label { min-width: 9rem; }
+  section.entry > h2 { font-size: 1.05rem; margin: 0; display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
+  .pill { font-size: .72rem; padding: .02rem .45rem; border-radius: 1rem; border: 1px solid var(--line); }
+  .pill.final, .pill.accepted { border-color: var(--ok); color: var(--ok); }
+  .pill.rejected { border-color: var(--no); color: var(--no); }
+  .take { border-top: 1px dashed var(--line); padding: .45rem 0; }
+  .take.rejected { opacity: .5; }
+  .take.accepted { box-shadow: inset 3px 0 0 var(--ok); padding-left: .5rem; }
+  .row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
   .row audio { height: 2rem; flex: 1; min-width: 14rem; }
-  .row.rejected { opacity: .45; }
-  .sub { font-size: .8rem; color: var(--muted); margin-top: .5rem; text-transform: uppercase; letter-spacing: .05em; }
-  .actions { display: flex; gap: .5rem; margin-top: .5rem; align-items: center; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: .2rem .55rem; }
+  .seg button.on.unreviewed { background: #8886; }
+  .seg button.on.accepted { background: var(--ok); color: white; }
+  .seg button.on.rejected { background: var(--no); color: white; }
+  .stars button { border: 0; padding: 0 .1rem; font-size: 1.1rem; color: var(--muted); background: none; }
+  .stars button.on { color: var(--accent); }
+  details { font-size: .82rem; color: var(--muted); margin-top: .25rem; }
+  details dl { display: grid; grid-template-columns: max-content 1fr; gap: .1rem .8rem; margin: .3rem 0; }
+  details dt { font-weight: 600; } details dd { margin: 0; white-space: pre-wrap; }
+  .sub { font-size: .78rem; color: var(--muted); margin-top: .55rem; text-transform: uppercase; letter-spacing: .05em; }
+  form.gen { display: grid; gap: .35rem; margin-top: .4rem; }
+  form.gen textarea { width: 100%; min-height: 5em; font: inherit; font-size: .85rem; box-sizing: border-box; }
+  form.gen .nums { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+  form.gen input[type=number] { width: 6rem; }
+  input.start { width: 5rem; }
   .msg { font-size: .85rem; color: var(--muted); }
-  .msg.error { color: #c33; }
+  .msg.error { color: var(--no); }
   button { font: inherit; padding: .25rem .7rem; border-radius: 6px; border: 1px solid var(--line); background: none; cursor: pointer; }
   button.primary { border-color: var(--accent); }
   button:disabled { opacity: .5; cursor: wait; }
@@ -75,23 +93,25 @@ PAGE = r"""<!doctype html>
 <main id="list"></main>
 <script>
 "use strict";
-let state = null, group = 0, filter = "", onlyTakes = true;
+let state = null, group = 0, filter = "", show = "review";
+const forms = {};  // id -> settings typed into its generate form, kept across reloads
 const $ = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value") el.value = v;
     else if (v === true) el.setAttribute(k, "");
     else if (v !== false && v != null) el.setAttribute(k, v);
   }
-  el.append(...kids.flat().filter(k => k != null));
+  el.append(...kids.flat().filter(k => k != null && k !== false));
   return el;
 };
-const audio = file => $("audio", { controls: true, preload: "none", src: "/audio/" + encodeURI(file) });
+const player = file => $("audio", { controls: true, preload: "none", src: "/audio/" + encodeURI(file) });
 
 async function call(path, body) {
   const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   const data = await res.json();
-  if (!res.ok || data.error) throw new Error(data.error + (data.hint ? " " + data.hint : ""));
+  if (!res.ok || data.error) throw new Error(data.error + (data.hint ? " — " + data.hint : ""));
   return data;
 }
 
@@ -102,85 +122,112 @@ async function load() {
   render();
 }
 
+const count = (g, status) => g.entries.reduce((n, e) => n + e.takes.filter(t => t.status === status).length, 0);
+
 function render() {
-  const tabs = document.getElementById("tabs");
-  tabs.replaceChildren(
-    ...state.groups.map((g, i) => {
-      const waiting = g.entries.reduce((n, e) => n + e.takes.length, 0);
-      return $("button", { class: i === group ? "on" : "", onclick: () => { group = i; render(); } },
-        `${g.title} (${waiting} to review)`);
-    }),
+  const views = [["review", "with unreviewed takes"], ["takes", "with any takes"], ["all", "everything"]];
+  document.getElementById("tabs").replaceChildren(
+    ...state.groups.map((g, i) => $("button", { class: i === group ? "on" : "", onclick: () => { group = i; render(); } },
+      `${g.title} · ${count(g, "unreviewed")} to review`)),
     $("input", { type: "search", placeholder: "filter by id", value: filter,
       oninput: e => { filter = e.target.value.toLowerCase(); renderList(); } }),
-    $("label", {}, $("input", { type: "checkbox", checked: onlyTakes,
-      onchange: e => { onlyTakes = e.target.checked; renderList(); } }), " only entries with new takes"));
+    $("select", { onchange: e => { show = e.target.value; renderList(); } },
+      views.map(([v, label]) => $("option", { value: v, selected: v === show }, "show entries " + label))));
   renderList();
 }
 
 function renderList() {
   const g = state.groups[group];
-  const shown = g.entries.filter(e => e.id.toLowerCase().includes(filter) && (!onlyTakes || e.takes.length));
-  document.getElementById("list").replaceChildren(
-    ...(shown.length ? shown.map(e => entry(g, e)) : [$("p", { class: "empty" },
-      onlyTakes ? "Nothing waiting. Untick “only entries with new takes” to see everything, or generate more." : "No entries.")]));
+  const shown = g.entries.filter(e => e.id.toLowerCase().includes(filter) &&
+    (show === "all" || (show === "takes" ? e.takes.length : e.takes.some(t => t.status === "unreviewed"))));
+  document.getElementById("list").replaceChildren(...(shown.length ? shown.map(e => entry(g, e)) :
+    [$("p", { class: "empty" }, "Nothing to show here. Pick “show entries with any takes” or “everything”, or generate more.")]));
 }
 
 function entry(g, e) {
   const msg = $("span", { class: "msg" });
-  const box = (name, value, checked, hint) => $("input", { type: g.single && name === "keep" ? "radio" : "checkbox",
-    name: `${name}-${e.id}`, value, checked, title: hint,
-    onchange: ev => {
-      // Dim every take that will be deleted (or pool file that will be dropped).
-      for (const input of ev.target.closest("section").querySelectorAll(`input[name="${name}-${e.id}"]`))
-        input.closest(".row").classList.toggle("rejected", name === "keep" ? !input.checked : input.checked);
-    } });
-  const sec = $("section", { class: "entry" },
-    $("h2", {}, e.id, $("span", { class: "status " + e.status }, e.status)),
-    e.detail && $("div", { class: "detail" }, e.detail),
-    e.prompt && $("div", { class: "prompt", title: "click to expand", onclick: ev => ev.target.classList.toggle("open") }, e.prompt),
-    e.current.length ? $("div", { class: "sub" }, g.single ? "In the game" : `In the game (${e.current.length} in the pool)`) : null,
-    e.current.map(c => $("div", { class: "row" },
-      $("label", {}, c.removable ? [box("drop", c.file, false, "tick to remove from the pool"), " drop "] : null, c.label),
-      audio(c.file))),
-    e.takes.length ? $("div", { class: "sub" }, g.single ? "New takes: choose one, or none" : "New takes: tick the ones to keep") : null,
-    e.takes.map((t, i) => $("div", { class: "row" + (g.single ? " rejected" : "") },
-      $("label", {}, box("keep", t.take, !g.single, g.single ? "use this take" : "keep in the pool"), ` take ${t.take}`),
-      audio(t.file))),
-    $("div", { class: "actions" },
-      $("button", { onclick: ev => generate(g, e, ev.target, msg) }, "Generate another"),
-      (e.takes.length || e.current.some(c => c.removable)) ?
-        $("button", { class: "primary", onclick: ev => apply(g, e, sec, ev.target, msg) },
-          e.takes.length ? "Save choices (unticked takes are deleted)" : "Save") : null,
-      msg));
-  return sec;
+  const accepted = e.takes.filter(t => t.status === "accepted").length;
+  const order = { unreviewed: 0, accepted: 1, rejected: 2 };
+  const takes = [...e.takes].sort((a, b) => order[a.status] - order[b.status] || b.rating - a.rating || b.take - a.take);
+  return $("section", { class: "entry" },
+    $("h2", {}, e.id, $("span", { class: "pill " + e.status }, e.status),
+      $("span", { class: "muted" }, `${e.takes.length} take(s), ${accepted} accepted`)),
+    $("div", { class: "muted" }, e.detail),
+    $("div", { class: "sub" }, g.single ? "In the game now" : `In the game now (${e.playing.length} in the pool)`),
+    e.playing.map(f => $("div", { class: "row" }, $("span", { class: "muted" }, f), player(f))),
+    takes.length ? $("div", { class: "sub" }, g.single
+      ? "Takes: the best rated accepted take plays"
+      : "Takes: every accepted take joins the pool, best rated first") : null,
+    takes.map(t => take(g, e, t, msg)),
+    generator(g, e, msg));
 }
 
-async function generate(g, e, button, msg) {
+function take(g, e, t, msg) {
+  const set = changes => update(g, e, t, changes, msg);
+  const s = t.settings || {};
+  return $("div", { class: "take " + t.status },
+    $("div", { class: "row" },
+      $("strong", {}, `take ${t.take}`),
+      $("span", { class: "seg" }, ["unreviewed", "accepted", "rejected"].map(st =>
+        $("button", { class: (t.status === st ? "on " : "") + st, title: st, onclick: () => t.status !== st && set({ status: st }) },
+          { unreviewed: "?", accepted: "✓ keep", rejected: "✗ reject" }[st]))),
+      $("span", { class: "stars", title: "your rating" }, [1, 2, 3, 4, 5].map(n =>
+        $("button", { class: n <= t.rating ? "on" : "", onclick: () => set({ rating: n === t.rating ? 0 : n }) }, "★"))),
+      e.has_start ? $("label", { class: "muted", title: "seconds into the take where the loop begins" }, "start ",
+        $("input", { class: "start", type: "number", step: "0.1", min: "0", value: t.start,
+          onchange: ev => set({ start: +ev.target.value }) })) : null,
+      t.imported ? $("span", { class: "pill accepted" }, "→ " + t.imported) : null),
+    $("div", { class: "row" }, player(t.file)),
+    $("details", {},
+      $("summary", {}, "settings used" + (t.created ? ` · ${t.created}` : "")),
+      $("dl", {}, Object.entries(s).flatMap(([k, v]) => [$("dt", {}, k), $("dd", {}, String(v))])),
+      $("button", { onclick: () => { forms[e.id] = { ...s }; renderList(); msg.textContent = `form filled from take ${t.take}`; } },
+        "Use these settings for the next take")));
+}
+
+function generator(g, e, msg) {
+  const typed = forms[e.id] || {};
+  const inputs = {};
+  const field = f => {
+    const value = typed[f.name] ?? f.value;
+    const input = f.type === "textarea"
+      ? $("textarea", { value, oninput: ev => (forms[e.id] = { ...(forms[e.id] || {}), [f.name]: ev.target.value }) })
+      : $("input", { type: "number", value, step: f.step, min: f.min, max: f.max,
+          oninput: ev => (forms[e.id] = { ...(forms[e.id] || {}), [f.name]: ev.target.value }) });
+    inputs[f.name] = input;
+    return $("label", {}, f.label, " ", input);
+  };
+  const text = e.fields.filter(f => f.type === "textarea"), nums = e.fields.filter(f => f.type !== "textarea");
+  const changed = Object.keys(typed).length > 0;
+  return $("details", { open: changed },
+    $("summary", {}, changed ? "Generate another (settings changed)" : "Generate another"),
+    $("form", { class: "gen", onsubmit: ev => { ev.preventDefault(); generate(g, e, inputs, ev.submitter, msg); } },
+      text.map(field), $("div", { class: "nums" }, nums.map(field),
+        $("button", { class: "primary", type: "submit" }, "Generate"),
+        changed ? $("button", { type: "button", onclick: () => { delete forms[e.id]; renderList(); } }, "Reset to the prompt file") : null,
+        msg)));
+}
+
+async function update(g, e, t, changes, msg) {
+  msg.className = "msg"; msg.textContent = changes.status === "accepted" || "start" in changes ? "importing…" : "saving…";
+  try { const r = await call("/api/update", { kind: g.kind, id: e.id, take: t.take, changes }); await refresh(); toast(r.summary); }
+  catch (err) { msg.className = "msg error"; msg.textContent = err.message; }
+}
+
+async function generate(g, e, inputs, button, msg) {
+  const settings = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value]));
   button.disabled = true; msg.className = "msg"; msg.textContent = "generating… (music can take a minute)";
-  try {
-    const r = await call("/api/generate", { kind: g.kind, id: e.id });
-    await refresh(`take ${r.take} ready`);
-  } catch (err) { msg.className = "msg error"; msg.textContent = err.message; button.disabled = false; }
+  try { const r = await call("/api/generate", { kind: g.kind, id: e.id, settings }); await refresh(); toast(`${e.id}: take ${r.take} is ready`); }
+  catch (err) { msg.className = "msg error"; msg.textContent = err.message; button.disabled = false; }
 }
 
-async function apply(g, e, sec, button, msg) {
-  const keep = [...sec.querySelectorAll(`input[name="keep-${e.id}"]:checked`)].map(i => +i.value);
-  const drop = [...sec.querySelectorAll(`input[name="drop-${e.id}"]:checked`)].map(i => i.value);
-  const rejected = e.takes.length - keep.length;
-  if (rejected && !confirm(`Delete ${rejected} take(s) of ${e.id}${keep.length ? ` and import ${keep.length}` : ""}?`)) return;
-  button.disabled = true; msg.className = "msg"; msg.textContent = keep.length ? "importing…" : "saving…";
-  try {
-    const r = await call("/api/apply", { kind: g.kind, id: e.id, keep, drop });
-    await refresh(r.summary || "saved");
-  } catch (err) { msg.className = "msg error"; msg.textContent = err.message; button.disabled = false; }
+function toast(text) {
+  const where = document.getElementById("where");
+  where.textContent = text;
+  setTimeout(() => (where.textContent = state.describe || ""), 4000);
 }
 
-async function refresh(note) {
-  const y = window.scrollY;
-  await load();
-  window.scrollTo(0, y);
-  console.log(note);
-}
+async function refresh() { const y = window.scrollY; await load(); window.scrollTo(0, y); }
 
 load().catch(err => document.getElementById("list").textContent = err.message);
 </script>
@@ -232,11 +279,11 @@ def serve(library: Any, port: int = 8790, open_browser: bool = True,
                 return
             if path == "/api/generate":
                 log(f"→ generating another take of {body.get('id')}")
-                self.guard(lambda: library.generate(body["kind"], body["id"]), locked=True)
-            elif path == "/api/apply":
-                log(f"→ saving choices for {body.get('id')}: keep {body.get('keep')} drop {body.get('drop')}")
-                self.guard(lambda: library.apply(body["kind"], body["id"], list(body.get("keep", [])),
-                                                 list(body.get("drop", []))), locked=True)
+                self.guard(lambda: library.generate(body["kind"], body["id"], body.get("settings") or {}), locked=True)
+            elif path == "/api/update":
+                log(f"→ {body.get('id')} take {body.get('take')}: {body.get('changes')}")
+                self.guard(lambda: library.update(body["kind"], body["id"], int(body["take"]),
+                                                  dict(body.get("changes") or {})), locked=True)
             else:
                 self.send_json({"error": "not found"}, 404)
 
