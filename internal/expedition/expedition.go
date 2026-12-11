@@ -67,14 +67,16 @@ type Command struct {
 }
 
 type Event struct {
-	Kind   string      `json:"kind"`
-	Actor  string      `json:"actor,omitempty"`
-	Target string      `json:"target,omitempty"`
-	At     Point       `json:"at"`
-	Amount int         `json:"amount,omitempty"`
-	Text   string      `json:"text"`
-	Cue    string      `json:"cue,omitempty"`
-	Check  *SkillCheck `json:"check,omitempty"`
+	Kind   string `json:"kind"`
+	Actor  string `json:"actor,omitempty"`
+	Target string `json:"target,omitempty"`
+	At     Point  `json:"at"`
+	Amount int    `json:"amount,omitempty"`
+	Text   string `json:"text"`
+	// Title marks a moment the player should stop and read.
+	Title string      `json:"title,omitempty"`
+	Cue   string      `json:"cue,omitempty"`
+	Check *SkillCheck `json:"check,omitempty"`
 }
 
 type Team string
@@ -190,9 +192,13 @@ type Result struct {
 	CrewSaved int         `json:"crew_saved"`
 	CrewLost  int         `json:"crew_lost"`
 	// Rescued and Lost name the people a rescue saved or failed to save.
-	Rescued       []string `json:"rescued,omitempty"`
-	Lost          []string `json:"lost,omitempty"`
-	FoesSlain     bool     `json:"foes_slain,omitempty"`
+	Rescued   []string `json:"rescued,omitempty"`
+	Lost      []string `json:"lost,omitempty"`
+	FoesSlain bool     `json:"foes_slain,omitempty"`
+	// Headline and Story tell a signature encounter's ending in the words
+	// of the pack it was started from.
+	Headline      string   `json:"headline,omitempty"`
+	Story         []string `json:"story,omitempty"`
 	CrossingOpen  bool     `json:"crossing_open"`
 	DrakeDefeated bool     `json:"drake_defeated"`
 	FreightReady  bool     `json:"freight_ready"`

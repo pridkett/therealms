@@ -1,7 +1,6 @@
 package expedition
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/pridkett/therealms/internal/founder"
@@ -13,8 +12,6 @@ const (
 	LowerPortcullis Action = "lower_portcullis"
 )
 
-var tideLedger = Point{14, 7}
-
 // SignatureState holds server-side room details. A collapsed troll does not
 // advertise its revival in an observed actor, action, or receipt.
 type SignatureState struct {
@@ -24,10 +21,23 @@ type SignatureState struct {
 	RevivalRound int    `json:"revival_round,omitempty"`
 	Revived      bool   `json:"revived,omitempty"`
 	Seen         []Tile `json:"known_tiles"`
+	// Layout is the site as its pack described it when the company entered.
+	Layout *SignatureLayout `json:"layout,omitempty"`
 }
 
+// NewSignature starts a site from the shipped pack.
 func NewSignature(site string, approach Approach, company []founder.Hero, samples int, seed uint64) (State, error) {
-	layout, ok := signatureLayoutFor(site)
+	pack, err := BuiltinSignatures()
+	if err != nil {
+		return State{}, err
+	}
+	return NewSignatureFrom(pack, site, approach, company, samples, seed)
+}
+
+// NewSignatureFrom starts a site from an installed pack. The encounter keeps
+// its own copy of the site.
+func NewSignatureFrom(pack SignaturePack, site string, approach Approach, company []founder.Hero, samples int, seed uint64) (State, error) {
+	layout, ok := pack.layout(site)
 	if !ok || approach != SignatureNorth && approach != SignatureSouth {
 		return State{}, illegal("choose a signature encounter and one of its two entrances")
 	}
@@ -49,15 +59,16 @@ func NewSignature(site string, approach Approach, company []founder.Hero, sample
 		heroes = defaults[:samples]
 	}
 	positions := signaturePositions(approach)
-	state := State{Signature: &SignatureState{Site: site, Seen: make([]Tile, Width*Height)},
-		Approach: approach, PackNamespace: "signature-encounters", PackVersion: SignatureVersion,
+	state := State{Signature: &SignatureState{Site: site, Seen: make([]Tile, Width*Height), Layout: &layout},
+		Approach: approach, PackNamespace: SignatureNamespace, PackVersion: pack.Version,
 		Seed: seed, Turn: -1, Round: 1}
 	for i, hero := range heroes {
 		hero.At = positions[i]
 		state.Actors = append(state.Actors, hero)
 	}
-	state.Actors = append(state.Actors, layout.foes...)
-	state.Actors = append(state.Actors, layout.crew...)
+	crew, foes := layout.actors()
+	state.Actors = append(state.Actors, foes...)
+	state.Actors = append(state.Actors, crew...)
 	b := battle{state: state}
 	b.rollInitiative()
 	b.advance()
@@ -76,26 +87,26 @@ func signaturePositions(approach Approach) [founder.MaxHeroes]Point {
 }
 
 func (s State) signatureTile(at Point) Tile {
-	layout, _ := signatureLayoutFor(s.Signature.Site)
+	layout := s.Signature.layout()
 	if at.X < 1 || at.X > Width || at.Y < 1 || at.Y > Height {
 		return Tile{Kind: Wall, Opaque: true}
 	}
-	if slices.Contains(layout.exits[:], at) {
+	if slices.Contains(layout.Exits[:], at) {
 		return Tile{Kind: Door, Cost: 1, Passable: true, Exit: true}
 	}
-	if at == layout.fixture {
-		return Tile{Kind: Boards, Passable: true, Cost: 1, Object: layout.object}
+	if f := layout.Fixture; f != nil && at == f.At {
+		return Tile{Kind: Boards, Passable: true, Cost: 1, Object: f.Object}
 	}
-	if at == layout.toggle && s.Signature.Changed {
+	if f := layout.Fixture; f != nil && at == f.Toggle && s.Signature.Changed {
 		if layout.ID == FerrySite {
 			return Tile{Kind: Wall, Object: "lowered-portcullis", Opaque: true}
 		}
 		return Tile{Kind: Floor, Passable: true, Cost: 1}
 	}
-	if layout.ID == LibrarySite && at == tideLedger && !s.Signature.Ledger {
+	if layout.Ledger != nil && at == *layout.Ledger && !s.Signature.Ledger {
 		return Tile{Kind: Floor, Passable: true, Cost: 1, Object: "tide-ledger"}
 	}
-	switch layout.terrain[at.Y-1][at.X-1] {
+	switch layout.Terrain[at.Y-1][at.X-1] {
 	case '#':
 		return Tile{Kind: Wall, Opaque: true}
 	case ',':
@@ -191,20 +202,23 @@ func (b *battle) signatureIntent(actor *Actor, cmd Command) (intent, error) {
 		return intent{}, illegal("this room has no such fixture")
 	}
 	s := b.state.Signature
-	layout, _ := signatureLayoutFor(s.Site)
-	at, target := layout.fixture, layout.object
+	layout := s.layout()
+	var at Point
+	var target string
 	if cmd.Kind == RecoverLedger {
-		if s.Site != LibrarySite || s.Ledger {
+		if layout.Ledger == nil || s.Ledger {
 			return intent{}, illegal("the tide ledger is unavailable here")
 		}
-		at, target = tideLedger, "tide-ledger"
-	} else if cmd.Kind != layout.feature || s.Changed {
+		at, target = *layout.Ledger, "tide-ledger"
+	} else if layout.Fixture == nil || cmd.Kind != layout.Fixture.Feature || s.Changed {
 		return intent{}, illegal("the fixture is unavailable here")
+	} else {
+		at, target = layout.Fixture.At, layout.Fixture.Object
 	}
 	if cmd.Target != target || actor.AP < 3 || !touch(b.state, actor.At, at) {
 		return intent{}, illegal("stand beside the fixture with three action points")
 	}
-	if cmd.Kind == LowerPortcullis && occupant(b.state, layout.toggle) != nil {
+	if cmd.Kind == LowerPortcullis && occupant(b.state, layout.Fixture.Toggle) != nil {
 		return intent{}, illegal("the portcullis cannot close on a figure")
 	}
 	return intent{at: at, cost: 3}, nil
@@ -212,18 +226,17 @@ func (b *battle) signatureIntent(actor *Actor, cmd Command) (intent, error) {
 
 func (b *battle) operateSignature(actor *Actor, action Action, at Point) {
 	s := b.state.Signature
+	layout := s.layout()
 	switch action {
 	case MoveBookcase:
 		s.Changed = true
-		b.emit("bookcase_moved", actor.ID, "rolling-bookcase", at, 0,
-			"The bookcase rolls aside. A clear sightline opens into the archive.", "locking-pin")
+		b.emit("bookcase_moved", actor.ID, layout.Fixture.Object, at, 0, layout.say("bookcase_moved", actor.Name), "locking-pin")
 	case RecoverLedger:
 		s.Ledger = true
-		b.emit("ledger_recovered", actor.ID, "tide-ledger", at, 0, "The tide ledger is in your hands.", "notification")
+		b.emit("ledger_recovered", actor.ID, "tide-ledger", at, 0, layout.say("ledger_recovered", actor.Name), "notification")
 	case LowerPortcullis:
 		s.Changed = true
-		b.emit("portcullis_lowered", actor.ID, "portcullis-lever", at, 0,
-			"The portcullis drops. Anyone still east of the gate must use the lower passage.", "locking-pin")
+		b.emit("portcullis_lowered", actor.ID, layout.Fixture.Object, at, 0, layout.say("portcullis_lowered", actor.Name), "locking-pin")
 	}
 }
 
@@ -234,7 +247,7 @@ func (b *battle) signatureFall(actor *Actor) {
 	if !b.state.Signature.Revived {
 		b.state.Signature.RevivalRound = b.state.Round + 1
 	}
-	b.emit("troll_fell", actor.ID, "", actor.At, 0, "The vat troll collapses.", "hit")
+	b.emit("troll_fell", actor.ID, "", actor.At, 0, b.state.Signature.layout().say("troll_fell", actor.Name), "hit")
 }
 
 func (b *battle) signatureRise(actor *Actor) bool {
@@ -256,14 +269,14 @@ func (b *battle) signatureRise(actor *Actor) bool {
 	}
 	s.Revived, s.RevivalRound = true, 0
 	actor.HP = actor.MaxHP
-	actor.Name = "Vat troll (risen)"
-	b.emit("troll_rose", actor.ID, "", actor.At, 0,
-		"The vat troll you cut down drags itself back up out of the sludge, its wounds knitting shut. "+
-			"It is the same beast, and it is on its feet again.", "chain-strain")
+	layout := s.layout()
+	actor.Name = layout.say("troll_risen_name", actor.Name)
+	b.emit("troll_rose", actor.ID, "", actor.At, 0, layout.say("troll_rose", actor.Name), "chain-strain")
+	b.events[len(b.events)-1].Title = layout.say("troll_rose_title", actor.Name)
 	if !b.state.signatureSight(actor.At) {
 		// Out of sight, the company still hears it get up.
-		b.emit("troll_stirs", "", "", Point{}, 0,
-			"Somewhere in the smoke, something heavy hauls itself out of a vat. The troll you felled is moving again.", "chain-strain")
+		b.emit("troll_stirs", "", "", Point{}, 0, layout.say("troll_stirs", actor.Name), "chain-strain")
+		b.events[len(b.events)-1].Title = layout.say("troll_stirs_title", actor.Name)
 	}
 	return true
 }
@@ -277,11 +290,11 @@ func (b *battle) dragonBreath(actor *Actor) {
 			target := &b.state.Actors[i]
 			if target.Team != Foes && target.Condition() == Conscious && !target.Escaped && slices.Contains(area.Cells, target.At) {
 				hit = true
-				b.damage(actor.ID, target, 5, fmt.Sprintf("Dragon breath burns %s for 5.", target.Name))
+				b.damage(actor.ID, target, 5, b.state.Signature.layout().say("dragon_breath_hit", target.Name))
 			}
 		}
 		if !hit {
-			b.emit("dragon_breath_missed", actor.ID, "", area.At, 0, "The fire rolls past the deep recesses.", "gate-rush")
+			b.emit("dragon_breath_missed", actor.ID, "", area.At, 0, b.state.Signature.layout().say("dragon_breath_missed", actor.Name), "gate-rush")
 		}
 		return
 	}
@@ -302,6 +315,6 @@ func (b *battle) dragonBreath(actor *Actor) {
 	if len(cells) > 0 {
 		b.state.Threat = &Threat{Actor: actor.ID, At: target.At, Kind: "dragon-breath", Cells: cells}
 		b.emit("dragon_breath_windup", actor.ID, target.ID, target.At, 0,
-			"The dragon draws a breath. Deep window recesses lie outside the threatened band.", "chain-strain")
+			b.state.Signature.layout().say("dragon_breath_windup", target.Name), "chain-strain")
 	}
 }

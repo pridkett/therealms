@@ -7,33 +7,16 @@ import (
 	"testing"
 )
 
-func TestSignatureLayoutsHaveTwoWorkableEntrances(t *testing.T) {
-	for _, layout := range signatureLayouts {
-		t.Run(layout.ID, func(t *testing.T) {
-			for y, row := range layout.terrain {
-				if len(row) != Width {
-					t.Fatalf("row %d has width %d", y+1, len(row))
-				}
-			}
-			for _, approach := range []Approach{SignatureNorth, SignatureSouth} {
-				state := State{Signature: &SignatureState{Site: layout.ID}}
-				for _, slot := range signaturePositions(approach) {
-					if !TileAt(state, slot).Passable {
-						t.Fatalf("%s deployment blocked at %+v", approach, slot)
-					}
-				}
-				start := signaturePositions(approach)[0]
-				reachable := findPaths(state, start, roomCostLimit)
-				for _, actor := range append(slices.Clone(layout.crew), layout.foes...) {
-					if _, ok := reachable.to(actor.At); !ok {
-						t.Fatalf("cannot reach %s via %s", actor.Name, approach)
-					}
-				}
-				if _, ok := reachable.to(layout.exits[0]); !ok || !TileAt(state, layout.exits[1]).Exit {
-					t.Fatalf("the street doors are unavailable from %s", approach)
-				}
-			}
-		})
+func TestBuiltinSignaturePackLoads(t *testing.T) {
+	pack, err := BuiltinSignatures()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pack.RescueSites()) != 4 {
+		t.Fatalf("expected four rescue sites: %+v", pack.RescueSites())
+	}
+	if site, ok := SignatureSiteByID(TannerySite); !ok || site.Name != "Cinder Tannery" || site.Hex != [2]int{1, 0} {
+		t.Fatalf("the tannery lost its details: %+v", site)
 	}
 }
 
@@ -148,9 +131,9 @@ func TestSignatureLibrarySightAndFerryGateFollowGeometry(t *testing.T) {
 	if err != nil || TileAt(closed, gate).Passable {
 		t.Fatalf("the portcullis did not close: %v", err)
 	}
-	layout, _ := signatureLayoutFor(FerrySite)
-	paths := findPaths(closed, layout.crew[0].At, roomCostLimit)
-	if _, ok := paths.to(layout.exits[1]); !ok {
+	layout, _ := builtinLayout(FerrySite)
+	paths := findPaths(closed, layout.Crew[0].At, roomCostLimit)
+	if _, ok := paths.to(layout.Exits[1]); !ok {
 		t.Fatal("the lower passage should remain open for the passenger")
 	}
 }
