@@ -46,11 +46,49 @@ func activeAmbusher(actor Actor) bool {
 	return actor.Team == Foes && actor.Condition() == Conscious && !actor.Escaped
 }
 
-func (b *battle) finishAmbushIfWon() {
-	if b.state.Result != nil || b.state.Signature == nil || b.state.Signature.Site != AmbushSite ||
-		slices.ContainsFunc(b.state.Actors, activeAmbusher) || !b.partyStillFighting() {
+// finishSignatureIfDone ends a signature encounter as soon as its outcome is
+// settled, so the company does not have to walk itself out afterwards. A
+// rescue ends when everyone is safe (and the ledger is in hand), or when no
+// foe is left standing. A fallen vat troll that is still due to rise counts as
+// standing.
+func (b *battle) finishSignatureIfDone() {
+	s := b.state.Signature
+	if b.state.Result != nil || s == nil || !b.partyStillFighting() {
 		return
 	}
+	foesDown := !slices.ContainsFunc(b.state.Actors, activeAmbusher) && s.RevivalRound == 0
+	if s.Site == AmbushSite {
+		if foesDown {
+			b.withdrawParty()
+			b.finish(Departed)
+		}
+		return
+	}
+	if foesDown {
+		for i := range b.state.Actors {
+			crew := &b.state.Actors[i]
+			if crew.Team == Crew && crew.Crew != Safe && crew.Condition() == Conscious && !crew.Escaped {
+				crew.Crew, crew.Escaped = Safe, true
+				b.emit("crew_safe", crew.ID, "", crew.At, 0, crew.Name+" is safe now that the room is clear.", "notification")
+			}
+		}
+	}
+	stranded := slices.ContainsFunc(b.state.Actors, func(a Actor) bool {
+		return a.Team == Crew && a.Crew != Safe && a.Condition() == Conscious
+	})
+	switch {
+	case b.state.rescueComplete():
+		b.withdrawParty()
+		b.finish(Departed)
+	case foesDown && !stranded && s.Site != LibrarySite:
+		// Nobody is left to fight or to save.
+		b.withdrawParty()
+		b.finish(Withdrew)
+	}
+}
+
+// withdrawParty walks every conscious adventurer out and carries the fallen.
+func (b *battle) withdrawParty() {
 	for i := range b.state.Actors {
 		actor := &b.state.Actors[i]
 		if actor.Team == Party && actor.Condition() == Conscious {
@@ -58,7 +96,6 @@ func (b *battle) finishAmbushIfWon() {
 		}
 	}
 	b.carryCasualties()
-	b.finish(Departed)
 }
 
 func (b *battle) finish(outcome Outcome) {
