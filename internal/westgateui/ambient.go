@@ -136,6 +136,9 @@ func loopArt(kind, site string, variant, size int) []*image.RGBA {
 }
 
 func loopFrame(kind, site string, frame, size int) *image.RGBA {
+	if painted, ok := paintedLoop(kind, site, frame, size); ok {
+		return painted
+	}
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
 	u := float64(size) / 32
 	phase := float64(frame) / loopFrames * 2 * math.Pi
@@ -244,8 +247,12 @@ func nextBird(kind string, area image.Rectangle, size int, after time.Duration, 
 	return birdFlight{kind: kind, start: now.Add(after), from: from, bend: bend, end: end}
 }
 
-// birdArt draws a crow or a gull with its wings up (0) or down (1).
-func birdArt(kind string, wing, size int) *image.RGBA {
+// birdArt draws a crow or a gull with its wings up (0) or down (1), facing
+// west or east.
+func birdArt(kind string, wing int, west bool, size int) *image.RGBA {
+	if painted, ok := paintedBird(kind, wing, west, size); ok {
+		return painted
+	}
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
 	u := float64(size) / 32
 	body, tip := rgba(34, 32, 38), rgba(20, 20, 24)

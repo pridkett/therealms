@@ -136,7 +136,7 @@ func (b *board) boardSprites() []sprite {
 		}
 	}
 	if at, wing, ok := b.bird.at(time.Now()); ok && b.lively() {
-		sprites = append(sprites, sprite{id: spriteBird, art: b.birdDrawing(b.bird.kind, wing, size), at: at, z: zSky})
+		sprites = append(sprites, sprite{id: spriteBird, art: b.birdDrawing(b.bird.kind, wing, b.bird.end.X < b.bird.from.X, size), at: at, z: zSky})
 	}
 	if b.moves != nil && !b.reduced {
 		if e, progress, ok := b.moves.showing(time.Now()); ok {
@@ -354,12 +354,12 @@ func (b *board) loopDrawings(l ambientLoop, site string, size int) []*image.RGBA
 	return frames
 }
 
-func (b *board) birdDrawing(kind string, wing, size int) *image.RGBA {
-	key := "bird:" + kind + "/" + strconv.Itoa(wing) + "@" + strconv.Itoa(size)
+func (b *board) birdDrawing(kind string, wing int, west bool, size int) *image.RGBA {
+	key := "bird:" + kind + "/" + strconv.Itoa(wing) + "/" + strconv.FormatBool(west) + "@" + strconv.Itoa(size)
 	if art := b.figureArt[key]; art != nil {
 		return art
 	}
-	art := birdArt(kind, wing, size)
+	art := birdArt(kind, wing, west, size)
 	if b.figureArt == nil {
 		b.figureArt = make(map[string]*image.RGBA)
 	}
@@ -385,7 +385,9 @@ func (b *board) ambientWarmup() []*image.RGBA {
 		}
 	}
 	if bird := ambience().Sites[b.figureScene.Site].Bird; bird != nil {
-		warm = append(warm, b.birdDrawing(bird.Kind, 0, size), b.birdDrawing(bird.Kind, 1, size))
+		for _, west := range []bool{false, true} {
+			warm = append(warm, b.birdDrawing(bird.Kind, 0, west, size), b.birdDrawing(bird.Kind, 1, west, size))
+		}
 	}
 	return warm
 }

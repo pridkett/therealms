@@ -117,10 +117,8 @@ func areaCells(after world.WestgateScene, event expedition.Event) []expedition.P
 // effectFrames is how many drawings each effect steps through.
 func effectFrames(kind string) int {
 	switch kind {
-	case effectBurst, effectEmber:
+	case effectBurst, effectEmber, effectStar, effectWhiff, effectMend, effectBind:
 		return 3
-	case effectStar, effectWhiff, effectMend, effectBind:
-		return 2
 	}
 	return 1
 }
@@ -135,6 +133,15 @@ func heading(from, to expedition.Point) int {
 // effectArt draws one frame of an effect on a square of size pixels.
 // direction is a heading for shots and ignored otherwise.
 func effectArt(kind string, frame, direction, amount, size int) *image.RGBA {
+	if painted, ok := paintedEffect(kind, frame, direction, size); ok {
+		return painted
+	}
+	return drawnEffect(kind, frame, direction, amount, size)
+}
+
+// drawnEffect draws an effect in code, for when its painted master is
+// missing.
+func drawnEffect(kind string, frame, direction, amount, size int) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
 	u := float64(size) / 32 // drawn on a 32-unit square
 	c := 16.0
@@ -163,12 +170,12 @@ func effectArt(kind string, frame, direction, amount, size int) *image.RGBA {
 		glow(img, u, pt(c, c), 7, rgba(120, 200, 255), .5)
 		glow(img, u, pt(c, c), 3, rgba(236, 248, 255), 1)
 	case effectStar:
-		r := 5 + 4*float64(frame) + math.Min(float64(amount), 8)/2
+		r := 5 + 3*float64(frame) + math.Min(float64(amount), 8)/2
 		star(img, u, pt(c, c), r, r*.38, rgba(255, 112, 64), .9)
 		star(img, u, pt(c, c), r*.62, r*.24, rgba(255, 230, 140), 1)
 	case effectWhiff:
 		gray := rgba(214, 220, 228)
-		off := 2 * float64(frame)
+		off := 1.5 * float64(frame)
 		arc(img, u, pt(c+3+off, c), 9, -1, 1, 1, gray, .8)
 		arc(img, u, pt(c+3+off, c), 5.5, -.8, .8, .9, gray, .6)
 	case effectBurst, effectEmber:
@@ -185,10 +192,10 @@ func effectArt(kind string, frame, direction, amount, size int) *image.RGBA {
 		if kind == effectBind {
 			tint = rgba(176, 140, 255)
 		}
-		glow(img, u, pt(c, c+2-4*float64(frame)), 9, tint, .45)
+		glow(img, u, pt(c, c+2-3*float64(frame)), 9, tint, .45)
 		for i := range 3 {
 			x := c - 6 + 6*float64(i)
-			line(img, u, pt(x, c+6-3*float64(frame)), pt(x, c+1-3*float64(frame)), .8, tint)
+			line(img, u, pt(x, c+6-2*float64(frame)), pt(x, c+1-2*float64(frame)), .8, tint)
 		}
 	}
 	return img
