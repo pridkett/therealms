@@ -22,6 +22,7 @@ holds the ElevenLabs key itself and authenticates with an app key:
 
 Then:
 
+    python3 assets/audio/elevenlabs.py models          # proxy aliases this key may use
     python3 assets/audio/elevenlabs.py list [--music]
     python3 assets/audio/elevenlabs.py generate ui-move ui-select
     python3 assets/audio/elevenlabs.py generate --category combat --takes 3
@@ -147,6 +148,38 @@ class Endpoint:
             return {"model": model or os.environ.get(env, default)}
         return {"model_id": model} if model else {}
 
+    def models(self):
+        """The model aliases this proxy key may use (GET /v1/models)."""
+        if getattr(self, "_models", None) is None:
+            req = urllib.request.Request(f"{self.base}/v1/models", headers={"Authorization": f"Bearer {self.key}"})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    self._models = [m["id"] for m in json.load(resp).get("data", [])]
+            except (urllib.error.URLError, ValueError, KeyError) as err:
+                raise SystemExit(f"could not list models at {self.base}/v1/models: {err}")
+        return self._models
+
+    def resolve(self, kind, model):
+        """Pick the proxy alias for kind: --model, then the environment
+        variable, then the default name if this key may use it, then the one
+        alias whose name says sfx/sound or music."""
+        env, default = PROXY_MODELS[kind]
+        chosen = model or os.environ.get(env)
+        if chosen:
+            return chosen
+        available = self.models()
+        if default in available:
+            return default
+        words = ("music",) if kind == "music" else ("sfx", "sound", "effect")
+        matches = [m for m in available if any(w in m.lower() for w in words)]
+        if len(matches) == 1:
+            print(f"using proxy model {matches[0]!r} for {kind} (set ${env} to choose another)")
+            return matches[0]
+        listing = ", ".join(available) or "none"
+        raise SystemExit(f"the proxy has no {default!r} model for this key. Models this key may use: {listing}. "
+                         f"Set ${env} (or --model) to the {kind} alias from the proxy's config, "
+                         f"and make sure the app key's allowed_models includes it.")
+
 
 def request(endpoint, path, body, fmt, retries=4):
     """POST one generation; return the audio bytes."""
@@ -167,6 +200,10 @@ def request(endpoint, path, body, fmt, retries=4):
                 print(f"  HTTP {err.code}, retrying in {wait}s", file=sys.stderr)
                 time.sleep(wait)
                 continue
+            if err.code == 404 and endpoint.proxy and "model_not_found" in detail:
+                listing = ", ".join(endpoint.models()) or "none"
+                raise SystemExit(f"the proxy has no model {body.get('model')!r}. Models this key may use: {listing}. "
+                                 "Set $ELEVENLABS_SFX_MODEL / $ELEVENLABS_MUSIC_MODEL or --model.")
             if err.code in (401, 403):
                 env = PROXY_KEY_ENV if endpoint.proxy else KEY_ENV
                 raise SystemExit(f"{endpoint.describe()} refused the key (HTTP {err.code}). Check ${env}. {detail}")
@@ -221,6 +258,8 @@ def generate(args):
     endpoint = Endpoint()
     seconds = sum(prompts[i]["duration"] for i in chosen) * args.takes
     kind = "track" if args.music else "cue"
+    if endpoint.proxy and endpoint.key:
+        args.model = endpoint.resolve("music" if args.music else "sfx", args.model)
     print(f"{len(chosen)} {kind}(s) × {args.takes} take(s), about {seconds:.1f} s of audio, {args.format}, via {endpoint.describe()}")
     if args.dry_run:
         for i in chosen:
@@ -257,6 +296,21 @@ def list_cues(args):
         print(f"{c['category'] or 'music':<10} {ident:<22} {status:<12} {takes} take(s)  {c['duration']:g} s")
 
 
+def list_models(args):
+    endpoint = Endpoint()
+    if not endpoint.proxy:
+        print("direct to ElevenLabs: effects use eleven_text_to_sound_v2 (or v3 with --model); music uses the API default.")
+        print(f"set ${PROXY_URL_ENV} and ${PROXY_KEY_ENV} to list a simple-llm-proxy's models")
+        return
+    endpoint.require_key()
+    for kind in ("sfx", "music"):
+        env, default = PROXY_MODELS[kind]
+        print(f"{kind}: ${env} = {os.environ.get(env) or '(unset, default ' + default + ')'}")
+    print("models this key may use:")
+    for m in endpoint.models():
+        print(f"  {m}")
+
+
 def pick(args):
     extra = list(args.import_args)
     if extra[:1] == ["--"]:
@@ -270,6 +324,7 @@ def main():
     ls = sub.add_parser("list", help="cues or tracks, their status and takes")
     ls.add_argument("--music", action="store_true", help="music tracks instead of effect cues")
     ls.set_defaults(run=list_cues)
+    sub.add_parser("models", help="the proxy models this key may use, and which are selected").set_defaults(run=list_models)
     g = sub.add_parser("generate", help="request takes")
     g.add_argument("ids", nargs="*", help="cue or track ids (default: use --category or --all)")
     g.add_argument("--music", action="store_true", help="music tracks from ELEVENLABS-MUSIC.md")
