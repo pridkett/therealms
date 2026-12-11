@@ -179,10 +179,11 @@ func paintFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport s
 		canvas.text.Forget()
 		canvas.shown = viewport
 	}
+	lines := realmspaint.Rows(frame.text, viewport.Cells.X-1, viewport.Cells.Y)
 	for row := 1; row <= viewport.Cells.Y; row++ {
 		line := ""
-		if row <= len(frame.text) {
-			line = clip(frame.text[row-1], viewport.Cells.X-1)
+		if row <= len(lines) {
+			line = lines[row-1]
 		}
 		canvas.text.Set(1, row, line)
 	}

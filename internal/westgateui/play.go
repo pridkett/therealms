@@ -98,6 +98,7 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 		ctx: ctx, port: session, client: client, scope: scope, data: scene, assets: assets, duel: duel, town: town,
 		focus: sceneFocus(scene), sound: effects{player: sound, revision: scene.Revision},
 	}
+	b.useHostFrames()
 	b.firstPerson = scene.Exploring
 	if scene.Site == expedition.AmbushSite || scene.Approach == expedition.ApproachLoading {
 		b.facing = 1
@@ -340,6 +341,14 @@ func (b *board) drawMap(terminal *screen.KittyScreen, frame image.Image) error {
 	}
 	b.where = where
 	return nil
+}
+
+// useHostFrames turns on the frame features the host verified. With in-place
+// edits a changed square rewrites the stored board image even when its pixels
+// do not map one to one onto cells, such as before the cell size is known,
+// instead of resending the whole board.
+func (b *board) useHostFrames() {
+	b.frame.EditInPlace = b.port.KittyFrames().Edit
 }
 
 // send writes Kitty output and flushes it to the caller.

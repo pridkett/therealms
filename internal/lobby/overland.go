@@ -102,7 +102,11 @@ func chooseOverland(ctx context.Context, terminal *door.Session, client *world.C
 				return screen.ErrUnavailable
 			}
 			frame := paintOverland(viewport.Pixels, regional, chart, *cursor)
-			if err := paintFounderFrame(terminal, canvas, viewport, frame.founderFrame); errors.Is(err, screen.ErrRedraw) {
+			err := paintFounderFrame(terminal, canvas, viewport, frame.founderFrame)
+			if err == nil {
+				err = canvas.march(viewport, frame.trail)
+			}
+			if errors.Is(err, screen.ErrRedraw) {
 				continue
 			} else if err != nil {
 				return err
@@ -509,6 +513,7 @@ type overlandFrame struct {
 	cells      []overlandCell
 	projection overlandProjection
 	overview   bool
+	trail      marchRoute
 }
 
 type overlandCell struct {

@@ -248,10 +248,12 @@ func (b *board) paintDialogText() error {
 			lines = append(lines, label)
 		}
 	}
+	// A report's ending reads in full under the board when the rows allow.
+	lines = realmspaint.Rows(lines, cols-1, rows)
 	for row := range rows {
 		line := ""
 		if row < len(lines) {
-			line = fit(lines[row], cols-1)
+			line = lines[row]
 		}
 		b.text.Set(1, row+1, line)
 	}
