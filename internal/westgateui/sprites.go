@@ -1,0 +1,183 @@
+package westgateui
+
+import (
+	"crypto/sha256"
+	"image"
+	"image/draw"
+	"maps"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/pridkett/bbs-common/kitty"
+)
+
+// The tactical board sends its figures and markers as sprites: squares cut
+// from one sheet uploaded to the terminal, each placed over the board's
+// image. A step along a route, an animation frame or a hover then moves or
+// swaps a placement, a few dozen bytes, instead of redrawing the board.
+
+// Stacking orders over the board image (z 0).
+const (
+	zGround int32 = 1 // fallen figures
+	zFigure int32 = 2
+	zAim    int32 = 3 // route dots, aim and threat, over the figures they cross
+	zFocus  int32 = 4
+)
+
+// sheetLimit caps how many squares a sheet keeps. A new sheet carries the
+// previous sheet's squares while they fit, so a figure that changes back and
+// forth, such as during an animation, does not upload a new sheet each time.
+const sheetLimit = 64
+
+// sprite is one square to show: art at a device pixel over the board.
+type sprite struct {
+	id  uint32 // placement ID, stable for the same figure or marker
+	art *image.RGBA
+	at  image.Point
+	z   int32
+}
+
+type spriteLayer struct {
+	bank    kitty.Bank
+	sheet   kitty.Sheet
+	slots   map[[32]byte]int // square content → tile index in sheet
+	squares []*image.RGBA    // the sheet's squares, by tile index
+	keys    [][32]byte       // the content key of each square
+	shown   map[uint32]kitty.Placement
+	stale   bool // placements may have been erased; send them all again
+}
+
+func artKey(art *image.RGBA) [32]byte {
+	h := sha256.New()
+	h.Write(art.Pix)
+	var size [8]byte
+	b := art.Bounds().Size()
+	size[0], size[1], size[2], size[3] = byte(b.X), byte(b.X>>8), byte(b.Y), byte(b.Y>>8)
+	h.Write(size[:])
+	var key [32]byte
+	copy(key[:], h.Sum(nil))
+	return key
+}
+
+// present shows exactly these sprites. cell is the terminal's cell size in
+// device pixels; the board image must map one image pixel to one device
+// pixel. It returns the output to send, if any.
+func (l *spriteLayer) present(sprites []sprite, square int, cell image.Point) (string, error) {
+	var out strings.Builder
+	keys := make([][32]byte, len(sprites))
+	missing := false
+	for i, s := range sprites {
+		keys[i] = artKey(s.art)
+		if _, ok := l.slots[keys[i]]; !ok {
+			missing = true
+		}
+	}
+	if missing || l.sheet.Tile != image.Pt(square, square) {
+		if err := l.rebuild(sprites, keys, square, &out); err != nil {
+			return "", err
+		}
+	}
+	next := make(map[uint32]kitty.Placement, len(sprites))
+	for i, s := range sprites {
+		where := l.sheet.Place(l.slots[keys[i]], kitty.Placement{PlacementID: s.id, Z: s.z,
+			Col: s.at.X/cell.X + 1, Row: s.at.Y/cell.Y + 1, Offset: image.Pt(s.at.X%cell.X, s.at.Y%cell.Y)})
+		next[s.id] = where
+		old, was := l.shown[s.id]
+		if was && old.ImageID != where.ImageID {
+			out.WriteString(l.bank.Remove(old))
+			was = false
+		}
+		if !was || old != where || l.stale {
+			out.WriteString(l.bank.Place(where))
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(l.shown)) {
+		if _, kept := next[id]; !kept {
+			out.WriteString(l.bank.Remove(l.shown[id]))
+		}
+	}
+	l.shown, l.stale = next, false
+	return out.String(), nil
+}
+
+// rebuild uploads a sheet holding every square the sprites need, plus the
+// previous sheet's squares while they fit.
+func (l *spriteLayer) rebuild(sprites []sprite, keys [][32]byte, square int, out *strings.Builder) error {
+	slots := make(map[[32]byte]int)
+	var squares []*image.RGBA
+	var order [][32]byte
+	add := func(key [32]byte, art *image.RGBA) {
+		if _, ok := slots[key]; !ok {
+			slots[key] = len(squares)
+			squares = append(squares, art)
+			order = append(order, key)
+		}
+	}
+	if l.sheet.Tile == image.Pt(square, square) {
+		// Keep the earlier squares where they were, while they fit with
+		// every square needed now.
+		need := 0
+		for i := range sprites {
+			if _, ok := l.slots[keys[i]]; !ok {
+				need++
+			}
+		}
+		for i, key := range l.keys {
+			if len(squares)+need >= sheetLimit {
+				break
+			}
+			add(key, l.squares[i])
+		}
+	}
+	for i, s := range sprites {
+		add(keys[i], s.art)
+	}
+	columns := max(1, int(math.Ceil(math.Sqrt(float64(len(squares))))))
+	rows := max(1, (len(squares)+columns-1)/columns)
+	sheet := kitty.Sheet{Tile: image.Pt(square, square), Columns: columns}
+	art := image.NewRGBA(image.Rect(0, 0, columns*square, rows*square))
+	for i, s := range squares {
+		draw.Draw(art, sheet.TileBounds(i), s, s.Bounds().Min, draw.Src)
+	}
+	data, err := pngBytes(art)
+	if err != nil {
+		return err
+	}
+	id, upload := l.bank.Ensure(data)
+	out.WriteString(upload)
+	// An earlier sheet stays in the bank, unplaced, until the bank needs
+	// the room.
+	sheet.ImageID = id
+	l.sheet, l.slots, l.squares, l.keys = sheet, slots, squares, order
+	return nil
+}
+
+// hide removes every sprite and keeps the sheet for when they return.
+func (l *spriteLayer) hide() string {
+	var out strings.Builder
+	for _, id := range slices.Sorted(maps.Keys(l.shown)) {
+		out.WriteString(l.bank.Remove(l.shown[id]))
+	}
+	l.shown = nil
+	return out.String()
+}
+
+// cleared records a screen clear: the terminal dropped the placements and
+// may have dropped the sheet with them.
+func (l *spriteLayer) cleared() {
+	_ = l.bank.ClearPlacements()
+	l.bank.Lost()
+	l.shown, l.sheet, l.slots, l.squares, l.keys = nil, kitty.Sheet{}, nil, nil, nil
+}
+
+// disturbed records text written over the board, which on some clients
+// erases images in those cells; the next present resends every placement.
+func (l *spriteLayer) disturbed() { l.stale = true }
+
+// close frees every sheet before the board leaves the screen.
+func (l *spriteLayer) close() string {
+	out := l.bank.Reset()
+	l.shown, l.sheet, l.slots, l.squares, l.keys, l.stale = nil, kitty.Sheet{}, nil, nil, nil, false
+	return out
+}

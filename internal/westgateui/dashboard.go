@@ -42,9 +42,17 @@ type battleControl struct {
 type dashboardPainter struct {
 	*image.RGBA
 	faces map[[2]int]font.Face
+	// screen sizes the type and rules when the painter is not the whole
+	// screen, such as one sprite square.
+	screen image.Point
 }
 
-func (p *dashboardPainter) u(n int) int { return battleUnits(p.Bounds().Size(), n) }
+func (p *dashboardPainter) u(n int) int {
+	if p.screen != (image.Point{}) {
+		return battleUnits(p.screen, n)
+	}
+	return battleUnits(p.Bounds().Size(), n)
+}
 
 func (p *dashboardPainter) typeface(size int, bold bool) font.Face {
 	key := [2]int{p.u(size), 0}
@@ -106,7 +114,9 @@ func (b *board) paintDashboard(field image.Image, readout battleReadout) image.I
 		imagescale.ApproxBiLinear.Scale(p.RGBA, v.mapPixels, field, field.Bounds(), draw.Over, nil)
 	} else {
 		draw.Draw(p.RGBA, v.mapPixels, field, field.Bounds().Min, draw.Over)
-		b.paintRunnerMarkers(&p)
+		if !b.spriteMode {
+			b.paintRunnerMarkers(&p)
+		}
 	}
 	b.paintCombatants(&p, v.chrome.roster)
 	b.paintTurnReadout(&p, v.chrome.dashboard, readout)
@@ -319,24 +329,32 @@ func runnerMark(actor expedition.Actor) (label string, ink color.NRGBA, found bo
 
 func (b *board) paintRunnerMarkers(p *dashboardPainter) {
 	for _, actor := range b.data.Actors {
-		mark, ink, ok := runnerMark(actor)
 		cell := image.Pt(actor.At.X, actor.At.Y)
-		if !ok || !cell.In(b.layout.camera) || actor.Destroyed || actor.Escaped {
+		if !cell.In(b.layout.camera) || actor.Destroyed || actor.Escaped {
 			continue
 		}
 		tile := b.layout.tilePixels
-		at := b.layout.mapPixels.Min.Add(cell.Sub(b.layout.camera.Min).Mul(tile))
-		plate := image.Rect(at.X+1, at.Y+1, at.X+min(tile-1, p.u(13)), at.Y+min(tile-1, p.u(13)))
-		if actor.Condition() == expedition.Dead {
-			ink = battleDim
-		}
-		realmspaint.Fill(p.RGBA, plate, battleWell)
-		realmspaint.Edge(p.RGBA, plate, ink)
-		p.text(plate, mark, 10, true, ink, true)
-		if actor.Condition() == expedition.Dead {
-			cross := plate.Add(image.Pt(tile-plate.Dx()-2, 0))
-			realmspaint.Fill(p.RGBA, cross, battleWell)
-			p.text(cross, "×", 13, true, battleWound, true)
-		}
+		paintRunnerMark(p, b.layout.mapPixels.Min.Add(cell.Sub(b.layout.camera.Min).Mul(tile)), tile, actor)
+	}
+}
+
+// paintRunnerMark labels a roadside runner in the top corner of its square,
+// with a cross once it has fallen.
+func paintRunnerMark(p *dashboardPainter, at image.Point, tile int, actor expedition.Actor) {
+	mark, ink, ok := runnerMark(actor)
+	if !ok {
+		return
+	}
+	plate := image.Rect(at.X+1, at.Y+1, at.X+min(tile-1, p.u(13)), at.Y+min(tile-1, p.u(13)))
+	if actor.Condition() == expedition.Dead {
+		ink = battleDim
+	}
+	realmspaint.Fill(p.RGBA, plate, battleWell)
+	realmspaint.Edge(p.RGBA, plate, ink)
+	p.text(plate, mark, 10, true, ink, true)
+	if actor.Condition() == expedition.Dead {
+		cross := plate.Add(image.Pt(tile-plate.Dx()-2, 0))
+		realmspaint.Fill(p.RGBA, cross, battleWell)
+		p.text(cross, "×", 13, true, battleWound, true)
 	}
 }

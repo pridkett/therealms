@@ -313,6 +313,22 @@ func (a artwork) scene(data world.WestgateScene, camera image.Rectangle, actorOv
 }
 
 func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actorOverrides map[string]string, size int) *image.RGBA {
+	dst := a.groundAt(data, camera, size)
+	for _, actor := range sceneFigures(data, camera) {
+		at := image.Pt((actor.At.X-camera.Min.X)*size, (actor.At.Y-camera.Min.Y)*size)
+		tile := a.figureTile(data, actor, actorOverrides[actor.ID], size)
+		draw.Draw(dst, tile.Bounds().Add(at), tile, image.Point{}, draw.Over)
+	}
+	if mark := a.threatMark(data, camera, size); mark != nil {
+		at := image.Pt((data.Threat.At.X-camera.Min.X)*size, (data.Threat.At.Y-camera.Min.Y)*size)
+		draw.Draw(dst, mark.Bounds().Add(at), mark, image.Point{}, draw.Over)
+	}
+	return dst
+}
+
+// groundAt paints the board without its figures: terrain, fixtures, fog and
+// the spell and threat areas, at size pixels a square.
+func (a artwork) groundAt(data world.WestgateScene, camera image.Rectangle, size int) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, camera.Dx()*tileSize, camera.Dy()*tileSize))
 	if data.Site == expedition.AmbushSite && a.ambushGround != nil {
 		a.paintAmbushGround(dst, data, camera)
@@ -325,11 +341,12 @@ func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actor
 	if data.Threat != nil && len(data.Threat.Cells) > 0 {
 		drawSpellCells(dst, camera, data.Threat.Cells, color.NRGBA{R: 241, G: 111, B: 49, A: 139})
 	}
-	type positionedHero struct {
-		look  founder.VisualIdentity
-		actor expedition.Actor
-	}
-	var highResolution []positionedHero
+	return scaleTile(dst, camera.Size().Mul(size))
+}
+
+// sceneFigures lists the figures standing on the visible board, in drawing
+// order: on the ambush road the fallen lie under the living.
+func sceneFigures(data world.WestgateScene, camera image.Rectangle) []expedition.Actor {
 	actors := data.Actors
 	if data.Site == expedition.AmbushSite {
 		actors = slices.Clone(actors)
@@ -344,48 +361,60 @@ func (a artwork) sceneAt(data world.WestgateScene, camera image.Rectangle, actor
 			}
 		})
 	}
+	var shown []expedition.Actor
 	for _, actor := range actors {
-		pos := image.Pt(actor.At.X, actor.At.Y)
-		if !pos.In(camera) || actor.Escaped || actor.Destroyed || actor.Crew == expedition.Safe {
-			continue
+		if image.Pt(actor.At.X, actor.At.Y).In(camera) && !actor.Escaped && !actor.Destroyed && actor.Crew != expedition.Safe {
+			shown = append(shown, actor)
 		}
-		if size != tileSize {
-			if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
-				highResolution = append(highResolution, positionedHero{look: look, actor: actor})
-				continue
+	}
+	return shown
+}
+
+// figureTile draws one figure on a transparent square of size pixels. Art
+// made for 32-pixel squares is enlarged without smoothing; founders without
+// pinned art are drawn at full resolution.
+func (a artwork) figureTile(data world.WestgateScene, actor expedition.Actor, frame string, size int) *image.RGBA {
+	if size != tileSize {
+		if look, ok := battleIdentity(actor); ok && !hasPinnedFounderArt(a.pieces, a.actorSpecs, look) {
+			tile := image.NewRGBA(image.Rect(0, 0, size, size))
+			paintBattleIcon(tile, image.Point{}, size, renderBattleIcon(look))
+			if data.Site == world.DuelSite {
+				drawDuelSide(tile, image.Point{}, size, actor.DuelSide)
 			}
-		}
-		at := tileOffset(camera, actor.At)
-		a.drawActor(dst, at, actor, data.Threat, actorOverrides[actor.ID])
-		if data.Site == world.DuelSite {
-			drawDuelSide(dst, at, tileSize, actor.DuelSide)
+			return tile
 		}
 	}
-	hasThreatMark := data.Threat != nil && len(data.Threat.Cells) == 0 &&
-		image.Pt(data.Threat.At.X, data.Threat.At.Y).In(camera)
-	if size == tileSize {
-		if hasThreatMark {
-			a.room.draw(dst, "threat", tileOffset(camera, data.Threat.At))
-		}
-		return dst
+	tile := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
+	a.drawActor(tile, image.Point{}, actor, data.Threat, frame)
+	if data.Site == world.DuelSite {
+		drawDuelSide(tile, image.Point{}, tileSize, actor.DuelSide)
 	}
-	scaled := image.NewRGBA(image.Rect(0, 0, camera.Dx()*size, camera.Dy()*size))
-	imagescale.NearestNeighbor.Scale(scaled, scaled.Bounds(), dst, dst.Bounds(), draw.Src, nil)
-	for _, hero := range highResolution {
-		at := image.Pt((hero.actor.At.X-camera.Min.X)*size, (hero.actor.At.Y-camera.Min.Y)*size)
-		paintBattleIcon(scaled, at, size, renderBattleIcon(hero.look))
-		if data.Site == world.DuelSite {
-			drawDuelSide(scaled, at, size, hero.actor.DuelSide)
-		}
+	return scaleTile(tile, image.Pt(size, size))
+}
+
+// threatMark is the marker over a square a foe is about to strike, or nil.
+func (a artwork) threatMark(data world.WestgateScene, camera image.Rectangle, size int) *image.RGBA {
+	if data.Threat == nil || len(data.Threat.Cells) != 0 || !image.Pt(data.Threat.At.X, data.Threat.At.Y).In(camera) {
+		return nil
 	}
-	if hasThreatMark {
-		mark := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
-		a.room.draw(mark, "threat", image.Point{})
-		at := image.Pt((data.Threat.At.X-camera.Min.X)*size, (data.Threat.At.Y-camera.Min.Y)*size)
-		box := image.Rect(0, 0, size, size).Add(at)
-		imagescale.NearestNeighbor.Scale(scaled, box, mark, mark.Bounds(), draw.Over, nil)
+	return a.roomTile("threat", size)
+}
+
+// roomTile is one tile of the pump-house atlas at size pixels.
+func (a artwork) roomTile(key string, size int) *image.RGBA {
+	tile := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
+	a.room.draw(tile, key, image.Point{})
+	return scaleTile(tile, image.Pt(size, size))
+}
+
+// scaleTile enlarges 32-pixel art to size without smoothing.
+func scaleTile(src *image.RGBA, size image.Point) *image.RGBA {
+	if src.Bounds().Size() == size {
+		return src
 	}
-	return scaled
+	dst := image.NewRGBA(image.Rectangle{Max: size})
+	imagescale.NearestNeighbor.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Src, nil)
+	return dst
 }
 
 func (a artwork) paintBattleTiles(dst *image.RGBA, data world.WestgateScene, camera image.Rectangle) {
