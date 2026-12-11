@@ -10,11 +10,13 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/formation"
 	"github.com/pridkett/therealms/world"
 )
 
 func manageArmy(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("war")
 	var notice string
 	for {
 		view, err := client.Army(ctx, scope)
@@ -87,6 +89,7 @@ func manageArmy(ctx context.Context, terminal *door.Session, client *world.Clien
 		}
 		_, err = client.OrderArmy(ctx, world.ArmyOrder{Scope: scope, Revision: view.Revision,
 			CommandID: rand.Text(), Order: order})
+		doorsound.Result(err, "war-horn")
 		var refused *world.RemoteError
 		switch {
 		case err == nil:

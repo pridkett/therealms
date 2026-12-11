@@ -11,10 +11,12 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/civic"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/world"
 )
 
 func manageCivic(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("town")
 	var notice string
 	for {
 		view, err := client.Civic(ctx, scope)
@@ -53,6 +55,7 @@ func manageCivic(ctx context.Context, terminal *door.Session, client *world.Clie
 			continue
 		}
 		out, err := client.OrderCivic(ctx, world.CivicOrder{Scope: scope, CommandID: rand.Text(), Order: order})
+		doorsound.Result(err, "build")
 		var refusal *world.RemoteError
 		switch {
 		case err == nil:

@@ -8,11 +8,13 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/temple"
 	"github.com/pridkett/therealms/world"
 )
 
 func visitTemple(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, host string) error {
+	doorsound.Scene("temple")
 	var notice string
 	for {
 		view, err := client.Temple(ctx, world.RulerQueryScope{Scope: scope, Target: host})
@@ -54,6 +56,7 @@ func visitTemple(ctx context.Context, terminal *door.Session, client *world.Clie
 		reply, err := client.OrderTemple(ctx, world.TempleOrder{
 			Scope: scope, Target: host, CommandID: rand.Text(), Revision: view.Revision, Patient: patient.Patient, Service: patient.Service,
 		})
+		doorsound.Result(err, "temple-heal")
 		if err != nil {
 			var refusal *world.RemoteError
 			if !errors.As(err, &refusal) {

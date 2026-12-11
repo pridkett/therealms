@@ -12,6 +12,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/caravan"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
@@ -19,6 +20,7 @@ import (
 )
 
 func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("town")
 	var notice string
 	guard := func(wagon string) (world.TradeCommand, error) {
 		company, err := client.Founder(ctx, scope)
@@ -108,6 +110,7 @@ func manageRoutes(ctx context.Context, terminal *door.Session, client *world.Cli
 			continue
 		}
 		out, err := client.OrderTrade(ctx, world.TradeOrder{Scope: scope, CommandID: rand.Text(), Order: cmd})
+		doorsound.Result(err, "coins")
 		var remote *world.RemoteError
 		switch {
 		case err == nil:

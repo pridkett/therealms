@@ -10,6 +10,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/pointer"
 	"github.com/pridkett/therealms/internal/realmspaint"
 	imagescale "golang.org/x/image/draw"
@@ -126,6 +127,7 @@ func readFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport sc
 			pt, valid := viewport.Point(x, y)
 			hit, ok := view.hit(pt)
 			if valid && ok && wheel == 0 {
+				menuCue(hit.action)
 				return hit.action, hit.focus, nil
 			}
 			continue
@@ -135,13 +137,16 @@ func readFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport sc
 		}
 		if shortcut != nil {
 			if selected := shortcut(key, focus); selected != 0 {
+				menuCue(selected)
 				return selected, focus, nil
 			}
 		}
 		switch key {
 		case door.KeyEsc, 'Q':
+			doorsound.Cue("ui-back")
 			return 'B', focus, nil
 		case door.KeyEnter, ' ':
+			menuCue(focus)
 			return focus, focus, nil
 		case door.KeyDown, door.KeyRight, door.KeyTab, door.KeyUp, door.KeyLeft:
 			step := 1
@@ -149,9 +154,11 @@ func readFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport sc
 				step = -1
 			}
 			i := slices.Index(view.order, focus)
+			doorsound.Cue("ui-move")
 			return 0, view.order[(max(0, i)+step+len(view.order))%len(view.order)], nil
 		default:
 			if slices.Contains(view.order, key) {
+				menuCue(key)
 				return key, key, nil
 			}
 		}
@@ -190,7 +197,12 @@ func paintFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport s
 	if err := canvas.writeText(terminal, viewport); err != nil {
 		return err
 	}
-	return canvas.present(viewport, frame.Image)
+	if err := canvas.present(viewport, frame.Image); err != nil {
+		return err
+	}
+	// Music waits for a visible frame so its upload never delays one.
+	doorsound.Settle()
+	return nil
 }
 
 func (c *founderCanvas) writeText(terminal *door.Session, viewport screen.CanvasViewport) error {
@@ -313,4 +325,14 @@ func (p *founderPainter) illustration(box image.Rectangle, img image.Image, scal
 	size := image.Pt(int(float64(src.Dx())*ratio), int(float64(src.Dy())*ratio))
 	origin := box.Min.Add(box.Size().Sub(size).Div(2))
 	scaler.Scale(p.NRGBA, image.Rectangle{Min: origin, Max: origin.Add(size)}, img, src, draw.Over, nil)
+}
+
+// menuCue sounds a chosen control: Back closes, anything else selects.
+// Pointer hover stays silent; only deliberate focus moves tick.
+func menuCue(action door.Key) {
+	if action == 'B' {
+		doorsound.Cue("ui-back")
+	} else {
+		doorsound.Cue("ui-select")
+	}
 }

@@ -1,0 +1,112 @@
+package audio
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pridkett/bbs-common/tap"
+)
+
+// Every name the score refers to must exist, fit the TAP bus it plays on and
+// have a generation prompt, so the score and the prompts never drift apart.
+func TestScoreIsComplete(t *testing.T) {
+	t.Setenv(OverrideEnvironment, "")
+	data, err := embedded.ReadFile("score.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := ParseScore(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	suno, _ := os.ReadFile("prompts/SUNO.md")
+	eleven, _ := os.ReadFile("prompts/ELEVENLABS.md")
+	tracks := map[string]bool{}
+	for _, track := range s.Music {
+		tracks[track.ID] = true
+		clip, ok := MusicClip(track.ID)
+		if !ok || !clip.ValidMusic() {
+			t.Errorf("music %s: missing or does not fit the music bus", track.ID)
+			continue
+		}
+		if _, length, err := tap.OpusInfo(clip.Data); err != nil || length > tap.MaxMusicSeconds*time.Second {
+			t.Errorf("music %s: %v long (%v)", track.ID, length, err)
+		}
+		if !strings.Contains(string(suno), "## "+track.ID+"\n") {
+			t.Errorf("music %s has no Suno prompt", track.ID)
+		}
+	}
+	cues := map[string]bool{}
+	for _, cue := range s.Cues {
+		cues[cue.ID] = true
+		clips := Cue(cue.ID)
+		if len(clips) == 0 {
+			t.Errorf("cue %s has no clip", cue.ID)
+		}
+		for _, clip := range clips {
+			if !clip.Valid() {
+				t.Errorf("cue %s %s is not a valid TAP clip", cue.ID, clip.Format)
+			}
+			if clip.Format == tap.Opus {
+				if _, length, err := tap.OpusInfo(clip.Data); err != nil || length > tap.MaxCueLength {
+					t.Errorf("cue %s: %v long (%v)", cue.ID, length, err)
+				}
+			}
+		}
+		if cue.Status == "placeholder" && !strings.Contains(string(eleven), "## "+cue.ID+"\n") {
+			t.Errorf("cue %s has no ElevenLabs prompt", cue.ID)
+		}
+	}
+	for scene, track := range s.Scenes {
+		if !tracks[track] {
+			t.Errorf("scene %s names unknown track %s", scene, track)
+		}
+	}
+	for id, site := range s.Sites {
+		for _, track := range []string{site.Explore, site.Battle} {
+			if track != "" && !tracks[track] {
+				t.Errorf("site %s names unknown track %s", id, track)
+			}
+		}
+		if site.Step != "" && !cues[site.Step] {
+			t.Errorf("site %s names unknown step %s", id, site.Step)
+		}
+	}
+	for kind, e := range s.Events {
+		for _, cue := range append([]string{e.Cue}, values(e.ByActor, e.BySite)...) {
+			if !cues[cue] {
+				t.Errorf("event %s names unknown cue %s", kind, cue)
+			}
+		}
+	}
+}
+
+func values(maps ...map[string]string) []string {
+	var out []string
+	for _, m := range maps {
+		for _, v := range m {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func TestOverrideDirectoryReplacesAFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(dir+"/sfx", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	built, _ := embedded.ReadFile("sfx/ui-move.opus")
+	if err := os.WriteFile(dir+"/sfx/ui-move.opus", append([]byte(nil), built...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(OverrideEnvironment, dir)
+	if data, err := readFile("sfx/ui-move.opus"); err != nil || len(data) != len(built) {
+		t.Fatal("override not read")
+	}
+	if _, err := readFile("../score.json"); err == nil {
+		t.Fatal("a path outside the override directory was read")
+	}
+}

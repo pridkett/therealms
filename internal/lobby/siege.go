@@ -10,11 +10,13 @@ import (
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
+	"github.com/pridkett/therealms/internal/doorsound"
 	"github.com/pridkett/therealms/internal/siege"
 	"github.com/pridkett/therealms/world"
 )
 
 func manageSieges(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope) error {
+	doorsound.Scene("war")
 	var notice string
 	for {
 		view, err := client.Sieges(ctx, scope)
@@ -71,6 +73,7 @@ func manageSieges(ctx context.Context, terminal *door.Session, client *world.Cli
 		}
 		_, err = client.OrderSiege(ctx, world.SiegeOrder{Scope: scope, CommandID: rand.Text(), Order: world.SiegeCommand{
 			Directive: "declare", Army: target.Army, Origin: target.Origin, Target: target.Ruler.ID}})
+		doorsound.Result(err, "siege-bell")
 		if err != nil {
 			if msg, ok := siegeRefusal(err); ok {
 				notice = msg
@@ -112,6 +115,7 @@ func showSiege(ctx context.Context, terminal *door.Session, client *world.Client
 		order.Directive = "lift"
 	}
 	out, err := client.OrderSiege(ctx, world.SiegeOrder{Scope: scope, CommandID: rand.Text(), Order: order})
+	doorsound.Result(err, "siege-bell")
 	if err != nil {
 		if msg, ok := siegeRefusal(err); ok {
 			return msg, nil
