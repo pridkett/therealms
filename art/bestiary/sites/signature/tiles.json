@@ -1,6 +1,6 @@
 {
   "format": "realms.painted-tiles.v1",
-  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. Rows of terrain: tannery, archive, ferry fort, sunbreak hall. The painted walls are front views: <site>-wall is drawn only where open floor lies below, and <site>-wall-top fills the rest of a wall. Until top-down wall art is painted (see art/bestiary/TILES.md), wall-top reuses each site's plainest face. overlays lay painted effects on the ground after it is drawn: each names a tile, the ground it may lie on, optional north/south/east/west neighbour grounds (\"*\" globs work), a chance per square, and a blend (over, multiply for shadow and stain, screen for light). seamless grounds blur the seam with neighbours of the same ground. ferry-floor is cut from the calmest planks, clear of the lamp glow and wet sheen painted into every fort cell, until evenly lit floors are painted.",
+  "note": "Each board key lists its variants; a variant stacks cells from bottom to top as 'sheet column row', and 'flip' mirrors it. Rows of terrain: tannery, archive, ferry fort, sunbreak hall. The painted walls are front views: <site>-wall is drawn only where open floor lies below, and <site>-wall-top fills the rest of a wall. Until top-down wall art is painted (see art/bestiary/TILES.md), wall-top is cut from plain stretches of each site's faces: brick, book rows, mossy stone, gilded pillars. overlays lay painted effects on the ground after it is drawn: each names a tile, the ground it may lie on, optional north/south/east/west neighbour grounds (\"*\" globs work), a chance per square, and a blend (over, multiply for shadow and stain, screen for light). seamless grounds blur the seam with neighbours of the same ground. ferry-floor is cut from the calmest planks, clear of the lamp glow and wet sheen painted into every fort cell, until evenly lit floors are painted.",
   "tiles": {
     "tannery-floor": [
       "terrain 0 0",
@@ -114,20 +114,34 @@
       "objects 0 1"
     ],
     "tannery-wall-top": [
-      "terrain 4 0",
-      "terrain 4 0 flip"
+      "terrain 4 0 84 30 112 100 > 0 0 128 128",
+      "terrain 6 0 66 2 126 24 > 0 0 128 128",
+      "terrain 4 0 84 30 112 100 > 0 0 128 128 flip",
+      "terrain 6 0 66 2 126 24 > 0 0 128 128 flip"
     ],
     "archive-wall-top": [
-      "terrain 4 1",
-      "terrain 4 1 flip"
+      "terrain 4 1 30 22 76 100 > 0 0 128 128",
+      "terrain 7 1 18 50 58 112 > 0 0 128 128",
+      "terrain 7 1 82 50 122 112 > 0 0 128 128",
+      "terrain 4 1 30 22 76 100 > 0 0 128 128 flip",
+      "terrain 7 1 18 50 58 112 > 0 0 128 128 flip",
+      "terrain 7 1 82 50 122 112 > 0 0 128 128 flip"
     ],
     "ferry-wall-top": [
-      "terrain 4 2",
-      "terrain 4 2 flip"
+      "terrain 4 2 2 12 50 60 > 0 0 128 128",
+      "terrain 4 2 76 64 124 112 > 0 0 128 128",
+      "terrain 7 2 0 2 40 60 > 0 0 128 128",
+      "terrain 4 2 2 12 50 60 > 0 0 128 128 flip",
+      "terrain 4 2 76 64 124 112 > 0 0 128 128 flip",
+      "terrain 7 2 0 2 40 60 > 0 0 128 128 flip"
     ],
     "castle-wall-top": [
-      "terrain 4 3",
-      "terrain 4 3 flip"
+      "terrain 4 3 8 20 44 120 > 0 0 128 128",
+      "terrain 4 3 84 20 120 120 > 0 0 128 128",
+      "terrain 5 3 4 20 36 120 > 0 0 128 128",
+      "terrain 4 3 8 20 44 120 > 0 0 128 128 flip",
+      "terrain 4 3 84 20 120 120 > 0 0 128 128 flip",
+      "terrain 5 3 4 20 36 120 > 0 0 128 128 flip"
     ],
     "archive-scattered-cards": [
       "objects 2 1",
