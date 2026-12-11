@@ -94,8 +94,12 @@ func TestMapPaintsNativeHeroAtActualViewportResolution(t *testing.T) {
 	source := renderBattleIcon(look)
 	for _, size := range []int{32, 54} {
 		camera := image.Rect(1, 1, 2, 2)
+		// Figures are drawn on their own transparent square, which is also
+		// what the board sends as a sprite, then laid over the floor.
 		want := assets.sceneAt(empty, camera, nil, size)
-		paintBattleIcon(want, image.Point{}, size, source)
+		figure := image.NewRGBA(image.Rect(0, 0, size, size))
+		paintBattleIcon(figure, image.Point{}, size, source)
+		draw.Draw(want, want.Bounds(), figure, image.Point{}, draw.Over)
 		got := assets.sceneAt(populated, camera, nil, size)
 		if !bytes.Equal(got.Pix, want.Pix) {
 			t.Fatalf("battle cell at %d px did not composite the native hero over the existing floor", size)
