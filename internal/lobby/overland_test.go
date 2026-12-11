@@ -514,3 +514,34 @@ func TestOverlandKeysStayWithTheirDirection(t *testing.T) {
 		t.Fatal("the blocked side still had a key")
 	}
 }
+
+func TestOverlandTownBordersFollowAllegiance(t *testing.T) {
+	ruler := world.PublicRuler{ID: "r", Name: "Rival"}
+	for _, tc := range []struct {
+		site world.Settlement
+		home bool
+		want any
+	}{
+		{world.Settlement{Relation: world.SettlementControlled, Controller: &ruler}, false, overlandYours},
+		{world.Settlement{Relation: world.SettlementNeutral, Controller: &ruler}, true, overlandYours},
+		{world.Settlement{Relation: world.SettlementFriendly, Controller: &ruler}, false, overlandAlly},
+		{world.Settlement{Relation: world.SettlementNeutral, Controller: &ruler}, false, overlandRival},
+		{world.Settlement{}, false, overlandUnaligned},
+	} {
+		if got := overlandAllegiance(tc.site, tc.home); got != tc.want {
+			t.Errorf("%+v (home %v) drew %v, want %v", tc.site, tc.home, got, tc.want)
+		}
+	}
+	chart := newOverlandMap(world.TravelView{}, screen.Menu{}, nil, "",
+		world.Settlement{At: travel.Hex{Q: 2}, Kind: world.SettlementTown, Relation: world.SettlementFriendly, Controller: &ruler},
+		world.Settlement{At: travel.Hex{Q: 3}, Kind: world.SettlementFounding, Relation: world.SettlementUnclaimed})
+	if ink, ok := chart.overlandTown(frontier.Tile{At: travel.Hex{Q: 2}}); !ok || ink != overlandAlly {
+		t.Fatal("an allied town did not get a green badge")
+	}
+	if _, ok := chart.overlandTown(frontier.Tile{At: travel.Hex{Q: 3}}); ok {
+		t.Fatal("an empty founding site was drawn as a town")
+	}
+	if ink, ok := chart.overlandTown(frontier.Tile{Service: "market"}); !ok || ink != overlandUnaligned {
+		t.Fatal("the market hub did not get an unaligned town badge")
+	}
+}
