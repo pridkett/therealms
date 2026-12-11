@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"slices"
 
@@ -23,6 +25,20 @@ func (s *store) signatureRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/signature/order", westgateHandler(s.orderSignature))
 	mux.HandleFunc("POST /v1/signature/preview", westgateHandler(s.previewSignature))
 	mux.HandleFunc("POST /v1/signature/preview-spell", westgateHandler(s.previewSignatureSpell))
+	mux.HandleFunc("POST /v1/signature/sites", westgateHandler(s.signatureSites))
+	mux.HandleFunc("POST /v1/admin/signature-pack", func(w http.ResponseWriter, r *http.Request) {
+		// A pack holds every site's words, so it is larger than an order.
+		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10))
+		d.DisallowUnknownFields()
+		var req world.SignaturePackInstall
+		var trailing any
+		if d.Decode(&req) != nil || !errors.Is(d.Decode(&trailing), io.EOF) {
+			writeResponse(w, nil, errInput)
+			return
+		}
+		installed, err := s.installSignaturePack(r.Context(), req)
+		writeResponse(w, installed, err)
+	})
 }
 
 func (s *store) signature(ctx context.Context, req world.SiteScope) (world.WestgateScene, error) {
@@ -108,7 +124,7 @@ func (s *store) startSignature(ctx context.Context, req world.WestgateStart) (wo
 		}
 		var seed [8]byte
 		rand.Read(seed[:])
-		next, err := expedition.NewSignature(req.Site, req.Approach, heroes, req.PartySize, binary.LittleEndian.Uint64(seed[:]))
+		next, err := expedition.NewSignatureFrom(current.pack, req.Site, req.Approach, heroes, req.PartySize, binary.LittleEndian.Uint64(seed[:]))
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}

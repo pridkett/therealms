@@ -467,8 +467,8 @@ func (b *board) readout() battleReadout {
 				message = "Move and act on your turn. Return to the duel menu to yield."
 			} else if b.data.Site == world.OrchardSite {
 				message = "Open the spillway and guide both pruners to the western shelter."
-			} else if site, ok := expedition.SignatureSiteByID(b.data.Site); ok {
-				message = site.Objective
+			} else if b.data.Objective != "" {
+				message = b.data.Objective
 			} else if b.data.Approach == expedition.ApproachToll && b.data.Round == 1 {
 				message = "The toll collector wants safe passage. Focus on the collector to negotiate."
 			} else {
@@ -859,11 +859,8 @@ func (b *board) startAnimation(events []expedition.Event) {
 		if event.Kind == "troll_fell" || event.Kind == "troll_rose" || event.Kind == "troll_stirs" {
 			b.status = event.Text
 		}
-		switch event.Kind {
-		case "troll_rose":
-			b.showNotice("The vat troll rises", event.Text)
-		case "troll_stirs":
-			b.showNotice("Something stirs in the smoke", event.Text)
+		if event.Title != "" {
+			b.showNotice(event.Title, event.Text)
 		}
 		if b.reduced {
 			continue

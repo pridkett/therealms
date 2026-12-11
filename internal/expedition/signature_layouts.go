@@ -60,3 +60,9 @@ func (p SignaturePack) Site(id string) (SignatureSite, bool) {
 	layout, ok := p.layout(id)
 	return layout.site(), ok
 }
+
+// SignatureName and SignatureObjective describe the site an encounter was
+// started at, in its pack's words.
+func (s State) SignatureName() string { return s.Signature.layout().Name }
+
+func (s State) SignatureObjective() string { return s.Signature.layout().Objective }

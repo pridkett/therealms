@@ -21,10 +21,54 @@ to recover a lost receipt. Persist the journal's `next_cursor` per site.
 The browser and MCP share the ruler's active controller and view rules.
 
 The initial fall and later rise in Cinder Tannery appear as separate visible
-combat events. The stored revival round is private. Sunbreak highlights the
+combat events. The stored revival round is private until the troll stands;
+then play stops with a notice, or a heard one if no one can see it. Sunbreak highlights the
 breath footprint until the attack resolves, including with reduced motion.
 Unit and integration tests cover terrain, auditable client receipts, and
 resume from a saved journal cursor after restart.
+
+## Editing the sites
+
+Each site's map, people, foes and words live in the
+[signature pack](internal/expedition/signature-encounters.json), not in the
+program. Copy it, edit it, raise `version`, then check and install it as the
+board service account:
+
+```sh
+./therealms content check --manifest ./signature-update.json
+./therealms content install --manifest ./signature-update.json \
+  --socket ./westgate/run/worker.sock --world-id westgate
+```
+
+New arrivals use the installed pack. A fight already underway keeps the words
+and map it started with, and its report names the version it came from. A
+version always names one set of words, so a changed pack needs a new version.
+
+What a pack can change for each site:
+
+- `name`, `objective`, `arrival` and the two entrance `routes`.
+- `terrain`: twelve rows of sixteen squares. `#` is wall, `.` floor, `,` cover
+  and `r` a window recess. Each site's two `exits` sit on the west wall.
+- `crew` (the people to rescue) and `foes`, with names, squares and strength.
+- `text`: what the room says while you play, such as `crew_safe` or the troll's
+  `troll_rose`. A `*_title` line stops play with a notice of that title.
+- `story`: the ending, by outcome. `slain` is a rescue with every foe down,
+  `fled` a rescue with foes still standing, `partial` some saved, `withdrew`
+  and `defeated` no one saved, `lost` anyone who died.
+- `headlines`: the report's title for `departed`, `withdrew` and `defeated`,
+  for the whole pack or one site.
+
+Lines can use `{name}` (the figure the line is about), `{who}` (the people in
+an ending) and `{site}` (in a headline). The check refuses a pack that leaves
+a line out, uses another placeholder, puts a figure in a wall, or cuts anyone
+off from either entrance.
+
+The rules that make a site itself stay in the program and are bound to its
+ID: the tannery's troll (kind `vat-troll`) rises once, the archive keeps the
+tide ledger and a bookcase, the ferry fort has its portcullis, and the hall's
+dragon (kind `sunbreak-dragon`) breathes fire. Site IDs, art and where each
+site sits on the overland map are also fixed, so a brand new site still needs
+a program change.
 
 ## Client verification
 

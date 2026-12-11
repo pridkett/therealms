@@ -106,7 +106,7 @@ func (s *store) arrivalAmbush(ctx context.Context, tx *sql.Tx, scope world.Scope
 	if err != nil {
 		return nil, err
 	}
-	current.state, err = expedition.NewSignature(expedition.AmbushSite, expedition.SignatureNorth,
+	current.state, err = expedition.NewSignatureFrom(current.pack, expedition.AmbushSite, expedition.SignatureNorth,
 		company.Heroes, 0, binary.LittleEndian.Uint64(seed[:]))
 	if err != nil {
 		return nil, err

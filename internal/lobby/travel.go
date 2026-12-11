@@ -32,6 +32,7 @@ func runTravel(ctx context.Context, terminal *door.Session, client *world.Client
 		}
 	}
 	var cursor overlandCursor
+	refreshSignatureSites(ctx, client, scope)
 	for {
 		view, err := client.Travel(ctx, scope)
 		if err != nil {
@@ -198,7 +199,7 @@ func overlandSites(at travel.Hex) []expedition.SignatureSite {
 		result = append(result, expedition.SignatureSite{ID: world.OrchardSite, Name: "Drowned Orchard",
 			Objective: "Open the spillway and lead the pruners to safety."})
 	}
-	for _, site := range expedition.SignatureSites() {
+	for _, site := range signatureSites() {
 		if at.Q == site.Hex[0] && at.R == site.Hex[1] {
 			result = append(result, site)
 		}
