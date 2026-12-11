@@ -122,8 +122,8 @@ func trace(data world.WestgateScene, origin, ray direction, outdoors bool) wallH
 
 func (a artwork) firstPerson(data world.WestgateScene, eye expedition.Point, facing int, overrides map[string]string) *perspective {
 	view := &perspective{RGBA: image.NewRGBA(image.Rect(0, 0, viewWidth, viewHeight))}
-	outdoors := outdoorSite(data.Site)
-	palette := signaturePalette(data.Site)
+	outdoors := data.Outdoors || outdoorSite(data.Site)
+	palette := scenePalette(data)
 	if outdoors {
 		paintOutdoorHorizon(view.RGBA, facing)
 	} else {

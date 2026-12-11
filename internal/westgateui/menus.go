@@ -171,7 +171,7 @@ func resultMenu(scene world.WestgateScene) screen.Menu {
 		default:
 			info = []string{"The company broke away from the attackers."}
 		}
-	} else if signaturePalette(scene.Site) != "" {
+	} else if scenePalette(scene) != "" {
 		// A report saved before endings came from packs.
 		title = scene.Title + " report"
 		info = []string{fmt.Sprintf("People brought to safety: %d", outcome.CrewSaved)}

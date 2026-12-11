@@ -23,7 +23,7 @@ func (b *board) actionTitle() string {
 	switch {
 	case b.data.Site == world.DuelSite:
 		return "Duel actions"
-	case b.data.Site == world.OrchardSite || signaturePalette(b.data.Site) != "":
+	case b.data.Site == world.OrchardSite || scenePalette(b.data) != "":
 		return b.data.Title + " actions"
 	default:
 		return "Westgate actions"

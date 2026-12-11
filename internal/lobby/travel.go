@@ -306,7 +306,7 @@ func announceEncounter(terminal *door.Session, sites []expedition.SignatureSite)
 // encounterArt prefers the site's briefing plate and falls back to its
 // painted map art.
 func encounterArt(site expedition.SignatureSite) image.Image {
-	if picture := signatureBriefingArt(site.ID); picture != nil {
+	if picture := signatureBriefingArt(site); picture != nil {
 		return picture
 	}
 	atlas, err := loadRegionalAtlas()

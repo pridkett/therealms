@@ -16,7 +16,7 @@ type mcpSceneInput struct {
 
 type mcpSiteInput struct {
 	mcpSessionInput
-	Site string `json:"site,omitempty" jsonschema:"westgate-pump-house, drowned-orchard, cinder-tannery, lantern-archive, bellwater-fort, sunbreak-hall or roadside-ambush; defaults to Westgate"`
+	Site string `json:"site,omitempty" jsonschema:"westgate-pump-house, drowned-orchard, roadside-ambush or a signature site ID such as cinder-tannery; defaults to Westgate"`
 }
 
 func supportedEncounterSite(site string) bool {
@@ -24,7 +24,7 @@ func supportedEncounterSite(site string) bool {
 }
 
 func signatureRequestSite(site string) string {
-	if _, ok := expedition.SignatureSiteByID(site); ok {
+	if expedition.ValidSignatureID(site) {
 		return site
 	}
 	return ""

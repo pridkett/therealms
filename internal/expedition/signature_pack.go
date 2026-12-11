@@ -121,8 +121,12 @@ var signatureTraits = map[string][]string{
 	Breath:    {"breath_windup", "breath_hit", "breath_missed"},
 }
 
-// signatureKinds are the foes the program can draw and arm.
-var signatureKinds = []string{"vat-troll", "apparition", "bellwater-watch", "sunbreak-dragon", "runner"}
+// signatureKinds are the foes the program can draw and arm in a rescue
+// room; ambushKinds those it can draw on the road.
+var (
+	signatureKinds = []string{"vat-troll", "apparition", "bellwater-watch", "sunbreak-dragon"}
+	ambushKinds    = []string{"runner"}
+)
 
 // signatureLooks are the room tile sets the program can draw.
 var signatureLooks = []string{"tannery", "archive", "ferry", "castle"}
@@ -312,8 +316,12 @@ func (l SignatureLayout) validate() error {
 		needText = rescueText
 	}
 	for _, f := range l.Foes {
-		if !slices.Contains(signatureKinds, f.Kind) {
-			return fmt.Errorf("foe %s has kind %q; it must be one of %s", f.ID, f.Kind, strings.Join(signatureKinds, ", "))
+		kinds := signatureKinds
+		if ambush {
+			kinds = ambushKinds
+		}
+		if !slices.Contains(kinds, f.Kind) {
+			return fmt.Errorf("foe %s has kind %q; it must be one of %s", f.ID, f.Kind, strings.Join(kinds, ", "))
 		}
 		if f.Defense < 1 || f.Defense > 30 || f.AP < 1 || f.AP > 12 || f.XP < 0 || f.XP > 500 {
 			return fmt.Errorf("foe %s needs a defense of 1 to 30, 1 to 12 action points and 0 to 500 xp", f.ID)

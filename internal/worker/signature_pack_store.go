@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -57,6 +58,17 @@ func (s *store) installSignaturePack(ctx context.Context, req world.SignaturePac
 		return world.SignaturePackVersion{}, err
 	}
 	defer tx.Rollback()
+	region, err := loadRegion(ctx, tx, s.worldID)
+	if err != nil {
+		return world.SignaturePackVersion{}, err
+	}
+	for _, site := range pack.RescueSites() {
+		at := travel.Hex{Q: site.Hex[0], R: site.Hex[1]}
+		if !region.At(at).Passable {
+			return world.SignaturePackVersion{}, fmt.Errorf("%w: %s sits on impassable ground at %v in this world",
+				expedition.ErrIllegal, site.ID, site.Hex)
+		}
+	}
 	var existing []byte
 	if builtin, err := expedition.BuiltinSignatures(); err != nil {
 		return world.SignaturePackVersion{}, err

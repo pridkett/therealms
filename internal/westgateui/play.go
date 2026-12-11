@@ -87,7 +87,7 @@ func playEncounter(ctx context.Context, session *door.Session, client *world.Cli
 	if err == nil {
 		if scene.Site == world.OrchardSite {
 			assets, err = loadOrchardArt(assets)
-		} else if signaturePalette(scene.Site) != "" {
+		} else if scenePalette(scene) != "" {
 			assets, err = loadSignatureArt(assets, scene.Site)
 		}
 	}

@@ -46,8 +46,9 @@ func loadSignature(ctx context.Context, tx *sql.Tx, scope world.Scope, site stri
 	if err != nil {
 		return savedSignature{}, err
 	}
-	definition, ok := pack.Site(site)
-	if !ok {
+	// A site a newer pack dropped can still be resumed or reported on.
+	definition, listed := pack.Site(site)
+	if !listed && !expedition.ValidSignatureID(site) {
 		return savedSignature{}, errInput
 	}
 	current := savedSignature{site: definition, pack: pack}
@@ -55,6 +56,9 @@ func loadSignature(ctx context.Context, tx *sql.Tx, scope world.Scope, site stri
 	err = tx.QueryRowContext(ctx, `SELECT revision, state, recent FROM signature_encounters WHERE world_id=? AND ruler_id=? AND site=?`,
 		scope.WorldID, scope.RulerID, site).Scan(&current.revision, &state, &recent)
 	if errors.Is(err, sql.ErrNoRows) {
+		if !listed {
+			return savedSignature{}, errInput
+		}
 		return current, nil
 	}
 	if err != nil {
@@ -65,6 +69,9 @@ func loadSignature(ctx context.Context, tx *sql.Tx, scope world.Scope, site stri
 	}
 	if current.state.Signature == nil || current.state.Signature.Site != site || current.state.PackNamespace != expedition.SignatureNamespace {
 		return savedSignature{}, fmt.Errorf("saved encounter %s@%s is unavailable", site, current.state.PackVersion)
+	}
+	if !listed {
+		current.site = current.state.SignatureSite()
 	}
 	if err := json.Unmarshal(recent, &current.recent); err != nil {
 		return savedSignature{}, err
@@ -102,5 +109,6 @@ func (current savedSignature) projection(remaining int) world.WestgateScene {
 	}
 	out := projectEncounter(current.state, current.revision, remaining, current.recent)
 	out.Title, out.Objective = current.state.SignatureName(), current.state.SignatureObjective()
+	out.Look, out.Outdoors = current.state.SignatureLook()
 	return out
 }
