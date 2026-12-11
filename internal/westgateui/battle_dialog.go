@@ -24,7 +24,26 @@ type battleDialog struct {
 	accept              image.Rectangle
 }
 
-func (b *board) dialogOpen() bool { return b.menuKind == "actions" || b.menuKind == "report" }
+func (b *board) dialogOpen() bool {
+	return b.menuKind == "actions" || b.menuKind == "report" || b.menuKind == "notice"
+}
+
+// showNotice stops play on a moment the player should not miss.
+func (b *board) showNotice(title string, lines ...string) {
+	if b.menuKind != "" && b.menuKind != "notice" {
+		return
+	}
+	b.notice, b.menuKind, b.dialog.top = append([]string{title}, lines...), "notice", 0
+}
+
+// textDialog is the title, lines and button of a report or notice.
+func (b *board) textDialog() (string, []string, string) {
+	if b.menuKind == "notice" {
+		return b.notice[0], b.notice[1:], "Continue"
+	}
+	menu := resultMenu(b.data)
+	return menu.Title, menu.Info, menu.Items[0].Label
+}
 
 func (b *board) paintDialog(field image.Image) image.Image {
 	g := b.layout.geometry
@@ -44,14 +63,15 @@ func (b *board) paintDialog(field image.Image) image.Image {
 	}
 	d := &b.dialog
 	title, height := d.title, min(10, len(b.menu))*23+100
-	report := b.menuKind == "report"
+	report := b.menuKind == "report" || b.menuKind == "notice"
 	var lines []string
 	next := ""
 	if report {
-		menu := resultMenu(b.data)
-		title, next = menu.Title, menu.Items[0].Label
-		lines = menu.Info
+		title, lines, next = b.textDialog()
 		height = 290
+		if b.menuKind == "notice" {
+			height = 220
+		}
 	}
 	d.Modal = screen.NewModal(g.Pixels, image.Pt(p.u(490), p.u(height)), image.Pt(p.u(12), p.u(10)))
 	d.PaintBackdrop(img, field, color.NRGBA{A: 155})
@@ -119,10 +139,17 @@ func wrapReport(paragraphs []string, face font.Face, width int) []string {
 
 func (b *board) dialogKey(key door.Key) (bool, error) {
 	d := &b.dialog
-	if b.menuKind == "report" {
-		switch key.Upper() {
-		case 'B', 'Q', door.KeyEsc, door.KeyEnter:
+	if b.menuKind == "report" || b.menuKind == "notice" {
+		done := func() (bool, error) {
+			if b.menuKind == "notice" {
+				b.closeActions()
+				return false, nil
+			}
 			return true, nil
+		}
+		switch key.Upper() {
+		case 'B', 'Q', 'C', ' ', door.KeyEsc, door.KeyEnter:
+			return done()
 		case door.KeyUp:
 			d.top = max(0, d.top-1)
 		case door.KeyDown:
@@ -131,7 +158,7 @@ func (b *board) dialogKey(key door.Key) (bool, error) {
 			if col, row, wheel, click := key.Mouse(); click {
 				point, ok := b.placedView.pointer(col, row)
 				if ok && wheel == 0 && point.In(d.accept) {
-					return true, nil
+					return done()
 				}
 				if ok && point.In(d.Bounds) {
 					d.top = min(max(0, d.lines-d.rows), max(0, d.top+wheel))
@@ -209,10 +236,9 @@ func (b *board) closeActions() {
 func (b *board) paintDialogText() error {
 	cols, rows := b.layout.geometry.Cells.X, b.layout.geometry.Cells.Y
 	lines := []string{b.dialog.title}
-	if b.menuKind == "report" {
-		menu := resultMenu(b.data)
-		lines = append([]string{menu.Title}, menu.Info...)
-		lines = append(lines, menu.Items[0].Label)
+	if b.menuKind == "report" || b.menuKind == "notice" {
+		title, info, next := b.textDialog()
+		lines = append(append([]string{title}, info...), next)
 	} else {
 		for i := b.dialog.top; i < min(len(b.menu), b.dialog.top+b.dialog.rows); i++ {
 			label := actionLabel(b.menu[i], b.data)

@@ -214,3 +214,27 @@ func TestSignatureTanneryEndsWhenTheTrollStaysDown(t *testing.T) {
 		t.Fatalf("the tannery should end once the troll stays down: %+v", b.state.Result)
 	}
 }
+
+func TestSignatureTrollRiseIsHeardOutOfSight(t *testing.T) {
+	state, err := NewSignature(TannerySite, SignatureNorth, nil, 1, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := battle{state: state}
+	troll, hero := b.actor("vat-troll"), b.actor(state.Active)
+	b.damage(hero.ID, troll, troll.HP, "Ida lands a clean hit.")
+	b.state.Round++
+	troll.At = Point{14, 10}
+	before := b.state
+	if !b.signatureRise(troll) || b.state.signatureSight(troll.At) {
+		t.Fatal("the troll should rise out of the company's sight")
+	}
+	visible := SignatureEvents(before, b.state, b.events)
+	if !slices.ContainsFunc(visible, func(e Event) bool { return e.Kind == "troll_stirs" }) ||
+		slices.ContainsFunc(visible, func(e Event) bool { return e.Kind == "troll_rose" }) {
+		t.Fatalf("the company should hear the troll, not see it: %+v", visible)
+	}
+	if troll.Name != "Vat troll (risen)" {
+		t.Fatalf("the risen troll should be marked as the same troll: %q", troll.Name)
+	}
+}

@@ -56,6 +56,7 @@ type board struct {
 	reduced        bool
 	animation      *animation
 	moves          *movePlayback
+	notice         []string // title, then lines, of a moment the player must see
 	movesShown     int
 	lastFrame      string
 	menu           []expedition.Command
@@ -855,8 +856,14 @@ func (b *board) order(order expedition.Command) error {
 func (b *board) startAnimation(events []expedition.Event) {
 	b.animation = nil
 	for _, event := range events {
-		if event.Kind == "troll_fell" || event.Kind == "troll_rose" {
+		if event.Kind == "troll_fell" || event.Kind == "troll_rose" || event.Kind == "troll_stirs" {
 			b.status = event.Text
+		}
+		switch event.Kind {
+		case "troll_rose":
+			b.showNotice("The vat troll rises", event.Text)
+		case "troll_stirs":
+			b.showNotice("Something stirs in the smoke", event.Text)
 		}
 		if b.reduced {
 			continue
