@@ -240,16 +240,15 @@ func (b *board) playCues() {
 }
 
 // skipPlayback ends a playback that shows attacks or spells when the player
-// presses a key or clicks, so the board never feels locked. Pointer motion
-// does not count. It reports whether the key was used up.
-func (b *board) skipPlayback(key door.Key) bool {
+// presses a key or clicks, so the board never feels locked; the key then
+// does what it always does. Pointer motion does not count.
+func (b *board) skipPlayback(key door.Key) {
 	if b.moves == nil || len(b.moves.effects) == 0 || key == door.KeyResize {
-		return false
+		return
 	}
 	if _, _, hover := key.MouseHover(); hover {
-		return false
+		return
 	}
 	b.moves = nil
 	b.repaint, b.focusDirty = true, true
-	return true
 }

@@ -225,9 +225,7 @@ func (b *board) run(terminal *screen.KittyScreen) (err error) {
 			}
 			continue
 		}
-		if b.skipPlayback(key) {
-			continue
-		}
+		b.skipPlayback(key)
 		if key == door.KeyResize || b.port.Geometry() != g {
 			discardPointer = true
 			continue
