@@ -168,7 +168,7 @@ func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, 
 			return 0, false
 		}
 		if control, hit := frame.hit(pt); hit {
-			if index := int(control.focus - '1'); index >= 0 && index < len(m.view.Neighbors) {
+			if index, ok := m.neighborIndex(control.focus); ok {
 				at := m.view.Neighbors[index].At
 				if cursor.homeward {
 					return 0, false
@@ -210,7 +210,7 @@ func (m overlandMap) input(viewport screen.CanvasViewport, frame overlandFrame, 
 				return 0, true
 			}
 			if index, isNeighbor := m.neighbors[at]; isNeighbor && m.canMove(m.neighborCost(index)) {
-				return door.Key('1' + index), false
+				return m.neighborKey(index), false
 			}
 			return 0, true
 		}
@@ -347,7 +347,7 @@ func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, b
 		if route, _ := m.route(cursor.hex); len(route) > 0 {
 			first := m.neighbors[route[0]]
 			if m.canMove(m.neighborCost(first)) {
-				return door.Key('1' + first), false
+				return m.neighborKey(first), false
 			}
 		}
 		return 0, false
@@ -541,4 +541,38 @@ func overlandContains(polygon []image.Point, pt image.Point) bool {
 		}
 	}
 	return true
+}
+
+// overlandDirectionKey ties each hex direction to one number key, so a blocked
+// side leaves a gap instead of renumbering the open ones. Keys follow the
+// atlas facing order: 1 southeast, 2 northeast, 3 north, 4 northwest,
+// 5 southwest, 6 south.
+func overlandDirectionKey(from, to travel.Hex) byte {
+	if index := slices.Index(frontier.Neighborhood(from), to); index >= 0 {
+		return byte('1' + index)
+	}
+	return 0
+}
+
+// neighborKey is the number key for view.Neighbors[index].
+func neighborKey(view world.TravelView, index int) byte {
+	if key := overlandDirectionKey(view.Location.Hex.At, view.Neighbors[index].At); key != 0 {
+		return key
+	}
+	// Not adjacent on the atlas: fall back to list order past the six sides.
+	return byte('7' + index)
+}
+
+func (m overlandMap) neighborKey(index int) door.Key {
+	return door.Key(neighborKey(m.view, index))
+}
+
+// neighborIndex maps a number key back to its slot in view.Neighbors.
+func (m overlandMap) neighborIndex(key door.Key) (int, bool) {
+	for i := range m.view.Neighbors {
+		if m.neighborKey(i) == key {
+			return i, true
+		}
+	}
+	return 0, false
 }

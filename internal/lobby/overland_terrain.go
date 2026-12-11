@@ -194,7 +194,7 @@ func (m overlandMap) paintTerrain(p *founderPainter, atlas *regionalAtlas, frame
 	}
 	clipped := *p
 	clipped.NRGBA = p.NRGBA.SubImage(panel).(*image.NRGBA)
-	m.paintOverlandRoutes(&clipped, frame.cells, cursor, route)
+	m.paintOverlandRoutes(&clipped, atlas, frame.projection, frame.cells, cursor, route)
 }
 
 func (m overlandMap) paintGround(p *founderPainter, atlas *regionalAtlas, frame *overlandFrame, center travel.Hex, radius int) {
@@ -328,4 +328,24 @@ func (a *regionalAtlas) overlay(key routeArt) image.Image {
 	draw.DrawMask(result, rect, overlay, image.Point{}, a.mask, image.Point{}, draw.Over)
 	a.overlays.Store(key, result)
 	return result
+}
+
+type townSpriteKey struct {
+	artwork int
+	size    image.Point
+}
+
+// townSprite is a hex's art clipped to the hex and scaled to size. Badges
+// redraw on every pointer move, so each size is scaled once.
+func (a *regionalAtlas) townSprite(artwork int, size image.Point) image.Image {
+	key := townSpriteKey{artwork, size}
+	if cached, ok := a.overlays.Load(key); ok {
+		return cached.(image.Image)
+	}
+	clipped := image.NewNRGBA(image.Rectangle{Max: a.size})
+	draw.DrawMask(clipped, clipped.Rect, a.terrain[artwork], image.Point{}, a.mask, image.Point{}, draw.Src)
+	sprite := image.NewNRGBA(image.Rectangle{Max: size})
+	imagescale.CatmullRom.Scale(sprite, sprite.Rect, clipped, clipped.Rect, draw.Src, nil)
+	a.overlays.Store(key, sprite)
+	return sprite
 }

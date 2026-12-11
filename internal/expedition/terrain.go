@@ -1,6 +1,9 @@
 package expedition
 
-import "slices"
+import (
+	"math"
+	"slices"
+)
 
 type TileKind string
 
@@ -264,4 +267,77 @@ func previewMove(s State, at Point) (MovePreview, error) {
 		return MovePreview{}, illegal("no legal route fits the remaining action points")
 	}
 	return path, nil
+}
+
+// glimpse reports whether a straight ray from the middle of from reaches any
+// part of square to. The first-person view casts rays the same way, so the
+// battle grid reveals the floor and wall faces that view shows. Attacks keep
+// the stricter center-to-center sightline.
+func glimpse(s State, from, to Point) bool {
+	if from == to {
+		return true
+	}
+	ox, oy := float64(from.X)+.5, float64(from.Y)+.5
+	if rayReaches(s, from, ox, oy, float64(to.X)+.5, float64(to.Y)+.5, to) {
+		return true
+	}
+	// Sample just inside each edge so a sliver past a corner still counts.
+	const samples, inset = 6, 0.02
+	for i := range samples {
+		f := inset + (1-2*inset)*float64(i)/float64(samples-1)
+		for _, pt := range [...][2]float64{{f, inset}, {f, 1 - inset}, {inset, f}, {1 - inset, f}} {
+			if rayReaches(s, from, ox, oy, float64(to.X)+pt[0], float64(to.Y)+pt[1], to) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// rayReaches walks every square the segment crosses, as a grid DDA, and
+// stops at the first opaque square before the target.
+func rayReaches(s State, cell Point, ox, oy, tx, ty float64, target Point) bool {
+	rx, ry := tx-ox, ty-oy
+	xStep, yStep := 1, 1
+	xEdge, yEdge := float64(cell.X+1)-ox, float64(cell.Y+1)-oy
+	if rx < 0 {
+		xStep, xEdge = -1, ox-float64(cell.X)
+	}
+	if ry < 0 {
+		yStep, yEdge = -1, oy-float64(cell.Y)
+	}
+	dx, dy := math.Inf(1), math.Inf(1)
+	if rx != 0 {
+		dx = 1 / math.Abs(rx)
+	}
+	if ry != 0 {
+		dy = 1 / math.Abs(ry)
+	}
+	xNext, yNext := xEdge*dx, yEdge*dy
+	for cell != target {
+		if min(xNext, yNext) > 1 {
+			return false
+		}
+		switch {
+		case xNext < yNext:
+			cell.X += xStep
+			xNext += dx
+		case yNext < xNext:
+			cell.Y += yStep
+			yNext += dy
+		default:
+			// Exactly through a grid corner: two opaque shoulders close it.
+			if TileAt(s, Point{cell.X + xStep, cell.Y}).Opaque && TileAt(s, Point{cell.X, cell.Y + yStep}).Opaque {
+				return false
+			}
+			cell.X += xStep
+			cell.Y += yStep
+			xNext += dx
+			yNext += dy
+		}
+		if cell != target && TileAt(s, cell).Opaque {
+			return false
+		}
+	}
+	return true
 }

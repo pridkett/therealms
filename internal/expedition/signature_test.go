@@ -154,3 +154,25 @@ func TestSignatureLibrarySightAndFerryGateFollowGeometry(t *testing.T) {
 		t.Fatal("the lower passage should remain open for the passenger")
 	}
 }
+
+func TestSignatureSightMatchesTheFirstPersonView(t *testing.T) {
+	state, err := NewSignature(TannerySite, SignatureNorth, nil, 1, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := battle{state: state}
+	b.actor(state.Active).At = Point{3, 3}
+	// Looking down the west hall, the first-person view shows the east wall
+	// faces and the side openings past the near corner.
+	for _, p := range []Point{{4, 5}, {4, 6}, {4, 7}, {6, 4}} {
+		if !b.state.signatureSight(p) {
+			t.Errorf("%v is in plain view down the hall but stayed fogged", p)
+		}
+	}
+	// Squares behind those walls stay hidden.
+	for _, p := range []Point{{6, 7}, {12, 9}} {
+		if b.state.signatureSight(p) {
+			t.Errorf("%v is behind a wall but was revealed", p)
+		}
+	}
+}

@@ -135,11 +135,11 @@ func (m overlandMap) paintOverview(p *founderPainter, atlas *regionalAtlas, fram
 			continue
 		}
 		if _, known := m.terrain[at]; known && (site.Kind == world.SettlementTown || site.Kind == world.SettlementOutpost) {
-			paintOverlandTown(&clipped, project(at), p.u(6), false)
+			paintOverlandTown(&clipped, project(at), p.u(6), overlandAllegiance(site, false))
 		}
 	}
 	if home != nil {
-		paintOverlandTown(&clipped, project(home.At), p.u(10), true)
+		paintOverlandTown(&clipped, project(home.At), p.u(10), overlandYours)
 		if home.At != origin {
 			paintOverviewLabel(&clipped, frame.chart, project(home.At), home.Name, founderGold)
 		}

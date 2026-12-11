@@ -110,7 +110,7 @@ func (s State) signatureTile(at Point) Tile {
 func (s State) signatureSight(at Point) bool {
 	for _, actor := range s.Actors {
 		if actor.Team == Party && !actor.Escaped && actor.Condition() == Conscious && distance(at, actor.At) <= 8 {
-			if visible, _ := traceSight(s, actor.At, at, true); visible {
+			if glimpse(s, actor.At, at) {
 				return true
 			}
 		}

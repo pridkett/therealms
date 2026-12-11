@@ -56,6 +56,8 @@ type TravelReceipt struct {
 	Cost      int            `json:"cost"`
 	View      TravelView     `json:"view"`
 	Ambush    *WestgateScene `json:"ambush,omitempty"`
+	// FirstVisit is set when the party has never stood on this hex before.
+	FirstVisit bool `json:"first_visit,omitempty"`
 }
 
 func (c *Client) Travel(ctx context.Context, scope Scope) (TravelView, error) {

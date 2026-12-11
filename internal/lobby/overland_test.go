@@ -228,7 +228,9 @@ func TestHostedOverlandChartRetainsSelectionOnResizeAndTravelsByMouse(t *testing
 		}
 	}
 	press(fmt.Sprintf("\x1b[<35;%d;%dM", mouse.X, mouse.Y), "Selected: Old causeway", expanded)
-	press(fmt.Sprintf("\x1b[<0;%d;%dM", mouse.X, mouse.Y), "Selected: Old causeway", expanded)
+	// The first arrival at the tannery's hex announces the encounter.
+	press(fmt.Sprintf("\x1b[<0;%d;%dM", mouse.X, mouse.Y), "Encounter found", expanded)
+	press("C", "Selected: Old causeway", expanded)
 	if !strings.Contains(term.output.String()[start:], "94 movement left") {
 		t.Fatal("click did not spend exactly one overland step")
 	}
@@ -317,7 +319,7 @@ func TestHostedOverlandOpensTanneryBattleFromTheCauseway(t *testing.T) {
 	foundSharedDoorParty(t, ctx, client, scope)
 	term := openSharedDoorCaller(t, client, 42)
 	pressSharedDoor(t, term, "T", "Nearby encounter · Cinder Tannery")
-	pressSharedDoor(t, term, "1", "[A] Investigate here")
+	pressSharedDoor(t, term, "1", "Encounter found")
 	pressSharedDoor(t, term, "A", "Vat passage")
 	pressSharedDoor(t, term, "N", "[E End turn]")
 	pressSharedDoor(t, term, "Q", "In an encounter near")
@@ -424,7 +426,7 @@ func TestWorldOverviewFindsDistantHomeAndPansWithoutTravel(t *testing.T) {
 	for q := 0; q <= party.Q; q++ {
 		known = append(known, frontier.Tile{At: travel.Hex{Q: q}, Terrain: "plains", Road: true, Passable: true})
 	}
-	menu := screen.Menu{Title: "Westgate overland map", Items: []screen.Item{{Key: '1', Label: "West"}}}
+	menu := screen.Menu{Title: "Westgate overland map", Items: []screen.Item{{Key: '4', Label: "West"}}}
 	chart := newOverlandMap(view, menu, known, "", town)
 	var cursor overlandCursor
 	cursor.recenter(party)
@@ -455,7 +457,8 @@ func TestWorldOverviewFindsDistantHomeAndPansWithoutTravel(t *testing.T) {
 		t.Fatal("previewing the home route spent movement")
 	}
 	chart.view.Remaining = 12
-	if action, _ := chart.activate(&cursor, 'G'); action != '1' {
+	// West is always key 4, whichever sides are open.
+	if action, _ := chart.activate(&cursor, 'G'); action != '4' {
 		t.Fatal("the home route did not offer the first step")
 	}
 	cursor.partyMoved(view.Neighbors[0].At)
@@ -486,5 +489,61 @@ func TestWorldOverviewFindsDistantHomeAndPansWithoutTravel(t *testing.T) {
 	}
 	if action, _ := chart.input(viewport, frame, &cursor, input.MouseKey(65, col, row)); action != 0 || cursor.scale != overlandOverview {
 		t.Fatal("scrolling down did not zoom out to the overview")
+	}
+}
+
+func TestOverlandKeysStayWithTheirDirection(t *testing.T) {
+	origin := travel.Hex{Q: 5, R: 2}
+	// The southwest side (key 5) is blocked, so only five sides are open.
+	view := world.TravelView{Location: world.Location{Hex: travel.Landmark{At: origin}}}
+	for i, at := range frontier.Neighborhood(origin) {
+		if i != 4 {
+			view.Neighbors = append(view.Neighbors, travel.Landmark{At: at, Cost: 1})
+		}
+	}
+	var keys string
+	for i := range view.Neighbors {
+		keys += string(rune(neighborKey(view, i)))
+	}
+	if keys != "12346" {
+		t.Fatalf("open sides took keys %q, want south to stay on 6", keys)
+	}
+	chart := newOverlandMap(view, screen.Menu{}, nil, "")
+	if index, ok := chart.neighborIndex('6'); !ok || view.Neighbors[index].At != (travel.Hex{Q: 5, R: 3}) {
+		t.Fatalf("key 6 picked neighbor %d (%v)", index, ok)
+	}
+	if _, ok := chart.neighborIndex('5'); ok {
+		t.Fatal("the blocked side still had a key")
+	}
+}
+
+func TestOverlandTownBordersFollowAllegiance(t *testing.T) {
+	ruler := world.PublicRuler{ID: "r", Name: "Rival"}
+	for _, tc := range []struct {
+		site world.Settlement
+		home bool
+		want any
+	}{
+		{world.Settlement{Relation: world.SettlementControlled, Controller: &ruler}, false, overlandYours},
+		{world.Settlement{Relation: world.SettlementNeutral, Controller: &ruler}, true, overlandYours},
+		{world.Settlement{Relation: world.SettlementFriendly, Controller: &ruler}, false, overlandAlly},
+		{world.Settlement{Relation: world.SettlementNeutral, Controller: &ruler}, false, overlandRival},
+		{world.Settlement{}, false, overlandUnaligned},
+	} {
+		if got := overlandAllegiance(tc.site, tc.home); got != tc.want {
+			t.Errorf("%+v (home %v) drew %v, want %v", tc.site, tc.home, got, tc.want)
+		}
+	}
+	chart := newOverlandMap(world.TravelView{}, screen.Menu{}, nil, "",
+		world.Settlement{At: travel.Hex{Q: 2}, Kind: world.SettlementTown, Relation: world.SettlementFriendly, Controller: &ruler},
+		world.Settlement{At: travel.Hex{Q: 3}, Kind: world.SettlementFounding, Relation: world.SettlementUnclaimed})
+	if ink, ok := chart.overlandTown(frontier.Tile{At: travel.Hex{Q: 2}}); !ok || ink != overlandAlly {
+		t.Fatal("an allied town did not get a green badge")
+	}
+	if _, ok := chart.overlandTown(frontier.Tile{At: travel.Hex{Q: 3}}); ok {
+		t.Fatal("an empty founding site was drawn as a town")
+	}
+	if ink, ok := chart.overlandTown(frontier.Tile{Service: "market"}); !ok || ink != overlandUnaligned {
+		t.Fatal("the market hub did not get an unaligned town badge")
 	}
 }

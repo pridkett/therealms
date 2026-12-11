@@ -21,7 +21,44 @@ var (
 	overlandBlocked   = color.NRGBA{225, 160, 131, 255}
 	overlandPin       = color.NRGBA{152, 183, 170, 255}
 	overlandPotential = color.NRGBA{208, 186, 249, 255}
+
+	// Town borders say who holds the town.
+	overlandYours     = color.NRGBA{92, 152, 236, 255}
+	overlandAlly      = color.NRGBA{104, 198, 112, 255}
+	overlandRival     = color.NRGBA{226, 84, 70, 255}
+	overlandUnaligned = color.NRGBA{226, 218, 198, 255}
 )
+
+// overlandTownScale enlarges town art past its hex, in the spirit of the
+// strategy-map towns that span several squares.
+const overlandTownScale = 1.5
+
+// overlandAllegiance colors a town by its holder: blue for the party's ruler,
+// green for a pact ally, red for any other ruler and stone for free towns.
+func overlandAllegiance(site world.Settlement, home bool) color.NRGBA {
+	switch {
+	case home || site.Relation == world.SettlementControlled:
+		return overlandYours
+	case site.Relation == world.SettlementFriendly:
+		return overlandAlly
+	case site.Controller != nil:
+		return overlandRival
+	}
+	return overlandUnaligned
+}
+
+// overlandTown reports whether a known hex holds a town worth a large badge,
+// and the border color to draw around it.
+func (m overlandMap) overlandTown(tile frontier.Tile) (color.NRGBA, bool) {
+	site := m.sites[tile.At]
+	switch {
+	case site.Kind == world.SettlementTown || site.Kind == world.SettlementOutpost:
+		return overlandAllegiance(site, m.view.Home != nil && m.view.Home.At == tile.At), true
+	case tile.Service == "market":
+		return overlandUnaligned, true
+	}
+	return color.NRGBA{}, false
+}
 
 func paintOverland(size image.Point, atlas *regionalAtlas, chart overlandMap, cursor overlandCursor) overlandFrame {
 	p := newFounderPainter(size)
@@ -78,7 +115,8 @@ func paintOverland(size image.Point, atlas *regionalAtlas, chart overlandMap, cu
 	chart.paintMapControls(p, &frame, mapBox, cursor)
 	legend := image.Rect(pad, size.Y-p.u(34), size.X-pad, size.Y-p.u(12))
 	paintOverlandLegend(p, legend)
-	frame.text = append(frame.text, "Map key: Town · Potential site · Encounter · Party · Route · Blocked · Fog of war")
+	frame.text = append(frame.text, "Map key: Town · Potential site · Encounter · Party · Route · Blocked · Fog of war",
+		"Town borders: blue yours · green ally · red rival · stone unaligned")
 	return frame
 }
 
@@ -243,6 +281,9 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 	}
 	status := box(102, 125)
 	ink := founderMuted
+	if town, isTown := m.overlandTown(tile); known && isTown && m.view.Location.Interior == "" {
+		ink = town
+	}
 	if siteHere && site.Kind == world.SettlementFounding {
 		reserved := site.Relation == world.SettlementReserved
 		ink = overlandPotential
@@ -336,7 +377,7 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 		top := listTop + p.u(27)
 		for i, adjacent := range m.view.Neighbors {
 			choice := cursor
-			key := door.Key('1' + i)
+			key := m.neighborKey(i)
 			if choice.hex == adjacent.At && choice.key == 0 {
 				choice.key = key
 			}
@@ -426,11 +467,22 @@ func (m overlandMap) overlandRoadEdges(atlas *regionalAtlas, tile frontier.Tile)
 	return road
 }
 
-func (m overlandMap) paintOverlandRoutes(p *founderPainter, cells []overlandCell, cursor overlandCursor, route []travel.Hex) {
+func (m overlandMap) paintOverlandRoutes(p *founderPainter, atlas *regionalAtlas, projection overlandProjection,
+	cells []overlandCell, cursor overlandCursor, route []travel.Hex) {
 	here := m.view.Location.Hex.At
 	positions := make(map[travel.Hex]image.Point, len(cells))
 	for _, cell := range cells {
 		positions[cell.at] = cell.center
+	}
+	// Towns spill over their neighbors, so paint them before any marker.
+	for _, cell := range cells {
+		tile, known := m.terrain[cell.at]
+		if !known {
+			continue
+		}
+		if ink, town := m.overlandTown(tile); town {
+			paintOverlandTownBadge(p, atlas, projection, cell, overlandArtwork(tile, m.sites[cell.at]), ink)
+		}
 	}
 	from := here
 	for _, to := range route {
@@ -454,7 +506,7 @@ func (m overlandMap) paintOverlandRoutes(p *founderPainter, cells []overlandCell
 		if cell.at == here {
 			paintOverlandPin(p, cell.center)
 		} else if index, neighbor := m.neighbors[cell.at]; neighbor {
-			paintOverlandNumber(p, cell, index, cell.at == cursor.hex)
+			paintOverlandNumber(p, cell, rune(m.neighborKey(index)), cell.at == cursor.hex)
 		} else if known && !tile.Passable && (cursor.scale == overlandLocal || cell.at == cursor.hex || overlandDistance(cell.at, here) == 1) {
 			paintOverlandCross(p, cell.center)
 		}
@@ -478,13 +530,6 @@ func (m overlandMap) paintOverlandLandmark(p *founderPainter, tile frontier.Tile
 	at := cell.center
 	site := m.sites[tile.At]
 	switch site.Kind {
-	case world.SettlementTown, world.SettlementOutpost:
-		width := cell.outline[2].X - cell.outline[5].X
-		home := m.view.Home != nil && m.view.Home.At == tile.At
-		if tile.At == m.view.Location.Hex.At {
-			at.X -= min(p.u(10), width/4)
-		}
-		paintOverlandTown(p, at, min(p.u(10), max(3, width/3)), home)
 	case world.SettlementFounding:
 		width := cell.outline[2].X - cell.outline[5].X
 		scale := min(p.u(5), max(2, width/7))
@@ -529,25 +574,49 @@ func drawOverlandSiteFlag(p *founderPainter, at image.Point, scale int, reserved
 }
 
 func paintOverlandTownKey(p *founderPainter, at image.Point) {
-	paintOverlandTown(p, at, p.u(10), false)
+	paintOverlandTown(p, at, p.u(10), founderGold)
 }
 
-func paintOverlandTown(p *founderPainter, at image.Point, width int, home bool) {
+// paintOverlandTownBadge draws the hex's town art at overlandTownScale with a
+// border in the holder's color.
+func paintOverlandTownBadge(p *founderPainter, atlas *regionalAtlas, projection overlandProjection, cell overlandCell, artwork int, ink color.NRGBA) {
+	if projection.stepX <= 0 || projection.stepY <= 0 {
+		return
+	}
+	kx := projection.stepX / overlandStrideX * overlandTownScale
+	ky := projection.stepY / overlandStrideY * overlandTownScale
+	corner := cell.center.Sub(image.Pt(int(float64(atlas.anchor.X)*kx), int(float64(atlas.anchor.Y)*ky)))
+	size := image.Pt(int(float64(atlas.size.X)*kx), int(float64(atlas.size.Y)*ky))
+	if size.X < 4 || size.Y < 4 {
+		return
+	}
+	outline := make([]image.Point, len(cell.outline))
+	for i, vertex := range cell.outline {
+		offset := vertex.Sub(cell.center)
+		outline[i] = cell.center.Add(image.Pt(int(float64(offset.X)*overlandTownScale), int(float64(offset.Y)*overlandTownScale)))
+	}
+	shadow := make([]image.Point, len(outline))
+	for i, pt := range outline {
+		shadow[i] = pt.Add(image.Pt(p.u(2), p.u(3)))
+	}
+	overlandPolygon(p.NRGBA, shadow, color.NRGBA{A: 110})
+	draw.Draw(p.NRGBA, image.Rectangle{Min: corner, Max: corner.Add(size)}, atlas.townSprite(artwork, size), image.Point{}, draw.Over)
+	overlandOutline(p.NRGBA, outline, p.u(6), founderWell)
+	overlandOutline(p.NRGBA, outline, p.u(3), ink)
+}
+
+func paintOverlandTown(p *founderPainter, at image.Point, width int, ink color.NRGBA) {
 	roof := at.Sub(image.Pt(0, max(3, width*2/3)))
 	bottom := at.Y + max(2, width/2)
 	outline := []image.Point{roof, {X: at.X + width, Y: at.Y}, {X: at.X + width, Y: bottom},
 		{X: at.X - width, Y: bottom}, {X: at.X - width, Y: at.Y}}
 	overlandOutline(p.NRGBA, outline, p.u(3), founderWell)
-	ink := founderGold
-	if home {
-		ink = overlandPin
-	}
 	overlandPolygon(p.NRGBA, outline, ink)
 	doorway := max(1, width/5)
 	p.fill(image.Rect(at.X-doorway, at.Y+1, at.X+doorway, bottom), founderWell)
 }
 
-func paintOverlandNumber(p *founderPainter, cell overlandCell, index int, selected bool) {
+func paintOverlandNumber(p *founderPainter, cell overlandCell, key rune, selected bool) {
 	radius := min(p.u(9), max(3, (cell.outline[2].X-cell.outline[5].X)/6))
 	at := cell.center.Add(image.Pt(radius, radius/2))
 	ink := founderPaper
@@ -558,7 +627,7 @@ func paintOverlandNumber(p *founderPainter, cell overlandCell, index int, select
 	p.panel(box, founderWell, founderBrass)
 	for size := 14; size >= 8; size-- {
 		if p.u(size) <= box.Dy()-1 || size == 8 {
-			p.write(box, fmt.Sprint(index+1), size, true, ink, true)
+			p.write(box, string(key), size, true, ink, true)
 			break
 		}
 	}

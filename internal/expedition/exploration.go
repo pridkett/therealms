@@ -49,7 +49,7 @@ func (s State) explorationSight(p Point) bool {
 		if scout.Team != Party || scout.Escaped || scout.Condition() != Conscious || distance(scout.At, p) > explorationSightRange {
 			continue
 		}
-		if clear, _ := traceSight(s, scout.At, p, true); clear {
+		if glimpse(s, scout.At, p) {
 			return true
 		}
 	}

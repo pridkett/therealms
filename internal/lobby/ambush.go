@@ -64,7 +64,8 @@ func paintAmbushBriefing(menu *adventureMenu, size image.Point) adventureMenuFra
 
 	frame := adventureMenuFrame{founderFrame: founderFrame{Image: p.NRGBA, text: adventureMenuProjection(menu.Menu)}, details: side}
 	inner := side.Inset(p.u(13))
-	button := image.Rect(inner.Min.X, inner.Max.Y-p.u(43), inner.Max.X, inner.Max.Y)
+	// One 44-unit row per choice, stacked at the foot of the panel.
+	button := image.Rect(inner.Min.X, inner.Max.Y-p.u(44*max(1, len(menu.visible))), inner.Max.X, inner.Max.Y)
 	y := inner.Min.Y + p.u(7)
 	for _, paragraph := range menu.Info {
 		for _, line := range wrapAdventureNotes(p, []string{paragraph}, inner.Dx()) {
