@@ -283,6 +283,7 @@ class Queue:
                         raise
                     job["hint"] = f"rate limited, trying again in {wait} s"
                     time.sleep(wait)
+                    job["hint"] = None
             job.update(status="done", hint=None)
         except Exception as err:  # noqa: BLE001 - shown on the job
             job.update(status="failed", error=getattr(err, "message", None) or str(err), hint=getattr(err, "hint", None))
@@ -347,6 +348,16 @@ PAGE = r"""<!doctype html>
   button.primary { border-color: var(--accent); }
   button.playing { background: var(--accent); color: white; }
   .error { color: var(--no); }
+  section.busy { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+  .job { display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; padding: .5rem .7rem; margin: .45rem 0;
+         border: 1px solid var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .job.queued { border-style: dashed; background: none; }
+  .job.failed { border-color: var(--no); background: color-mix(in srgb, var(--no) 14%, transparent); }
+  .spinner { width: 1.1rem; height: 1.1rem; box-sizing: border-box; border: 3px solid var(--line); border-top-color: var(--accent);
+             border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 6s; } }
+  .pill.new { border-color: var(--accent); background: var(--accent); color: white; }
   .running { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   footer { position: fixed; inset: auto 0 0 0; background: Canvas; border-top: 2px solid var(--accent); padding: .5rem 1.25rem; }
   footer .row { max-width: 72rem; margin: 0 auto; }
@@ -363,6 +374,7 @@ PAGE = r"""<!doctype html>
 "use strict";
 let state = null, tab = 0, filter = "", show = "review", jobs = [], want = {}, current = "", stale = false;
 const seen = new Set();   // entries stay listed after a decision, until the view changes
+const fresh = new Set();  // takes that arrived while the page was open and have not been played
 const forms = {}, opened = new Set();   // typed requests and open <details>, kept across redraws
 const byId = id => document.getElementById(id), player = byId("player");
 const $ = (tag, attrs = {}, ...kids) => {
@@ -376,19 +388,26 @@ const $ = (tag, attrs = {}, ...kids) => {
   el.append(...kids.flat().filter(k => k != null && k !== false));
   return el;
 };
-const say = (text, bad) => { byId("msg").textContent = text; byId("msg").className = bad ? "error" : "muted"; };
+let sayTimer = null;
+function say(text, bad, stay) {   // news clears itself; errors and work in progress stay
+  clearTimeout(sayTimer);
+  byId("msg").textContent = text; byId("msg").className = bad ? "error" : "muted";
+  if (!bad && !stay) sayTimer = setTimeout(() => (byId("msg").textContent = ""), 6000);
+}
 async function call(path, body) {
   const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   const data = await res.json();
   if (!res.ok) throw new Error(data.error + (data.hint ? " (" + data.hint + ")" : ""));
   return data;
 }
-const attempt = async (text, fn) => { say(text); try { say(await fn() || ""); } catch (err) { say(err.message, true); } };
+const attempt = async (text, fn) => { say(text, false, true); try { say(await fn() || ""); } catch (err) { say(err.message, true); } };
 const length = s => s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
+const stem = file => file.replace(/\.\w+$/, "");
 const busy = () => jobs.filter(j => j.status === "queued" || j.status === "running");
 
 // One player for the page, so the list can redraw while something plays.
 function play(file, label) {
+  if (fresh.delete(stem(file))) document.querySelector(`[data-new="${CSS.escape(file)}"]`)?.remove();
   if (current === file && !player.paused) return player.pause();
   if (current !== file) { player.src = "/audio/" + encodeURI(file); current = file; byId("now").textContent = label; }
   player.play();
@@ -409,7 +428,7 @@ function fold(key, title, ...kids) {
 
 async function load() {
   state = await call("/api/state");
-  byId("title").textContent = document.title = state.title;
+  byId("title").textContent = state.title;
   byId("where").textContent = "Takes are in " + state.takes;
   draw();
 }
@@ -420,11 +439,45 @@ byId("list").addEventListener("focusout", () => setTimeout(() => stale && refres
 
 function draw() { drawTabs(); drawQueue(); drawList(); }
 
+// Each entry shows its own jobs. Rows are reused, so their spinners keep turning.
+const rows = new Map();
+function jobRow(job, ahead) {
+  let row = rows.get(job.job);
+  if (!row || row.status !== job.status) {
+    const icon = { running: $("span", { class: "spinner" }), queued: "⏳", failed: "✗", done: "✓" }[job.status];
+    row = { status: job.status, text: $("span") };
+    row.el = $("div", { class: "job " + job.status }, icon, $("strong", {}, `take ${job.take}`), row.text);
+    rows.set(job.job, row);
+  }
+  row.text.textContent = {
+    running: `generating… ${job.seconds} s` + (job.hint ? ` (${job.hint})` : ""),
+    queued: ahead ? `waiting, ${ahead} ahead of it` : "waiting to start",
+    failed: `failed: ${job.error}` + (job.hint ? ` (${job.hint})` : ""),
+    done: "ready. Click outside the text field to show it.",
+  }[job.status];
+  return row.el;
+}
+function drawJobs() {
+  const waiting = jobs.filter(j => j.status === "queued");
+  for (const slot of document.querySelectorAll("[data-jobs]")) {
+    const mine = jobs.filter(j => j.kind + "/" + j.id === slot.dataset.jobs), last = mine.at(-1);
+    const entry = state.groups.flatMap(g => g.entries.map(e => [g.kind + "/" + e.id, e])).find(([k]) => k === slot.dataset.jobs)[1];
+    const shown = mine.filter(j => j.status === "queued" || j.status === "running" || (j.status === "failed" && j === last)
+      || (j.status === "done" && stale && !entry.takes.some(t => t.take === j.take)));
+    const els = shown.map(j => jobRow(j, waiting.indexOf(j)));
+    if (els.length !== slot.children.length || els.some((el, i) => el !== slot.children[i])) slot.replaceChildren(...els);
+    slot.closest("section").classList.toggle("busy", shown.some(j => j.status === "running"));
+  }
+  const left = busy().length;
+  document.title = (left ? `⏳ ${left} · ` : "") + state.title;
+}
+
 function drawTabs() {
   const waiting = g => g.entries.reduce((n, e) => n + e.takes.filter(t => t.status === "unreviewed").length, 0);
+  const active = g => busy().filter(j => j.kind === g.kind).length;
   const views = [["review", "with unreviewed takes"], ["unfilled", "with nothing accepted"], ["all", "everything"]];
   byId("tabs").replaceChildren(
-    ...state.groups.map((g, i) => $("button", { class: i === tab ? "on" : "", onclick: () => { tab = i; draw(); } }, `${g.title} · ${waiting(g)} to review`)),
+    ...state.groups.map((g, i) => $("button", { class: i === tab ? "on" : "", onclick: () => { tab = i; draw(); } }, `${g.title} · ${waiting(g)} to review` + (active(g) ? ` · ${active(g)} generating` : ""))),
     $("input", { type: "search", placeholder: "filter by name", "aria-label": "Filter by name", value: filter, oninput: ev => { filter = ev.target.value.toLowerCase(); drawList(); } }),
     $("select", { "aria-label": "Entries to show", onchange: ev => { show = ev.target.value; drawList(); } },
       views.map(([v, label]) => $("option", { value: v, selected: v === show }, "show " + label))));
@@ -464,11 +517,12 @@ function drawList() {
   const g = state.groups[tab];
   if (view !== (view = [tab, show, filter].join())) seen.clear();
   const shown = g.entries.filter(e => (e.id + " " + e.category).toLowerCase().includes(filter) &&
-    (show === "all" || seen.has(e.id) || (show === "unfilled" ? !e.takes.some(t => t.status === "accepted") : e.takes.some(t => t.status === "unreviewed"))));
+    (show === "all" || seen.has(e.id) || busy().some(j => j.kind === g.kind && j.id === e.id) || (show === "unfilled" ? !e.takes.some(t => t.status === "accepted") : e.takes.some(t => t.status === "unreviewed"))));
   for (const e of shown) seen.add(e.id);
   byId("list").replaceChildren(...(shown.length ? shown.map(e => entry(g, e)) :
     [$("p", { class: "muted" }, "Nothing to show. Choose “show everything”, or generate some takes above.")]));
   markPlaying();
+  drawJobs();
 }
 
 function entry(g, e) {
@@ -479,7 +533,7 @@ function entry(g, e) {
     e.note && $("div", { class: "muted" }, "Note: " + e.note),
     $("div", { class: "row" }, $("span", { class: "muted" }, "In the game now:"),
       e.playing.length ? e.playing.map(f => $("span", {}, playButton(f, f), " ", $("span", { class: "muted" }, f))) : "nothing"),
-    takes.map(t => take(g, e, t)), generator(g, e));
+    $("div", { "data-jobs": g.kind + "/" + e.id }), takes.map(t => take(g, e, t)), generator(g, e));
 }
 
 function take(g, e, t) {
@@ -487,6 +541,7 @@ function take(g, e, t) {
     const r = await call("/api/review", { kind: g.kind, id: e.id, take: t.take, changes }); await load(); return r.summary; });
   return $("div", { class: "take " + t.status },
     $("div", { class: "row" }, playButton(t.file, `${e.id} take ${t.take}`), $("strong", {}, `take ${t.take}`),
+      fresh.has(stem(t.file)) && $("span", { class: "pill new", "data-new": t.file }, "new"),
       $("span", { class: "seg" }, ["unreviewed", "accepted", "rejected"].map(s => $("button", { class: (t.status === s ? "on " : "") + s,
         "aria-pressed": String(t.status === s), title: s, onclick: () => t.status !== s && set({ status: s }) },
         { unreviewed: "?", accepted: "✓ keep", rejected: "✗ reject" }[s]))),
@@ -521,13 +576,21 @@ function generator(g, e) {
       $("button", { onclick: () => { delete forms[e.id]; drawList(); } }, "Reset")));
 }
 
-let timer = null;
+let timer = null, polled = false;
 async function poll() {
   clearTimeout(timer);
   try {
-    const done = jobs.filter(j => j.status === "done").length;
+    const before = new Map(jobs.map(j => [j.job, j.status]));
     jobs = (await call("/api/jobs")).jobs;
-    if (jobs.filter(j => j.status === "done").length !== done) await refresh();
+    const changed = jobs.filter(j => polled && before.get(j.job) !== j.status);
+    const done = changed.filter(j => j.status === "done"), failed = changed.filter(j => j.status === "failed");
+    for (const j of done) fresh.add(`takes/${j.kind}/${j.id}/take-${j.take}`);
+    if (done.length || (stale && !typing())) await refresh();
+    else if (changed.length || !polled) typing() ? drawTabs() : draw();
+    drawJobs();
+    if (failed.length) say(`${failed.at(-1).id} take ${failed.at(-1).take} failed`, true);
+    else if (done.length) say(`✓ ${done.map(j => `${j.id} take ${j.take}`).join(", ")} ready`);
+    polled = true;
     if (!byId("queue").contains(document.activeElement) || document.activeElement.tagName !== "INPUT") drawQueue();
   } catch (err) { say("the studio is not answering: " + err.message, true); }
   timer = setTimeout(poll, busy().length ? 1000 : 5000);
