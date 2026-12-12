@@ -39,6 +39,7 @@ Commands
     assets/audio/elevenlabs.py generate --music hub --takes 4
     assets/audio/elevenlabs.py reject --music hub 3       # drop the weak ones
     assets/audio/elevenlabs.py pick --music hub all       # every take left joins hub's pool
+    assets/audio/elevenlabs.py ui                         # or do all of it in a browser page
 
 Music rotates: a looping track keeps a pool of takes, and the game crossfades
 from one to the next, so keep every take that is good enough. `pick --music
@@ -71,7 +72,7 @@ from _console import Console, Problem  # noqa: E402
 
 PROMPTS = HERE / "prompts" / "ELEVENLABS.md"
 MUSIC_PROMPTS = HERE / "prompts" / "ELEVENLABS-MUSIC.md"
-TAKES = HERE / "takes"
+TAKES = Path(os.environ.get("REALMS_TAKES_DIR") or HERE / "takes").expanduser().resolve()
 
 DIRECT_URL = "https://api.elevenlabs.io"
 KEY_ENV = "ELEVENLABS_API_KEY"
@@ -271,6 +272,24 @@ class Endpoint:
 
 
 # ── takes ────────────────────────────────────────────────────────────────────
+#
+# A take is an audio file in takes/<id>/ (effects) or takes/music/<id>/ with a
+# JSON sidecar beside it: take-3.opus and take-3.json. The sidecar records the
+# settings that made the take, and your review of it:
+#
+#   {"take": 3, "status": "unreviewed" | "accepted" | "rejected", "rating": 0-5,
+#    "settings": {"prompt", "seconds", "model", "format", ...}, "start": 0.0,
+#    "imported": "music/hub.2.opus" or null, "created": "...", "accounting_id": "..."}
+#
+# The takes directory is the source of truth for review and is never
+# committed. sync() derives what is committed from it: a music track's pool is
+# its accepted takes, best rated first (the first is the main file); an effect
+# uses its best accepted take. With nothing accepted, the procedural
+# placeholder comes back. Rejected takes stay on disk, just unused.
+
+STATUSES = ("unreviewed", "accepted", "rejected")
+AUDIO_SUFFIXES = (".opus", ".ogg", ".mp3", ".wav", ".pcm")
+
 
 def extension(fmt: str) -> str:
     return FORMATS.get(fmt.split("_")[0], ".bin")
@@ -282,28 +301,162 @@ def take_dir(ident: str, music: bool) -> Path:
 
 def takes_on_disk(ident: str, music: bool) -> list[Path]:
     folder = take_dir(ident, music)
-    return sorted(folder.glob("take-*")) if folder.exists() else []
+    return sorted(f for f in folder.glob("take-*") if f.suffix in AUDIO_SUFFIXES) if folder.exists() else []
 
 
 def rel(path: Path) -> str:
-    try:
-        return str(path.relative_to(HERE))
-    except ValueError:
-        return str(path)
+    """A take as takes/..., anything else relative to assets/audio."""
+    for root, prefix in ((TAKES, "takes/"), (HERE, "")):
+        try:
+            return prefix + str(path.relative_to(root))
+        except ValueError:
+            continue
+    return str(path)
 
 
-def import_take(con: Console, ident: str, n: int, music: bool, extra: list[str] = ()) -> dict:
-    """Run import.py on a take, in this process so its result joins ours."""
-    found = sorted(take_dir(ident, music).glob(f"take-{n}.*"))
-    if not found:
-        raise Problem(f"no take {n} for {ident}", hint=f"run `elevenlabs.py generate{' --music' if music else ''} {ident}` first")
-    if found[0].suffix == ".pcm":
+def take_audio(ident: str, music: bool, n: int) -> Path | None:
+    found = [f for f in take_dir(ident, music).glob(f"take-{n}.*") if f.suffix in AUDIO_SUFFIXES]
+    return found[0] if found else None
+
+
+def read_take(ident: str, music: bool, n: int) -> dict:
+    audio = take_audio(ident, music, n)
+    if audio is None:
+        raise Problem(f"no take {n} for {ident}",
+                      hint=f"run `elevenlabs.py generate{' --music' if music else ''} {ident}` first")
+    record = {"take": n, "status": "unreviewed", "rating": 0, "settings": {}, "start": 0.0, "imported": None}
+    side = audio.with_suffix(".json")
+    if side.exists():
+        try:
+            record.update(json.loads(side.read_text(encoding="utf-8")))
+        except ValueError:
+            pass  # a hand-mangled sidecar falls back to defaults
+    record["file"] = rel(audio)
+    record["path"] = audio
+    return record
+
+
+def write_take(record: dict) -> None:
+    data = {k: v for k, v in record.items() if k not in ("path", "file")}
+    record["path"].with_suffix(".json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def all_takes(ident: str, music: bool) -> list[dict]:
+    return [read_take(ident, music, n) for n in take_numbers(ident, music)]
+
+
+def take_numbers(ident: str, music: bool) -> list[int]:
+    return sorted({int(m.group(1)) for f in takes_on_disk(ident, music) if (m := re.match(r"take-(\d+)\.", f.name))})
+
+
+def generation_settings(kind: str, entry: dict, body: dict, endpoint: "Endpoint", fmt: str) -> dict:
+    """What made a take, in the words the review page shows and edits."""
+    settings = {"prompt": entry["prompt"], "seconds": entry["duration"], "format": fmt,
+                "model": body.get("model") or body.get("model_id") or "API default", "via": endpoint.describe()}
+    if kind == "sfx":
+        settings.update(influence=entry["influence"], loop=entry["loop"])
+    else:
+        settings.update(instrumental=entry.get("instrumental", True))
+    return settings
+
+
+def save_new_take(ident: str, music: bool, audio: bytes, fmt: str, settings: dict, meta: dict) -> dict:
+    """Write audio as the next take with its sidecar. Returns the record."""
+    folder = take_dir(ident, music)
+    folder.mkdir(parents=True, exist_ok=True)
+    TAKES.mkdir(parents=True, exist_ok=True)
+    (TAKES / ".gitignore").write_text("*\n")
+    n = max(take_numbers(ident, music), default=0) + 1
+    out = folder / f"take-{n}{extension(fmt)}"
+    out.write_bytes(audio)
+    record = {"take": n, "status": "unreviewed", "rating": 0, "settings": settings, "start": 0.0, "imported": None,
+              "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), **meta, "path": out, "file": rel(out)}
+    write_take(record)
+    return record
+
+
+def importer():
+    return importlib.import_module("import")
+
+
+def run_import(con: Console, ident: str, music: bool, source: Path, extra: list[str]) -> dict:
+    """Run import.py in this process so its result joins ours."""
+    if source.suffix == ".pcm":
         raise Problem("raw PCM takes carry no header to import", hint="generate with an opus, wav or mp3 --format")
-    importer = importlib.import_module("import")
-    kind = "music" if music else "cue"
-    args = importer.parser().parse_args([kind, ident, str(found[0]), *extra])
-    con.step(f"importing {rel(found[0])} as {kind} {ident}")
-    return (importer.import_music if music else importer.import_cue)(args, con)
+    imp = importer()
+    args = imp.parser().parse_args(["music" if music else "cue", ident, str(source), *extra])
+    return (imp.import_music if music else imp.import_cue)(args, con)
+
+
+def restore_placeholder(con: Console, ident: str) -> None:
+    importer().set_status(ident, "placeholder")
+    placeholders = importlib.import_module("placeholders")
+    placeholders.render_all({ident}, con)
+
+
+def sync(con: Console, ident: str, music: bool) -> dict:
+    """Make the committed audio for one entry match its reviewed takes."""
+    records = all_takes(ident, music)
+    if not records:
+        return {"id": ident, "changed": False}
+    imp = importer()
+    entry = imp.entry("music" if music else "cue", ident)
+    accepted = sorted((r for r in records if r["status"] == "accepted"), key=lambda r: (-r.get("rating", 0), r["take"]))
+    if music:
+        names = [entry["file"]] + [imp.variant_file(entry, k) for k in range(2, len(accepted) + 1)]
+    else:
+        names = [entry["file"]] if accepted else []
+        accepted = accepted[:1]
+    desired = {r["take"]: name for r, name in zip(accepted, names)}
+    changed = False
+    # Takes no longer used give up their files (a placeholder or another take may replace them).
+    for r in records:
+        if r.get("imported") and r["take"] not in desired:
+            if r["imported"] not in desired.values():
+                (HERE / r["imported"]).unlink(missing_ok=True)
+                if not music:
+                    (HERE / r["imported"]).with_suffix(".s16le").unlink(missing_ok=True)
+            r["imported"] = None
+            write_take(r)
+            changed = True
+    # Accepted takes whose file is right stay; ones that moved are renamed
+    # through a temporary name, so two takes can swap places.
+    moving = [r for r in accepted if r.get("imported") and r["imported"] != desired[r["take"]] and (HERE / r["imported"]).exists()]
+    for r in moving:
+        tmp = HERE / f"{r['imported']}.moving-{r['take']}"
+        (HERE / r["imported"]).rename(tmp)
+        r["imported"] = rel(tmp)
+    for r in accepted:
+        want = desired[r["take"]]
+        if r.get("imported") == want and (HERE / want).exists() and r.get("imported_start") == r.get("start", 0.0):
+            continue
+        if r.get("imported") and (HERE / r["imported"]).exists() and r.get("imported_start") == r.get("start", 0.0):
+            (HERE / r["imported"]).rename(HERE / want)
+            con.step(f"{ident}: take {r['take']} becomes {want}")
+        else:
+            extra = ["--no-score", "--start", str(r.get("start", 0.0))]
+            if music:
+                extra += ["--to", want]
+            con.step(f"{ident}: importing take {r['take']} as {want}")
+            run_import(con, ident, music, r["path"], extra)
+        r["imported"], r["imported_start"] = want, r.get("start", 0.0)
+        write_take(r)
+        changed = True
+    if music:
+        stale = [v for v in entry.get("variants", []) if v not in desired.values()]
+        for v in stale:
+            (HERE / v).unlink(missing_ok=True)
+        imp.set_variants(ident, list(desired.values())[1:])
+        changed = changed or bool(stale)
+    if accepted:
+        imp.set_status(ident, "final")
+    elif entry.get("status") == "final" or changed:
+        restore_placeholder(con, ident)
+        changed = True
+    pool = list(desired.values())
+    if changed:
+        con.ok(f"{ident}: " + (f"plays {', '.join(pool)}" if pool else "back to its placeholder"), id=ident, pool=pool)
+    return {"id": ident, "changed": changed, "pool": pool}
 
 
 # ── commands ─────────────────────────────────────────────────────────────────
@@ -375,92 +528,189 @@ def cmd_generate(args, con: Console) -> None:
                  endpoint=endpoint.base, requests=requests, takes=args.takes)
         return
     endpoint.require_key()
-    TAKES.mkdir(exist_ok=True)
-    (TAKES / ".gitignore").write_text("*\n")
     generated, imported = [], []
     for ident in chosen:
         body = endpoint.body(kind, prompts[ident], model)
-        folder = take_dir(ident, args.music)
-        folder.mkdir(parents=True, exist_ok=True)
-        for n in range(1, args.takes + 1):
-            out = folder / f"take-{n}{extension(args.format)}"
-            if out.exists() and not args.force:
-                con.info(f"{ident} take {n}: kept {rel(out)}", id=ident, take=n, file=rel(out), kept=True)
-                generated.append({"id": ident, "take": n, "file": rel(out), "kept": True})
-                continue
-            with con.working(f"{ident} take {n} of {args.takes}"):
+        waiting = sum(r["status"] == "unreviewed" for r in all_takes(ident, args.music))
+        wanted = args.takes if args.force else max(0, args.takes - waiting)
+        if not wanted:
+            con.info(f"{ident}: {waiting} take(s) already waiting for review (--force for more)", id=ident, kept=True)
+        for i in range(wanted):
+            with con.working(f"{ident} take {i + 1} of {wanted}"):
                 audio, meta = endpoint.generate(kind, body, args.format)
-            out.write_bytes(audio)
-            record = {"id": ident, "take": n, "file": rel(out), "bytes": len(audio), **meta}
+            record = save_new_take(ident, args.music, audio, args.format,
+                                   generation_settings(kind, prompts[ident], body, endpoint, args.format), meta)
+            out = record["path"]
+            record = {"id": ident, "take": record["take"], "file": rel(out), "bytes": len(audio), **meta}
             generated.append(record)
-            con.ok(f"{ident} take {n}: {rel(out)} ({len(audio):,} bytes"
+            con.ok(f"{ident} take {record['take']}: {rel(out)} ({len(audio):,} bytes"
                    + (f", accounting {meta['accounting_id']}" if "accounting_id" in meta else "") + ")", **record)
         if args.pick:
-            imported.append(import_take(con, ident, args.pick, args.music))
+            imported.append(set_review(con, ident, args.music, [args.pick], status="accepted"))
     hint = None
     if not args.pick:
-        hint = (f"listen in {rel(TAKES)}/{'music/' if args.music else ''}<id>/, then "
-                f"`elevenlabs.py pick{' --music' if args.music else ''} <id> <take>"
-                + (" --start <downbeat seconds>`" if args.music else "`"))
+        hint = "review them with `elevenlabs.py ui`, or `pick` / `reject` here"
         con.info(hint)
     con.done(f"{sum(not g.get('kept') for g in generated)} new take(s) for {len(chosen)} {noun}(s).",
              endpoint=endpoint.base, model=model, format=args.format, generated=generated, imported=imported, next=hint)
 
 
-def take_numbers(ident: str, music: bool) -> list[int]:
-    return sorted({int(m.group(1)) for f in takes_on_disk(ident, music) if (m := re.match(r"take-(\d+)\.", f.name))})
+def set_review(con: Console, ident: str, music: bool, numbers: list[int], status: str | None = None,
+               rating: int | None = None, start: float | None = None) -> dict:
+    """Change takes' review and bring the committed audio in line."""
+    for n in numbers:
+        r = read_take(ident, music, n)
+        if status is not None:
+            if status not in STATUSES:
+                raise Problem(f"status must be one of {', '.join(STATUSES)}")
+            r["status"] = status
+        if rating is not None:
+            r["rating"] = max(0, min(5, int(rating)))
+        if start is not None:
+            r["start"] = max(0.0, float(start))
+        write_take(r)
+    return sync(con, ident, music)
+
+
+def take_list(args) -> list[int]:
+    if args.take == "all":
+        return [r["take"] for r in all_takes(args.id, args.music) if r["status"] == "unreviewed"]
+    if not args.take.isdigit():
+        raise Problem(f"take must be a number or `all`, not {args.take!r}")
+    return [int(args.take)]
 
 
 def cmd_pick(args, con: Console) -> None:
-    extra = list(args.import_args)
-    if extra[:1] == ["--"]:
-        extra = extra[1:]
-    if args.take == "all":
-        if not args.music:
-            raise Problem("`all` is for music pools", hint="an effect cue keeps one take: name its number")
-        numbers = take_numbers(args.id, True)
-        if not numbers:
-            raise Problem(f"no takes for {args.id}", hint=f"run `elevenlabs.py generate --music {args.id}` first")
-        con.title(f"Pooling {len(numbers)} take(s) of {args.id}", "every take still on disk; reject the weak ones first")
-        status = score_entries(True).get(args.id, {}).get("status")
-        results = []
-        for i, n in enumerate(numbers):
-            # A placeholder's first take replaces it; every other take joins the pool.
-            add = [] if (i == 0 and status == "placeholder") else ["--add"]
-            results.append(import_take(con, args.id, n, True, [*add, *extra]))
-        pool = results[-1]["pool"]
-        con.done(f"{args.id} now rotates between {len(pool)} take(s). Listen in the game before committing.",
-                 id=args.id, imported=results, pool=pool)
-        return
-    if not args.take.isdigit():
-        raise Problem(f"take must be a number or `all`, not {args.take!r}")
-    con.title(f"Picking take {args.take} of {args.id}")
-    result = import_take(con, args.id, int(args.take), args.music, extra)
-    con.done(f"{args.id} is final. Listen in the game before committing.", **result)
+    numbers = take_list(args)
+    if not numbers:
+        raise Problem(f"no unreviewed takes of {args.id}")
+    if not args.music and len(numbers) > 1:
+        raise Problem("an effect plays one take", hint="accept one; the best rated accepted take is used")
+    con.title(f"Accepting take(s) {', '.join(map(str, numbers))} of {args.id}")
+    result = set_review(con, args.id, args.music, numbers, status="accepted", rating=args.rating, start=args.start)
+    con.done(f"{args.id} plays {', '.join(result.get('pool', [])) or 'its placeholder'}. Listen in the game before committing.",
+             **result)
 
 
 def cmd_reject(args, con: Console) -> None:
-    con.title(f"Rejecting takes of {args.id}")
-    removed = []
-    for n in args.numbers:
-        found = sorted(take_dir(args.id, args.music).glob(f"take-{n}.*"))
-        if not found:
-            con.warn(f"no take {n} of {args.id}", id=args.id, take=n)
-        for f in found:
-            f.unlink()
-            removed.append(rel(f))
-            con.ok(f"deleted {rel(f)}", id=args.id, take=n, file=rel(f))
-    left = take_numbers(args.id, args.music)
-    con.done(f"{len(removed)} take(s) rejected; {len(left)} left for {args.id}.", removed=removed, left=left)
+    con.title(f"Rejecting take(s) {', '.join(map(str, args.numbers))} of {args.id}", "they stay on disk, unused")
+    result = set_review(con, args.id, args.music, args.numbers, status="rejected")
+    con.done(f"{len(args.numbers)} take(s) rejected; {args.id} plays {', '.join(result.get('pool', [])) or 'its placeholder'}.",
+             **result)
 
 
-# ── command line ─────────────────────────────────────────────────────────────
+def cmd_sync(args, con: Console) -> None:
+    con.title("Syncing the score with reviewed takes", rel(TAKES))
+    results = []
+    for music in (True, False):
+        for ident in load_prompts(music):
+            results.append(sync(con, ident, music))
+    changed = [r["id"] for r in results if r["changed"]]
+    con.done(f"{len(changed)} entr{'y' if len(changed) == 1 else 'ies'} changed.", changed=changed)
+
+
+# ── review page ──────────────────────────────────────────────────────────────
+
+class Library:
+    """The Realms' takes, prompts and score, as _review.serve expects them."""
+
+    def __init__(self, model_args: dict[str, str | None], fmt: str):
+        self.con = Console("ui", json_mode=True)  # collects events quietly
+        self.endpoint = Endpoint(self.con)
+        self.model_args, self.fmt = model_args, fmt
+        self.models: dict[str, str | None] = {}
+
+    def describe(self) -> str:
+        return f"new takes from {self.endpoint.describe()} · stored in {TAKES}"
+
+    @staticmethod
+    def fields(music: bool, prompt: dict) -> list[dict]:
+        out = [{"name": "prompt", "label": "Prompt", "type": "textarea", "value": prompt["prompt"]},
+               {"name": "seconds", "label": "Length (s)" if music else "Duration (s)", "type": "number",
+                "value": prompt["duration"], "step": 1 if music else 0.1, "min": 3 if music else 0.5,
+                "max": 180 if music else 30}]
+        if not music:
+            out.append({"name": "influence", "label": "Prompt influence", "type": "number",
+                        "value": prompt["influence"], "step": 0.05, "min": 0, "max": 1})
+        return out
+
+    def entry(self, music: bool, ident: str, prompt: dict, scored: dict) -> dict:
+        takes = []
+        for r in all_takes(ident, music):
+            takes.append({"take": r["take"], "file": r["file"], "status": r["status"], "rating": r.get("rating", 0),
+                          "settings": r.get("settings", {}), "start": r.get("start", 0.0), "imported": r.get("imported"),
+                          "created": r.get("created")})
+        if music:
+            playing = [scored.get("file", f"music/{ident}.opus"), *scored.get("variants", [])]
+            detail = f"{scored.get('used_for', '')} · asks for {prompt['duration']:g} s"
+        else:
+            playing = [scored.get("file", f"sfx/{ident}.opus")]
+            detail = f"{prompt['category']} · {prompt['duration']:g} s · {scored.get('trigger', '')}"
+        return {"id": ident, "status": scored.get("status", "not in score"), "detail": detail,
+                "playing": [f for f in playing if (HERE / f).is_file()], "takes": takes,
+                "fields": self.fields(music, prompt), "has_start": music}
+
+    def state(self) -> dict:
+        groups = []
+        for music in (True, False):
+            prompts, score = load_prompts(music), score_entries(music)
+            groups.append({"kind": "music" if music else "sfx", "title": "Music" if music else "Effects",
+                           "single": not music,
+                           "entries": [self.entry(music, i, c, score.get(i, {})) for i, c in prompts.items()]})
+        return {"title": "The Realms · audio review", "groups": groups}
+
+    def audio(self, name: str) -> Path | None:
+        if name.startswith("takes/"):
+            path = (TAKES / name[len("takes/"):]).resolve()
+            allowed = path.is_relative_to(TAKES)
+        else:
+            path = (HERE / name).resolve()
+            allowed = any(path.is_relative_to(HERE / d) for d in ("music", "sfx"))
+        return path if allowed and path.suffix in AUDIO_SUFFIXES else None
+
+    def generate(self, kind: str, ident: str, settings: dict | None = None) -> dict:
+        music = kind == "music"
+        prompts = load_prompts(music)
+        if ident not in prompts:
+            raise Problem(f"no prompt for {ident}")
+        entry = dict(prompts[ident])
+        for key, field in (("prompt", "prompt"), ("seconds", "duration"), ("influence", "influence")):
+            if settings and settings.get(key) not in (None, ""):
+                entry[field] = settings[key] if key == "prompt" else float(settings[key])
+        self.endpoint.require_key()
+        if kind not in self.models:
+            self.models[kind] = self.endpoint.resolve(kind, self.model_args.get(kind))[0]
+        body = self.endpoint.body(kind, entry, self.models[kind])
+        audio, meta = self.endpoint.generate(kind, body, self.fmt)
+        record = save_new_take(ident, music, audio, self.fmt, generation_settings(kind, entry, body, self.endpoint, self.fmt), meta)
+        print(f"✓ {ident} take {record['take']}: {record['file']} ({len(audio):,} bytes)", flush=True)
+        return {"take": record["take"], "file": record["file"], **meta}
+
+    def update(self, kind: str, ident: str, take: int, changes: dict) -> dict:
+        music = kind == "music"
+        result = set_review(self.con, ident, music, [int(take)], status=changes.get("status"),
+                            rating=changes.get("rating"), start=changes.get("start"))
+        pool = result.get("pool", [])
+        summary = f"{ident} plays {', '.join(pool)}" if pool else f"{ident} plays its placeholder"
+        print(f"✓ {summary}", flush=True)
+        return {"summary": summary, **result}
+
+
+def cmd_ui(args, con: Console) -> None:
+    from _review import serve
+    library = Library({"sfx": args.model, "music": args.music_model}, args.format)
+    con.title("Audio review", library.describe())
+    con.info("mark each take accepted or rejected and rate it; accepted takes go into the score at once. "
+             "“Generate” asks for one more take, with the prompt and settings in the form.")
+    serve(library, port=args.port, open_browser=not args.no_browser, log=lambda m: print(m, flush=True))
+    con.done("Review page closed.")
+
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="elevenlabs.py", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--json", action="store_true", help="print one JSON document instead of prose (for agents)")
-    sub = p.add_subparsers(dest="command", required=True, metavar="{models,list,generate,pick,reject}")
+    sub = p.add_subparsers(dest="command", required=True, metavar="{models,list,generate,pick,reject,sync,ui}")
 
     m = sub.add_parser("models", help="where requests go and which models they use")
     m.set_defaults(run=cmd_models)
@@ -483,19 +733,30 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--dry-run", action="store_true", help="show the requests without sending them")
     g.set_defaults(run=cmd_generate)
 
-    k = sub.add_parser("pick", help="import a take (or, for music, every take) into the score")
+    k = sub.add_parser("pick", help="accept a take (or, for music, every unreviewed take) into the score")
     k.add_argument("--music", action="store_true", help="a music take")
     k.add_argument("id", help="cue or track id")
-    k.add_argument("take", help="take number, or `all` to pool every music take still on disk")
-    k.add_argument("import_args", nargs=argparse.REMAINDER,
-                   help="passed to import.py: --add to join a music pool, --start 6.4, --length 120 for a cue")
+    k.add_argument("take", help="take number, or `all` for every unreviewed music take")
+    k.add_argument("--rating", type=int, help="1-5 stars; the best rated accepted take leads")
+    k.add_argument("--start", type=float, help="seconds into a music take where the loop should begin")
     k.set_defaults(run=cmd_pick)
 
-    r = sub.add_parser("reject", help="delete takes you will not use")
+    sy = sub.add_parser("sync", help="rebuild the committed audio and score.json from reviewed takes")
+    sy.set_defaults(run=cmd_sync)
+
+    r = sub.add_parser("reject", help="mark takes rejected: kept on disk, never used")
     r.add_argument("--music", action="store_true", help="music takes")
     r.add_argument("id", help="cue or track id")
     r.add_argument("numbers", type=int, nargs="+", metavar="take", help="take numbers")
     r.set_defaults(run=cmd_reject)
+
+    u = sub.add_parser("ui", help="open a local web page to listen to takes, keep or reject them, and generate more")
+    u.add_argument("--port", type=int, default=8790, help="local port (default 8790; 0 picks a free one)")
+    u.add_argument("--no-browser", action="store_true", help="print the address instead of opening a browser")
+    u.add_argument("--model", help="effects model id or proxy alias (see `models`)")
+    u.add_argument("--music-model", help="music model id or proxy alias")
+    u.add_argument("--format", default=DEFAULT_FORMAT, help=f"output_format for new takes (default {DEFAULT_FORMAT})")
+    u.set_defaults(run=cmd_ui)
     return p
 
 

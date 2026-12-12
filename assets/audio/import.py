@@ -95,6 +95,16 @@ def level(samples, rms_db, peak_db):
     return [s * gain for s in samples]
 
 
+def set_status(ident, status):
+    """Set an entry's status (placeholder or final) in place, keeping score.json's layout."""
+    path = HERE / "score.json"
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(r'(\{"id": "' + re.escape(ident) + r'".*?"status": ")(placeholder|final)(")', re.S)
+    text, count = pattern.subn(lambda m: m.group(1) + status + m.group(3), text, count=1)
+    if count:
+        path.write_text(text, encoding="utf-8")
+
+
 def mark_final(kind, ident):
     """Flip the entry's status to final in place, keeping score.json's layout.
     Returns the previous status."""
@@ -204,7 +214,9 @@ def import_music(args, con):
                 samples[i] *= (n - f) / fade
     samples = level(samples, args.rms, -1)
     variants = list(track.get("variants", []))
-    if args.add:
+    if args.to:
+        out = HERE / args.to
+    elif args.add:
         taken = {track["file"], *variants}
         number = next(n for n in range(2, 100) if variant_file(track, n) not in taken)
         out = HERE / variant_file(track, number)
@@ -218,10 +230,10 @@ def import_music(args, con):
         con.warn(f"{out.stat().st_size:,} bytes at {bitrate} is over the 1 MiB music limit; trying lower")
     else:
         raise Problem("could not fit the music bus's 1 MiB limit", hint="cut fewer --bars")
-    if args.add:
+    if args.add and not args.to:
         variants.append(str(out.relative_to(HERE)))
         set_variants(args.id, variants)
-    was = mark_final("music", args.id)
+    was = track["status"] if args.no_score else mark_final("music", args.id)
     result = {"kind": "music", "id": args.id, "file": str(out.relative_to(HERE)), "seconds": round(seconds, 3),
               "pool": [track["file"], *variants], "added": bool(args.add),
               "channels": channels, "bytes": out.stat().st_size, "bitrate": bitrate, "loop": bool(track["loop"]),
@@ -264,7 +276,7 @@ def import_cue(args, con):
     with con.working("encoding Ogg Opus and PCM"):
         encode(samples, 1, base.with_suffix(".opus"), "48k")
         base.with_suffix(".s16le").write_bytes(to_pcm(samples))
-    was = mark_final("cue", args.id)
+    was = cue["status"] if args.no_score else mark_final("cue", args.id)
     files = [str(base.with_suffix(x).relative_to(HERE)) for x in (".opus", ".s16le")]
     result = {"kind": "cue", "id": args.id, "files": files, "milliseconds": n * 1000 // RATE,
               "onset_ms": round(first * 1000 / RATE, 1), "status": "final", "was": was}
@@ -290,11 +302,14 @@ def parser():
     music.add_argument("--bitrate", default="48k", help="first Opus bitrate to try (default 48k, plenty for the period)")
     music.add_argument("--add", action="store_true", help="add to the track's pool of variants instead of replacing its main file")
     music.add_argument("--rms", type=float, default=-20.0, help="active-signal RMS target in dBFS (default -20)")
+    music.add_argument("--to", help="write this file (relative to assets/audio) instead of the track's own")
+    music.add_argument("--no-score", action="store_true", help="leave score.json alone (the caller manages it)")
     cue = sub.add_parser("cue", help="import an effect cue")
     cue.add_argument("id", help="cue id from score.json, e.g. blade-hit")
     cue.add_argument("source", help="any file FFmpeg reads")
     cue.add_argument("--start", type=float, default=0.0, help="seconds into the source to start looking for the sound")
     cue.add_argument("--length", type=int, help="milliseconds to keep (default: the score's duration_ms, at most 2000)")
+    cue.add_argument("--no-score", action="store_true", help="leave score.json alone (the caller manages it)")
     drop = sub.add_parser("drop", help="remove a variant from a music track's pool")
     drop.add_argument("id", help="track id, e.g. town")
     drop.add_argument("number", type=int, help="the variant's number: 3 drops music/town.3.opus")

@@ -26,3 +26,34 @@ Shared output lives in `_console.py`.
 
 The game plays TAP clips, which are Ogg Opus or raw s16le PCM. It does not play
 Vorbis. ElevenLabs takes are requested as Ogg Opus at 48 kHz to match.
+
+## Reviewing takes
+
+Every generated take lives in `takes/`, which is never committed, beside a
+JSON sidecar (`take-3.opus` and `take-3.json`). The sidecar holds the
+settings that made the take (prompt, length, model, format, influence) and
+your review of it:
+- a status: unreviewed, accepted or rejected
+- a rating from 0 to 5
+- for music, the second where the loop starts
+
+Set `REALMS_TAKES_DIR` to keep takes somewhere safer than the working tree.
+
+The committed audio is derived from the reviews. A music track's pool is its
+accepted takes, best rated first, and the first of them becomes the main
+file. An effect plays its best rated accepted take. With nothing accepted, the
+procedural placeholder comes back. Rejected takes stay on disk, unused.
+`elevenlabs.py sync` rebuilds every entry this way. `pick` and `reject` change
+one take's status and sync that entry.
+
+`elevenlabs.py ui` opens a local page at 127.0.0.1:8790 to do the same by ear.
+Every take has a player, ? / keep / reject buttons, stars and a start offset,
+and each change is saved and synced at once. "Settings used" shows what made
+a take. "Generate another" asks for one more take, using a form prefilled
+from the prompt file, which "Use these settings" can fill from any take
+instead. A tweaked prompt that works should be copied back into
+`prompts/ELEVENLABS*.md`.
+
+The page is one HTML document with stock `<audio>` players, served by the
+standard library's `http.server`. `_review.py` knows nothing about The Realms:
+it serves any object with `state`, `audio`, `generate` and `update` methods.

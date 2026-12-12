@@ -6,14 +6,15 @@ These prompts cover the same tracks as [SUNO.md](SUNO.md), rewritten for ElevenL
 
 ```sh
 assets/audio/elevenlabs.py generate --music hub --takes 4     # four 150 s takes
-assets/audio/elevenlabs.py reject --music hub 3               # delete the ones that miss
-assets/audio/elevenlabs.py pick --music hub all               # every take left joins the pool
+assets/audio/elevenlabs.py reject --music hub 3               # set aside the ones that miss (kept, unused)
+assets/audio/elevenlabs.py pick --music hub all --rating 3    # accept every unreviewed take into the pool
+assets/audio/elevenlabs.py ui                                 # or listen, tick and save in a browser
 assets/audio/elevenlabs.py generate --music --all --dry-run   # what a full pass would request
 ```
 
 - **Request.** The script sends the **Prompt** with `music_length_ms` set from **Length** and `force_instrumental` on.
 - **Length.** Loops ask for 150 s, so a take plays two and a half minutes before the game moves on. Music may run up to 180 s within the 1 MiB TAP limit at 48 kbps. Stingers ask for 12 s.
-- **Pools, not picks.** A looping track keeps a pool of takes, and the game crossfades from one to the next as each nears its end. A scene with four takes plays about ten minutes before anything repeats. So keep every take that fits the scene, and reject only the ones that miss (the wrong mood, a vocal that crept in, a muddy mix, a stray tempo change). The first take you pick replaces the placeholder. The rest are added as `music/<id>.2.opus`, `.3.opus` and so on, and listed under `variants` in score.json. `import.py drop <id> <n>` removes one later.
+- **Pools, not picks.** A looping track keeps a pool of takes, and the game crossfades from one to the next as each nears its end. A scene with four takes plays about ten minutes before anything repeats. So keep every take that fits the scene, and reject only the ones that miss (the wrong mood, a vocal that crept in, a muddy mix, a stray tempo change). Accepted takes become `music/<id>.opus`, `.2.opus`, `.3.opus` and so on, best rated first, listed under `variants` in score.json. Un-accept or reject a take later and it leaves the pool. Rejected takes stay in `takes/` in case you change your mind.
 - **Cutting.** [import.py](../import.py) `music` keeps as many whole bars of the score's tempo as the take holds, folds the loop seam (a take still loops if the game cannot rotate it), levels to −20 dBFS and encodes Opus at 48 kbps. Pass `--start` to skip an intro, or `--length` for a stinger.
 - **No exclude field.** ElevenLabs takes a single prompt, so each prompt ends with "Avoid: …" instead of Suno's separate list.
 - **The leitmotif.** The Realms call is described the same way as in SUNO.md: "a noble horn motif that leaps up a fifth then to the octave". Keep the take that resembles it most.
