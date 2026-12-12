@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -22,8 +23,7 @@ func TestScoreIsComplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	suno, _ := os.ReadFile("prompts/SUNO.md")
-	eleven, _ := os.ReadFile("prompts/ELEVENLABS.md")
-	elevenMusic, _ := os.ReadFile("prompts/ELEVENLABS-MUSIC.md")
+	prompts := studioPrompts(t)
 	tracks := map[string]bool{}
 	for _, track := range s.Music {
 		tracks[track.ID] = true
@@ -46,8 +46,8 @@ func TestScoreIsComplete(t *testing.T) {
 		if !strings.Contains(string(suno), "## "+track.ID+"\n") {
 			t.Errorf("music %s has no Suno prompt", track.ID)
 		}
-		if !strings.Contains(string(elevenMusic), "## "+track.ID+"\n") {
-			t.Errorf("music %s has no ElevenLabs music prompt", track.ID)
+		if !prompts["music/"+track.ID] {
+			t.Errorf("music %s has no request in studio.json", track.ID)
 		}
 	}
 	cues := map[string]bool{}
@@ -67,8 +67,8 @@ func TestScoreIsComplete(t *testing.T) {
 				}
 			}
 		}
-		if cue.Status == "placeholder" && !strings.Contains(string(eleven), "## "+cue.ID+"\n") {
-			t.Errorf("cue %s has no ElevenLabs prompt", cue.ID)
+		if cue.Status == "placeholder" && !prompts["sfx/"+cue.ID] {
+			t.Errorf("cue %s has no request in studio.json", cue.ID)
 		}
 	}
 	for scene, track := range s.Scenes {
@@ -93,6 +93,36 @@ func TestScoreIsComplete(t *testing.T) {
 			}
 		}
 	}
+}
+
+// studioPrompts reads the entries studio.py can generate, as "kind/id".
+func studioPrompts(t *testing.T) map[string]bool {
+	t.Helper()
+	data, err := os.ReadFile("studio.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Groups []struct {
+			Kind    string
+			Entries []struct {
+				ID      string
+				Request struct{ Prompt, Text string }
+			}
+		}
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	prompts := map[string]bool{}
+	for _, group := range manifest.Groups {
+		for _, entry := range group.Entries {
+			if entry.Request.Prompt != "" || entry.Request.Text != "" {
+				prompts[group.Kind+"/"+entry.ID] = true
+			}
+		}
+	}
+	return prompts
 }
 
 func values(maps ...map[string]string) []string {
