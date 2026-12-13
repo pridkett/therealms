@@ -12,9 +12,9 @@ The machinery lives in three places:
 | What | Where |
 | --- | --- |
 | Which sound plays when, track settings and event mappings | [assets/audio/score.json](assets/audio/score.json), the single source of truth |
-| Generation prompts | Music: [Suno](assets/audio/prompts/SUNO.md) and [ElevenLabs](assets/audio/prompts/ELEVENLABS-MUSIC.md), the same tracks in each. Effects: [ElevenLabs](assets/audio/prompts/ELEVENLABS.md) |
+| Generation prompts | Music and effects for ElevenLabs: [studio.json](assets/audio/studio.json). The same music for [Suno](assets/audio/prompts/SUNO.md) |
 | Playback | [internal/doorsound](internal/doorsound) (effects and music buses), [internal/westgateui/sound.go](internal/westgateui/sound.go) (battle board), scene calls in [internal/lobby](internal/lobby) |
-| Placeholders, generation and import | [assets/audio/placeholders.py](assets/audio/placeholders.py), [assets/audio/elevenlabs.py](assets/audio/elevenlabs.py) and [assets/audio/import.py](assets/audio/import.py) |
+| Placeholders, generation and import | [assets/audio/placeholders.py](assets/audio/placeholders.py), [assets/audio/studio.py](assets/audio/studio.py) and [assets/audio/import.py](assets/audio/import.py) |
 
 ## What a sound from The Realms sounds like
 
@@ -185,21 +185,18 @@ recording or a finished original design, such as the six pump-house cues from
 
 To replace a placeholder:
 
-1. Generate with the prompt for that ID. For effects,
-   `assets/audio/elevenlabs.py generate <id>` calls the ElevenLabs
-   API with the prompt in [ELEVENLABS.md](assets/audio/prompts/ELEVENLABS.md),
-   and `elevenlabs.py pick <id> <take>` imports the take you choose. For
-   music, either run `elevenlabs.py generate --music <id>` with
-   [ELEVENLABS-MUSIC.md](assets/audio/prompts/ELEVENLABS-MUSIC.md), or work by
-   hand on Suno's website from [SUNO.md](assets/audio/prompts/SUNO.md), since
-   Suno has no public API. Both prompt files describe the same tracks: change
-   them together. Set `ELEVENLABS_PROXY_URL` and `ELEVENLABS_PROXY_KEY` to go
-   through simple-llm-proxy instead of using an ElevenLabs key.
-2. Import music, and any effect not imported by `pick`, with
-   `assets/audio/import.py music|cue <id> <file> [...]`.
-   It cuts, folds the loop seam, levels, encodes and marks the entry `final`.
+1. Run `assets/audio/studio.py`. Its page generates takes from
+   [studio.json](assets/audio/studio.json) with
+   [mediagen](https://github.com/pridkett/mediagen), plays them, and puts the
+   ones you keep into the game. The
+   [audio README](assets/audio/README.md#generating-and-choosing-takes) has
+   the details.
+2. For a recording made elsewhere, such as on Suno's website from
+   [SUNO.md](assets/audio/prompts/SUNO.md), run
+   `assets/audio/import.py music|cue <id> <file> [...]`. Either way the import
+   cuts, folds the loop seam, levels, encodes and marks the entry `final`.
 3. Run `go test ./assets/audio`. It checks that every ID has a file, fits its
-   TAP bus and has a prompt.
+   TAP bus and has a request in studio.json.
 4. Listen in the game. Use the checklist below. Commit the delivery files.
    The lossless masters can live outside the repository unless they are
    original designs.

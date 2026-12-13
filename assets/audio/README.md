@@ -1,6 +1,6 @@
 # The Realms sound cues
 
-The [audio direction](../../AUDIO-DIRECTION.md) explains the whole score. It covers the music loops in `music/`, the effect cues in `sfx/`, and [score.json](score.json), which maps scenes and events to them. It also covers the [generation prompts](prompts/), [elevenlabs.py](elevenlabs.py), which generates effect takes through the ElevenLabs API, and how [import.py](import.py) replaces the procedural stand-ins made by [placeholders.py](placeholders.py). The rest of this file covers the six original pump-house and example cues in this directory.
+The [audio direction](../../AUDIO-DIRECTION.md) explains the whole score. It covers the music loops in `music/`, the effect cues in `sfx/`, and [score.json](score.json), which maps scenes and events to them. It also covers how [studio.py](studio.py) generates recordings from the prompts in [studio.json](studio.json), and how [import.py](import.py) replaces the procedural stand-ins made by [placeholders.py](placeholders.py). The rest of this file covers the six original pump-house and example cues in this directory.
 
 The [cue manifest](manifest.json) lists the three Westgate pump-house effects and example cues for a hit, spell and notification. Each cue has a 48 kHz mono lossless WAV master, an Ogg Opus clip and a raw signed 16-bit little-endian PCM clip. Filenames use the cue ID. The raw clip contains the exact sample bytes from the master.
 
@@ -16,44 +16,53 @@ Use the cue that corresponds to the event visible to the caller. The [terminal a
 
 ## Scripts
 
-`elevenlabs.py`, `import.py`, `placeholders.py` and `render.py` are executable
+`studio.py`, `import.py`, `placeholders.py` and `render.py` are executable
 uv scripts: run them directly (`assets/audio/import.py --help`) and uv installs
 what they need. `python3 <script>` works too, with plainer output. Each one
 explains itself in `--help`. Put `--json` before the command for exactly one
 JSON document on stdout, `{"ok", "command", "summary", "result", "events"}`, or
 `{"ok": false, "error", "hint"}` with exit status 1. This is meant for agents. On a terminal the JSON is indented and colored; piped, it is one compact line.
-Shared output lives in `_console.py`.
+`studio.py` prints a shorter document, `{"ok", "summary", ...}`. The others share `_console.py`.
 
 The game plays TAP clips, which are Ogg Opus or raw s16le PCM. It does not play
 Vorbis. ElevenLabs takes are requested as Ogg Opus at 48 kHz to match.
 
-## Reviewing takes
+## Generating and choosing takes
 
-Every generated take lives in `takes/`, which is never committed, beside a
-JSON sidecar (`take-3.opus` and `take-3.json`). The sidecar holds the
-settings that made the take (prompt, length, model, format, influence) and
-your review of it:
-- a status: unreviewed, accepted or rejected
-- a rating from 0 to 5
-- for music, the second where the loop starts
+```sh
+assets/audio/studio.py                       # open the page
+assets/audio/studio.py generate --takes 1    # or fill every gap from the shell
+```
 
-Set `REALMS_TAKES_DIR` to keep takes somewhere safer than the working tree.
+[mediagen](https://github.com/pridkett/mediagen) makes the requests and holds
+the keys. Set it up once and check it with `mediagen doctor`.
 
-The committed audio is derived from the reviews. A music track's pool is its
-accepted takes, best rated first, and the first of them becomes the main
-file. An effect plays its best rated accepted take. With nothing accepted, the
-procedural placeholder comes back. Rejected takes stay on disk, unused.
-`elevenlabs.py sync` rebuilds every entry this way. `pick` and `reject` change
-one take's status and sync that entry.
+[studio.json](studio.json) lists every track and cue. Each `request` is exactly
+the JSON that `mediagen music` or `mediagen sfx` takes, on top of its group's
+`defaults` (model and format). `import` holds extra `import.py` options for a
+track, such as `--beats 3`.
 
-`elevenlabs.py ui` opens a local page at 127.0.0.1:8790 to do the same by ear.
-Every take has a player, ? / keep / reject buttons, stars and a start offset,
-and each change is saved and synced at once. "Settings used" shows what made
-a take. "Generate another" asks for one more take, using a form prefilled
-from the prompt file, which "Use these settings" can fill from any take
-instead. A tweaked prompt that works should be copied back into
-`prompts/ELEVENLABS*.md`.
+**On the page**, set how many usable takes each entry should have and press
+Generate. It shows the number of takes and the length of audio before it
+spends anything, then works through the queue two at a time. You can listen
+and review while it runs. Each take can be kept, rejected or left
+unreviewed, rated from 0 to 5 stars and, for music, given a loop start. "Settings
+used" shows the request that made it. "Generate another" edits a copy of the
+request, and "Save as this entry's settings" writes it back to studio.json.
 
-The page is one HTML document with stock `<audio>` players, served by the
-standard library's `http.server`. `_review.py` knows nothing about The Realms:
-it serves any object with `state`, `audio`, `generate` and `update` methods.
+**Takes** live in `takes/`, which is never committed, beside the JSON sidecar
+mediagen writes. The studio adds your `review` to the sidecar. Set
+`STUDIO_TAKES_DIR` to keep takes outside the working tree. Rejected takes stay
+on disk.
+
+**The game's files** follow the reviews. After each change the studio runs
+`import.py sync <id>`:
+- A looping track's pool is its accepted takes, best rated first.
+- Effects and stingers play their best rated accepted take.
+- With nothing accepted, the procedural placeholder comes back.
+- Files that came from somewhere else, such as a take accepted on another
+  machine, are left alone. Drop one from a pool with `import.py drop`.
+
+`studio.py` knows nothing about The Realms. Another game needs its own
+`studio.json` and an `on_change` command that installs a take.
+`studio.py --help` describes the manifest.

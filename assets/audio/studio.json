@@ -1,0 +1,859 @@
+{
+  "title": "The Realms · audio",
+  "takes": "takes",
+  "on_change": [
+    "./import.py",
+    "--json",
+    "sync",
+    "{id}"
+  ],
+  "groups": [
+    {
+      "kind": "music",
+      "title": "Music",
+      "tool": "music_compose",
+      "pick": "many",
+      "start": true,
+      "playing": [
+        "music/{id}.opus",
+        "music/{id}.[0-9].opus",
+        "music/{id}.[0-9][0-9].opus"
+      ],
+      "defaults": {
+        "model": "elevenlabs/music_v2_5",
+        "output_format": "opus_48000_128",
+        "force_instrumental": true
+      },
+      "entries": [
+        {
+          "id": "title",
+          "detail": "Title card and realm picker. Loops. 84 BPM, D minor, 8 bars.",
+          "note": "Start at the first downbeat of Main Theme.",
+          "request": {
+            "prompt": "High fantasy orchestral overture, live chamber orchestra in a warm wooden hall, analog warmth, dynamic, modal harmony. 84 BPM, D minor turning toward F major. A noble solo French horn states a heroic motif that leaps up a fifth then to the octave and falls back by step, answered by a wordless mixed choir. Rich legato strings, low brass swells, harp glissandi, deep taiko and timpani on the downbeats. Grand, ancient, hopeful; the opening of a long adventure across kingdoms. Steady tempo, even phrase lengths, sustained full section that can loop. Form: Intro: solo horn call; Main Theme: full orchestra and choir, steady; Main Theme repeat: same energy; Outro: horn call returns. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: electronic, synth lead, EDM, trap drums, rock guitar, piano solo, modern pop.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "founding",
+          "detail": "Founding a company, character sheets, recruitment, guild training. Loops. 72 BPM, G lydian, 8 bars.",
+          "note": "Start where the cello enters.",
+          "request": {
+            "prompt": "Gentle high fantasy chamber piece, warm wooden hall, intimate close mics, analog warmth. 72 BPM, G lydian, bright and hopeful. Concert harp arpeggios carry the pulse, solo cello hums a noble motif that leaps up a fifth then to the octave, soft string pad, a little celesta and low whistle. Feels like choosing your companions at dawn before the road. Calm, curious, no percussion except soft frame drum, even and loopable. Form: Intro: harp alone; Theme: cello melody over harp; Theme variation: whistle answers; Outro: harp alone. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: electronic, heavy drums, brass fanfare, piano, modern pop, ambient drone.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "hub",
+          "detail": "The ruler's adventure hub, court, messages and mission board. Loops. 80 BPM, B-flat major, 8 bars.",
+          "request": {
+            "prompt": "Regal high fantasy court music, live chamber orchestra in a stone hall with a fire lit, warm analog mix. 80 BPM, B-flat major, measured and dignified. Warm string section, harpsichord and lute continuo, a French horn quietly quotes a noble rising motif, soft brushed snare and low pizzicato bass. The ruler weighing reports at a council table. Unhurried, warm, steady tempo, and loopable without a climax. Form: Intro; Verse: strings and harpsichord; Verse: horn melody joins; Outro. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: electronic, epic drums, choir, battle, synth, modern pop.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "town",
+          "detail": "Inside a settlement, such as the Westgate river ward. Loops. 104 BPM in 6/8, A mixolydian, 8 bars.",
+          "note": "The score counts a 6/8 bar as three beats at 104 BPM. Check that the cut lands on a bar line; if the take has a dotted-quarter pulse of 104, use --beats 2 under import.",
+          "import": [
+            "--beats",
+            "3"
+          ],
+          "request": {
+            "prompt": "Lively high fantasy folk town music in 6/8 jig time, live acoustic ensemble in a timber hall, warm and close. 104 BPM dotted-quarter pulse, A mixolydian. Fiddle and low whistle trade the tune, hammered dulcimer sparkles, bodhran and tambourine drive the lilt, plucked lute and upright bass. Busy river market, red roofs and a turning water wheel, friendly faces. Cheerful but not silly, steady and loopable. Form: Intro: bodhran and lute; Jig A: fiddle melody; Jig B: whistle melody; Jig A. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: electronic, orchestra, choir, rock drums, synth, bagpipes.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "building",
+          "detail": "Town management, construction, civic orders, outposts and caravans. Loops. 112 BPM, C major, 8 bars.",
+          "request": {
+            "prompt": "Industrious high fantasy work music, live orchestra in a wooden hall, punchy but warm. 112 BPM, C major, proud and purposeful. Marcato low strings in a driving ostinato, mallets and marimba-like wood, an anvil strike on the backbeat, staccato woodwinds, horns state a short rising motif. Builders raising timber and stone, wagons rolling out. Steady groove with no big climax, loopable. Form: Intro: strings ostinato; Main: full groove with anvil; Main: horns join; Outro. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: electronic, synth, choir, epic trailer, rock, ambient.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "market",
+          "detail": "Equipment, trading, the town chest and buying and selling. Loops. 116 BPM, E dorian, 8 bars.",
+          "request": {
+            "prompt": "Playful high fantasy market music, small acoustic ensemble in a timber hall, close and warm. 116 BPM, E dorian. Plucked lute and recorder banter, tambourine and finger cymbals, pizzicato bass, a cheeky clarinet answer. Merchants haggling over swords and cloaks under awnings. Light, bouncy and steady, loopable. Form: Intro: lute; Tune: recorder; Tune: clarinet answer; Outro. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: electronic, orchestra brass, choir, heavy drums, synth, modern pop.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "temple",
+          "detail": "Temples, healing and raising the fallen. Loops. 60 BPM, F lydian, 6 bars.",
+          "note": "Long reverb tails need the longer 600 ms loop fold.",
+          "import": [
+            "--seam-ms",
+            "600"
+          ],
+          "request": {
+            "prompt": "Sacred high fantasy sanctuary music, cathedral reverb but clear, warm. 60 BPM, F lydian, serene and luminous. Wordless mixed choir sustains soft chords, pipe organ pedal tones, distant tuned temple bells, a solo violin line floating above. No percussion. Candlelight on pale stone, healers at work. Calm, timeless, loopable. Form: Intro: organ pedal; Choir: sustained chords; Choir and violin; Outro: bells. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: vocals with words, drums, percussion, electronic, synth, gospel, pop ballad.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "wandering",
+          "detail": "Overland travel and the regional map. Loops. 92 BPM, D major, 8 bars.",
+          "request": {
+            "prompt": "Sweeping high fantasy travel music, live orchestra in a warm hall, wide and airy. 92 BPM, D major with a turn to B minor. Broad legato strings, the French horn sings a noble motif that leaps up a fifth then to the octave, a steady walking frame drum and soft timpani, flute and harp colour the horizon. A company crossing green valleys and river fords toward far mountains. Adventurous and open, steady tempo, loopable. Form: Intro: walking drum; Theme: horn melody over strings; Theme: strings take the melody; Outro. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: electronic, rock, trailer braams, synth, choir chant, battle percussion.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "camp",
+          "detail": "Camping during an expedition. Loops. 66 BPM, A minor, 8 bars.",
+          "request": {
+            "prompt": "Quiet high fantasy campfire music, solo performers close-miked outdoors at night, warm and intimate. 66 BPM, A minor. Fingerpicked lute or nylon guitar, a soft cello drone, a low whistle phrase now and then, faint crackling fire and crickets in the background. Weary adventurers resting but watchful. Tender with a thread of unease, sparse, steady and loopable. Form: Intro: lute alone; Verse: lute and cello; Verse: whistle phrase; Outro: lute alone. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: drums, orchestra, electronic, synth, choir, upbeat.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "dungeon",
+          "detail": "Exploring before contact in the pump house, the drowned orchard and the ferry fort. Loops. 60 BPM, C-sharp phrygian, 6 bars.",
+          "note": "The tempo is loose, so listen to the loop seam.",
+          "import": [
+            "--seam-ms",
+            "400"
+          ],
+          "request": {
+            "prompt": "Ominous dark fantasy dungeon ambience score, dry close sound with deep stone reverb, unsettling and quiet. 60 BPM, C-sharp phrygian. Low sustained string drones with a rubbing minor second, bowed metal and bowed cymbal, slow distant taiko like a heartbeat, water dripping in the dark, a low cello figure that rises one half step and falls back. Something is waiting under the floor. Tense, sparse, no melody hooks, steady and loopable. Form: Intro: drone; Ambient: drips and heartbeat drum; Ambient: cello figure; Outro: drone. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: heroic, major key, electronic beats, synth arps, choir singing words, jump scare hits.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "haunt",
+          "detail": "Haunted sites such as the Lantern Archive. Loops. 56 BPM, B locrian, 6 bars.",
+          "request": {
+            "prompt": "Spectral dark fantasy haunting, dusty library acoustic, intimate and eerie. 56 BPM, B locrian. Glass harmonica tones that bend, a whispered wordless choir, a slightly detuned music box playing a fragment that never resolves, low viola sul ponticello, paper rustles and a faint ticking clock. Ghosts among the shelves. Cold, delicate and unsettling, loopable. Form: Intro: glass harmonica; Ambient: music box and whispers; Ambient: viola; Outro. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: vocals with words, drums, heroic, major key, electronic, synth, jump scare hits.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "lair",
+          "detail": "Approaching a great foe, such as the tannery troll or the Sunbreak dragon. Loops. 70 BPM, D phrygian dominant, 6 bars.",
+          "request": {
+            "prompt": "Dread-filled dark fantasy lair music, huge cavern reverb, heavy and slow. 70 BPM, D phrygian dominant. Low brass clusters swell and recede, a slow heavy war drum like an enormous heartbeat, contrabass and contrabassoon grind, a horn bends a heroic rising motif into minor, distant metallic scrapes. A great beast is near. Building tension that never releases. Steady and loopable. Form: Intro: low brass; Build: heartbeat drum; Build: bent horn motif; Outro: low brass. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: electronic, synth, heroic major key, rock, trailer whoosh.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "battle",
+          "detail": "Tactical combat on the battle board, duels and ambushes. Loops. 140 BPM, E minor, 8 bars.",
+          "request": {
+            "prompt": "Driving heroic high fantasy battle music, live orchestra in a large hall, punchy and clear. 140 BPM, E minor. Relentless string ostinato, taiko and frame drums, snare rolls, brass stabs, horns shout a noble motif that leaps up a fifth then to the octave as a battle cry, low choir syllables. Swords drawn on a stone floor, the party holding its line. Energetic and tense without being chaotic, steady tempo, loopable with no ending. Form: Intro: drums; Battle A: strings ostinato and brass; Battle B: horn battle cry; Battle A. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: vocals with words, electronic, dubstep, rock guitar, synth, trailer braams.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "battle-boss",
+          "detail": "Combat with a troll, a dragon or the mooring drake. Loops. 150 BPM, C minor, 8 bars.",
+          "request": {
+            "prompt": "Epic dark high fantasy boss battle, full orchestra and large choir in a vast hall, powerful and clear. 150 BPM, C minor. Chanting choir in an invented language, low brass roaring, pipe organ, pounding war drums and taiko, frantic string runs, horns fight through with a heroic rising motif. A troll that will not stay down, a dragon filling the hall with fire. Overwhelming peril with flashes of courage. Steady tempo, loopable. Form: Intro: war drums and choir; Boss A: full orchestra; Boss B: heroic horns; Boss A. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: lyrics in English, electronic, dubstep, metal guitar, synth, pop.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "war",
+          "detail": "Army battles, musters and sieges. Loops. 120 BPM, G minor, 8 bars.",
+          "request": {
+            "prompt": "Massed martial high fantasy war music, large orchestra outdoors on a ridge, wide and heavy. 120 BPM, G minor. Snare drum corps cadence, huge war drums, massed horns and trombones state a heroic motif that leaps up a fifth then to the octave, low strings marching, distant battle horn calls. Banners, spears and a besieged city. Determined and grim, steady, loopable. Form: Intro: snare cadence; March: horns and drums; March: low strings; Outro: snare cadence. Keep the tempo rock steady and the main section even from bar to bar so it can be cut into a seamless loop; no fade-out, no big final climax. Instrumental only, no vocals. Avoid: electronic, rock, synth, choir solo, trailer braams.",
+            "music_length_ms": 150000
+          }
+        },
+        {
+          "id": "victory",
+          "detail": "The expedition report after success. Plays once. 96 BPM, D major.",
+          "note": "Start just before the first brass note. The import keeps 7.5 s and a 1.5 s ring-out.",
+          "import": [
+            "--length",
+            "7.5"
+          ],
+          "request": {
+            "prompt": "Short triumphant high fantasy fanfare, live brass and orchestra in a warm hall. 96 BPM, D major. Trumpets and horns play a heroic motif that leaps up a fifth then to the octave and resolves, a timpani roll, one bright cymbal crash, strings ring out. A rescue completed and the crew safe. Glorious and brief. Form: Fanfare; End. A short cue that starts immediately with no intro and rings out naturally. Instrumental only, no vocals. Avoid: electronic, synth, long intro, rock.",
+            "music_length_ms": 12000
+          }
+        },
+        {
+          "id": "defeat",
+          "detail": "The expedition report after a defeat or withdrawal. Plays once. 60 BPM, D minor.",
+          "note": "The import keeps 8 s and a 1.5 s ring-out.",
+          "import": [
+            "--length",
+            "8"
+          ],
+          "request": {
+            "prompt": "Short sorrowful high fantasy lament, solo cello with soft strings in a stone hall. 60 BPM, D minor. The cello descends slowly through a fallen heroic motif, a single low drum stroke, strings fade to silence. Companions lost, the company limping home. Grave and dignified, not melodramatic, brief. Form: Lament; End. A short cue that starts immediately with no intro and rings out naturally. Instrumental only, no vocals. Avoid: electronic, synth, choir, drums kit, hopeful ending.",
+            "music_length_ms": 12000
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sfx",
+      "title": "Effects",
+      "tool": "sound_effect",
+      "pick": "one",
+      "playing": [
+        "sfx/{id}.opus"
+      ],
+      "defaults": {
+        "model": "elevenlabs/eleven_text_to_sound_v3",
+        "output_format": "opus_48000_128"
+      },
+      "entries": [
+        {
+          "id": "ui-move",
+          "category": "interface",
+          "detail": "Keyboard or wheel moves menu focus (never mouse hover). Delivered length about 45 ms.",
+          "note": "Trim to the first click; keep under 60 ms.",
+          "request": {
+            "text": "Single tiny dry wooden bead click, like an abacus bead tapped once, very short, close mic, no reverb, clean.",
+            "duration_seconds": 0.5,
+            "prompt_influence": 0.7
+          }
+        },
+        {
+          "id": "ui-select",
+          "category": "interface",
+          "detail": "A menu choice runs. Delivered length about 170 ms.",
+          "request": {
+            "text": "Small brass latch clicking shut followed by a soft high bell overtone, short and satisfying, close mic, dry, clean.",
+            "duration_seconds": 0.5,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "ui-back",
+          "category": "interface",
+          "detail": "Leaving a screen with Esc or Back. Delivered length about 140 ms.",
+          "request": {
+            "text": "Soft leather-bound book closing gently, muted thump, short, close mic, dry room.",
+            "duration_seconds": 0.5,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "ui-error",
+          "category": "interface",
+          "detail": "An order is refused or unavailable. Delivered length about 200 ms.",
+          "request": {
+            "text": "Two dull knocks on a thick oak door, the second slightly lower, short and muted, close mic, dry.",
+            "duration_seconds": 0.5,
+            "prompt_influence": 0.7
+          }
+        },
+        {
+          "id": "ui-page",
+          "category": "interface",
+          "detail": "A letter or document page turns. Delivered length about 260 ms.",
+          "request": {
+            "text": "Single old parchment page turning, crisp but soft, close mic, quiet library.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "step-stone",
+          "category": "movement",
+          "detail": "A figure steps across stone. Delivered length about 320 ms.",
+          "note": "Keep exactly two steps.",
+          "request": {
+            "text": "Two leather boot footsteps on dry flagstone floor with light grit, medieval dungeon, close, short stone reverb.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "step-wet",
+          "category": "movement",
+          "detail": "A figure steps on wet stone or shallows. Delivered length about 340 ms.",
+          "note": "Keep exactly two steps.",
+          "request": {
+            "text": "Two leather boot footsteps on wet stone with shallow puddle splashes, dripping underground waterworks, short reverb.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "step-grass",
+          "category": "movement",
+          "detail": "A figure steps outdoors. Delivered length about 320 ms.",
+          "note": "Keep exactly two steps.",
+          "request": {
+            "text": "Two soft leather boot footsteps through grass and damp earth outdoors, light rustle, no wind, close mic.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "step-wood",
+          "category": "movement",
+          "detail": "A figure steps on boards. Delivered length about 320 ms.",
+          "note": "Keep exactly two steps.",
+          "request": {
+            "text": "Two hollow boot footsteps on old wooden floorboards with a faint creak, quiet old library, short room reverb.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "march",
+          "category": "movement",
+          "detail": "The company moves one hex overland. Delivered length about 900 ms.",
+          "request": {
+            "text": "Small band of adventurers marching on a dirt road, several boots in step, a backpack jingling with buckles, one horse snorts, outdoors, short.",
+            "duration_seconds": 1.5,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "door-creak",
+          "category": "world and exploration",
+          "detail": "A heavy door swings open. Delivered length about 800 ms.",
+          "request": {
+            "text": "Heavy iron-hinged oak door creaking slowly open in a stone dungeon, ending in a soft thud against the wall.",
+            "duration_seconds": 1.5,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "blade-swing",
+          "category": "combat",
+          "detail": "A melee attack misses. Delivered length about 260 ms.",
+          "request": {
+            "text": "Single fast sword swing whoosh through empty air, a miss, close and crisp, no impact.",
+            "duration_seconds": 0.5,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "blade-hit",
+          "category": "combat",
+          "detail": "A sword or dagger strikes home. Delivered length about 300 ms.",
+          "request": {
+            "text": "Steel sword slicing through a leather jerkin into a body, sharp impact with a short metallic ring, fantasy combat, close.",
+            "duration_seconds": 0.5,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "blunt-hit",
+          "category": "combat",
+          "detail": "A mace, club or fist lands. Delivered length about 280 ms.",
+          "request": {
+            "text": "Heavy wooden mace striking chain mail and a body, deep thump with a rattle of rings, fantasy combat, close.",
+            "duration_seconds": 0.5,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "arrow-hit",
+          "category": "combat",
+          "detail": "A bow shot hits. Delivered length about 420 ms.",
+          "request": {
+            "text": "Longbow string twang, short arrow whistle in flight, then a solid thunk as it hits a wooden shield and flesh, fantasy combat.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "sling-hit",
+          "category": "combat",
+          "detail": "A slinger's stone hits. Delivered length about 520 ms.",
+          "request": {
+            "text": "Leather sling whirling twice, sharp release snap, then a stone cracking hard against an iron helmet, fantasy combat.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "claw-hit",
+          "category": "combat",
+          "detail": "A beast rakes with claws. Delivered length about 300 ms.",
+          "request": {
+            "text": "Fast vicious rake of animal claws tearing cloth and skin with a short snarl from a lean predator, close.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "bite",
+          "category": "combat",
+          "detail": "A great jaw bites. Delivered length about 420 ms.",
+          "request": {
+            "text": "Huge reptile jaws snapping shut on armour, wet crunch, low hiss, large swamp drake, close.",
+            "duration_seconds": 0.8,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "shield-block",
+          "category": "combat",
+          "detail": "A guard strike or a blocked shove. Delivered length about 300 ms.",
+          "request": {
+            "text": "Sword glancing off a round iron-rimmed wooden shield, bright metallic clang with a wooden knock, close.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "shield-raise",
+          "category": "combat",
+          "detail": "A figure takes a guard stance. Delivered length about 280 ms.",
+          "request": {
+            "text": "Soldier raising a wooden shield into guard, armour plates shifting, leather strap pulled tight, quiet and close.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "shove-impact",
+          "category": "combat",
+          "detail": "A figure is shoved across the board. Delivered length about 500 ms.",
+          "request": {
+            "text": "Massive creature body-slams an armoured warrior who skids across wet stone, heavy thud and scraping armour.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "downed",
+          "category": "combat",
+          "detail": "An adventurer falls. Delivered length about 700 ms.",
+          "request": {
+            "text": "Armoured adventurer collapsing to a stone floor, chain mail crunch, a dropped sword rings and spins once, final breath.",
+            "duration_seconds": 1.2,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "foe-defeated",
+          "category": "combat",
+          "detail": "A foe is defeated. Delivered length about 600 ms.",
+          "note": "No voice words.",
+          "request": {
+            "text": "Goblin-sized creature collapses with a final exhale, its gear and weapon clattering on stone.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "foe-fled",
+          "category": "combat",
+          "detail": "A foe flees. Delivered length about 600 ms.",
+          "request": {
+            "text": "Small creature scrambling away in panic, quick scrabbling footsteps receding into a dark tunnel.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "battle-start",
+          "category": "combat",
+          "detail": "Initiative: combat begins. Delivered length about 1200 ms.",
+          "request": {
+            "text": "One huge war drum hit with a short low orchestral brass stab and several swords drawn at once, fantasy battle begins.",
+            "duration_seconds": 1.5,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "ambush",
+          "category": "combat",
+          "detail": "A surprise or a detected ambush. Delivered length about 900 ms.",
+          "note": "No intelligible words.",
+          "request": {
+            "text": "Sudden sharp orchestral string stab with a shout of alarm cut short, ambush surprise, fantasy.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "bleed",
+          "category": "combat",
+          "detail": "A wound bleeds. Delivered length about 400 ms.",
+          "request": {
+            "text": "Slow heavy blood drip onto stone followed by a pained, restrained breath, close and quiet.",
+            "duration_seconds": 0.8,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "spell-gather",
+          "category": "magic",
+          "detail": "A caster begins a spell. Delivered length about 900 ms.",
+          "request": {
+            "text": "Magical energy gathering around a wizard's hands, rising airy shimmer and soft hum growing in intensity, fantasy spell charge.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "arcane-burst",
+          "category": "magic",
+          "detail": "A wizard releases a spell. Delivered length about 800 ms.",
+          "request": {
+            "text": "Arcane spell released, crackling discharge with a crystalline burst and bright sparkling tail, fantasy wizard magic.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "holy-light",
+          "category": "magic",
+          "detail": "A cleric releases a spell. Delivered length about 900 ms.",
+          "note": "No words in the voice.",
+          "request": {
+            "text": "Divine spell released, warm bell-like swell with a single angelic choir voice, radiant and gentle, fantasy cleric magic.",
+            "duration_seconds": 1.2,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "fire-burst",
+          "category": "magic",
+          "detail": "A flaming shot or fire lands. Delivered length about 900 ms.",
+          "request": {
+            "text": "Flaming arrow igniting and bursting into fire on impact, whoosh of flame, crackle and short roar.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "heal",
+          "category": "magic",
+          "detail": "Health recovers. Delivered length about 900 ms.",
+          "request": {
+            "text": "Healing magic, gentle rising cluster of soft chimes with a relieved breath out, warm and comforting.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "entangle",
+          "category": "magic",
+          "detail": "Vines entangle a target. Delivered length about 800 ms.",
+          "request": {
+            "text": "Magical roots and vines bursting from the ground, creaking and twisting tight around legs, twigs snapping.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "binding",
+          "category": "magic",
+          "detail": "A binding or control takes hold. Delivered length about 700 ms.",
+          "request": {
+            "text": "Magical binding spell, low resonant lock closing with ghostly spectral chains tightening.",
+            "duration_seconds": 0.8,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "spell-fizzle",
+          "category": "magic",
+          "detail": "A spell is resisted, interrupted or expires. Delivered length about 500 ms.",
+          "request": {
+            "text": "Magic spell failing, energy sputtering out with a descending fizzy sizzle, short.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "troll-roar",
+          "category": "creatures",
+          "detail": "The troll rises again. Delivered length about 1600 ms.",
+          "request": {
+            "text": "Huge troll rising from the dead, deep guttural roar, wet and furious, in a stone tannery hall with reverb.",
+            "duration_seconds": 1.8,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "troll-stir",
+          "category": "creatures",
+          "detail": "Something huge stirs out of sight (heard, not seen). Delivered length about 1200 ms.",
+          "request": {
+            "text": "Distant low growl and heavy shifting of something enormous in another room, muffled through stone walls.",
+            "duration_seconds": 1.4,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "heavy-fall",
+          "category": "creatures",
+          "detail": "A large creature falls. Delivered length about 900 ms.",
+          "request": {
+            "text": "Enormous creature crashing to a stone floor, deep impact boom, debris and dust settling.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "dragon-inhale",
+          "category": "creatures",
+          "detail": "A dragon draws breath. Delivered length about 1500 ms.",
+          "request": {
+            "text": "Huge dragon drawing a deep rasping breath, embers crackling in its throat, building menace, large hall.",
+            "duration_seconds": 1.6,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "dragon-breath",
+          "category": "creatures",
+          "detail": "Dragon fire sweeps the hall. Delivered length about 1800 ms.",
+          "request": {
+            "text": "Roaring torrent of dragon fire sweeping across a stone hall, intense whoosh and roar, stone hissing.",
+            "duration_seconds": 2,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "drake-surface",
+          "category": "creatures",
+          "detail": "The mooring drake rises from the water. Delivered length about 1400 ms.",
+          "request": {
+            "text": "Large reptile surging up out of dark water in a flooded pump house, heavy splash and a long menacing hiss.",
+            "duration_seconds": 1.6,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "apparition",
+          "category": "creatures",
+          "detail": "The archive apparition is first seen. Delivered length about 1600 ms.",
+          "note": "No words.",
+          "request": {
+            "text": "Ghostly breathy wail of a library spirit with pages rustling in a sudden cold draught, eerie reverb.",
+            "duration_seconds": 1.8,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "trap-found",
+          "category": "world and exploration",
+          "detail": "A trap is noticed. Delivered length about 400 ms.",
+          "request": {
+            "text": "Faint metallic click of a hidden trap mechanism noticed, followed by a held breath, quiet and tense.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "trap-disarm",
+          "category": "world and exploration",
+          "detail": "A trap is disarmed. Delivered length about 500 ms.",
+          "request": {
+            "text": "Tiny lockpicking tools on metal, a small spring released carefully, quiet satisfying click.",
+            "duration_seconds": 0.7,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "trap-spring",
+          "category": "world and exploration",
+          "detail": "A trap goes off. Delivered length about 500 ms.",
+          "request": {
+            "text": "Spring trap snapping and several darts whizzing past close to the ear, quick.",
+            "duration_seconds": 0.7,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "search",
+          "category": "world and exploration",
+          "detail": "Search mode begins. Delivered length about 700 ms.",
+          "request": {
+            "text": "Hands rummaging through dusty wooden crates and cloth sacks, searching, close and quiet.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "lever",
+          "category": "world and exploration",
+          "detail": "A lever is tested. Delivered length about 700 ms.",
+          "request": {
+            "text": "Heavy iron lever pulled, ratcheting gears clicking, ending in a solid wooden clunk.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "bookcase",
+          "category": "world and exploration",
+          "detail": "The archive bookcase rolls aside. Delivered length about 1200 ms.",
+          "request": {
+            "text": "Heavy wooden bookcase grinding across a stone floor, revealing a passage, books shuffling.",
+            "duration_seconds": 1.5,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "portcullis",
+          "category": "world and exploration",
+          "detail": "A portcullis drops. Delivered length about 1500 ms.",
+          "request": {
+            "text": "Iron chain rattling fast through a pulley, then a heavy portcullis slamming down onto stone.",
+            "duration_seconds": 1.8,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "treasure",
+          "category": "world and exploration",
+          "detail": "An item or ledger is recovered. Delivered length about 600 ms.",
+          "request": {
+            "text": "Leather satchel opened, a few coins and a heavy bound ledger lifted out, short pleasant jingle.",
+            "duration_seconds": 0.8,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "rescue",
+          "category": "world and exploration",
+          "detail": "Someone reaches safety. Delivered length about 900 ms.",
+          "request": {
+            "text": "Relieved exhale followed by a warm rising harp figure, rescued villager reaches safety.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "loss-toll",
+          "category": "world and exploration",
+          "detail": "Someone is lost. Delivered length about 1800 ms.",
+          "request": {
+            "text": "Single low funeral bell toll from a stone tower, long natural decay.",
+            "duration_seconds": 2,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "parley",
+          "category": "world and exploration",
+          "detail": "A parley is offered or agreed. Delivered length about 700 ms.",
+          "request": {
+            "text": "Weapons lowered and sheathed, then a single short note on a wooden horn, calling for a parley.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "blade-draw",
+          "category": "world and exploration",
+          "detail": "A parley is refused. Delivered length about 600 ms.",
+          "request": {
+            "text": "Sword drawn slowly from a leather scabbard, ringing steel, threatening.",
+            "duration_seconds": 0.8,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "drag",
+          "category": "world and exploration",
+          "detail": "A casualty is carried or dragged. Delivered length about 900 ms.",
+          "request": {
+            "text": "Wounded body dragged on a cloak over stone, strained breathing of the rescuer.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "retreat",
+          "category": "world and exploration",
+          "detail": "The company retreats. Delivered length about 900 ms.",
+          "request": {
+            "text": "Several armoured adventurers running away, footsteps and jingling armour fading into distance.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "coins",
+          "category": "realm and economy",
+          "detail": "Gold changes hands. Delivered length about 500 ms.",
+          "request": {
+            "text": "Handful of gold coins poured onto a wooden shop counter, bright jingle.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.6
+          }
+        },
+        {
+          "id": "build",
+          "category": "realm and economy",
+          "detail": "Construction or a civic order is placed. Delivered length about 900 ms.",
+          "request": {
+            "text": "Three hammer strikes on a timber beam and one long hand saw stroke, medieval carpentry.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "gear",
+          "category": "realm and economy",
+          "detail": "Equipment changes hands or is enchanted. Delivered length about 500 ms.",
+          "request": {
+            "text": "Armour buckles fastened and chain mail settling onto shoulders, short.",
+            "duration_seconds": 0.6,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "recruit",
+          "category": "realm and economy",
+          "detail": "A hero joins. Delivered length about 900 ms.",
+          "request": {
+            "text": "Two gauntleted hands clasping in a firm handshake, then a short bright brass horn note.",
+            "duration_seconds": 1,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "level-up",
+          "category": "realm and economy",
+          "detail": "Training completes. Delivered length about 1300 ms.",
+          "request": {
+            "text": "Ascending golden arpeggio on harp and glockenspiel with a magical shimmer, triumphant and short, fantasy level up.",
+            "duration_seconds": 1.4,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "temple-heal",
+          "category": "realm and economy",
+          "detail": "A temple treatment is paid for. Delivered length about 1500 ms.",
+          "note": "No words.",
+          "request": {
+            "text": "Small brass hand bell rung once in a stone temple, followed by a warm soft choir swell.",
+            "duration_seconds": 1.6,
+            "prompt_influence": 0.4
+          }
+        },
+        {
+          "id": "war-horn",
+          "category": "realm and economy",
+          "detail": "An army order or field battle command. Delivered length about 1800 ms.",
+          "request": {
+            "text": "Deep ox-horn war call blown once, echoing across a wide valley, ancient and martial.",
+            "duration_seconds": 2,
+            "prompt_influence": 0.5
+          }
+        },
+        {
+          "id": "siege-bell",
+          "category": "realm and economy",
+          "detail": "A siege order. Delivered length about 1800 ms.",
+          "request": {
+            "text": "Urgent alarm bell rung three times from a stone tower, city under siege.",
+            "duration_seconds": 2,
+            "prompt_influence": 0.6
+          }
+        }
+      ]
+    }
+  ]
+}
