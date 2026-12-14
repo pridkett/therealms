@@ -76,66 +76,68 @@ const (
 	overlandSurveyRadius = 7
 )
 
-func chooseOverland(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, view world.TravelView,
-	base screen.Menu, notice string, cursor *overlandCursor) (selected int, err error) {
-	selected = -1
-	err = screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
-		canvas := newFounderCanvas(ks)
-		defer canvas.WatchMouseDrag()()
-		defer func() { err = errors.Join(err, canvas.Close()) }()
-		survey, err := client.SurveyFrontier(ctx, scope)
-		if err != nil {
-			return err
-		}
-		regional, err := loadRegionalAtlas()
-		if err != nil {
-			return err
-		}
-		chart := newOverlandMap(view, base, survey.Known, notice, survey.Settlements...)
-		if !cursor.focused {
-			cursor.recenter(view.Location.Hex.At)
-		}
-		chart.updateDestination(cursor)
-		for {
-			viewport := canvas.Viewport()
-			if viewport.Cells.X < 48 || viewport.Cells.Y < 16 {
-				return screen.ErrUnavailable
-			}
-			frame := paintOverland(viewport.Pixels, regional, chart, *cursor)
-			err := paintFounderFrame(terminal, canvas, viewport, frame.founderFrame)
-			if err == nil {
-				err = canvas.march(viewport, frame.trail)
-			}
-			if errors.Is(err, screen.ErrRedraw) {
-				continue
-			} else if err != nil {
-				return err
-			}
-			for {
-				key, err := terminal.GetKey()
-				if err == nil {
-					key, err = pointer.Latest(terminal, key)
-				}
-				if err != nil {
-					return err
-				}
-				if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
-					canvas.redraw()
-					cursor.drag = nil
-					break
-				}
-				action, redraw := chart.input(viewport, frame, cursor, key)
-				if action != 0 {
-					selected = slices.IndexFunc(base.Items, func(item screen.Item) bool { return door.Key(item.Key) == action })
-					return nil
-				}
-				if redraw {
-					break
-				}
-			}
-		}
+func withOverlandDisplay(terminal *door.Session, walk func(*overlandDisplay) error) error {
+	return screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
+		display := &overlandDisplay{founderCanvas: newFounderCanvas(ks)}
+		defer display.WatchMouseDrag()()
+		defer func() { err = errors.Join(err, display.close(terminal)) }()
+		return walk(display)
 	})
-	return selected, err
+}
+
+func (canvas *overlandDisplay) choose(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, view world.TravelView,
+	base screen.Menu, notice string, cursor *overlandCursor) (int, error) {
+	survey, err := client.SurveyFrontier(ctx, scope)
+	if err != nil {
+		return -1, err
+	}
+	regional, err := loadRegionalAtlas()
+	if err != nil {
+		return -1, err
+	}
+	chart := newOverlandMap(view, base, survey.Known, notice, survey.Settlements...)
+	if !cursor.focused {
+		cursor.recenter(view.Location.Hex.At)
+	}
+	chart.updateDestination(cursor)
+	for {
+		viewport := canvas.Viewport()
+		if viewport.Cells.X < 48 || viewport.Cells.Y < 16 {
+			return -1, screen.ErrUnavailable
+		}
+		frame := paintOverland(viewport.Pixels, regional, chart, *cursor)
+		err := canvas.paint(terminal, viewport, frame)
+		if err == nil {
+			err = canvas.march(viewport, frame.trail)
+		}
+		if errors.Is(err, screen.ErrRedraw) {
+			continue
+		} else if err != nil {
+			return -1, err
+		}
+		for {
+			key, err := terminal.GetKey()
+			if err == nil {
+				key, err = pointer.Latest(terminal, key)
+			}
+			if err != nil {
+				return -1, err
+			}
+			if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
+				canvas.force = true
+				cursor.drag = nil
+				break
+			}
+			action, redraw := chart.input(viewport, frame, cursor, key)
+			if action != 0 {
+				selected := slices.IndexFunc(base.Items, func(item screen.Item) bool { return door.Key(item.Key) == action })
+				return selected, nil
+			}
+			if redraw {
+				break
+			}
+		}
+	}
 }
 
 func (c *overlandCursor) radius() int {
