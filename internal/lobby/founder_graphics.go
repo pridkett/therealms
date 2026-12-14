@@ -179,6 +179,19 @@ func newFounderCanvas(ks *screen.KittyScreen) *founderCanvas {
 }
 
 func paintFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport screen.CanvasViewport, frame founderFrame) error {
+	canvas.setText(viewport, frame)
+	if err := canvas.writeText(terminal, viewport); err != nil {
+		return err
+	}
+	if err := canvas.present(viewport, frame.Image); err != nil {
+		return err
+	}
+	// Music waits for a visible frame so its upload never delays one.
+	doorsound.Settle()
+	return nil
+}
+
+func (canvas *founderCanvas) setText(viewport screen.CanvasViewport, frame founderFrame) {
 	// Give text-mode capture and terminal assistive tools the same current
 	// content underneath the opaque canvas. The graphical controls are the
 	// pointer targets.
@@ -194,15 +207,6 @@ func paintFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport s
 		}
 		canvas.text.Set(1, row, line)
 	}
-	if err := canvas.writeText(terminal, viewport); err != nil {
-		return err
-	}
-	if err := canvas.present(viewport, frame.Image); err != nil {
-		return err
-	}
-	// Music waits for a visible frame so its upload never delays one.
-	doorsound.Settle()
-	return nil
 }
 
 func (c *founderCanvas) writeText(terminal *door.Session, viewport screen.CanvasViewport) error {
