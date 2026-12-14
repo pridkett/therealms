@@ -93,7 +93,10 @@ func TestOperatorMCPCommandUsesOnlyTheSelectedWorld(t *testing.T) {
 	if len(player.Heroes) != 1 || player.Heroes[0].ID != "hero" {
 		t.Fatalf("ruler hero list = %+v", player)
 	}
-	var character operatorMCPCharacterView
+	var character struct {
+		world.OperatorCharacter
+		Warnings []string
+	}
 	callOperatorMCP(t, ctx, session, "operator_inspect_character", map[string]any{"ruler_id": "ruler", "hero_id": "hero"}, &character)
 	if !character.Active || character.Revision != 9 || character.Hero.Name != "Mara" || len(character.Warnings) != 1 ||
 		!strings.Contains(character.Warnings[0], "This player is active") {

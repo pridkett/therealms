@@ -74,6 +74,10 @@ func run(ctx context.Context, args []string) error {
 		flags := flag.NewFlagSet("therealms mcp", flag.ContinueOnError)
 		var mcp doormcp.WorkerFlags
 		mcp.AddFlags(flags)
+		flags.Usage = func() {
+			fmt.Fprintln(flags.Output(), "Usage of therealms mcp (admin-characters-v1):")
+			flags.PrintDefaults()
+		}
 		dir := flags.String("dir", ".", "installed world directory")
 		decisionWindow := flags.Duration("battle-decision-timeout", 0, "shared battle turn decision deadline (default 3m)")
 		if err := flags.Parse(args[1:]); err != nil {
