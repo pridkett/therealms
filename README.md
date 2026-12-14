@@ -337,9 +337,16 @@ changes to gender go through the operator character editor.
 
 ## Operator MCP
 
-Run the separate stdio server as a local operator with access to the selected
-world worker's private Unix socket. For a supervised realm, use the socket and
-world ID from the worker's startup log.
+In Renegade, open **Personal Settings → MCP credentials → Create an agent key**
+and select The Realms. SysOps can grant **Admin · Read** to browse rulers and
+inspect characters, or **Admin · Read and edit** to save changes. Player and
+admin permissions are independent. Connect once at the board’s `/mcp` URL
+and use `renegade_list_games` to find the installation prefix. The same key
+works at `/mcp/games/the-realms` with unprefixed tool names. Both roles use
+the same worker and database. No additional process is required.
+
+Existing local stdio clients can still use the same operator tools through
+the worker’s private socket. Use the socket and world ID from its startup log.
 
 ```sh
 therealms operator-mcp --socket ./westgate/run/worker.sock --world-id westgate

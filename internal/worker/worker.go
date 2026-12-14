@@ -324,7 +324,7 @@ func (s *store) routes() http.Handler {
 	s.artRoutes(mux)
 	s.contentRoutes(mux)
 	s.campRoutes(mux)
-	mux.Handle("/mcp", s.playerMCP())
+	mux.Handle("/mcp", s.brokerMCP())
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("world_id") != s.worldID {
 			writeResponse(w, nil, errWorld)
