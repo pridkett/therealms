@@ -36,6 +36,7 @@ reads will do; Opus or WAV at 48 kHz avoids a resample.
 """
 
 import argparse
+import hashlib
 import importlib
 import json
 import math
@@ -299,7 +300,7 @@ def import_cue(args, con):
 # ── reviewed takes ───────────────────────────────────────────────────────────
 #
 # studio.py keeps each generated take beside a JSON sidecar whose "review" holds
-# {"status", "rating", "start"}. sync adds "game": {"file", "start"} to the takes
+# {"status", "rating", "start"}. sync adds "game": {"file", "start", "sha256"} to the takes
 # it puts into the game, so it can tell its own files from ones it must not touch.
 
 def studio():
@@ -317,6 +318,10 @@ def reviewed_takes(folder):
         if audio:
             takes.append((audio[0], side, json.loads(side.read_text(encoding="utf-8"))))
     return sorted(takes, key=lambda t: int(t[1].stem.split("-")[1]))
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
 def sync(kind, ident, folder, options, con):
@@ -347,8 +352,9 @@ def sync(kind, ident, folder, options, con):
         return side.get("review", {}).get("start", 0.0)
 
     def reusable(side):
+        # The hash catches a file swapped underneath us, as switching branches does.
         game = side.get("game")
-        return game and game["start"] == start(side) and (HERE / game["file"]).exists()
+        return game and game["start"] == start(side) and digest(HERE / game["file"]) == game.get("sha256")
 
     if (pool == current and all(a == b for a, b in want.items())
             and all(reusable(side) and side["game"]["file"] == name for (_, _, side), name in plan)
@@ -378,7 +384,8 @@ def sync(kind, ident, folder, options, con):
 
     playing = {str(path): name for (_, path, _), name in plan}
     for _, path, side in takes:
-        game = {"file": playing[str(path)], "start": start(side)} if str(path) in playing else None
+        name = playing.get(str(path))
+        game = {"file": name, "start": start(side), "sha256": digest(HERE / name)} if name else None
         if side.get("game") != game:
             side["game"] = game
             path.write_text(json.dumps(side, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
