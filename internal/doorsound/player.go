@@ -2,10 +2,9 @@
 // short effect cues on the effects bus and looping music on the music bus.
 // AUDIO-DIRECTION.md describes when each plays.
 //
-// A looping track with variants in score.json rotates: when the playing take
-// nears its end, the player crossfades to the next take in the pool. Tick
-// drives that from the clock; ForSession runs it while the caller sits at a
-// prompt, and each Settle runs it too. Without ticks a take simply loops.
+// Tracks and cues with variants in score.json rotate. Each time an effect
+// plays, or a track starts, the player picks a different take than last time.
+// A music take then loops to itself until the scene asks for another track.
 package doorsound
 
 import (
@@ -46,14 +45,12 @@ const (
 	// maxResidentCues stays under the shared session's 16-cue ceiling.
 	maxResidentCues = 12
 	// maxResidentTracks bounds the music a terminal is asked to hold: the
-	// playing take and the one it crossfades into. A three-minute stereo
+	// playing take and the one that replaces it. A three-minute stereo
 	// take decodes to about 66 MiB on the terminal.
 	maxResidentTracks = 2
 	muteFade          = 600 * time.Millisecond
 	// tickEvery is how often ForSession checks the clock while waiting.
 	tickEvery = time.Second
-	// minCrossfade is the shortest crossfade between two takes of a pool.
-	minCrossfade = 3 * time.Second
 )
 
 type Player struct {
@@ -73,19 +70,19 @@ type Player struct {
 	pending  bool   // wanted has not been applied yet
 	musicOff bool
 
-	take      map[string]int // take of each track to play next
-	startedAt time.Time      // when the playing take started
-	length    time.Duration  // length of the playing take; 0 if unknown
-	now       func() time.Time
+	last     map[string]int // take of each track and cue heard last
+	resumeID string         // track to resume with take resume after a mute
+	resume   int
 }
 
 // The score and clips, replaceable in tests.
 var (
 	loadScore  = audio.LoadScore
 	musicClips = audio.MusicClips
+	cueTake    = audio.CueTake
 )
 
-// takeKey names one take of a track among the resident clips.
+// takeKey names one take of a track or cue among the resident clips.
 func takeKey(id string, n int) string {
 	if n == 0 {
 		return id
@@ -104,7 +101,6 @@ func New(port Port) *Player {
 
 // ForSession plays on a door session, with music when its caller negotiated
 // the TAP mix extension.
-// It also rotates pooled music while the caller sits at a prompt.
 func ForSession(s *door.Session) *Player {
 	p := New(sessionPort{s})
 	s.WhileWaiting(tickEvery, p.Tick)
@@ -143,6 +139,7 @@ func (p *Player) ToggleMute() string {
 		return "Sound is unavailable for this connection."
 	}
 	if !p.muted {
+		p.keepTake()
 		p.stopMusic(muteFade)
 		p.muted = true
 		return "Sound off."
@@ -159,6 +156,7 @@ func (p *Player) ToggleMusic() string {
 		return "This terminal has no music channel."
 	}
 	if !p.musicOff {
+		p.keepTake()
 		p.stopMusic(muteFade)
 		p.musicOff = true
 		return "Music off."
@@ -179,8 +177,13 @@ func (p *Player) Play(name string) {
 	if p.failed {
 		return
 	}
-	if i := slices.Index(p.cues, name); i >= 0 {
-		p.cues = append(slices.Delete(p.cues, i, i+1), name)
+	n := 0
+	if cue, ok := loadScore().CueSpec(name); ok {
+		n = p.pick(name, len(cue.Files()))
+	}
+	key := takeKey(name, n)
+	if i := slices.Index(p.cues, key); i >= 0 {
+		p.cues = append(slices.Delete(p.cues, i, i+1), key)
 	} else {
 		if r, ok := p.port.(Releaser); ok && len(p.cues) >= maxResidentCues {
 			if err := r.ReleaseCue(p.cues[0]); err != nil {
@@ -189,17 +192,17 @@ func (p *Player) Play(name string) {
 			}
 			p.cues = p.cues[1:]
 		}
-		clips := audio.Cue(name)
+		clips := cueTake(name, n)
 		if len(clips) == 0 {
 			return
 		}
-		if err := p.port.PreloadCue(name, clips...); err != nil {
+		if err := p.port.PreloadCue(key, clips...); err != nil {
 			p.failed = true
 			return
 		}
-		p.cues = append(p.cues, name)
+		p.cues = append(p.cues, key)
 	}
-	p.failed = p.port.PlayCue(name) != nil
+	p.failed = p.port.PlayCue(key) != nil
 }
 
 // Scene asks for the music of a named scene from score.json. The change waits
@@ -244,65 +247,58 @@ func (p *Player) Settle() {
 		p.stopMusic(time.Second)
 		return
 	}
-	if p.take == nil {
-		p.take = map[string]int{}
+	n := p.resume
+	if p.resumeID != track.ID {
+		n = p.pick(track.ID, len(track.Files()))
 	}
-	n, seen := p.take[track.ID]
-	if !seen {
-		// Start each pool somewhere new, so sessions do not all open alike.
-		n = mrand.IntN(len(track.Files()))
-	}
-	p.take[track.ID] = (n + 1) % len(track.Files())
+	p.resumeID = ""
 	p.start(track, n, time.Duration(track.FadeMS)*time.Millisecond)
+}
+
+// keepTake makes sound that is switched back on resume with the same take.
+func (p *Player) keepTake() {
+	if p.playing != "" {
+		p.resumeID, p.resume = p.playing, p.last[p.playing]
+	}
 }
 
 func (p *Player) stopMusic(fade time.Duration) {
 	if p.playID == 0 || p.music == nil || !p.music.MusicEnabled() {
-		p.playing, p.playKey, p.playID, p.length = "", "", 0, 0
+		p.playing, p.playKey, p.playID = "", "", 0
 		return
 	}
 	if err := p.music.WriteAudio(tap.Stop(p.playID, fade)); err != nil {
 		p.failed = true
 	}
-	p.playing, p.playKey, p.playID, p.length = "", "", 0, 0
+	p.playing, p.playKey, p.playID = "", "", 0
 	p.pending = p.wanted != ""
 }
 
-func (p *Player) clock() time.Time {
-	if p.now != nil {
-		return p.now()
-	}
-	return time.Now()
-}
-
-// Tick follows the clock: it applies a pending change and, when the playing
-// take of a pooled track nears its end, crossfades into the next take.
+// Tick applies a music change that is still pending, so a screen that only
+// waits for a key gets its music too.
 func (p *Player) Tick() {
-	if p == nil || !p.musicLive() {
-		return
-	}
-	if p.pending {
+	if p != nil && p.musicLive() {
 		p.Settle()
-		return
 	}
-	if p.playing == "" || p.length <= 0 {
-		return
-	}
-	track, ok := loadScore().Track(p.playing)
-	if !ok || !track.Loop || len(track.Variants) == 0 {
-		return
-	}
-	fade := crossfade(track)
-	if p.clock().Sub(p.startedAt) < p.length-fade {
-		return
-	}
-	n := p.take[track.ID]
-	p.take[track.ID] = (n + 1) % len(track.Files())
-	p.start(track, n, fade)
 }
 
-func crossfade(track audio.Track) time.Duration {
-	return min(max(time.Duration(track.FadeMS)*time.Millisecond, minCrossfade), tap.MaxFade)
+// pick chooses a take from a pool of count: never the one heard last, and
+// somewhere new at first, so sessions do not all open alike.
+func (p *Player) pick(id string, count int) int {
+	if count < 2 {
+		return 0
+	}
+	if p.last == nil {
+		p.last = map[string]int{}
+	}
+	n, heard := p.last[id]
+	if heard {
+		n = (n + 1 + mrand.IntN(count-1)) % count
+	} else {
+		n = mrand.IntN(count)
+	}
+	p.last[id] = n
+	return n
 }
 
 // start plays take n of track, uploading it first when the terminal does not
@@ -352,15 +348,10 @@ func (p *Player) start(track audio.Track, n int, fade time.Duration) {
 		return
 	}
 	p.playing, p.playKey, p.playID = track.ID, key, id
-	p.startedAt, p.length = p.clock(), 0
-	if _, length, err := tap.OpusInfo(clip.Data); err == nil {
-		p.length = length
-	}
 }
 
 func loops(track audio.Track) int {
 	if track.Loop {
-		// Even a pooled take loops, in case no tick comes to move it on.
 		return tap.Forever
 	}
 	return 0

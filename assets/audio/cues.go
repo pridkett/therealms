@@ -39,11 +39,20 @@ func readFile(name string) ([]byte, error) {
 	return embedded.ReadFile(name)
 }
 
-// Cue returns the supported 48 kHz mono representations for an effect cue.
-func Cue(id string) []door.AudioClip {
+// Cue returns the supported 48 kHz mono representations of an effect cue's
+// main take.
+func Cue(id string) []door.AudioClip { return CueTake(id, 0) }
+
+// CueTake is Cue for take n of the cue's pool, or the main take when that one
+// is missing or unreadable.
+func CueTake(id string, n int) []door.AudioClip {
 	base := id
 	if cue, ok := LoadScore().CueSpec(id); ok && cue.File != "" {
-		base = strings.TrimSuffix(cue.File, path.Ext(cue.File))
+		file := cue.File
+		if files := cue.Files(); n > 0 && n < len(files) {
+			file = files[n]
+		}
+		base = strings.TrimSuffix(file, path.Ext(file))
 	}
 	var out []door.AudioClip
 	for _, encoding := range []struct{ suffix, format string }{
@@ -53,6 +62,9 @@ func Cue(id string) []door.AudioClip {
 		if data, err := readFile(base + encoding.suffix); err == nil {
 			out = append(out, door.AudioClip{Format: encoding.format, SampleRate: 48000, Channels: 1, Data: data})
 		}
+	}
+	if len(out) == 0 && n > 0 {
+		return CueTake(id, 0)
 	}
 	return out
 }

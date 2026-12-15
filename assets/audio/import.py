@@ -10,15 +10,16 @@
          no seam, level to -20 dBFS active RMS, and encode Ogg Opus at
          48 kbps that fits the TAP music bus (at most 180 s, 1 MiB).
          --add puts the result in the track's pool of variants instead of
-         replacing its main file; the game crossfades between them.
-  drop   Remove a variant from a track's pool.
+         replacing its main file. The game picks a take each time the track
+         starts, and that take loops to itself.
+  drop   Remove a variant from a track's or an effect's pool.
   cue    Trim leading silence, cut to the score's duration (at most 2 s),
          level to -22 dBFS and write both TAP clip formats, Ogg Opus and raw
          s16le PCM.
-  sync   Make one entry's committed audio match its reviewed takes. A music
-         pool is its kept takes, best rated first, each cut at the loop points
-         mediagen found or you chose. An effect plays its best
-         kept take. mediagen runs this after each review (see studio.json)
+  sync   Make one entry's committed audio match its reviewed takes. Its pool
+         is its kept takes, best rated first, and the game rotates through
+         them. Looping music is cut at the loop points mediagen found or you
+         chose. mediagen runs this after each review (see studio.json)
          and passes the takes on stdin; `mediagen plan sync` runs it by hand.
 
 music and cue mark the entry "final" in score.json. Listen in the game before you
@@ -170,14 +171,14 @@ def score_text():
 
 
 def set_variants(ident, variants):
-    """Rewrite one track's "variants" list in place, keeping score.json's layout."""
+    """Rewrite one track's or cue's "variants" list in place, keeping score.json's layout."""
     path = HERE / "score.json"
     text = score_text()
     head = re.compile(r'(\{"id": "' + re.escape(ident) + r'", "file": "[^"]*",)( "variants": \[[^\]]*\],)?')
     listed = "" if not variants else ' "variants": [' + ", ".join(json.dumps(v) for v in variants) + "],"
     text, count = head.subn(lambda m: m.group(1) + listed, text, count=1)
     if not count:
-        raise Problem(f"could not find music {ident!r} in score.json to update its variants")
+        raise Problem(f"could not find {ident!r} in score.json to update its variants")
     path.write_text(text, encoding="utf-8")
 
 
@@ -194,8 +195,6 @@ def import_music(args, con):
     """Cut, seam, level and encode a music loop or stinger. Returns what was written."""
     track = entry("music", args.id)
     channels = 1 if args.mono else 2
-    if args.add and not track["loop"]:
-        raise Problem(f"{args.id} is a stinger", hint="only looping tracks rotate between variants")
     seconds, basis = music_length(args, track)
     if seconds > MAX_MUSIC_SECONDS:
         raise Problem(f"{seconds:.1f} s is longer than the {MAX_MUSIC_SECONDS} s music limit", hint="use fewer --bars or a shorter --length")
@@ -259,8 +258,9 @@ def import_music(args, con):
 
 
 def drop_variant(args, con):
-    """Remove variant N (music/<id>.N.opus) from a track's pool and delete its file."""
-    track = entry("music", args.id)
+    """Remove variant N (music/<id>.N.opus or sfx/<id>.N.opus) from a pool and delete its files."""
+    score = json.loads(score_text())
+    track = entry("cue" if any(c["id"] == args.id for c in score["cues"]) else "music", args.id)
     file = variant_file(track, args.number)
     variants = list(track.get("variants", []))
     if file not in variants:
@@ -268,6 +268,7 @@ def drop_variant(args, con):
     variants.remove(file)
     set_variants(args.id, variants)
     (HERE / file).unlink(missing_ok=True)
+    (HERE / file).with_suffix(".s16le").unlink(missing_ok=True)
     forget(file)
     result = {"kind": "drop", "id": args.id, "file": file, "pool": [track["file"], *variants]}
     con.ok(f"dropped {file}; {args.id} now has {len(result['pool'])} take(s)", **result)
@@ -288,7 +289,7 @@ def import_cue(args, con):
     n = len(samples)
     samples = [s * min(1.0, (n - 1 - i) / fade_out) for i, s in enumerate(samples)]
     samples = level(samples, -22, -3)
-    base = HERE / Path(args.to or cue["file"]).with_suffix("")
+    base = HERE / (args.to or cue["file"])  # with_suffix keeps the 2 in march.2.opus
     with con.working("encoding Ogg Opus and PCM"):
         encode(samples, 1, base.with_suffix(".opus"), "48k")
         base.with_suffix(".s16le").write_bytes(to_pcm(samples))
@@ -336,8 +337,7 @@ def sync(kind, ident, takes, options, con):
     """Make one entry's committed audio match its takes. Returns its files by take id.
 
     Files that none of these takes made (kept on another machine, or imported
-    by hand) stay: they remain in a music pool, and an effect keeps its file
-    until a take is kept."""
+    by hand) stay in the pool."""
     music = kind == "music"
     item = entry("music" if music else "cue", ident)
     record, name_of = read_record(), f"{kind}/{ident}"
@@ -346,10 +346,7 @@ def sync(kind, ident, takes, options, con):
     current = [item["file"], *item.get("variants", [])] if item.get("status") == "final" else []
     claimed = {c["file"] for c in made.values()}
     kept = sorted((t for t in takes if t["status"] == "keep"), key=lambda t: -t["rating"])
-    rotates = music and item["loop"]
-    if not rotates:
-        kept = kept[:1]  # effects and stingers play one take
-    unclaimed = [] if kept and not rotates else [f for f in current if f not in claimed]
+    unclaimed = [f for f in current if f not in claimed]
     pool = [item["file"], *(variant_file(item, n) for n in range(2, len(unclaimed) + len(kept) + 1))]
     pool = pool[: len(unclaimed) + len(kept)]
     moves = dict(zip(unclaimed, pool))
@@ -374,12 +371,14 @@ def sync(kind, ident, takes, options, con):
                 con.step(f"{ident}: importing {Path(take['path']).name} as {name}")
                 args = ["music" if music else "cue", ident, take["path"], "--start", str(take["start"]), "--no-score",
                         "--to", str(out), *options]
-                if rotates and take.get("end"):
+                if music and item["loop"] and take.get("end"):
                     args += ["--length", str(round(take["end"] - take["start"], 3))]
                 (import_music if music else import_cue)(parser().parse_args(args), con)
                 staged[name] = out
         for old, name in [*moves.items(), *((made[t["id"]]["file"], n) for t, n in plan if reusable(t))]:
             staged[name] = (HERE / old).rename(Path(tmp) / f"kept-{Path(name).name}")
+            if (HERE / old).with_suffix(".s16le").exists():
+                (HERE / old).with_suffix(".s16le").rename(staged[name].with_suffix(".s16le"))
         for old in {*current, *claimed}:
             (HERE / old).unlink(missing_ok=True)
             (HERE / old).with_suffix(".s16le").unlink(missing_ok=True)
@@ -399,8 +398,7 @@ def sync(kind, ident, takes, options, con):
                       "kind": kind, "tool": take["tool"], "model": take["model"], "prompt": take["prompt"],
                       "raw": f"raw/{kind}-{ident}-{Path(take['path']).name}", "raw_sha256": take["sha256"]})
     write_record({**record, "clips": clips})
-    if music:
-        set_variants(ident, pool[1:])
+    set_variants(ident, pool[1:])
     set_status(ident, "final" if pool else "placeholder")
     if not pool:
         importlib.import_module("placeholders").render_all({ident}, con)
@@ -448,8 +446,8 @@ def parser():
     cue.add_argument("--length", type=int, help="milliseconds to keep (default: the score's duration_ms, at most 2000)")
     cue.add_argument("--to", help="write this .opus file, and its .s16le, instead of the cue's own")
     cue.add_argument("--no-score", action="store_true", help="leave score.json alone (the caller manages it)")
-    drop = sub.add_parser("drop", help="remove a variant from a music track's pool")
-    drop.add_argument("id", help="track id, e.g. town")
+    drop = sub.add_parser("drop", help="remove a variant from a track's or an effect's pool")
+    drop.add_argument("id", help="track or cue id, e.g. town")
     drop.add_argument("number", type=int, help="the variant's number: 3 drops music/town.3.opus")
     sub.add_parser("sync", help="make an entry's audio match its takes, read from stdin (mediagen runs this)")
     return p

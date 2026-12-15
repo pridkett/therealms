@@ -59,8 +59,9 @@ repository. Rejected takes stay there.
 
 **The game's files** follow the reviews. After each change mediagen runs
 `import.py sync` with the entry's takes on stdin:
-- A looping track's pool is its kept takes, best rated first.
-- Effects and stingers play their best rated kept take.
+- The pool of a track or an effect is its kept takes, best rated first.
+- The game picks a take each time an effect plays or a track starts, never the
+  same one twice in a row. A looping track then loops to itself.
 - With nothing kept, the procedural placeholder comes back.
 - Files that came from somewhere else, such as a take kept on another
   machine, are left alone. Drop one from a pool with `import.py drop`.
