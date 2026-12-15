@@ -48,9 +48,11 @@ mediagen plan generate --kind music          # and fill them from the shell
 **On the page**, set how many usable takes each entry should have and press
 Generate. It shows the number of takes and the length of audio before it
 spends anything. You can listen and review while it runs. Each take can be
-kept, rejected or left for later, rated from 1 to 5 stars and, for music, given
-a loop start. "Generate another" edits a copy of the request, and "Save as this
-entry's settings" writes it back to studio.json.
+kept, rejected or left for later, and rated from 1 to 5 stars. mediagen finds
+where each piece of music can loop. "Hear the loop" plays the jump back, and
+"Start loop at ..." moves the beginning to where the player is. "Generate
+another" edits a copy of the request, and "Save as this entry's settings"
+writes it back to studio.json.
 
 **Takes** live in the mediagen library, under `therealms/`, not in this
 repository. Rejected takes stay there.

@@ -16,7 +16,8 @@
          level to -22 dBFS and write both TAP clip formats, Ogg Opus and raw
          s16le PCM.
   sync   Make one entry's committed audio match its reviewed takes. A music
-         pool is its kept takes, best rated first. An effect plays its best
+         pool is its kept takes, best rated first, each cut at the loop points
+         mediagen found or you chose. An effect plays its best
          kept take. mediagen runs this after each review (see studio.json)
          and passes the takes on stdin; `mediagen plan sync` runs it by hand.
 
@@ -357,7 +358,7 @@ def sync(kind, ident, takes, options, con):
     def reusable(take):
         # The hash catches a file that something else has replaced.
         clip = made.get(take["id"])
-        return clip and clip["start"] == take["start"] and digest(HERE / clip["file"]) == clip["sha256"]
+        return clip and all(clip.get(k, 0) == take.get(k, 0) for k in ("start", "end")) and digest(HERE / clip["file"]) == clip["sha256"]
 
     used = {take["id"]: name for take, name in plan}
     if (pool == current and all(a == b for a, b in moves.items()) and len(made) == len(plan)
@@ -373,6 +374,8 @@ def sync(kind, ident, takes, options, con):
                 con.step(f"{ident}: importing {Path(take['path']).name} as {name}")
                 args = ["music" if music else "cue", ident, take["path"], "--start", str(take["start"]), "--no-score",
                         "--to", str(out), *options]
+                if rotates and take.get("end"):
+                    args += ["--length", str(round(take["end"] - take["start"], 3))]
                 (import_music if music else import_cue)(parser().parse_args(args), con)
                 staged[name] = out
         for old, name in [*moves.items(), *((made[t["id"]]["file"], n) for t, n in plan if reusable(t))]:
@@ -392,7 +395,7 @@ def sync(kind, ident, takes, options, con):
         elif c["file"] in moves:  # made by a take that is not here
             clips.append({**c, "file": moves[c["file"]]})
     for take, name in plan:
-        clips.append({"file": name, "entry": name_of, "id": take["id"], "sha256": digest(HERE / name), "start": take["start"],
+        clips.append({"file": name, "entry": name_of, "id": take["id"], "sha256": digest(HERE / name), "start": take["start"], "end": take.get("end", 0),
                       "kind": kind, "tool": take["tool"], "model": take["model"], "prompt": take["prompt"],
                       "raw": f"raw/{kind}-{ident}-{Path(take['path']).name}", "raw_sha256": take["sha256"]})
     write_record({**record, "clips": clips})
