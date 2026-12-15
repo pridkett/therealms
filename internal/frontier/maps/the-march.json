@@ -1,0 +1,215 @@
+{
+  "schema": "realms.region-map.v1",
+  "id": "the-march",
+  "name": "The March",
+  "revision": 1,
+  "layout": "Flat-top hexes. Each row string is one map row read west to east; column c is q = origin.q + c, and r = origin.row + row - floor(q/2).",
+  "origin": {
+    "q": -24,
+    "row": -16
+  },
+  "terrain_key": {
+    ".": "plains",
+    ",": "farmland",
+    "n": "hills",
+    "^": "mountain",
+    "T": "woods",
+    "%": "wetland",
+    "~": "water"
+  },
+  "terrain": [
+    "^^^^^^^^^^^^^^^^^^^^^^^^nnn^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^nnn^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^nnn^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^nnn^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^nnnn^^^nnn^^^^^^^^^^^^^^nnn^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^nnnnnn^^nnn^^^^^^^^^^^^^nnnnn^n^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^nnnnnnnnnnnn^^^^^^^^^^^^nnnnnnnn^^^^^^^^^^^^^^^^nn",
+    "n^^^^^^nn^^^^^nnnTT.nnnnnnnn^^nnnn^^^^^nnnnnnnn^^^^^^^^^^nnnn^^^n",
+    "n^^^^nnnnnnnnnnnTTTT.nnnnnnnnnnnnnnnnnnnn.....nnn^^^^nnnnnnn^^^^^",
+    "nnnnnnnnnnnnnnnTTTTTT.nnnnnnnnnnnnnnnn.........nnnnTnnnnnnnn^^^^^",
+    "TnnnnnTTTTTnnTTTTTTTT.nnnnnnnnnnnnnnnn.........nnTTTTTnnnnnn^^^^^",
+    "TTTTTTTTTTTTTTTTTTTTTTTTnnnnnn..................nTTTTTnnnnnn^^^^^",
+    "TTTTTTTTTTTTTTTTTTTTTTTT.......TTT..............nnTTTnnnnnnn^^^^^",
+    "TTTTTTTTTTTTTTTTTTTTTTT,,,.....TTT..............nnTnnnnnnnnnnn^nn",
+    "TTTTTTTTTTTTTTTTTTTTT..,,,,,....T...............nnnnnnn^^^nnnnnnn",
+    "TTTTTTTTTTTTTTTTTTTTT...,,,,,..................nnnnnnnn^^^^^nnnnn",
+    "TTTTTTTTTTTTTTTTTTTTT...,,,,,........TTT.......nnnnnnn^^^^^^^nnnn",
+    "TTTTTTTTTTTTTTTTTTTT.,.,,,,,,,.,.,...TTT........nnnnnn^^^^^^^nnnn",
+    "TTTTTTTTT.T.TTTTTTT..,,,,,,,,,,,,TTT..T....T...nnnnnnn^^^^^^^nnnn",
+    "TTTTTTTTT...TTTTTTT...,,,,,,,,,,,TTT,,....TTT..nnnnnnnnn^^^^nnnnn",
+    "TTTTTTTT.....TTTTT....,,,,,,,,,,,,T,,,..........nnnnnnnnnnnnnnnnn",
+    "TTTTTTTTT...TTTTTT....,,,,,,,,,,,,,,,,.,,,.....TTTnnnnnnnnnnnnnnn",
+    "TTTTTTTTTTTTTTTTTTT.....,.....,.,..,,,,,,,,,...TTTnnnnnnnnnnnnnnn",
+    "TTTTTTTTTTTTTTTTTTT................,,,,,,,,,...nTnnnnnnnnnnnnnnnn",
+    "TTTTTTTTTTTTTTTTTTT................%,,,,,,,,,....nnnnTnnnnnnnnnnn",
+    "TTTTTTTTTTTTTTTTTTTnnn.n........%%%%%%,,,,,,,,,,...nTTTnnnnnnnnnn",
+    "TTT%T%%TTTTTTTTTTnnnnnnnnn.....%%%%%%%,,,,,,,,,,,,...nnnnnnnnnnnn",
+    "TTT%%%%%TTTTTTTTTnnnnnnnnn.....%%%%%%%..,,,,,,,,,,......nnnnnnnnn",
+    "TTT%%%%%TTTTTTTnnnnnnnnnnnn.TTT.%%%%%%.~.~~~...,,,.,.,.T.nnnnnnnn",
+    "TTTT%%%TTTTTTTTnnnnnnnnnnnn.TTT...%%%~~~~~~~~~.,,,,,,,TTT...nnnnn",
+    "TTTTTTTTTTTTTTTTnnnnnnnnnn..T.T....%%~~~~~~~~~..,,,,,,,,,,.....nn",
+    "TTTTTTTTTTTTTTTTnnnnnnnnn...........~~~~~~~~~~~...,,,,,,,,,,.....",
+    "TTTTTTTTTTTTTTTTT.nnnnn.............~~~~~~~~~~~.....,...,,,,,,...",
+    "TTTTTTTTTTTTTTTTT...................~~~~~~~~~~~.....,...,,,,,,,,.",
+    "TTTTTTTTTTTTTTTT.TTT.........TTT.....~~~~~~~~~~%.......,,,,,,,,,,",
+    "TTTTTTTTTTTTTTT..TTT.........TTT......~~~~~~~%%%....TTT.,,,,,,,,,",
+    "TTTTTTTTTTTTT.....T...........T........n~n~n.%%%....TTTTT...,,,,,",
+    ".......................................nnnnn...~....TTTTTTT...,,,",
+    "........................................n.n.~~~~~~~TTTTTTTTTT...,",
+    "...............~~.~~~.....................~~~~~~~~~~TTTTTTTTTTTT.",
+    "........~~~~.~.~~~~~~~...................~~~~~~~~~~~~~TTTTTTTTTTT",
+    "......~~~~~~~~~~~~~~~~~~.........~~~~~~~~~~~~~~~~~~~~~~~~~~~~TTTT",
+    ".....~~~~~~~~~~~~~~~~~~~~~.....~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~T",
+    "....~~~~~~~~~~~~~~~~~~~~~~~..~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+  ],
+  "area_key": {
+    "M": {
+      "name": "The March",
+      "about": "Farmland and meadow along the March road, held by the market towns."
+    },
+    "F": {
+      "name": "Harrow Fells",
+      "about": "A wall of mountains across the north, passable only at Crane's Notch."
+    },
+    "W": {
+      "name": "Wendhead",
+      "about": "Wet hill country below the fells where the River Wend rises."
+    },
+    "A": {
+      "name": "Ashenholt",
+      "about": "The old forest west of Westgate. The March ends at its eaves."
+    },
+    "S": {
+      "name": "Sallow Downs",
+      "about": "Bare chalk hills south of Stoneford, dotted with barrows."
+    },
+    "C": {
+      "name": "Shoal Sea",
+      "about": "Grey shallow water along the southern coast."
+    },
+    "E": {
+      "name": "Wendmouth Fens",
+      "about": "Reed beds and channels where the Wend slows toward the lake."
+    },
+    "G": {
+      "name": "Glassmere",
+      "about": "A long clear lake below the March road."
+    },
+    "R": {
+      "name": "Copperridge",
+      "about": "Rising hill country east of the Brannock, with old mine workings."
+    },
+    "O": {
+      "name": "Greenwold",
+      "about": "Deep south-eastern woods between the March road and the sea."
+    }
+  },
+  "areas": [
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "FFFFFFFFFFFFFFFFFFFFFFFWFWFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFRR",
+    "FFFFFFFFFFFFFFFFFAA.FFWWWWWWFFFFFFFFFFFFFFFFFFFFFFFFFFFFFRRRRRRRR",
+    "FFFFFFFFFFFFFFFFAAAA.WWWWWWWWWFFFFFFFFFFF.....FFRFFFFRRRRRRRRRRRR",
+    "FFFFFFFFFFFFFFFAAAAAA.WWWWWWWFFFFFFFFF.........FRRRRRRRRRRRRRRRRR",
+    "AFFFFFAAAAAFFAAAAAAAA.WWWWWWWFFFFFFFFF.........FRRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAAAAA..WWWFFF..................RRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAAAAA..........................RRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAAAAA.MMM......................RRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAAAA..MMMMM....................RRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAAAA.MMMMMMM..................RRRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAAAA.MMMMMMMM.................RRRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAAA.MMMMMMMMMMM.M..............RRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAA..MMMMMMMMMMMMMMM...........RRRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAA...MMMMMMMMMMMMMMMM.........RRRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAA....MMMMMMMMMMMMMMMM.M........RRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAA....MMMMMMMMMMMMMMMMMMMM.....RRRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAA.....MMM...M.MMMMMMMMMMMM...RRRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAA.............MMMMMMMMMMMM...RRRRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAA...............MEMMMMMMMMM....RRRRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAAAASSS.S........EEEEEEMMMMMMMMMM...RRRRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAASSSSSSSSS.....EEEEEEEMMMMMMMMMMMM...RRRRRRRRRRRR",
+    "AAAAAAAAAAAAAAAAASSSSSSSSS.....EEEEEEE..MMMMMMMMMMMM....RRRRRRRRR",
+    "AAAAAAAAAAAAAAASSSSSSSSSSSS.....EEEEEE.G.GGGMMMMMMMMMM.M.RRRRRRRR",
+    "AAAAAAAAAAAAAAASSSSSSSSSSSS.......EEEGGGGGGGGGMMMMMMMMMM....RRRRR",
+    "AAAAAAAAAAAAAAAASSSSSSSSSS.........EEGGGGGGGGG..MMMMMMMMMM.....RR",
+    "AAAAAAAAAAAAAAAASSSSSSSSS...........GGGGGGGGGGG...MMMMMMMMMM.....",
+    "AAAAAAAAAAAAAAAAA.SSSSS.............GGGGGGGGGGG.....MMMMMMMMMM...",
+    "AAAAAAAAAAAAAAAAA...................GGGGGGGGGGG.....MMMMMMMMMMMM.",
+    "AAAAAAAAAAAAAAAA.....................GGGGGGGGGGG......MMMMMMMMMMM",
+    "AAAAAAAAAAAAAAA.......................GGGGGGGGGG....OOO.MMMMMMMMM",
+    "AAAAAAAAAAAAA...........................G.G..GGG....OOOOO...MMMMM",
+    "...............................................C....OOOOOOO...MMM",
+    "............................................CCCCCCCOOOOOOOOOO...M",
+    "...............CC.CCC.....................CCCCCCCCCCOOOOOOOOOOOO.",
+    "........CCCC.C.CCCCCCC...................CCCCCCCCCCCCCOOOOOOOOOOO",
+    "......CCCCCCCCCCCCCCCCCC.........CCCCCCCCCCCCCCCCCCCCCCCCCCCCOOOO",
+    ".....CCCCCCCCCCCCCCCCCCCCC.....CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCO",
+    "....CCCCCCCCCCCCCCCCCCCCCCC..CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+  ],
+  "rivers": [
+    {
+      "name": "River Wend",
+      "course": [[0, -12], [0, -11], [0, -10], [0, -9], [1, -9], [1, -8], [1, -7], [1, -6], [1, -5], [1, -4], [2, -4], [3, -4], [3, -3], [3, -2], [2, -1], [2, 0], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [5, 3], [6, 3], [6, 4], [7, 4], [7, 5], [8, 5], [8, 6], [9, 6], [10, 5], [10, 6], [11, 6], [12, 6], [12, 7], [13, 7]]
+    },
+    {
+      "name": "Brannock",
+      "course": [[22, -22], [22, -21], [22, -20], [21, -19], [21, -18], [21, -17], [21, -16], [20, -15], [20, -14], [20, -13], [21, -13], [21, -12], [21, -11], [21, -10], [20, -9], [20, -8], [19, -7], [19, -6], [19, -5], [19, -4], [19, -3], [19, -2], [18, -1], [18, 0], [18, 1], [19, 1], [19, 2], [19, 3]]
+    },
+    {
+      "name": "Lowan",
+      "course": [[17, 11], [17, 12], [17, 13], [16, 14], [16, 15], [17, 15], [17, 16]]
+    }
+  ],
+  "places": [
+    {
+      "name": "Crane's Notch",
+      "at": [1, -15],
+      "about": "The only road-worthy gap in the Harrow Fells. Snow closes it some winters."
+    },
+    {
+      "name": "Wendhead Springs",
+      "at": [0, -12],
+      "about": "Cold springs under the fells where the River Wend begins."
+    },
+    {
+      "name": "Harl's Bridge",
+      "at": [18, 0],
+      "about": "A stone bridge carries the March road over the Brannock."
+    },
+    {
+      "name": "Hollin Keep",
+      "at": [-14, 11],
+      "about": "A roofless keep in a glade of Ashenholt. Nobody from Westgate goes there twice."
+    },
+    {
+      "name": "Blackwater Mire",
+      "at": [-19, 22],
+      "about": "Peat bog under the western trees. Lights are seen there at night."
+    },
+    {
+      "name": "The Anvil",
+      "at": [33, -15],
+      "about": "A flat-topped mountain over the Copperridge. Its smoke-stained face shows from the road."
+    },
+    {
+      "name": "Copperridge Minehead",
+      "at": [28, -12],
+      "about": "Cart ruts climb from the March road to an old copper working."
+    },
+    {
+      "name": "Wendmouth",
+      "at": [12, 6],
+      "about": "Where the River Wend loses itself in reeds before the Glassmere."
+    },
+    {
+      "name": "Lowan Narrows",
+      "at": [17, 12],
+      "about": "The Glassmere spills through a rocky throat into the Lowan."
+    }
+  ]
+}
