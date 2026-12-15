@@ -14,6 +14,7 @@ import (
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
@@ -309,7 +310,7 @@ func TestCampaignFirstWeekExactPartyExperienceAndGuildFees(t *testing.T) {
 			for i, scope := range scopes {
 				walkRecruitment(t, ctx, client, scope, "week-home-road", travel.Hex{Q: 2}, travel.Hex{Q: 1}, travel.Home)
 				if i > 0 {
-					walkRecruitment(t, ctx, client, scope, "week-ally-guild", travel.Hex{R: 1}, travel.Hex{R: 2}, travel.Hex{R: 3}, travel.Hex{R: 4})
+					walkRecruitment(t, ctx, client, scope, "week-ally-guild", frontier.Stoneford)
 				}
 				view := readInstruction(t, ctx, client, scope)
 				if view.Hall == nil || view.Hall.ID != scope.RulerID {

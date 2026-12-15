@@ -8,6 +8,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
@@ -71,13 +72,13 @@ func TestPersonalPactOfflineNoticeAndLiveFacilityAccess(t *testing.T) {
 	if access, err := client.AlliedAccess(ctx, visit); err != nil || access.Present || access.Chest || access.Temple {
 		t.Fatalf("pact granted access remotely: %+v, %v", access, err)
 	}
-	for i := 1; i <= 4; i++ {
+	for i, at := range testRoute(visitor.WorldID, travel.Home, frontier.Stoneford) {
 		position, err := client.Travel(ctx, visitor)
 		if err != nil {
 			t.Fatal(err)
 		}
 		_, err = client.MoveOverland(ctx, world.TravelMove{
-			Scope: visitor, CommandID: "visit-" + strconv.Itoa(i), Revision: position.Location.Revision, To: travel.Hex{R: i},
+			Scope: visitor, CommandID: "visit-" + strconv.Itoa(i), Revision: position.Location.Revision, To: at,
 		})
 		if err != nil {
 			t.Fatal(err)

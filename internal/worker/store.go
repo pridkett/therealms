@@ -77,7 +77,7 @@ var migrations = []string{`
 		receipt BLOB NOT NULL,
 		PRIMARY KEY (world_id, ruler_id, command_id),
 		FOREIGN KEY (world_id, ruler_id) REFERENCES rulers(world_id, ruler_id)
-	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration, westgateMigration, founderMigration, observationMigration, travelMigration, dungeonMigration, frontierMigration, artMigration, westgateMailMigration, campMigration, socialMigration, rendezvousMigration, westgateClaimsMigration, sharedWestgateMigration, townMigration, missionBoardMigration, jointCampMigration, caravanMigration, outpostMigration, contentMigration, battleClockMigration, armyMigration, orchardMigration, armyBattleMigration, recruitmentMigration, duelMigration, convoyMigration, orchardObservationMigration, westgateTrapMigration, equipmentMigration, siegeMigration, chestMigration, signatureMigration, civicMigration, courtMigration, operatorDayMigration, frontierAmbushMigration, realmConfigurationMigration, sessionResumeMigration, wildernessExposureMigration, frontierVisitMigration, signaturePackMigration, marketPackMigration}
+	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration, westgateMigration, founderMigration, observationMigration, travelMigration, dungeonMigration, frontierMigration, artMigration, westgateMailMigration, campMigration, socialMigration, rendezvousMigration, westgateClaimsMigration, sharedWestgateMigration, townMigration, missionBoardMigration, jointCampMigration, caravanMigration, outpostMigration, contentMigration, battleClockMigration, armyMigration, orchardMigration, armyBattleMigration, recruitmentMigration, duelMigration, convoyMigration, orchardObservationMigration, westgateTrapMigration, equipmentMigration, siegeMigration, chestMigration, signatureMigration, civicMigration, courtMigration, operatorDayMigration, frontierAmbushMigration, realmConfigurationMigration, sessionResumeMigration, wildernessExposureMigration, frontierVisitMigration, signaturePackMigration, marketPackMigration, mapScaleMigration}
 
 func openStore(ctx context.Context, path, worldID string) (*store, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
@@ -126,6 +126,9 @@ func (s *store) migrate(ctx context.Context) error {
 			return fmt.Errorf("migrate world to version %d: %w", version+1, err)
 		}
 		version++
+	}
+	if err := rescaleWorldHexes(ctx, tx); err != nil {
+		return fmt.Errorf("move saved hexes onto the larger March map: %w", err)
 	}
 	if version != previousVersion {
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", version)); err != nil {

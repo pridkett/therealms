@@ -12,6 +12,7 @@ import (
 
 	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/founder"
+	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
@@ -107,7 +108,7 @@ func TestIllusionistRetainsLearnedMagicAndNeedsAnAccessibleMatchingSchool(t *tes
 	if err := client.EndSession(ctx, ally); err != nil {
 		t.Fatal(err)
 	}
-	walkRecruitment(t, ctx, client, learner, "go-to-school", travel.Hex{R: 1}, travel.Hex{R: 2}, travel.Hex{R: 3}, travel.Hex{R: 4})
+	walkRecruitment(t, ctx, client, learner, "go-to-school", frontier.Stoneford)
 	before := readInstruction(t, ctx, client, learner)
 	if before.Hall == nil || before.Hall.ID != ally.RulerID || before.Lessons[0].Tuition != 150 || len(before.Lessons[0].Inductions) != 1 {
 		t.Fatalf("offline allied guild did not supply its own school and normal tuition: %+v", before)
