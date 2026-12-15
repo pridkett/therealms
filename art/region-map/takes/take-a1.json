@@ -1,0 +1,46 @@
+{
+  "created": "2026-12-15T16:14:40-05:00",
+  "file": "take-a1.png",
+  "library": {
+    "group": "the-march-painted-map",
+    "status": "candidate",
+    "tags": [
+      "therealms",
+      "map"
+    ],
+    "title": "The March painted map A"
+  },
+  "request": {
+    "images": [
+      "art/region-map/the-march-seed.png"
+    ],
+    "model": "openai/gpt-image-2.6-sunburst",
+    "n": 2,
+    "output_format": "png",
+    "prompt": "Repaint this flat-color layout as a finished, full-color hand-painted watercolor fantasy map of an original borderland, seen from above, same framing and scale. Keep every coastline, lake, river, forest edge, hill country and mountain range exactly where the layout puts it; the layout's colors mean: grey = high mountains, tan = hills, dark green = forest, light green = meadow, gold = farmland, grey-green = fen and marsh, blue = lake and sea, thin blue lines = rivers, thin brown lines = roads, black squares = towns. Turn the stepped hexagon edges into natural organic shapes. Paint the mountains as finely detailed watercolor-and-ink peaks with snowy tops, ridgelines and cast shadows, overlapping in rows; foothills as soft rounded rises. Forests as dense clustered tree crowns with darker edges. Where the western river meets the lake, paint a branching river delta with several channels, reed islands and sandbars; the grey-green areas become reed fens with pools. Farmland as a patchwork of small golden and green fields with hedgerows. Roads as thin winding earth tracks that follow the brown lines but curve naturally. At each black square paint a town drawn larger than life, about three times the size of the square: clustered red and slate roofs, a church tower, walls on the biggest; the westernmost town is a fortified river-ford town. A small stone bridge where the main road crosses the eastern river. A pale sandy coast with surf lines and shoals along the south sea, a few tiny fishing boats. Soft paper texture, warm light from the upper left, gentle washes with crisp ink detail. No text, no labels, no letters, no compass rose, no hex grid, no border or frame.",
+    "quality": "high",
+    "size": "1536x1024"
+  },
+  "response": {
+    "background": "opaque",
+    "format": "png",
+    "model": "gpt-image-2.6-sunburst",
+    "quality": "high",
+    "requested": "openai/gpt-image-2.6-sunburst",
+    "size": "1536x1024",
+    "usage": {
+      "input_tokens": 3818,
+      "input_tokens_details": {
+        "image_tokens": 3072,
+        "text_tokens": 746
+      },
+      "output_tokens": 2744,
+      "output_tokens_details": {
+        "image_tokens": 2744,
+        "text_tokens": 0
+      },
+      "total_tokens": 6562
+    }
+  },
+  "tool": "image_edit"
+}
