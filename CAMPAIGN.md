@@ -123,7 +123,7 @@ such as “On the road to Old March Market to collect 3 timber. Arrives Fri
 6 PM.” Places are named, not numbered: home, landmarks, markets, trading
 partners, or “open country 3 hexes south-east of Westgate Ford.”
 
-Old March Market is on the east road, nine hexes from Westgate Ford.
+Old March Market is on the east road, eighteen hexes from Westgate Ford.
 Maud Penhallow keeps its tally-board. Visiting or surveying the market
 puts it in Routes, and a party standing there can **Visit Old March
 Market** straight from the overland map. The stalls list each good with
@@ -140,9 +140,9 @@ market. Selling is also one trip: the wagon carries goods from home to a
 standing bid and comes back empty. The confirmation shows the total gold
 and the round-trip time before anything moves.
 
-The March road grows another market every 24 hexes east: March Market
-2 at 24,0, March Market 3 at 48,0 and so on, each with a temple four hexes
-south at the end of a short spur. Each is a real neutral market
+The March road grows another market every 48 hexes east: March Market
+2 at 48,0, March Market 3 at 96,0 and so on, each with a temple six hexes
+north at the end of a short spur. Each is a real neutral market
 with its own factor, seeded stock and a specialty in turn (timber, stone,
 grain). A hub sells its specialty a gold cheaper and will not buy it, and
 pays a gold more for the good it wants, so hauling between hubs is a slow

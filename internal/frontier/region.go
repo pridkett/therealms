@@ -38,11 +38,11 @@ type Region struct {
 }
 
 // HubSpacing is how far apart the market hubs on the east road stand. Hub n
-// (n >= 2) is March Market n at (HubSpacing*(n-1), 0), with its temple
-// HubTempleR hexes south at the end of a short spur.
+// (n >= 2) is March Market n at (HubSpacing*(n-1), 0), with its temple at
+// r = HubTempleR, six hexes north, at the end of a short spur.
 const (
-	HubSpacing = 24
-	HubTempleR = 4
+	HubSpacing = 48
+	HubTempleR = -6
 )
 
 // IsHub reports whether q is the column of a road hub past the Old March
@@ -50,10 +50,10 @@ const (
 func IsHub(q int) bool { return q >= HubSpacing && q%HubSpacing == 0 }
 
 var (
-	Market    = travel.Hex{Q: 9, R: -1}
-	Temple    = travel.Hex{Q: -5, R: 9}
+	Market    = travel.Hex{Q: 18, R: -4}
+	Temple    = travel.Hex{Q: -10, R: 18}
 	Westgate  = travel.Hex{}
-	Stoneford = travel.Hex{Q: 3, R: 7}
+	Stoneford = travel.Hex{Q: 6, R: 14}
 	signposts = map[travel.Hex]Tile{
 		Market:           {Service: "market", Landmark: "Old March Market", Road: true, Terrain: "farmland"},
 		Temple:           {Service: "temple", Landmark: "Lantern Abbey", Road: true, Terrain: "farmland"},
@@ -104,7 +104,7 @@ func (r Region) At(at travel.Hex) Tile {
 // March road carries on along r = 0, and every road hub has a spur to its
 // temple.
 func establishedRoad(at travel.Hex) bool {
-	if IsHub(at.Q) && at.R > 0 && at.R < HubTempleR {
+	if IsHub(at.Q) && at.R*HubTempleR > 0 && abs(at.R) < abs(HubTempleR) {
 		return true
 	}
 	if March.Contains(at) {
@@ -211,7 +211,7 @@ func (r Region) Offers(claimed []travel.Hex) []Offer {
 			hub = travel.Hex{Q: index * HubSpacing}
 		}
 		var offers []Offer
-		for at, marketDistance := range r.Distances(hub, 16) {
+		for at, marketDistance := range r.Distances(hub, 32) {
 			if !seen[at] {
 				if candidate, ok := r.validOffer(at, marketDistance, claimed); ok {
 					offers = append(offers, candidate)

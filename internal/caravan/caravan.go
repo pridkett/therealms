@@ -91,12 +91,16 @@ type Wagon struct {
 	Voyage        *outpost.Voyage `json:"settlement_voyage,omitempty"`
 }
 
+// MaxPathHexes is the longest route a wagon takes in one order, counting the
+// hex it leaves from. It reaches the second March hub with room to wind.
+const MaxPathHexes = 129
+
 func (w Wagon) Ready(at travel.Hex) bool {
 	return w.Battle == "" && w.Next.IsZero() && w.Cargo.Units == 0 && w.Voyage == nil && w.SeizedFreight == (town.Goods{}) && w.At == at && w.Phase == Available
 }
 
 func (w *Wagon) Dispatch(phase Phase, path []travel.Hex, now time.Time, region frontier.Region) error {
-	if len(path) < 2 || len(path) > 33 || path[0] != w.At {
+	if len(path) < 2 || len(path) > MaxPathHexes || path[0] != w.At {
 		return ErrRoute
 	}
 	for i := 1; i < len(path); i++ {

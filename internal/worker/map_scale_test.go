@@ -25,6 +25,7 @@ func TestSavedHexesMoveOntoTheLargerMarch(t *testing.T) {
 		`INSERT INTO spots VALUES ('a',1,0),('a',2,0),('a',4,0),('a',0,4),('a',0,2),('a',12,2),('a',-3,5),('a',5,1)`,
 		`INSERT INTO papers VALUES ('w', CAST('{"home":{"q":0,"r":4},"route":[{"q":3,"r":0},{"q":4,"r":0},{"q":5,"r":1}],"at_ns":1765281600000000001,"label":"q"}' AS BLOB), '{"q":4,"r":0,"x":1}')`,
 		mapScaleMigration,
+		townMoveMigration,
 	} {
 		if _, err := db.ExecContext(ctx, statement); err != nil {
 			t.Fatal(err)
@@ -34,7 +35,7 @@ func TestSavedHexesMoveOntoTheLargerMarch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rescaleWorldHexes(ctx, tx); err != nil {
+	if err := moveWorldHexes(ctx, tx); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -68,7 +69,7 @@ func TestSavedHexesMoveOntoTheLargerMarch(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT document, note FROM papers`).Scan(&document, &note); err != nil {
 		t.Fatal(err)
 	}
-	const wantDocument = `{"at_ns":1765281600000000001,"home":{"q":3,"r":7},"label":"q","route":[{"q":3,"r":0},{"q":9,"r":-1},{"q":10,"r":2}]}`
+	const wantDocument = `{"at_ns":1765281600000000001,"home":{"q":6,"r":14},"label":"q","route":[{"q":3,"r":0},{"q":18,"r":-4},{"q":10,"r":2}]}`
 	if string(document) != wantDocument {
 		t.Fatalf("document = %s\nwant       %s", document, wantDocument)
 	}
@@ -76,7 +77,7 @@ func TestSavedHexesMoveOntoTheLargerMarch(t *testing.T) {
 		t.Fatalf("an object that is not a hex changed: %s", note)
 	}
 	var pending int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE name='map_scale_pending'`).Scan(&pending); err != nil || pending != 0 {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE name LIKE '%_pending'`).Scan(&pending); err != nil || pending != 0 {
 		t.Fatalf("the migration marker stayed behind: %d, %v", pending, err)
 	}
 }

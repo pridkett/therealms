@@ -288,6 +288,13 @@ func (m overlandMap) moveFocus(cursor *overlandCursor, frame overlandFrame, key 
 	case door.KeyRight:
 		deltas = []travel.Hex{{Q: 1, R: -1}, {Q: 1}}
 	}
+	if m.paintedOverview(*cursor) {
+		// The painted atlas is wider than the chart: arrows pan it.
+		center, delta := cursor.chartCenter(m.view.Location.Hex.At), deltas[0]
+		cursor.center = travel.Hex{Q: center.Q + paintedPanStep*delta.Q, R: center.R + paintedPanStep*delta.R}
+		cursor.focused = true
+		return true
+	}
 	if cursor.scale == overlandSurveyed {
 		center := cursor.chartCenter(m.view.Location.Hex.At)
 		delta := deltas[0]
@@ -332,6 +339,7 @@ func (m overlandMap) activate(cursor *overlandCursor, key door.Key) (door.Key, b
 		}
 		cursor.scale, cursor.homeward = overlandOverview, true
 		cursor.focus(m.view.Home.At)
+		cursor.center = m.view.Home.At
 		return 0, true
 	case 'P':
 		if cursor.scale == overlandOverview {
@@ -450,18 +458,31 @@ func (m overlandMap) dragInput(viewport screen.CanvasViewport, frame overlandFra
 		if pt, valid := viewport.Point(x, y); valid {
 			if at, hit := frame.hexAt(pt); hit {
 				m.selectHex(cursor, at)
+				if cursor.scale == overlandOverview {
+					// A click without a drag zooms in, as on the hex overview.
+					cursor.scale, cursor.center = overlandSurveyed, at
+				}
 				return 0, true, true
 			}
 		}
 		return 0, false, true
 	}
-	if x, y, wheel, click := key.Mouse(); click && wheel == 0 && cursor.scale == overlandSurveyed {
+	if x, y, wheel, click := key.Mouse(); click && wheel == 0 && (cursor.scale == overlandSurveyed || m.paintedOverview(*cursor)) {
 		if pt, valid := viewport.Point(x, y); valid && pt.In(frame.chart) {
 			cursor.drag = &overlandDrag{start: pt, center: cursor.chartCenter(m.view.Location.Hex.At)}
 			return 0, false, true
 		}
 	}
 	return 0, false, false
+}
+
+// paintedPanStep is how many hexes an arrow key pans the painted overview.
+const paintedPanStep = 12
+
+// paintedOverview reports whether the chart shows the painted atlas, which
+// pans like the surveyed view instead of showing everything at once.
+func (m overlandMap) paintedOverview(cursor overlandCursor) bool {
+	return cursor.scale == overlandOverview && loadPaintedMap() != nil && frontier.March.Contains(m.view.Location.Hex.At)
 }
 
 func (m overlandMap) canMove(cost int) bool {

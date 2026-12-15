@@ -35,7 +35,7 @@ func TestBuiltInMapChecksCleanAndDrawsAGuide(t *testing.T) {
 
 func TestDeriveFromTheMapsOwnLayoutChangesNothing(t *testing.T) {
 	seed := filepath.Join(t.TempDir(), "seed.png")
-	if err := runMap([]string{"guide", "--size", "1536x1024", "--grid=false", "--bare", "--out", seed}); err != nil {
+	if err := runMap([]string{"guide", "--size", "3072x2048", "--grid=false", "--bare", "--out", seed}); err != nil {
 		t.Fatal(err)
 	}
 	f, err := os.Open(seed)
