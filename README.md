@@ -29,3 +29,11 @@ other take adds the `all` text and the sheet's own text from
 `kit/prompt-extra.json`.
 
 Kept takes: 00-2, 01-4, 02-1, 10-2, 11-1, 12-2, 20-1, 21-1, 22-2.
+
+## Touch-ups
+
+Three details were repainted and blended in: the inland delta on the
+eastern river (12/22), the shifted temple town (12) and the missing river
+by Westgate (11). `touchups/` has the sketches and takes,
+`kit/touchup-prompts.json` the prompts. `uv run kit/touchup.py` applies
+them to the original sheets in `sheets/before-touchup/`; run compose after.
