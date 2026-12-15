@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -352,6 +353,7 @@ func (s *store) processRollovers(ctx context.Context, tx *sql.Tx, calendar *worl
 		}); err != nil {
 			return err
 		}
+		slog.Info("board day rollover", "world", s.worldID, "board_day", calendar.BoardDay)
 	}
 	return nil
 }
