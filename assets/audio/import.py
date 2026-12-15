@@ -15,9 +15,10 @@
   cue    Trim leading silence, cut to the score's duration (at most 2 s),
          level to -22 dBFS and write both TAP clip formats, Ogg Opus and raw
          s16le PCM.
-  sync   Make the committed audio match the takes reviewed in studio.py:
-         a music pool is its accepted takes, best rated first, and an effect
-         plays its best accepted take. studio.py runs this after each change.
+  sync   Make one entry's committed audio match its reviewed takes. A music
+         pool is its kept takes, best rated first. An effect plays its best
+         kept take. mediagen runs this after each review (see studio.json)
+         and passes the takes on stdin; `mediagen plan sync` runs it by hand.
 
 music and cue mark the entry "final" in score.json. Listen in the game before you
 commit (AUDIO-DIRECTION.md, Review checklist).
@@ -27,7 +28,6 @@ commit (AUDIO-DIRECTION.md, Review checklist).
     assets/audio/import.py drop town 3                               # remove music/town.3.opus
     assets/audio/import.py music victory ~/Downloads/fanfare.wav --length 7.5
     assets/audio/import.py cue blade-hit ~/Downloads/blade.mp3
-    assets/audio/import.py sync hub                                  # or every entry, with no ids
     assets/audio/import.py --json cue blade-hit take.opus   # one JSON document, for agents
 
 Runs with uv (`uv run --script`, or directly thanks to the header above) or
@@ -40,7 +40,6 @@ import hashlib
 import importlib
 import json
 import math
-import os
 import re
 import shutil
 import struct
@@ -247,6 +246,8 @@ def import_music(args, con):
         variants.append(str(out.relative_to(HERE)))
         set_variants(args.id, variants)
     was = track["status"] if args.no_score else mark_final("music", args.id)
+    if not args.no_score:
+        forget(shown(out))
     result = {"kind": "music", "id": args.id, "file": shown(out), "seconds": round(seconds, 3),
               "pool": [track["file"], *variants], "added": bool(args.add),
               "channels": channels, "bytes": out.stat().st_size, "bitrate": bitrate, "loop": bool(track["loop"]),
@@ -266,6 +267,7 @@ def drop_variant(args, con):
     variants.remove(file)
     set_variants(args.id, variants)
     (HERE / file).unlink(missing_ok=True)
+    forget(file)
     result = {"kind": "drop", "id": args.id, "file": file, "pool": [track["file"], *variants]}
     con.ok(f"dropped {file}; {args.id} now has {len(result['pool'])} take(s)", **result)
     return result
@@ -290,6 +292,8 @@ def import_cue(args, con):
         encode(samples, 1, base.with_suffix(".opus"), "48k")
         base.with_suffix(".s16le").write_bytes(to_pcm(samples))
     was = cue["status"] if args.no_score else mark_final("cue", args.id)
+    if not args.no_score:
+        forget(shown(base.with_suffix(".opus")))
     files = [shown(base.with_suffix(x)) for x in (".opus", ".s16le")]
     result = {"kind": "cue", "id": args.id, "files": files, "milliseconds": n * 1000 // RATE,
               "onset_ms": round(first * 1000 / RATE, 1), "status": "final", "was": was}
@@ -299,80 +303,79 @@ def import_cue(args, con):
 
 # ── reviewed takes ───────────────────────────────────────────────────────────
 #
-# studio.py keeps each generated take beside a JSON sidecar whose "review" holds
-# {"status", "rating", "start"}. sync adds "game": {"file", "start", "sha256"} to the takes
-# it puts into the game, so it can tell its own files from ones it must not touch.
+# `mediagen help plans` describes the document sync reads. takes.json records
+# which take each generated file came from. It is in mediagen's manifest
+# format, so `mediagen lib pack` can archive the originals.
 
-def studio():
-    """studio.json and the directory its takes live in."""
-    manifest = json.loads((HERE / "studio.json").read_text(encoding="utf-8"))
-    takes = Path(os.environ.get("STUDIO_TAKES_DIR") or HERE / manifest["takes"]).expanduser().resolve()
-    return manifest, takes
+RECORD = HERE / "takes.json"
 
 
-def reviewed_takes(folder):
-    """Every take that has a sidecar, oldest first, as (audio path, sidecar path, sidecar)."""
-    takes = []
-    for side in folder.glob("take-*.json"):
-        audio = [f for f in folder.glob(side.stem + ".*") if f.suffix != ".json"]
-        if audio:
-            takes.append((audio[0], side, json.loads(side.read_text(encoding="utf-8"))))
-    return sorted(takes, key=lambda t: int(t[1].stem.split("-")[1]))
+def read_record():
+    return json.loads(RECORD.read_text(encoding="utf-8")) if RECORD.exists() else {"clips": []}
+
+
+def write_record(record):
+    record["clips"].sort(key=lambda c: c["file"])
+    RECORD.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def forget(file):
+    """Drop a file's record, because something other than a take replaced it."""
+    record = read_record()
+    clips = [c for c in record["clips"] if c["file"] != file]
+    if len(clips) != len(record["clips"]):
+        write_record({**record, "clips": clips})
 
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
-def sync(kind, ident, folder, options, con):
-    """Make one entry's committed audio match its reviewed takes.
+def sync(kind, ident, takes, options, con):
+    """Make one entry's committed audio match its takes. Returns its files by take id.
 
-    Files that no take here claims (accepted on another machine, or imported
-    by hand) are kept: they stay in a music pool, and an effect keeps its file
-    until a take is accepted."""
+    Files that none of these takes made (kept on another machine, or imported
+    by hand) stay: they remain in a music pool, and an effect keeps its file
+    until a take is kept."""
     music = kind == "music"
     item = entry("music" if music else "cue", ident)
-    takes = reviewed_takes(folder)
-    final = item.get("status") == "final"
-    current = [item["file"], *item.get("variants", [])] if final else []
-    claimed = {side["game"]["file"] for _, _, side in takes if side.get("game")}
-    accepted = [t for t in takes if t[2].get("review", {}).get("status") == "accepted"]
-    accepted.sort(key=lambda t: -t[2]["review"].get("rating", 0))
-    if music and not item["loop"] or not music:
-        accepted = accepted[:1]  # effects and stingers play one take
-    unclaimed = [f for f in current if f not in claimed]
-    if accepted and not (music and item["loop"]):
-        unclaimed = []
-    pool = [item["file"], *(variant_file(item, n) for n in range(2, len(unclaimed) + len(accepted) + 1))]
-    pool = pool[: len(unclaimed) + len(accepted)]
-    want = dict(zip(unclaimed, pool))
-    plan = list(zip(accepted, pool[len(unclaimed):]))
+    record, name_of = read_record(), f"{kind}/{ident}"
+    known = {t["id"] for t in takes}
+    made = {c["id"]: c for c in record["clips"] if c["entry"] == name_of and c["id"] in known}
+    current = [item["file"], *item.get("variants", [])] if item.get("status") == "final" else []
+    claimed = {c["file"] for c in made.values()}
+    kept = sorted((t for t in takes if t["status"] == "keep"), key=lambda t: -t["rating"])
+    rotates = music and item["loop"]
+    if not rotates:
+        kept = kept[:1]  # effects and stingers play one take
+    unclaimed = [] if kept and not rotates else [f for f in current if f not in claimed]
+    pool = [item["file"], *(variant_file(item, n) for n in range(2, len(unclaimed) + len(kept) + 1))]
+    pool = pool[: len(unclaimed) + len(kept)]
+    moves = dict(zip(unclaimed, pool))
+    plan = list(zip(kept, pool[len(unclaimed):]))
 
-    def start(side):
-        return side.get("review", {}).get("start", 0.0)
+    def reusable(take):
+        # The hash catches a file that something else has replaced.
+        clip = made.get(take["id"])
+        return clip and clip["start"] == take["start"] and digest(HERE / clip["file"]) == clip["sha256"]
 
-    def reusable(side):
-        # The hash catches a file swapped underneath us, as switching branches does.
-        game = side.get("game")
-        return game and game["start"] == start(side) and digest(HERE / game["file"]) == game.get("sha256")
-
-    if (pool == current and all(a == b for a, b in want.items())
-            and all(reusable(side) and side["game"]["file"] == name for (_, _, side), name in plan)
-            and len(claimed) == len(plan)):
-        return {"id": ident, "changed": False, "pool": pool}
+    used = {take["id"]: name for take, name in plan}
+    if (pool == current and all(a == b for a, b in moves.items()) and len(made) == len(plan)
+            and all(reusable(take) and made[take["id"]]["file"] == name for take, name in plan)):
+        return used
 
     # Encode what is new first, so a failed import leaves the game as it was.
     with tempfile.TemporaryDirectory(dir=HERE, prefix=".sync-") as tmp:
         staged = {}
-        for (audio, _, side), name in plan:
-            if not reusable(side):
+        for take, name in plan:
+            if not reusable(take):
                 out = Path(tmp) / Path(name).name
-                con.step(f"{ident}: importing {audio.name} as {name}")
-                args = ["music" if music else "cue", ident, str(audio), "--start", str(start(side)), "--no-score",
+                con.step(f"{ident}: importing {Path(take['path']).name} as {name}")
+                args = ["music" if music else "cue", ident, take["path"], "--start", str(take["start"]), "--no-score",
                         "--to", str(out), *options]
                 (import_music if music else import_cue)(parser().parse_args(args), con)
                 staged[name] = out
-        for old, name in [*want.items(), *((s["game"]["file"], n) for (_, _, s), n in plan if reusable(s))]:
+        for old, name in [*moves.items(), *((made[t["id"]]["file"], n) for t, n in plan if reusable(t))]:
             staged[name] = (HERE / old).rename(Path(tmp) / f"kept-{Path(name).name}")
         for old in {*current, *claimed}:
             (HERE / old).unlink(missing_ok=True)
@@ -382,38 +385,37 @@ def sync(kind, ident, folder, options, con):
             if source.with_suffix(".s16le").exists():
                 source.with_suffix(".s16le").rename((HERE / name).with_suffix(".s16le"))
 
-    playing = {str(path): name for (_, path, _), name in plan}
-    for _, path, side in takes:
-        name = playing.get(str(path))
-        game = {"file": name, "start": start(side), "sha256": digest(HERE / name)} if name else None
-        if side.get("game") != game:
-            side["game"] = game
-            path.write_text(json.dumps(side, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    clips = []
+    for c in record["clips"]:
+        if c["entry"] != name_of:
+            clips.append(c)
+        elif c["file"] in moves:  # made by a take that is not here
+            clips.append({**c, "file": moves[c["file"]]})
+    for take, name in plan:
+        clips.append({"file": name, "entry": name_of, "id": take["id"], "sha256": digest(HERE / name), "start": take["start"],
+                      "kind": kind, "tool": take["tool"], "model": take["model"], "prompt": take["prompt"],
+                      "raw": f"raw/{kind}-{ident}-{Path(take['path']).name}", "raw_sha256": take["sha256"]})
+    write_record({**record, "clips": clips})
     if music:
         set_variants(ident, pool[1:])
     set_status(ident, "final" if pool else "placeholder")
     if not pool:
         importlib.import_module("placeholders").render_all({ident}, con)
-    con.ok(f"{ident} plays {', '.join(pool) or 'its placeholder'}")
-    return {"id": ident, "changed": True, "pool": pool}
+    return used
 
 
-def sync_all(args, con):
-    manifest, takes = studio()
-    known = {e["id"]: (g["kind"], e) for g in manifest["groups"] for e in g["entries"]}
-    unknown = [i for i in args.ids if i not in known]
-    if unknown:
-        raise Problem(f"no entry {', '.join(unknown)} in studio.json")
-    results = []
-    for ident in args.ids or known:
-        kind, e = known[ident]
-        results.append(sync(kind, ident, takes / kind / ident, e.get("import", []), con))
-    changed = [r for r in results if r["changed"]]
-    if len(results) == 1:
-        summary = f"{results[0]['id']} plays {', '.join(results[0]['pool']) or 'its placeholder'}"
+def sync_stdin(con):
+    if sys.stdin.isatty():
+        raise Problem("sync reads a document from mediagen", hint="run `mediagen plan sync`, or keep a take in `mediagen serve`")
+    doc = json.load(sys.stdin)
+    used = sync(doc["kind"], doc["id"], doc["takes"], doc["entry"].get("import", []), con)
+    item = entry("music" if doc["kind"] == "music" else "cue", doc["id"])
+    files = [item["file"], *item.get("variants", [])] if item["status"] == "final" else []
+    summary = f"{doc['id']} plays {', '.join(files) or 'its placeholder'}"
+    if con.json:
+        con.emit({"ok": True, "command": con.command, "summary": summary, "used": used, "events": con.events})
     else:
-        summary = f"{len(changed)} of {len(results)} entries changed."
-    con.done(summary, entries=results if args.ids else changed)
+        con.done(summary)
 
 
 def parser():
@@ -446,8 +448,7 @@ def parser():
     drop = sub.add_parser("drop", help="remove a variant from a music track's pool")
     drop.add_argument("id", help="track id, e.g. town")
     drop.add_argument("number", type=int, help="the variant's number: 3 drops music/town.3.opus")
-    s = sub.add_parser("sync", help="make the committed audio match the takes reviewed in studio.py")
-    s.add_argument("ids", nargs="*", help="entry ids (default: all of them)")
+    sub.add_parser("sync", help="make an entry's audio match its takes, read from stdin (mediagen runs this)")
     return p
 
 
@@ -457,8 +458,7 @@ def main(argv=None):
 
     def body():
         if args.kind == "sync":
-            con.title("Syncing the score with reviewed takes")
-            sync_all(args, con)
+            sync_stdin(con)
             return
         if args.kind == "drop":
             con.title(f"Dropping variant {args.number} of {args.id}")

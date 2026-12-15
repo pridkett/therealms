@@ -1,6 +1,6 @@
 # The Realms sound cues
 
-The [audio direction](../../AUDIO-DIRECTION.md) explains the whole score. It covers the music loops in `music/`, the effect cues in `sfx/`, and [score.json](score.json), which maps scenes and events to them. It also covers how [studio.py](studio.py) generates recordings from the prompts in [studio.json](studio.json), and how [import.py](import.py) replaces the procedural stand-ins made by [placeholders.py](placeholders.py). The rest of this file covers the six original pump-house and example cues in this directory.
+The [audio direction](../../AUDIO-DIRECTION.md) explains the whole score. It covers the music loops in `music/`, the effect cues in `sfx/`, and [score.json](score.json), which maps scenes and events to them. It also covers how [mediagen](https://github.com/pridkett/mediagen) generates recordings from the prompts in [studio.json](studio.json), and how [import.py](import.py) replaces the procedural stand-ins made by [placeholders.py](placeholders.py). The rest of this file covers the six original pump-house and example cues in this directory.
 
 The [cue manifest](manifest.json) lists the three Westgate pump-house effects and example cues for a hit, spell and notification. Each cue has a 48 kHz mono lossless WAV master, an Ogg Opus clip and a raw signed 16-bit little-endian PCM clip. Filenames use the cue ID. The raw clip contains the exact sample bytes from the master.
 
@@ -16,53 +16,56 @@ Use the cue that corresponds to the event visible to the caller. The [terminal a
 
 ## Scripts
 
-`studio.py`, `import.py`, `placeholders.py` and `render.py` are executable
+`import.py`, `placeholders.py` and `render.py` are executable
 uv scripts: run them directly (`assets/audio/import.py --help`) and uv installs
 what they need. `python3 <script>` works too, with plainer output. Each one
 explains itself in `--help`. Put `--json` before the command for exactly one
 JSON document on stdout, `{"ok", "command", "summary", "result", "events"}`, or
 `{"ok": false, "error", "hint"}` with exit status 1. This is meant for agents. On a terminal the JSON is indented and colored; piped, it is one compact line.
-`studio.py` prints a shorter document, `{"ok", "summary", ...}`. The others share `_console.py`.
 
 The game plays TAP clips, which are Ogg Opus or raw s16le PCM. It does not play
 Vorbis. ElevenLabs takes are requested as Ogg Opus at 48 kHz to match.
 
 ## Generating and choosing takes
 
-```sh
-assets/audio/studio.py                       # open the page
-assets/audio/studio.py generate --takes 1    # or fill every gap from the shell
+[studio.json](studio.json) lists every track and cue, with the request that
+makes it. It is a mediagen *plan* (`mediagen help plans` describes the format).
+Tell mediagen about it once, in `~/.config/mediagen/config.toml`:
+
+```toml
+[library]
+plans = ["~/Documents/workspace/doorgames/therealms/assets/audio/studio.json"]
 ```
 
-[mediagen](https://github.com/pridkett/mediagen) makes the requests and holds
-the keys. Set it up once and check it with `mediagen doctor`.
+Then:
 
-[studio.json](studio.json) lists every track and cue. Each `request` is exactly
-the JSON that `mediagen music` or `mediagen sfx` takes, on top of its group's
-`defaults` (model and format). `import` holds extra `import.py` options for a
-track, such as `--beats 3`.
+```sh
+mediagen serve                               # open http://127.0.0.1:8370/plan/therealms
+mediagen plan generate --dry-run             # or see what filling every gap would take
+mediagen plan generate --kind music          # and fill them from the shell
+```
 
 **On the page**, set how many usable takes each entry should have and press
 Generate. It shows the number of takes and the length of audio before it
-spends anything, then works through the queue two at a time. You can listen
-and review while it runs. Each take can be kept, rejected or left
-unreviewed, rated from 0 to 5 stars and, for music, given a loop start. "Settings
-used" shows the request that made it. "Generate another" edits a copy of the
-request, and "Save as this entry's settings" writes it back to studio.json.
+spends anything. You can listen and review while it runs. Each take can be
+kept, rejected or left for later, rated from 1 to 5 stars and, for music, given
+a loop start. "Generate another" edits a copy of the request, and "Save as this
+entry's settings" writes it back to studio.json.
 
-**Takes** live in `takes/`, which is never committed, beside the JSON sidecar
-mediagen writes. The studio adds your `review` to the sidecar. Set
-`STUDIO_TAKES_DIR` to keep takes outside the working tree. Rejected takes stay
-on disk.
+**Takes** live in the mediagen library, under `therealms/`, not in this
+repository. Rejected takes stay there.
 
-**The game's files** follow the reviews. After each change the studio runs
-`import.py sync <id>`:
-- A looping track's pool is its accepted takes, best rated first.
-- Effects and stingers play their best rated accepted take.
-- With nothing accepted, the procedural placeholder comes back.
-- Files that came from somewhere else, such as a take accepted on another
+**The game's files** follow the reviews. After each change mediagen runs
+`import.py sync` with the entry's takes on stdin:
+- A looping track's pool is its kept takes, best rated first.
+- Effects and stingers play their best rated kept take.
+- With nothing kept, the procedural placeholder comes back.
+- Files that came from somewhere else, such as a take kept on another
   machine, are left alone. Drop one from a pool with `import.py drop`.
 
-`studio.py` knows nothing about The Realms. Another game needs its own
-`studio.json` and an `on_change` command that installs a take.
-`studio.py --help` describes the manifest.
+[takes.json](takes.json) records which take each generated file came from, with
+its prompt and model. Commit it with the audio. `mediagen lib pack` can use it
+to archive the original takes in a release. After switching branches, run
+`mediagen plan sync` if you want the branch's audio to match your reviews.
+
+An entry's `import` holds extra `import.py` options, such as `--beats 3`.

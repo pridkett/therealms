@@ -6,7 +6,7 @@ leitmotif, the instrument palette for each place and how loud each track sits.
 
 ## How to generate
 
-Suno has no public API. As of December 2026 it is talking to a small group of partners about one, with no date for general access. The "Suno API" services online are unofficial wrappers around the website. They break Suno's terms and carry no commercial rights to the output, so do not use them for this game. Generate by hand on the website, as below. To script music generation, use the same tracks in [studio.json](../studio.json), which [studio.py](../studio.py) sends to ElevenLabs Music through mediagen. When a track's style changes, change it in both files.
+Suno has no public API. As of December 2026 it is talking to a small group of partners about one, with no date for general access. The "Suno API" services online are unofficial wrappers around the website. They break Suno's terms and carry no commercial rights to the output, so do not use them for this game. Generate by hand on the website, as below. To script music generation, use the same tracks in [studio.json](../studio.json), which mediagen sends to ElevenLabs Music. When a track's style changes, change it in both files.
 
 
 1. Open **Create → Custom** in Suno and turn on **Instrumental**.
