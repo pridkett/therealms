@@ -3,7 +3,6 @@ package lobby
 import (
 	"errors"
 	"fmt"
-	"github.com/pridkett/bbs-common/cells"
 	"image"
 	"image/color"
 	"image/draw"
@@ -12,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/pridkett/bbs-common/cells"
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"golang.org/x/image/font"
@@ -159,24 +159,22 @@ func (input *operatorFormInput) click(point image.Point, frame operatorFormFrame
 	return false, false, false
 }
 
-func editOperatorForm(session *door.Session, backdrop func(image.Point) image.Image, form operatorForm) ([]string, bool, error) {
+func editOperatorForm(session menuDisplay, backdrop func(image.Point) image.Image, form operatorForm) ([]string, bool, error) {
 	input := newOperatorFormInput(form)
 	for {
 		saved, err := readKittyOperatorForm(session, backdrop, input)
 		if !errors.Is(err, screen.ErrUnavailable) {
 			return input.values(), saved, err
 		}
-		saved, grew, err := readTextOperatorForm(session, input)
+		saved, grew, err := readTextOperatorForm(session.Session, input)
 		if !grew || err != nil {
 			return input.values(), saved, err
 		}
 	}
 }
 
-func readKittyOperatorForm(session *door.Session, backdrop func(image.Point) image.Image, input *operatorFormInput) (saved bool, err error) {
-	err = screen.WithKitty(menuPort{session}, func(ks *screen.KittyScreen) (err error) {
-		canvas := newFounderCanvas(ks)
-		defer func() { err = errors.Join(err, canvas.Close()) }()
+func readKittyOperatorForm(session menuDisplay, backdrop func(image.Point) image.Image, input *operatorFormInput) (saved bool, err error) {
+	err = session.withCanvas(func(canvas *founderCanvas) (err error) {
 		var drawn screen.CanvasViewport
 		var background image.Image
 		var projectedError string
@@ -188,17 +186,11 @@ func readKittyOperatorForm(session *door.Session, backdrop func(image.Point) ima
 			if background == nil || view != drawn {
 				background = operatorFormBackdrop(view.Pixels, backdrop)
 			}
-			projectText := view != drawn || projectedError != input.validation
-			frame := paintOperatorForm(view, background, input, projectText)
+			frame := paintOperatorForm(view, background, input)
 			if frame.box.Empty() {
 				return screen.ErrUnavailable
 			}
-			if projectText {
-				err = paintFounderFrame(session, canvas, view, frame.founderFrame)
-			} else {
-				// The shared frame sends only the form cells that changed.
-				err = canvas.present(view, frame.Image)
-			}
+			err = paintFounderFrame(session.Session, canvas, view, frame.founderFrame)
 			if errors.Is(err, screen.ErrRedraw) {
 				continue
 			}
@@ -281,7 +273,7 @@ func operatorFormBackdrop(size image.Point, backdrop func(image.Point) image.Ima
 	return p.NRGBA
 }
 
-func paintOperatorForm(view screen.CanvasViewport, background image.Image, input *operatorFormInput, full bool) operatorFormFrame {
+func paintOperatorForm(view screen.CanvasViewport, background image.Image, input *operatorFormInput) operatorFormFrame {
 	size := view.Pixels
 	p := newFounderPainter(size)
 	defer p.close()
@@ -302,10 +294,7 @@ func paintOperatorForm(view screen.CanvasViewport, background image.Image, input
 		return operatorFormFrame{}
 	}
 	box := image.Rect(0, 0, width, height).Add(image.Pt((size.X-width)/2, (size.Y-height)/2))
-	region := box
-	if full {
-		region = p.Bounds()
-	}
+	region := p.Bounds()
 	draw.Draw(p.NRGBA, region, background, region.Min, draw.Src)
 	paintFounderPanel(p, box)
 	in := box.Inset(inset)

@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/world"
 )
@@ -38,7 +37,7 @@ func adminResult(err error, success string) (string, error) {
 	return success, err
 }
 
-func runIntelligence(ctx context.Context, t *door.Session, c *world.Client, id string, bg func(image.Point) image.Image) error {
+func runIntelligence(ctx context.Context, t menuDisplay, c *world.Client, id string, bg func(image.Point) image.Image) error {
 	notice := ""
 	for {
 		q := world.InferenceRequest{WorldID: id}
@@ -116,7 +115,7 @@ func runIntelligence(ctx context.Context, t *door.Session, c *world.Client, id s
 			}
 			p.API = v.APIs[j]
 		case 6:
-			yes, err := confirmAdventure(t, t.GetKey, "Test provider", "Send a "+string(p.API)+" test greeting and spend one request?", false)
+			yes, err := t.confirmAdventure("Test provider", "Send a "+string(p.API)+" test greeting and spend one request?", false)
 			if err != nil {
 				return err
 			}
@@ -139,7 +138,7 @@ func runIntelligence(ctx context.Context, t *door.Session, c *world.Client, id s
 	}
 }
 
-func manageProfiles(ctx context.Context, t *door.Session, c *world.Client, id string, bg func(image.Point) image.Image) error {
+func manageProfiles(ctx context.Context, t menuDisplay, c *world.Client, id string, bg func(image.Point) image.Image) error {
 	cast, err := c.OperatorNPCs(ctx, world.NPCQuery{WorldID: id})
 	if err != nil {
 		return err
@@ -169,7 +168,7 @@ func manageProfiles(ctx context.Context, t *door.Session, c *world.Client, id st
 		}
 	}
 }
-func manageProfile(ctx context.Context, t *door.Session, c *world.Client, id string, n world.OperatorNPC, bg func(image.Point) image.Image, art adventureArtwork) error {
+func manageProfile(ctx context.Context, t menuDisplay, c *world.Client, id string, n world.OperatorNPC, bg func(image.Point) image.Image, art adventureArtwork) error {
 	notice := ""
 	for {
 		q := world.SocialRequest{WorldID: id, SocialQuery: world.SocialQuery{NPC: n.ID}}
@@ -281,7 +280,7 @@ func manageProfile(ctx context.Context, t *door.Session, c *world.Client, id str
 	}
 }
 
-func manageMemory(ctx context.Context, t *door.Session, c *world.Client, q world.SocialRequest, bg func(image.Point) image.Image) error {
+func manageMemory(ctx context.Context, t menuDisplay, c *world.Client, q world.SocialRequest, bg func(image.Point) image.Image) error {
 	notice := ""
 	for {
 		v, err := c.Social(ctx, q)
@@ -316,7 +315,7 @@ func manageMemory(ctx context.Context, t *door.Session, c *world.Client, q world
 			}
 			continue
 		case 2:
-			yes, err := confirmAdventure(t, t.GetKey, "Consolidate", "Forget older unpinned notes?", false)
+			yes, err := t.confirmAdventure("Consolidate", "Forget older unpinned notes?", false)
 			if err != nil {
 				return err
 			}

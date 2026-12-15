@@ -22,7 +22,7 @@ func duelArtwork(screen.Item) image.Image {
 }
 
 func showNoDuelRivals(terminal *door.Session, menu screen.Menu) error {
-	_, _, err := founderGraphicChoice(terminal, 'B', func(size image.Point, _ door.Key) (founderFrame, error) {
+	_, _, err := founderGraphicChoice(menuDisplay{Session: terminal}, 'B', func(size image.Point, _ door.Key) (founderFrame, error) {
 		return paintNoDuelRivals(size, menu), nil
 	}, nil, nil)
 	if errors.Is(err, screen.ErrUnavailable) {

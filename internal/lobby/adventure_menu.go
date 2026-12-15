@@ -29,6 +29,18 @@ func chooseAdventureArt(terminal *door.Session, next func() (door.Key, error), m
 func chooseAdventureWorkspace(terminal *door.Session, next func() (door.Key, error), menu screen.Menu, art adventureArtwork,
 	paint func(*adventureMenu, image.Point) adventureMenuFrame,
 ) (int, error) {
+	return (menuDisplay{Session: terminal}).workspace(next, menu, art, paint)
+}
+
+func (d menuDisplay) chooseAdventure(menu screen.Menu) (int, error) {
+	return d.chooseAdventureArt(menu, nil)
+}
+
+func (d menuDisplay) chooseAdventureArt(menu screen.Menu, art adventureArtwork) (int, error) {
+	return d.workspace(d.GetKey, menu, art, (*adventureMenu).paint)
+}
+
+func (terminal menuDisplay) workspace(next func() (door.Key, error), menu screen.Menu, art adventureArtwork, paint func(*adventureMenu, image.Point) adventureMenuFrame) (int, error) {
 	state := adventureMenu{Menu: menu, art: art, focused: -1}
 	for i, item := range menu.Items {
 		if item.Hidden {
@@ -40,16 +52,14 @@ func chooseAdventureWorkspace(terminal *door.Session, next func() (door.Key, err
 		state.visible = append(state.visible, i)
 	}
 	selected := -1
-	err := screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
-		canvas := newFounderCanvas(ks)
-		defer func() { err = errors.Join(err, canvas.Close()) }()
+	err := terminal.withCanvas(func(canvas *founderCanvas) (err error) {
 		for {
 			view := canvas.Viewport()
 			if view.Cells.X < 44 || view.Cells.Y < 15 {
 				return screen.ErrUnavailable
 			}
 			frame := paint(&state, view.Pixels)
-			if err := paintFounderFrame(terminal, canvas, view, frame.founderFrame); errors.Is(err, screen.ErrRedraw) {
+			if err := paintFounderFrame(terminal.Session, canvas, view, frame.founderFrame); errors.Is(err, screen.ErrRedraw) {
 				continue
 			} else if err != nil {
 				return err
@@ -84,18 +94,26 @@ func chooseAdventureWorkspace(terminal *door.Session, next func() (door.Key, err
 		}
 	})
 	if errors.Is(err, screen.ErrUnavailable) {
-		return screen.Choose(menuPort{terminal}, next, menu)
+		return screen.Choose(menuPort{terminal.Session}, next, menu)
 	}
 	return selected, err
 }
 
 func confirmAdventure(terminal *door.Session, next func() (door.Key, error), title, question string, defaultYes bool) (bool, error) {
+	return (menuDisplay{Session: terminal}).confirm(next, title, question, defaultYes)
+}
+
+func (d menuDisplay) confirmAdventure(title, question string, defaultYes bool) (bool, error) {
+	return d.confirm(d.GetKey, title, question, defaultYes)
+}
+
+func (d menuDisplay) confirm(next func() (door.Key, error), title, question string, defaultYes bool) (bool, error) {
 	items := []screen.Item{{Key: 'Y', Label: "Yes"}, {Key: 'N', Label: "No"}, {Key: '1', Hidden: true}, {Key: '0', Hidden: true}}
 	def := 1
 	if defaultYes {
 		def = 0
 	}
-	i, err := chooseAdventure(terminal, next, screen.Menu{Title: title, Info: []string{question}, Items: items, Default: def, Dialog: true, Theme: screen.Amber})
+	i, err := d.workspace(next, screen.Menu{Title: title, Info: []string{question}, Items: items, Default: def, Dialog: true, Theme: screen.Amber}, nil, (*adventureMenu).paint)
 	return i == 0 || i == 2, err
 }
 

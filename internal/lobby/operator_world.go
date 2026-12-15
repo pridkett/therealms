@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/world"
 )
@@ -18,7 +17,7 @@ const (
 	playerCapLabel = "Maximum BBS accounts"
 )
 
-func createWorld(ctx context.Context, session *door.Session, base *world.Client, rootID string,
+func createWorld(ctx context.Context, session menuDisplay, base *world.Client, rootID string,
 	backdrop func(image.Point) image.Image,
 ) (world.RealmProfile, operatorFeedback, error) {
 	defaults := world.DefaultMovementRules()
@@ -68,7 +67,7 @@ func validateWorldSettings(values []string) string {
 	return ""
 }
 
-func configureWorld(ctx context.Context, session *door.Session, client *world.Client, id, name string,
+func configureWorld(ctx context.Context, session menuDisplay, client *world.Client, id, name string,
 	backdrop func(image.Point) image.Image,
 ) (string, operatorFeedback, error) {
 	config, err := client.RealmConfiguration(ctx, id)
@@ -89,7 +88,7 @@ func configureWorld(ctx context.Context, session *door.Session, client *world.Cl
 		{Key: 'D', Label: "World cover", Detail: worldCoverLabel(config.Cover)},
 		{Key: 'B', Label: "Back to administration"},
 	}}
-	selection, err := chooseAdventureArt(session, session.GetKey, menu, func(screen.Item) image.Image {
+	selection, err := session.chooseAdventureArt(menu, func(screen.Item) image.Image {
 		return worldCover(config.Cover)
 	})
 	if err != nil || selection < 0 {
@@ -148,7 +147,7 @@ func artPackLabel(art world.ArtSkinInfo) string {
 	return art.Namespace + " " + art.Version
 }
 
-func chooseWorldArtPack(session *door.Session, config world.RealmConfiguration) (string, error) {
+func chooseWorldArtPack(session menuDisplay, config world.RealmConfiguration) (string, error) {
 	menu := screen.Menu{Title: "In-game art pack", Subtitle: config.Name, Theme: screen.Amber, Info: []string{
 		"New encounters use the selected pack. Existing encounters keep their saved artwork.",
 	}}
@@ -164,14 +163,14 @@ func chooseWorldArtPack(session *door.Session, config world.RealmConfiguration) 
 		menu.Items = append(menu.Items, item)
 	}
 	menu.Items = append(menu.Items, screen.Item{Key: 'B', Label: "Cancel"})
-	selected, err := chooseAdventure(session, session.GetKey, menu)
+	selected, err := session.chooseAdventure(menu)
 	if err != nil || selected < 0 || selected >= len(config.ArtPacks) {
 		return "", err
 	}
 	return config.ArtPacks[selected].Revision, nil
 }
 
-func chooseWorldCover(session *door.Session, current string) (string, error) {
+func chooseWorldCover(session menuDisplay, current string) (string, error) {
 	options := []string{world.DefaultWorldCover, world.RiverWorldCover, world.UplandWorldCover}
 	menu := screen.Menu{Title: "World cover", Theme: screen.Amber, Info: []string{
 		"This artwork appears when callers choose a realm.",
@@ -185,7 +184,7 @@ func chooseWorldCover(session *door.Session, current string) (string, error) {
 		menu.Items = append(menu.Items, item)
 	}
 	menu.Items = append(menu.Items, screen.Item{Key: 'B', Label: "Cancel"})
-	selected, err := chooseAdventureArt(session, session.GetKey, menu, func(item screen.Item) image.Image {
+	selected, err := session.chooseAdventureArt(menu, func(item screen.Item) image.Image {
 		if item.Key >= '1' && item.Key <= '3' {
 			return worldCover(options[item.Key-'1'])
 		}

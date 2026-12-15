@@ -37,7 +37,7 @@ func (b *bestiaryBook) artFor(e expedition.BestiaryEntry) westgateui.BestiaryArt
 	return a
 }
 
-func runOperatorBestiary(session *door.Session) error {
+func runOperatorBestiary(session menuDisplay) error {
 	entries, err := expedition.Bestiary()
 	if err != nil {
 		return err
@@ -243,12 +243,12 @@ func bestiaryLines(e expedition.BestiaryEntry, art westgateui.BestiaryArt) []str
 }
 
 // showBestiaryText lists the bestiary where graphics are unavailable.
-func showBestiaryText(session *door.Session, entries []expedition.BestiaryEntry) error {
+func showBestiaryText(session menuDisplay, entries []expedition.BestiaryEntry) error {
 	menu := screen.Menu{Title: "Bestiary", Subtitle: "Creatures and people", Theme: screen.Amber}
 	for _, e := range entries {
 		menu.Info = append(menu.Info, fmt.Sprintf("%s · %s · HP %d Def %d", e.Name, e.SiteName, e.HP, e.Defense))
 	}
 	menu.Items = []screen.Item{{Key: 'B', Label: "Back to Administration"}}
-	_, err := chooseAdventure(session, session.GetKey, menu)
+	_, err := session.chooseAdventure(menu)
 	return err
 }

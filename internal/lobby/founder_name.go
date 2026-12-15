@@ -23,7 +23,7 @@ func (e *founderEditor) editHeroName(draft founder.Draft) (string, bool, error) 
 		return draft.Name, false, err
 	}
 	var backdrop image.Image
-	accepted, err := readGraphicalField(e.terminal, &model, image.Point{}, func(size image.Point) (founderFrame, image.Rectangle, [2]image.Rectangle) {
+	accepted, err := readGraphicalField(e.terminal.Session, &model, image.Point{}, func(size image.Point) (founderFrame, image.Rectangle, [2]image.Rectangle) {
 		if backdrop == nil || backdrop.Bounds().Size() != size {
 			backdrop = paintCharacterSheet(size, draft, stats, portrait, 'N', "").Image
 		}

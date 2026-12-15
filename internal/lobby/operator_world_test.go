@@ -49,7 +49,7 @@ func TestOperatorCreatesAndConfiguresWorldFromAdministration(t *testing.T) {
 		})
 	}
 	term := open()
-	title := term.waitFor(t, 0, firstLandingFrame)
+	title := term.waitFor(t, 0, "A  Administration")
 	term.send(t, "A")
 	dashboard := term.waitFor(t, len(title), "[C] Create world")
 	term.send(t, "C")
@@ -69,7 +69,7 @@ func TestOperatorCreatesAndConfiguresWorldFromAdministration(t *testing.T) {
 	term.send(t, "1")
 	saved = term.waitFor(t, len(packs), "World configuration saved.")
 	term.send(t, "B")
-	title = term.waitFor(t, len(saved), firstLandingFrame)
+	title = term.waitFor(t, len(saved), "A  Administration")
 	term.send(t, "P")
 	picker := term.waitFor(t, len(title), "[2] New Vale")
 	term.send(t, "2")

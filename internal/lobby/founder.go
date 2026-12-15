@@ -18,7 +18,7 @@ import (
 
 type founderEditor struct {
 	ctx        context.Context
-	terminal   *door.Session
+	terminal   menuDisplay
 	client     *world.Client
 	scope      world.Scope
 	state      world.FounderState
@@ -28,7 +28,7 @@ type founderEditor struct {
 
 func runFounder(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, state world.FounderState) error {
 	doorsound.Scene("founding")
-	editor := founderEditor{ctx: ctx, terminal: terminal, client: client, scope: scope, state: state}
+	editor := founderEditor{ctx: ctx, terminal: menuDisplay{Session: terminal}, client: client, scope: scope, state: state}
 	for ctx.Err() == nil {
 		var stay bool
 		var err error
@@ -79,7 +79,7 @@ func (e *founderEditor) choose(title, subtitle string, info []string, items []sc
 		info = append(info, e.message)
 		e.message = ""
 	}
-	return chooseAdventure(e.terminal, e.terminal.GetKey, screen.Menu{
+	return e.terminal.chooseAdventure(screen.Menu{
 		Title: title, Subtitle: subtitle, Info: info, Items: items, Default: focused,
 		Theme: screen.Amber, CancelKeys: "Q",
 	})
@@ -103,7 +103,7 @@ func (e *founderEditor) chooseTown() (bool, error) {
 		return false, err
 	}
 	if index == len(offers) {
-		return true, showSurvey(e.terminal, survey.Known, travel.Home, "Founding survey near Westgate")
+		return true, showSurvey(e.terminal.Session, survey.Known, travel.Home, "Founding survey near Westgate")
 	}
 	return true, e.order(founder.Command{Kind: founder.ChooseTown, TownID: offers[index].ID})
 }
@@ -145,7 +145,7 @@ func (e *founderEditor) roster() (bool, error) {
 	case 'O':
 		return true, e.formation()
 	case 'C':
-		confirmed, err := confirmAdventure(e.terminal, e.terminal.GetKey,
+		confirmed, err := e.terminal.confirmAdventure(
 			"Confirm company?", "Your starting company is ready to depart.", false)
 		if err != nil || !confirmed {
 			return err == nil, err

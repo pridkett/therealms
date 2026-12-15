@@ -34,7 +34,7 @@ func npcPictures() (map[string]westgateui.BestiaryArt, error) {
 	return pictures, nil
 }
 
-func runOperatorNPCs(ctx context.Context, session *door.Session, c *world.Client, id string) error {
+func runOperatorNPCs(ctx context.Context, session menuDisplay, c *world.Client, id string) error {
 	pics, err := npcPictures()
 	if err != nil {
 		return err

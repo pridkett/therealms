@@ -17,7 +17,7 @@ import (
 
 func (e *operatorCharacterEditor) menu(title string, items []screen.Item, info ...string) (door.Key, error) {
 	items = append(items, backChoice("Back to character sheet"))
-	chosen, err := chooseAdventure(e.visuals.terminal, e.visuals.terminal.GetKey, screen.Menu{
+	chosen, err := e.visuals.terminal.chooseAdventure(screen.Menu{
 		Title: title, Subtitle: e.hero.Name, Info: info, Items: items, Theme: screen.Amber,
 	})
 	if err != nil || chosen < 0 {

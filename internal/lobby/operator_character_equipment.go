@@ -38,7 +38,7 @@ func (e *operatorCharacterEditor) selectList(title string, items []screen.Item, 
 			options = append(options, choice('N', "Next page", ""))
 		}
 		options = append(options, backChoice("Back"))
-		index, err := chooseAdventureArt(e.visuals.terminal, e.visuals.terminal.GetKey, screen.Menu{
+		index, err := e.visuals.terminal.chooseAdventureArt(screen.Menu{
 			Title: title, Subtitle: e.hero.Name, Info: info, Items: options, Theme: screen.Amber,
 			Default: min(max(0, selected-start), end-start-1),
 		}, func(item screen.Item) image.Image {

@@ -118,7 +118,7 @@ func TestHostedRealmPickersPreserveSingleRealmAndOperatorFlow(t *testing.T) {
 	term = openLobbyTerminal(t, func(ctx context.Context, session *door.Session) error {
 		return RunRealms(ctx, session, []Realm{vale, fen})
 	})
-	title = term.waitFor(t, 0, firstLandingFrame)
+	title = term.waitFor(t, 0, "A  Administration")
 	term.send(t, "A")
 	adminMenu := term.waitFor(t, len(title), "Choose a realm to administer")
 	term.send(t, "2")

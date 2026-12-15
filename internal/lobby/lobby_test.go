@@ -33,7 +33,7 @@ func TestHostedTitleFillsTerminalAndContinuesByMouse(t *testing.T) {
 	if !strings.Contains(first, "Connected world  westgate") ||
 		!strings.Contains(first, "Continue") ||
 		strings.Contains(first, "Return to BBS") ||
-		!strings.Contains(first, firstLandingFrame) {
+		!strings.Contains(first, "A  Administration") {
 		t.Fatal("title did not fill the terminal with a Kitty image and a Continue action")
 	}
 	if err := pty.Setsize(term.master, &pty.Winsize{Cols: 44, Rows: 16, X: 352, Y: 256}); err != nil {
@@ -130,7 +130,7 @@ func TestHostedDoorPointerMotionAndFocusReportsStayOnTitle(t *testing.T) {
 		})
 	})
 	term := openTerminal(t, client)
-	landing := term.waitFor(t, 0, firstLandingFrame)
+	landing := term.waitFor(t, 0, "A  Administration")
 	const pointerReports = "\x1b[<35;40;18M" + // Hover
 		"\x1b[<32;40;18M" + // Drag
 		"\x1b[<0;40;18m" + // Release

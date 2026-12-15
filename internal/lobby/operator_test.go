@@ -84,7 +84,7 @@ func TestOperatorCanSendTestOnlyToTheirLaunchAccount(t *testing.T) {
 		emptyRulerList(mux)
 	})
 	term := openTerminal(t, client)
-	first := term.waitFor(t, 0, firstLandingFrame)
+	first := term.waitFor(t, 0, "A  Administration")
 	if !strings.Contains(first, "Administration") {
 		t.Fatal("verified operator did not see the administration entry")
 	}
@@ -107,7 +107,7 @@ func TestOperatorCanSendTestOnlyToTheirLaunchAccount(t *testing.T) {
 	term.send(t, "B")
 	admin = term.waitFor(t, len(out), "The Realms Administration")
 	term.send(t, "B")
-	title := term.waitFor(t, len(admin), firstLandingFrame)
+	title := term.waitFor(t, len(admin), "A  Administration")
 	term.send(t, "P")
 	term.waitFor(t, len(title), "[Q] Return to BBS")
 	term.send(t, "Q")
