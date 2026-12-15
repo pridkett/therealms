@@ -173,7 +173,7 @@ func (s *store) draftLetter(ctx context.Context) {
 	if d.Action != "reply" || p.Engine == "builtin" {
 		return
 	}
-	line, _ := s.generate(ctx, pol, callKey(v.Ruler, "draft/"+v.NPC+"/"+v.LastLetter), illustration(p, v, d.Action, d.Text, v.Pending), false)
+	line, _ := s.generate(ctx, pol, callKey(v.Ruler, "draft/"+v.NPC+"/"+v.LastLetter), illustration(p, v, d.Action, d.Text, v.Pending), inferenceSource{kind: "letter", npc: p.ID})
 	if line != "" {
 		_, _ = s.db.ExecContext(ctx, "UPDATE npc_drafts SET line=? WHERE world_id=? AND ruler=? AND npc=? AND revision=?", line, s.worldID, v.Ruler, v.NPC, v.Revision)
 	}

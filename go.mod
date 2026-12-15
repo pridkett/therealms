@@ -7,7 +7,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/pridkett/agentterm v0.0.0-20261214021831-bd5051349b67
 	github.com/pridkett/bbs-common v0.7.1-0.20261215015105-8264b9fe47d9
-	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261215224927-8ced7ad93b10
+	github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261215231725-63d2fd124438
 	go.starlark.net v0.0.0-20261204002516-d911e04ae551
 	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
