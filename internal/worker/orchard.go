@@ -126,6 +126,17 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
+		cast, err := orchardCast(ctx, tx, scope.WorldID, pack)
+		if err != nil {
+			return world.WestgateReceipt{}, err
+		}
+		for i, a := range next.Actors {
+			for _, npc := range cast {
+				if expedition.OrchardNPCID(a.ID, next.ReliefCrew) == npc.ID {
+					next.Actors[i].Name = npc.Name
+				}
+			}
+		}
 		next.ArtRevision, err = activeArtRevision(ctx, tx, scope.WorldID)
 		if err != nil {
 			return world.WestgateReceipt{}, err

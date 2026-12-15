@@ -12,6 +12,8 @@ import (
 )
 
 func (s *store) operatorRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/admin/npcs", westgateHandler(s.operatorNPCs))
+	mux.HandleFunc("POST /v1/admin/npcs/edit", westgateHandler(s.editNPC))
 	mux.HandleFunc("GET /v1/admin/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("world_id") != s.worldID {
 			writeResponse(w, nil, errWorld)

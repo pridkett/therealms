@@ -337,6 +337,8 @@ changes to gender go through the operator character editor.
 
 ## Operator MCP
 
+See [NPC administration and rollout](NPCS.md) for the Orchard cast and operator tools.
+
 In Renegade, open **Personal Settings → MCP credentials → Create an agent key**
 and select The Realms. SysOps can grant **Admin · Read** to browse rulers and
 inspect characters, or **Admin · Read and edit** to save changes. Player and

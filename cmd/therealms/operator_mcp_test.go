@@ -54,7 +54,7 @@ func TestOperatorMCPCommandUsesOnlyTheSelectedWorld(t *testing.T) {
 	var names []string
 	for _, tool := range listed.Tools {
 		names = append(names, tool.Name)
-		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint != (tool.Name != "operator_edit_character") {
+		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint != (tool.Name != "operator_edit_character" && tool.Name != "operator_edit_npc") {
 			t.Errorf("unexpected annotations for %s: %+v", tool.Name, tool.Annotations)
 		}
 		var schema struct{ Properties map[string]json.RawMessage }
@@ -80,7 +80,7 @@ func TestOperatorMCPCommandUsesOnlyTheSelectedWorld(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"operator_edit_character", "operator_inspect_character", "operator_inspect_ruler", "operator_list_rulers"}) {
+	if !slices.Equal(names, []string{"operator_edit_character", "operator_edit_npc", "operator_inspect_character", "operator_inspect_npc", "operator_inspect_ruler", "operator_list_npcs", "operator_list_rulers"}) {
 		t.Fatalf("operator MCP tools = %v", names)
 	}
 	var page world.OperatorPlayerPage

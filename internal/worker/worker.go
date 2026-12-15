@@ -372,6 +372,8 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 	if err != nil {
 		status, code, message := http.StatusInternalServerError, "worker_error", "world worker failed to process the request"
 		switch {
+		case errors.Is(err, errNPCChanged):
+			status, code, message = http.StatusConflict, "npc_changed", err.Error()
 		case errors.Is(err, errWorld):
 			status, code, message = http.StatusNotFound, "wrong_world", err.Error()
 		case errors.Is(err, errOwner):
