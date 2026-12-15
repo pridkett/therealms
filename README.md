@@ -85,6 +85,10 @@ rollover, including siege progression and scheduled effects. The next
 automatic rollover still follows the board's local reset schedule. Both
 actions ask for confirmation and apply to the selected realm.
 
+**Edit NPCs** shows the Orchard cast, posts, quests and active visits.
+Browse with the arrows. Enter or click to rename an NPC for new visits.
+Leave the name empty to restore the pack name, or press Esc to cancel.
+
 **Edit players** finds a ruler by name or ID in the selected realm. You can set
 their remaining movement for the current board day, change company gold or the
 controlled town's treasury. Open **Edit character** to manage a hero's

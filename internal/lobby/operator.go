@@ -44,6 +44,7 @@ func runAdministration(ctx context.Context, session *door.Session, base, client 
 		{Key: 'A', Label: "Advance current day"},
 		{Key: 'E', Label: "Edit players"},
 		{Key: 'M', Label: "Mail administration"},
+		{Key: 'N', Label: "Edit NPCs"},
 		{Key: 'Y', Label: "Bestiary"},
 		{Key: 'B', Label: backLabel},
 	}
@@ -91,6 +92,8 @@ func runAdministration(ctx context.Context, session *door.Session, base, client 
 			err = runOperatorPlayers(ctx, session, client, worldID, realmName)
 		case 'M':
 			err = runOperatorMail(ctx, session, client, worldID, realmName)
+		case 'N':
+			err = runOperatorNPCs(ctx, session, client, worldID)
 		case 'Y':
 			err = runOperatorBestiary(session)
 		}
