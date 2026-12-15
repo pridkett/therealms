@@ -1,5 +1,5 @@
 {
-  "created": "2026-12-15T17:05:00-05:00",
+  "created": "2026-12-15T18:00:00-05:00",
   "file": "the-march-painted.webp",
   "library": {
     "group": "the-march-painted-map",
@@ -8,22 +8,23 @@
       "therealms",
       "map"
     ],
-    "title": "The March painted map v3"
+    "title": "The March painted atlas v4"
   },
   "request": {
     "images": [
       "art/region-map/the-march-seed.png"
     ],
     "model": "openai/gpt-image-2.6-sunburst",
-    "n": 4,
+    "n": 2,
     "output_format": "png",
-    "prompt": "Repaint this map as a finished, full-colour hand-painted watercolour fantasy map of a frontier region, in the style of a classic illustrated campaign atlas. Keep the geography exactly where it is: every coastline, lake, river, forest, hill band, mountain range, marsh and road must stay in the same position and shape, and the map must keep the same size and framing. Grey areas are high snowy mountains: paint them as detailed inked peaks with shadows. Brown areas are rolling hills and downs. Dark green is dense forest drawn as many small painted trees. Light green is open grassland, pale yellow is farmland with field patterns, grey-green is fen and marsh with reeds, and blue is lakes and sea with soft shoreline washes and small waves. Turn the thin blue lines into rivers that meander naturally along the same course and widen into small deltas where they meet lakes and the sea. Turn the thin brown lines into winding dirt roads along the same course. Each small black square is a town: paint each as a distinct walled market town or village with clustered roofs, a little larger than the square, and keep every town separate from its neighbours. Do not merge towns. No text, no labels, no letters, no compass rose, no legend, no border frame, no hex grid. Warm parchment tones at the edges, rich colour inside.",
+    "prompt": "Repaint this map as a finished, full-colour hand-painted watercolour fantasy map of a frontier region, in the style of a classic illustrated campaign atlas. This image is one sheet of a larger atlas that will be joined edge to edge with its neighbours, so paint right up to all four edges: no border, no frame, no parchment margin, no vignette and no fading at the edges. Where part of the image is already painted in watercolour, keep that part exactly as it is and continue it seamlessly into the rest. Keep the geography exactly where it is: every coastline, lake, river, forest, hill band, mountain range, marsh and road must stay in the same position and shape, and the map must keep the same size and framing. Grey areas are high snowy mountains: paint them as detailed inked peaks with shadows. Brown areas are rolling hills and downs. Dark green is dense forest drawn as many small painted trees. Light green is open grassland, pale yellow is farmland with field patterns, grey-green is fen and marsh with reeds, and blue is lakes and sea with soft shoreline washes and small waves. Turn the thin blue lines into rivers that meander naturally along the same course and widen into small deltas where they meet lakes and the sea. Turn the thin brown lines into winding dirt roads along the same course. Each small black square is a town: paint each as a distinct walled market town or village with clustered roofs, a little larger than the square, and keep every town separate from its neighbours. Do not merge towns and do not add towns where there is no square. No text, no labels, no letters, no compass rose, no legend, no hex grid.",
     "quality": "high",
-    "size": "2048x1536"
+    "size": "2048x1536",
+    "sheets": "3x3 of 2048x1536, overlap 240, atlas 5664x4128; order 11 01 10 12 21 00 02 20 22; extra per-sheet notes in kit/prompt-extra.json"
   },
   "tool": "image_edit",
   "derived": {
-    "from": "v3-take-3.png with the three hub temples from a second image_edit blended in (v3-take-3-temples.png, branch claude/painted-march-takes-v3, commit 29595d3)",
-    "format": "webp quality 86 via Pillow"
+    "from": "nine painted sheets feathered together plus three touch-up patches (atlas.png, branch claude/atlas-takes, commit a2947cd)",
+    "format": "downsized to 3072x2238, webp quality 86 via Pillow"
   }
 }

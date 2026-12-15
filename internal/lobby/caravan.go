@@ -459,7 +459,7 @@ func parseWagonPath(from travel.Hex, text string) ([]travel.Hex, bool) {
 		}
 		path = append(path, travel.Hex{Q: q, R: r})
 	}
-	return path, len(path) >= 2 && len(path) <= 33
+	return path, len(path) >= 2 && len(path) <= caravan.MaxPathHexes
 }
 
 func buyCargo(terminal *door.Session, contact world.TradeContact) (world.TradeCommand, error) {

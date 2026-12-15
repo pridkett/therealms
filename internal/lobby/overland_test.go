@@ -469,9 +469,17 @@ func TestWorldOverviewFindsDistantHomeAndPansWithoutTravel(t *testing.T) {
 		t.Fatal("taking a step dropped the selected home town")
 	}
 	// Clicking the overview navigates to that part of the map. It never
-	// spends movement, even within one hex of the party.
+	// spends movement, even within one hex of the party. The painted overview
+	// pans by dragging, so a click is a press and a release in one place.
 	point := cell(town.At)
 	chart.input(viewport, frame, &cursor, input.MouseKey(0, point.X/8+1, point.Y/16+1))
+	if cursor.drag != nil {
+		up, ok := input.ParseSGRMouse([]byte(fmt.Sprintf("[<0;%d;%dm", point.X/8+1, point.Y/16+1)))
+		if !ok {
+			t.Fatal("invalid release fixture")
+		}
+		chart.input(viewport, frame, &cursor, up.Key())
+	}
 	if cursor.scale != overlandSurveyed || overlandDistance(cursor.center, town.At) > 2 {
 		t.Fatalf("overview click did not zoom to Riverside: %+v", cursor)
 	}

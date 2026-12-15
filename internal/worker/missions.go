@@ -179,7 +179,8 @@ func boardMissions(ctx context.Context, tx *sql.Tx, scope world.Scope) (world.Mi
 	if err != nil {
 		return board, 0, err
 	}
-	limit := min(rules.DailyHexes, 16)
+	// Leads reach about three days out: the March towns are far apart.
+	limit := min(3*rules.DailyHexes, 32)
 	distances := region.Distances(location.Hex.At, limit)
 	visited, recent, err := recentSurveySites(ctx, tx, scope, region)
 	if err != nil {

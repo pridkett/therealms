@@ -29,8 +29,8 @@ func TestEveryWorldSharesTheAuthoredGeography(t *testing.T) {
 }
 
 func TestWildsCarryOnFromTheMapEdge(t *testing.T) {
-	// Just north of the Harrow Fells the land is still mountainous; just past
-	// the Shoal Sea it is still mostly water.
+	// Just north of the map the Whitecrown is still mountainous; just past
+	// the Southmark shore it is still mostly land.
 	region := Region{Seed: 7}
 	high, wet := 0, 0
 	for q := -20; q <= 36; q++ {
@@ -42,16 +42,16 @@ func TestWildsCarryOnFromTheMapEdge(t *testing.T) {
 		if terrain := region.At(north).Terrain; terrain == "mountain" || terrain == "hills" {
 			high++
 		}
-		if region.At(south).Terrain == "water" {
+		if region.At(south).Terrain != "water" {
 			wet++
 		}
 	}
 	if high < 40 || wet < 30 {
-		t.Fatalf("the wilds broke from the map edge: %d of 57 high in the north, %d water in the south", high, wet)
+		t.Fatalf("the wilds broke from the map edge: %d of 57 high in the north, %d land in the south", high, wet)
 	}
 	// Far from the map the seed decides, so two worlds differ.
 	differ := 0
-	for q := 80; q < 120; q++ {
+	for q := 300; q < 340; q++ {
 		if (Region{Seed: 1}).At(travel.Hex{Q: q, R: -40}).Terrain != (Region{Seed: 2}).At(travel.Hex{Q: q, R: -40}).Terrain {
 			differ++
 		}

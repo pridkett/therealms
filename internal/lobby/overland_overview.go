@@ -94,7 +94,7 @@ func (m overlandMap) paintOverview(p *founderPainter, atlas *regionalAtlas, fram
 	var names []image.Rectangle
 	if painted := loadPaintedMap(); painted != nil && frontier.March.Contains(origin) {
 		var box image.Rectangle
-		frame.projection, box = painted.frame(frame.chart, origin)
+		frame.projection, box = painted.frame(frame.chart, origin, cursor.chartCenter(origin))
 		project = frame.projection.point
 		m.paintPaintedGround(&clipped, painted, atlas, frame, box)
 		pins := map[travel.Hex]bool{origin: true}

@@ -157,7 +157,8 @@ func TestSettlerPriorityUsesDispatchSecondBeforeRulerOrder(t *testing.T) {
 func settlerRaceRoad(t *testing.T, worldID string) (travel.Hex, []travel.Hex, []travel.Hex) {
 	t.Helper()
 	region := defaultRegion(worldID)
-	for q := 16; q < 160; q++ {
+	// Past the atlas's east edge the road runs straight along r = 0.
+	for q := 220; q < 400; q++ {
 		at := travel.Hex{Q: q}
 		var west, east []travel.Hex
 		for d := 4; d >= 0; d-- {

@@ -35,9 +35,9 @@ Commands:
           an error. Warnings (a river that never reaches water, say) do not
           fail the check.
   derive  Read the terrain back from a painting made over the painting
-          guide (the painted map is 2048 × 1536). Each hex takes the ground its paint clearly shows;
-          the colors of each terrain are learned from the map's own interior
-          hexes. Prints what changed; --write saves the map with the new
+          guide (the painted atlas is 5664 × 4128). Each hex takes the
+          ground its paint clearly shows; the colors of each terrain are
+          learned from the map's own interior hexes. Prints what changed; --write saves the map with the new
           terrain rows (use the same path as --file to update it in place).
   guide   Draw a layout guide PNG: flat terrain colors, rivers, the March
           road, towns and named places. Use it to review an edit or as the
@@ -52,7 +52,7 @@ Flags:
   --out PNG        Where guide writes its image.
   --radius PIXELS  Hex corner radius in the guide (default 14).
   --size WxH       Fit the guide to exactly this many pixels, centred, for
-                   a painting of that size (e.g. 2048x1536). guide prints
+                   a painting of that size (e.g. 5664x4128). guide prints
                    the hex-to-pixel transform a painting made over it uses.
   --grid           Outline each hex in the guide (default true).
   --bare           Leave out every name, keeping town squares. Use it for a
@@ -64,7 +64,7 @@ Examples:
   therealms map guide --out march-guide.png
   therealms map derive --painting art/region-map/the-march-painted.png \
       --file internal/frontier/maps/the-march.json --write internal/frontier/maps/the-march.json
-  therealms map guide --size 2048x1536 --grid=false --out painted-guide.png --json
+  therealms map guide --size 5664x4128 --grid=false --out painted-guide.png --json
 `
 
 type mapReport struct {

@@ -31,9 +31,24 @@ var loadPaintedMap = sync.OnceValue(func() *paintedMap {
 	if err != nil {
 		return nil
 	}
+	// The atlas is painted large. Hold it at no more than paintedMaxWidth
+	// pixels across, which is still sharper than any overview shows it.
 	size := img.Bounds().Size()
+	if size.X > paintedMaxWidth {
+		size = image.Pt(paintedMaxWidth, size.Y*paintedMaxWidth/size.X)
+		small := image.NewNRGBA(image.Rectangle{Max: size})
+		imagescale.CatmullRom.Scale(small, small.Rect, img, img.Bounds(), draw.Src, nil)
+		img = small
+	}
 	return &paintedMap{image: img, transform: mapguide.Fit(frontier.March, 0, size)}
 })
+
+const (
+	paintedMaxWidth = 3072
+	// paintedOverviewSpan is how many hex columns the overview shows across
+	// the chart. The atlas is wider, so the overview pans.
+	paintedOverviewSpan = 150
+)
 
 // hexUnits converts a painting pixel into hex units: q across, and r + q/2
 // down, the same units overlandTileOffset uses.
@@ -52,17 +67,33 @@ func (pm *paintedMap) scaledTo(size image.Point) *image.NRGBA {
 	return out
 }
 
-// paintedFrame fits the whole painting in the panel and returns the
-// projection that puts a hex centre on it, with the painting's screen box.
-func (pm *paintedMap) frame(panel image.Rectangle, origin travel.Hex) (overlandProjection, image.Rectangle) {
+// frame places the painting in the panel: zoomed so that the panel shows
+// about paintedOverviewSpan hex columns, centred on center but never past the
+// painting's edges. It returns the projection that puts a hex centre on the
+// screen, with the painting's whole screen box (which may reach past the
+// panel).
+func (pm *paintedMap) frame(panel image.Rectangle, origin, center travel.Hex) (overlandProjection, image.Rectangle) {
 	w, h := float64(pm.image.Bounds().Dx()), float64(pm.image.Bounds().Dy())
 	q0, v0 := pm.hexUnits(0, 0)
 	q1, v1 := pm.hexUnits(w, h)
 	spanX, spanY := (q1-q0)*overlandStrideX, (v1-v0)*overlandStrideY
-	ratio := min(float64(panel.Dx())/spanX, float64(panel.Dy())/spanY)
-	box := image.Rect(0, 0, int(math.Round(spanX*ratio)), int(math.Round(spanY*ratio)))
-	box = box.Add(panel.Min.Add(panel.Size().Sub(box.Size()).Div(2)))
-	// Screen position of the origin hex.
+	whole := min(float64(panel.Dx())/spanX, float64(panel.Dy())/spanY)
+	ratio := max(whole, float64(panel.Dx())/(paintedOverviewSpan*overlandStrideX))
+	size := image.Pt(int(math.Round(spanX*ratio)), int(math.Round(spanY*ratio)))
+	// Put the centre hex in the middle of the panel, then slide the painting
+	// back so that it covers the panel wherever it is big enough to.
+	cq, cv := float64(center.Q), float64(center.R)+float64(center.Q)/2
+	mid := panel.Min.Add(panel.Size().Div(2))
+	minX := float64(mid.X) - (cq-q0)*overlandStrideX*ratio
+	minY := float64(mid.Y) - (cv-v0)*overlandStrideY*ratio
+	place := func(lo float64, extent, panelLo, panelHi int) int {
+		at := int(math.Round(lo))
+		if extent <= panelHi-panelLo {
+			return panelLo + (panelHi-panelLo-extent)/2
+		}
+		return min(panelLo, max(at, panelHi-extent))
+	}
+	box := image.Rectangle{Max: size}.Add(image.Pt(place(minX, size.X, panel.Min.X, panel.Max.X), place(minY, size.Y, panel.Min.Y, panel.Max.Y)))
 	oq, ov := float64(origin.Q), float64(origin.R)+float64(origin.Q)/2
 	x := float64(box.Min.X) + (oq-q0)*overlandStrideX*ratio
 	y := float64(box.Min.Y) + (ov-v0)*overlandStrideY*ratio

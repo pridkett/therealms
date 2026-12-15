@@ -1,6 +1,8 @@
 package worker
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"reflect"
 	"slices"
@@ -15,16 +17,34 @@ import (
 
 func TestMarchTempleOffersThePublicHealingServiceOnArrival(t *testing.T) {
 	config := testConfig(t)
-	client, _, ctx := runTimedWorld(t, config)
-	_, scope := createWestgateFounder(t, ctx, client, config.WorldID)
+	client, stop, ctx := runTimedWorld(t, config)
+	ref, scope := createWestgateFounder(t, ctx, client, config.WorldID)
 	buildWestgateCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
 	view, err := client.Travel(ctx, scope)
 	if err != nil || view.PublicTemple != "" {
 		t.Fatalf("home view = %+v, %v", view, err)
 	}
-	path, ok := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: frontier.HubSpacing, R: frontier.HubTempleR}, 80)
+	path, ok := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: frontier.HubSpacing, R: frontier.HubTempleR}, 120)
 	if !ok {
 		t.Fatal("no road from Westgate to the March temple")
+	}
+	// The temple is days away; start the company a day's walk out on the
+	// same road.
+	stop()
+	start := path[len(path)-12]
+	path = path[len(path)-11:]
+	editCampFixture(t, config, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO travel_locations(world_id,ruler_id,q,r,interior,revision) VALUES(?,?,?,?,'',1)
+			ON CONFLICT(world_id,ruler_id) DO UPDATE SET q=excluded.q, r=excluded.r`,
+			scope.WorldID, scope.RulerID, start.Q, start.R)
+		return err
+	})
+	client, _, ctx = runTimedWorld(t, config)
+	if scope, err = client.StartSession(ctx, ref); err != nil {
+		t.Fatal(err)
+	}
+	if view, err = client.Travel(ctx, scope); err != nil || view.Location.Hex.At != start {
+		t.Fatalf("company did not start on the road at %v: %+v, %v", start, view.Location, err)
 	}
 	for i, at := range path {
 		move, err := client.MoveOverland(ctx, world.TravelMove{

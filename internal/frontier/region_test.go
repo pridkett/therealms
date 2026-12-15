@@ -14,15 +14,15 @@ func TestSeedReplaysAndSettlementPressureExtendsTheRoad(t *testing.T) {
 		t.Fatalf("founding offers were not distinct and repeatable: %+v", first)
 	}
 	for _, offer := range first {
-		if marketDistance, ok := valley.Distances(offer.At, 16)[Market]; !ok || marketDistance != offer.Market ||
+		if marketDistance, ok := valley.Distances(offer.At, 32)[Market]; !ok || marketDistance != offer.Market ||
 			offer.Resource == "" || offer.Lead == "" {
 			t.Fatalf("unviable founding choice: %+v", offer)
 		}
 	}
-	if _, ok := valley.Distances(Westgate, 16)[Temple]; !ok {
+	if _, ok := valley.Distances(Westgate, 32)[Temple]; !ok {
 		t.Fatal("the starting valley has no reachable temple")
 	}
-	if _, ok := valley.Distances(Westgate, 16)[travel.PumpHouse]; !ok {
+	if _, ok := valley.Distances(Westgate, 32)[travel.PumpHouse]; !ok {
 		t.Fatal("the starting valley has no reachable expedition")
 	}
 	known := valley.At(travel.Hex{Q: 4, R: 8})
@@ -76,7 +76,7 @@ func TestRegionalRoadNetworkWindsBetweenTheMarkets(t *testing.T) {
 	if straight > 60 {
 		t.Fatalf("the March road inside the map still runs straight along r=0 (%d of 80 hexes)", straight)
 	}
-	for _, at := range []travel.Hex{Temple, Stoneford, {Q: HubSpacing, R: 1}, {Q: HubSpacing, R: 3}, {Q: HubSpacing, R: HubTempleR}} {
+	for _, at := range []travel.Hex{Temple, Stoneford, {Q: HubSpacing, R: -1}, {Q: HubSpacing, R: -5}, {Q: HubSpacing, R: HubTempleR}} {
 		if tile := region.At(at); !tile.Road || !tile.Passable {
 			t.Fatalf("a town or temple spur breaks at %+v", tile)
 		}
