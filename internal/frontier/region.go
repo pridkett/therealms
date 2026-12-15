@@ -88,11 +88,17 @@ func (r Region) At(at travel.Hex) Tile {
 	return tile
 }
 
-// The March road connects market hubs. Short spurs reach the temples and the
-// old river road reaches Stoneford.
+// Roads inside the region map are drawn by hand. Past its eastern edge the
+// March road carries on along r = 0, and every road hub has a spur to its
+// temple.
 func establishedRoad(at travel.Hex) bool {
-	return at.R == 0 || at.Q == 0 && at.R > 0 && at.R <= Stoneford.R ||
-		at.Q >= 12 && at.Q%12 == 0 && at.R == 1
+	if at.Q >= 12 && at.Q%12 == 0 && at.R == 1 {
+		return true
+	}
+	if March.Contains(at) {
+		return March.Road(at)
+	}
+	return at.R == 0 && at.Q > 0
 }
 
 func (r Region) value(at travel.Hex) uint64 {

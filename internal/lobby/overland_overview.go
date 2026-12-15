@@ -89,31 +89,39 @@ func (m overlandMap) paintOverview(p *founderPainter, atlas *regionalAtlas, fram
 	fog := color.NRGBA{33, 42, 45, 255}
 	clipped.fill(frame.chart, fog)
 
-	var vertices [6]image.Point
-	for i, pt := range atlas.polygon {
-		vertices[i] = projectDelta(pt.Sub(atlas.anchor))
-	}
-	for at, tile := range m.terrain {
-		center := project(at)
-		if frame.projection.stepX < 2 {
-			clipped.NRGBA.SetNRGBA(center.X, center.Y, overviewTerrain[tile.Ground()])
-			continue
+	// Inside the March, the overview is the painted map of the region.
+	if painted := loadPaintedMap(); painted != nil && frontier.March.Contains(origin) {
+		var box image.Rectangle
+		frame.projection, box = painted.frame(frame.chart, origin)
+		project = frame.projection.point
+		m.paintPaintedGround(&clipped, painted, atlas, frame, box)
+	} else {
+		var vertices [6]image.Point
+		for i, pt := range atlas.polygon {
+			vertices[i] = projectDelta(pt.Sub(atlas.anchor))
 		}
-		var outline [6]image.Point
-		for i, vertex := range vertices {
-			outline[i] = center.Add(vertex)
+		for at, tile := range m.terrain {
+			center := project(at)
+			if frame.projection.stepX < 2 {
+				clipped.NRGBA.SetNRGBA(center.X, center.Y, overviewTerrain[tile.Ground()])
+				continue
+			}
+			var outline [6]image.Point
+			for i, vertex := range vertices {
+				outline[i] = center.Add(vertex)
+			}
+			overlandPolygon(clipped.NRGBA, outline[:], overviewTerrain[tile.Ground()])
 		}
-		overlandPolygon(clipped.NRGBA, outline[:], overviewTerrain[tile.Ground()])
-	}
-	roadInk := color.NRGBA{166, 137, 82, 255}
-	for at, tile := range m.terrain {
-		if !tile.Road {
-			continue
-		}
-		from := project(at)
-		for _, near := range frontier.Neighborhood(at)[:3] {
-			if m.terrain[near].Road {
-				overlandLine(clipped.NRGBA, from, project(near), p.u(1), roadInk)
+		roadInk := color.NRGBA{166, 137, 82, 255}
+		for at, tile := range m.terrain {
+			if !tile.Road {
+				continue
+			}
+			from := project(at)
+			for _, near := range frontier.Neighborhood(at)[:3] {
+				if m.terrain[near].Road {
+					overlandLine(clipped.NRGBA, from, project(near), p.u(1), roadInk)
+				}
 			}
 		}
 	}

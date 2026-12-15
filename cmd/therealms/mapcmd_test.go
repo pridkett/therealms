@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/pridkett/therealms/internal/frontier"
+	"github.com/pridkett/therealms/internal/mapguide"
 )
 
 func TestBuiltInMapChecksCleanAndDrawsAGuide(t *testing.T) {
@@ -29,5 +30,25 @@ func TestBuiltInMapChecksCleanAndDrawsAGuide(t *testing.T) {
 	}
 	if err := runMap([]string{"guide"}); err == nil {
 		t.Fatal("guide without --out should explain the missing flag")
+	}
+}
+
+func TestDeriveFromTheMapsOwnLayoutChangesNothing(t *testing.T) {
+	seed := filepath.Join(t.TempDir(), "seed.png")
+	if err := runMap([]string{"guide", "--size", "1536x1024", "--grid=false", "--bare", "--out", seed}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derived := mapguide.Derive(frontier.March, img, mapguide.Fit(frontier.March, 0, img.Bounds().Size()))
+	if len(derived.Changes) != 0 {
+		t.Fatalf("reading the map's own layout changed %d hexes: %+v", len(derived.Changes), derived.Changes[:min(5, len(derived.Changes))])
 	}
 }

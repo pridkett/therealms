@@ -29,12 +29,14 @@ type RegionMap struct {
 	AreaKey    map[string]MapArea `json:"area_key"`
 	Areas      []string           `json:"areas"`
 	Rivers     []MapRiver         `json:"rivers"`
+	Roads      []MapRiver         `json:"roads"`
 	Places     []MapPlace         `json:"places"`
 
 	terrain map[travel.Hex]string
 	area    map[travel.Hex]string
 	river   map[travel.Hex]uint8
 	place   map[travel.Hex]MapPlace
+	road    map[travel.Hex]bool
 }
 
 // MapOrigin is the column and row of the first character of the first row.
@@ -121,6 +123,17 @@ func ParseRegionMap(raw []byte) (*RegionMap, error) {
 			m.river[at] |= bits
 		}
 	}
+	m.road = make(map[travel.Hex]bool)
+	for _, road := range m.Roads {
+		course := make([]travel.Hex, len(road.Course))
+		for i, at := range road.Course {
+			course[i] = travel.Hex{Q: at[0], R: at[1]}
+			m.road[course[i]] = true
+		}
+		if _, err := courseEdges(course); err != nil {
+			return nil, fmt.Errorf("region map %q: road %s: %w", m.ID, road.Name, err)
+		}
+	}
 	m.place = make(map[travel.Hex]MapPlace)
 	for _, place := range m.Places {
 		m.place[travel.Hex{Q: place.At[0], R: place.At[1]}] = place
@@ -197,6 +210,9 @@ func (m *RegionMap) AreaHexes(name string) []travel.Hex {
 
 // Area names the region a hex belongs to, such as "Ashenholt".
 func (m *RegionMap) Area(at travel.Hex) string { return m.area[at] }
+
+// Road reports whether an authored road passes through a hex.
+func (m *RegionMap) Road(at travel.Hex) bool { return m.road[at] }
 
 // River returns the six channel bits for a hex in atlas order.
 func (m *RegionMap) River(at travel.Hex) uint8 { return m.river[at] }

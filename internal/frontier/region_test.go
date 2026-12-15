@@ -47,12 +47,34 @@ func TestSeedReplaysAndSettlementPressureExtendsTheRoad(t *testing.T) {
 	}
 }
 
-func TestRegionalRoadNetworkKeepsCorridorsAndRemovesTheGrid(t *testing.T) {
+func TestRegionalRoadNetworkWindsBetweenTheMarkets(t *testing.T) {
 	region := Region{Seed: 143}
-	for q := 0; q <= 36; q++ {
-		if tile := region.At(travel.Hex{Q: q}); !tile.Road || !tile.Passable {
-			t.Fatalf("the March road breaks at %+v", tile)
+	// The March road winds, but it links Westgate to every road market.
+	reach := map[travel.Hex]bool{Westgate: true}
+	queue := []travel.Hex{Westgate}
+	for len(queue) > 0 {
+		at := queue[0]
+		queue = queue[1:]
+		for _, next := range Neighborhood(at) {
+			if tile := region.At(next); !reach[next] && tile.Road && tile.Passable && next.Q <= 60 && next.Q >= -30 && next.R >= -30 && next.R <= 30 {
+				reach[next] = true
+				queue = append(queue, next)
+			}
 		}
+	}
+	for _, hub := range []travel.Hex{Market, {Q: 12}, {Q: 24}, {Q: 36}, {Q: 48}, {Q: 60}} {
+		if !reach[hub] {
+			t.Fatalf("the March road does not reach %v", hub)
+		}
+	}
+	straight := 0
+	for q := 1; q <= 40; q++ {
+		if region.At(travel.Hex{Q: q}).Road {
+			straight++
+		}
+	}
+	if straight > 30 {
+		t.Fatalf("the March road inside the map still runs straight along r=0 (%d of 40 hexes)", straight)
 	}
 	for _, at := range []travel.Hex{{R: 1}, {R: 3}, Stoneford, {Q: 12, R: 1}, {Q: 12, R: 2}} {
 		if tile := region.At(at); !tile.Road || !tile.Passable {

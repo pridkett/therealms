@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -20,7 +21,8 @@ import (
 
 const mapUsage = `Usage:
   therealms map check [--file PATH] [--json]
-  therealms map guide --out PNG [--file PATH] [--radius PIXELS | --size WxH] [--grid=false] [--json]
+  therealms map derive --painting PNG [--file PATH] [--write PATH] [--json]
+  therealms map guide --out PNG [--file PATH] [--radius PIXELS | --size WxH] [--grid=false] [--bare] [--json]
 
 The region map is the hand-designed geography every world shares: terrain,
 named areas, rivers and places. The built-in map is
@@ -32,12 +34,19 @@ Commands:
   check   Read a map file, report what it holds and any problems. Exits 1 on
           an error. Warnings (a river that never reaches water, say) do not
           fail the check.
+  derive  Read the terrain back from a painting made over the 1536 × 1024
+          painting guide. Each hex takes the ground its paint clearly shows;
+          the colors of each terrain are learned from the map's own interior
+          hexes. Prints what changed; --write saves the map with the new
+          terrain rows (use the same path as --file to update it in place).
   guide   Draw a layout guide PNG: flat terrain colors, rivers, the March
           road, towns and named places. Use it to review an edit or as the
           layout reference for a painted map. It is not game art.
 
 Flags:
   --file PATH      Map file to read (default: the built-in map).
+  --painting PNG   The painting derive reads.
+  --write PATH     Where derive writes the updated map file.
   --json           Print the report (check) or the transform (guide) as JSON.
                    Indented and colored on a terminal.
   --out PNG        Where guide writes its image.
@@ -46,11 +55,15 @@ Flags:
                    a painting of that size (e.g. 1536x1024). guide prints
                    the hex-to-pixel transform a painting made over it uses.
   --grid           Outline each hex in the guide (default true).
+  --bare           Leave out every name, keeping town squares. Use it for a
+                   seed image given to an image model, which garbles text.
 
 Examples:
   therealms map check
   therealms map check --file my-march.json --json
   therealms map guide --out march-guide.png
+  therealms map derive --painting art/region-map/the-march-painted.png \
+      --file internal/frontier/maps/the-march.json --write internal/frontier/maps/the-march.json
   therealms map guide --size 1536x1024 --grid=false --out painted-guide.png --json
 `
 
@@ -80,6 +93,9 @@ func runMap(args []string) error {
 	radius := flags.Float64("radius", 14, "guide hex radius in pixels")
 	grid := flags.Bool("grid", true, "outline hexes in the guide")
 	sizeFlag := flags.String("size", "", "fit the guide to WxH pixels")
+	bare := flags.Bool("bare", false, "leave out all names")
+	painting := flags.String("painting", "", "painting PNG for derive")
+	write := flags.String("write", "", "write the derived map here")
 	if err := flags.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			fmt.Print(mapUsage)
@@ -92,8 +108,10 @@ func runMap(args []string) error {
 	}
 	m := frontier.March
 	source := "built-in map"
+	var raw []byte
 	if *file != "" {
-		raw, err := os.ReadFile(*file)
+		var err error
+		raw, err = os.ReadFile(*file)
 		if err != nil {
 			return fmt.Errorf("therealms map: cannot read the map file: %w", err)
 		}
@@ -110,6 +128,51 @@ func runMap(args []string) error {
 		}
 		printMapReport(os.Stdout, source, report)
 		return nil
+	case "derive":
+		if *painting == "" {
+			return fmt.Errorf("therealms map derive: --painting is required, the PNG painted over the painting guide\n\n%s", mapUsage)
+		}
+		if *write != "" && raw == nil {
+			return fmt.Errorf("therealms map derive: --write needs --file, the map file whose terrain rows it replaces")
+		}
+		f, err := os.Open(*painting)
+		if err != nil {
+			return fmt.Errorf("therealms map derive: cannot open the painting: %w", err)
+		}
+		img, err := png.Decode(f)
+		f.Close()
+		if err != nil {
+			return fmt.Errorf("therealms map derive: %s is not a PNG: %w", *painting, err)
+		}
+		_, transform := mapguide.Render(m, mapguide.Options{Size: image.Pt(1536, 1024)})
+		derived := mapguide.Derive(m, img, transform)
+		if *write != "" {
+			updated, err := replaceTerrainRows(raw, derived.Terrain)
+			if err != nil {
+				return fmt.Errorf("therealms map derive: %w", err)
+			}
+			if _, err := frontier.ParseRegionMap(updated); err != nil {
+				return fmt.Errorf("therealms map derive: the updated map would not load: %w", err)
+			}
+			if err := os.WriteFile(*write, updated, 0o644); err != nil {
+				return fmt.Errorf("therealms map derive: cannot write %s: %w", *write, err)
+			}
+		}
+		if *asJSON {
+			return printJSON(os.Stdout, derived)
+		}
+		fmt.Printf("%d hexes kept their terrain, %d changed to match the painting.\n", derived.Kept, len(derived.Changes))
+		counts := map[string]int{}
+		for _, c := range derived.Changes {
+			counts[c.From+" → "+c.To]++
+		}
+		for _, key := range slices.Sorted(maps.Keys(counts)) {
+			fmt.Printf("  %-24s %d\n", key, counts[key])
+		}
+		if *write != "" {
+			fmt.Printf("Wrote %s.\n", *write)
+		}
+		return nil
 	case "guide":
 		if *out == "" {
 			return fmt.Errorf("therealms map guide: --out is required, the PNG path to write\n\n%s", mapUsage)
@@ -120,7 +183,7 @@ func runMap(args []string) error {
 				return fmt.Errorf("therealms map guide: --size %q should be WIDTHxHEIGHT in pixels, at least 64x64, such as 1536x1024", *sizeFlag)
 			}
 		}
-		img, transform := mapguide.Render(m, mapguide.Options{Radius: *radius, Size: size, Grid: *grid})
+		img, transform := mapguide.Render(m, mapguide.Options{Radius: *radius, Size: size, Grid: *grid, Bare: *bare})
 		var buf bytes.Buffer
 		if err := png.Encode(&buf, img); err != nil {
 			return err
@@ -142,6 +205,30 @@ func runMap(args []string) error {
 	default:
 		return fmt.Errorf("therealms map: unknown command %q\n\n%s", command, mapUsage)
 	}
+}
+
+// replaceTerrainRows swaps the "terrain" rows of a map file and leaves the
+// rest of the file as it was written.
+func replaceTerrainRows(raw []byte, rows []string) ([]byte, error) {
+	text := string(raw)
+	start := strings.Index(text, `"terrain": [`)
+	if start < 0 {
+		return nil, errors.New(`the map file has no "terrain": [ block`)
+	}
+	start += len(`"terrain": [`)
+	end := strings.Index(text[start:], "]")
+	if end < 0 {
+		return nil, errors.New("the terrain block never closes")
+	}
+	var b strings.Builder
+	for i, row := range rows {
+		b.WriteString("\n    \"" + row + "\"")
+		if i < len(rows)-1 {
+			b.WriteString(",")
+		}
+	}
+	b.WriteString("\n  ")
+	return []byte(text[:start] + b.String() + text[start+end:]), nil
 }
 
 func checkMap(m *frontier.RegionMap) mapReport {
