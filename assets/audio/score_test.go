@@ -33,9 +33,6 @@ func TestScoreIsComplete(t *testing.T) {
 		if len(clips) != len(track.Files()) {
 			t.Errorf("music %s: %d of %d files readable", track.ID, len(clips), len(track.Files()))
 		}
-		if len(track.Variants) > 0 && !track.Loop {
-			t.Errorf("music %s: only looping tracks rotate between variants", track.ID)
-		}
 		for i, clip := range clips {
 			if !clip.ValidMusic() {
 				t.Errorf("music %s %s: does not fit the music bus", track.ID, track.Files()[i])
@@ -58,6 +55,12 @@ func TestScoreIsComplete(t *testing.T) {
 		clips := Cue(cue.ID)
 		if len(clips) == 0 {
 			t.Errorf("cue %s has no clip", cue.ID)
+		}
+		for n, file := range cue.Files()[1:] {
+			if _, err := embedded.ReadFile(file); err != nil {
+				t.Errorf("cue %s: %v", cue.ID, err)
+			}
+			clips = append(clips, CueTake(cue.ID, n+1)...)
 		}
 		for _, clip := range clips {
 			if !clip.Valid() {

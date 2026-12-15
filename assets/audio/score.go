@@ -9,33 +9,35 @@ import (
 // ScoreFormat is the format tag at the top of score.json.
 const ScoreFormat = "realms.audio-score.v1"
 
-// Track is one music loop or stinger on the music bus. A looping track may
-// have a pool of variants: other takes of the same piece that the player
-// crossfades between, so a scene's music changes before it repeats.
+// Track is one music loop or stinger on the music bus. It may have a pool of
+// variants: other takes of the same piece. The player picks one each time the
+// track starts, and a looping take then loops to itself.
 type Track struct {
 	ID       string   `json:"id"`
 	File     string   `json:"file"`
 	Variants []string `json:"variants,omitempty"`
-	Loop    bool   `json:"loop"`
-	Volume  int    `json:"volume"`
-	FadeMS  int    `json:"fade_ms"`
-	BPM     int    `json:"bpm"`
-	Bars    int    `json:"bars"`
-	Key     string `json:"key"`
-	Status  string `json:"status"`
-	UsedFor string `json:"used_for"`
-	Mood    string `json:"mood"`
+	Loop     bool     `json:"loop"`
+	Volume   int      `json:"volume"`
+	FadeMS   int      `json:"fade_ms"`
+	BPM      int      `json:"bpm"`
+	Bars     int      `json:"bars"`
+	Key      string   `json:"key"`
+	Status   string   `json:"status"`
+	UsedFor  string   `json:"used_for"`
+	Mood     string   `json:"mood"`
 }
 
-// CueSpec is one short effect on the effects bus.
+// CueSpec is one short effect on the effects bus. Variants are other takes of
+// the same effect; the player picks one each time it plays.
 type CueSpec struct {
-	ID         string `json:"id"`
-	File       string `json:"file"`
-	Category   string `json:"category"`
-	DurationMS int    `json:"duration_ms"`
-	Status     string `json:"status"`
-	Trigger    string `json:"trigger"`
-	Sound      string `json:"sound"`
+	ID         string   `json:"id"`
+	File       string   `json:"file"`
+	Variants   []string `json:"variants,omitempty"`
+	Category   string   `json:"category"`
+	DurationMS int      `json:"duration_ms"`
+	Status     string   `json:"status"`
+	Trigger    string   `json:"trigger"`
+	Sound      string   `json:"sound"`
 }
 
 // Site adjusts the score for one expedition site.
@@ -117,6 +119,9 @@ func (s *Score) Track(id string) (Track, bool) {
 
 // Files lists the track's pool: its main file first, then any variants.
 func (t Track) Files() []string { return append([]string{t.File}, t.Variants...) }
+
+// Files lists the cue's pool: its main file first, then any variants.
+func (c CueSpec) Files() []string { return append([]string{c.File}, c.Variants...) }
 
 // CueSpec finds an effect cue by ID.
 func (s *Score) CueSpec(id string) (CueSpec, bool) {
