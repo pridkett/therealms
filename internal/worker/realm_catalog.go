@@ -95,7 +95,28 @@ func (c *realmCatalog) open(ctx context.Context, realm *managedRealm, creating b
 	return nil
 }
 
+// Keep provider latency off the world clock. Catalog shutdown cancels
+// outstanding HTTP calls and joins the workers before closing SQLite.
+func (c *realmCatalog) startDrafts(s *store) {
+	if s.inference == nil || s.inference.endpoint == "" {
+		return
+	}
+	c.ticks.Go(func() {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-c.ctx.Done():
+				return
+			case <-ticker.C:
+				s.draftLetter(c.ctx)
+			}
+		}
+	})
+}
+
 func (c *realmCatalog) startClock(realm *managedRealm) {
+	c.startDrafts(realm.store)
 	c.ticks.Go(func() {
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()

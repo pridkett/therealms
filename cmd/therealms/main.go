@@ -76,6 +76,7 @@ func run(ctx context.Context, args []string) (err error) {
 		if flags.NArg() != 0 {
 			return errors.New(usage)
 		}
+		config.Inference = worker.InferenceEnvironment()
 		config.BoardZoneFallback = os.Getenv("RENEGADE_BOARD_ZONE")
 		config.AllowedAncestries = os.Getenv("REALMS_ALLOWED_ANCESTRIES")
 		return worker.Run(ctx, config)

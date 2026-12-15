@@ -249,6 +249,13 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		}
 	}
 	switch command.Kind {
+	case AskCrossing, AskCrew:
+		o := b.state.Orchard
+		if o == nil || !b.openParley(actor, target) || target.Concealed ||
+			(command.Kind == AskCrossing && o.AskedCrossing) || (command.Kind == AskCrew && o.AskedCrew) {
+			return selected, illegal("that question is unavailable")
+		}
+		selected = intent{target: target, at: target.At}
 	case OfferSafePassage, Bluff, Intimidate:
 		if b.state.Orchard != nil && command.Kind != OfferSafePassage {
 			return selected, illegal("show the keeper the high-water mark to ask for passage")
@@ -486,6 +493,8 @@ func (b *battle) execute(actor *Actor, action Action, selected intent) {
 		return
 	}
 	switch action {
+	case AskCrossing, AskCrew:
+		b.askKeeper(actor, selected.target, action)
 	case OfferSafePassage, Bluff, Intimidate:
 		b.settleParley(actor, selected.target, action)
 	case Attack, FlamingShot:
@@ -676,6 +685,8 @@ func actions(s State) []Command {
 			addAction(RecoverLedger, "tide-ledger")
 		}
 	} else if s.Orchard != nil {
+		addAction(AskCrossing, "orchard-keeper")
+		addAction(AskCrew, "orchard-keeper")
 		for _, kind := range []Action{FreePin, TurnWinch, TestLever, OpenLocker} {
 			addAction(kind, orchardFeature(kind))
 		}

@@ -19,7 +19,7 @@ var adventureGroups = [...]struct {
 }{
 	{"Adventures", "WEKTORC"},
 	{"Company", "PQYHDZ"},
-	{"Realm", "INJFUM"},
+	{"Realm", "INJFUMV"},
 }
 
 type adventureHub struct {
@@ -52,6 +52,7 @@ func adventureHubItems(scene world.WestgateScene, companyReady bool) []screen.It
 		{Key: 'C', Label: "Westgate records"},
 		{Key: 'M', Label: "Messages"},
 		{Key: 'U', Label: "Contacts"},
+		{Key: 'V', Label: "People of the March"},
 		{Key: 'J', Label: "Expedition rendezvous"},
 		{Key: 'D', Label: "Relief commander"},
 		{Key: 'F', Label: "Duels"},
@@ -380,6 +381,8 @@ func adventureDescription(item screen.Item, companyReady bool) string {
 		return "Meet another ruler at a shared destination and field both companies."
 	case 'F':
 		return "Review duel challenges and arrange a contest with another ruler."
+	case 'V':
+		return "Talk with the locals, exchange letters, review promises and catch up on rumors."
 	case 'U':
 		return "Find other rulers, view existing alliances, and offer personal pacts."
 	case 'M':
