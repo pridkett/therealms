@@ -6,10 +6,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"syscall"
+	"time"
 
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/doormcp"
@@ -27,7 +30,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, args []string) error {
+func run(ctx context.Context, args []string) (err error) {
 	const usage = `Usage:
   therealms serve --db PATH --socket PATH --world-id ID [--board-zone ZONE] [--board-reset HH:MM]
   therealms status --socket PATH --world-id ID
@@ -42,6 +45,15 @@ func run(ctx context.Context, args []string) error {
   therealms ruler-limit --socket PATH --world-id ID --limit LIMIT`
 	if len(args) == 0 {
 		return errors.New(usage)
+	}
+	if args[0] != "door" {
+		// Workers and commands with no caller session log to Renegade's
+		// pipe, or stderr. The door logs through its session.
+		door.StartLogging()
+		defer door.FlushLogs(time.Second)
+	}
+	if operatorChange(args) {
+		defer func() { logOperatorChange(args, err) }()
 	}
 	switch args[0] {
 	case "-h", "--help", "help":
@@ -126,10 +138,42 @@ func run(ctx context.Context, args []string) error {
 	}
 }
 
-func runDoor(ctx context.Context, socketPath, worldID, rawRealms string, pickRealm bool) error {
+// operatorChange reports whether args is a sysop command that changes the
+// world, which the door log records.
+func operatorChange(args []string) bool {
+	switch args[0] {
+	case "ruler-limit":
+		return true
+	case "admin", "content", "art", "mail":
+		if len(args) < 2 {
+			return false
+		}
+		switch args[1] {
+		case "status", "check", "help", "-h", "--help":
+			return false
+		}
+		return true
+	}
+	return false
+}
+
+func logOperatorChange(args []string, err error) {
+	command := args[0]
+	if len(args) > 1 {
+		command += " " + args[1]
+	}
+	if err != nil && !errors.Is(err, flag.ErrHelp) {
+		slog.Error("sysop command failed", "command", command, "args", args[1:], "error", err)
+		return
+	}
+	if err == nil {
+		slog.Info("sysop command", "command", command, "args", args[1:])
+	}
+}
+
+func runDoor(ctx context.Context, socketPath, worldID, rawRealms string, pickRealm bool) (err error) {
 	var realms []lobby.Realm
 	if pickRealm {
-		var err error
 		realms, err = lobby.DecodeRealms(rawRealms)
 		if err != nil {
 			return err
@@ -144,6 +188,19 @@ func runDoor(ctx context.Context, socketPath, worldID, rawRealms string, pickRea
 		return err
 	}
 	defer session.Close()
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("door panicked", "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+			panic(r)
+		}
+		switch {
+		case err == nil || ctx.Err() != nil:
+		case errors.Is(err, door.ErrHangup), errors.Is(err, door.ErrIdle), errors.Is(err, door.ErrTimeUp):
+			slog.Info("caller left", "world", worldID, "reason", err.Error())
+		default:
+			slog.Error("door ended with an error", "world", worldID, "error", err)
+		}
+	}()
 	if pickRealm {
 		return lobby.RunRealms(ctx, session, realms)
 	}
