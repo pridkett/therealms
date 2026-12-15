@@ -14,7 +14,7 @@ The machinery lives in three places:
 | Which sound plays when, track settings and event mappings | [assets/audio/score.json](assets/audio/score.json), the single source of truth |
 | Generation prompts | Music and effects for ElevenLabs: [studio.json](assets/audio/studio.json). The same music for [Suno](assets/audio/prompts/SUNO.md) |
 | Playback | [internal/doorsound](internal/doorsound) (effects and music buses), [internal/westgateui/sound.go](internal/westgateui/sound.go) (battle board), scene calls in [internal/lobby](internal/lobby) |
-| Placeholders, generation and import | [assets/audio/placeholders.py](assets/audio/placeholders.py), [assets/audio/studio.py](assets/audio/studio.py) and [assets/audio/import.py](assets/audio/import.py) |
+| Placeholders, generation and import | [assets/audio/placeholders.py](assets/audio/placeholders.py), [mediagen](https://github.com/pridkett/mediagen) and [assets/audio/import.py](assets/audio/import.py) |
 
 ## What a sound from The Realms sounds like
 
@@ -185,10 +185,9 @@ recording or a finished original design, such as the six pump-house cues from
 
 To replace a placeholder:
 
-1. Run `assets/audio/studio.py`. Its page generates takes from
-   [studio.json](assets/audio/studio.json) with
-   [mediagen](https://github.com/pridkett/mediagen), plays them, and puts the
-   ones you keep into the game. The
+1. Run `mediagen serve` and open its Plans page. It generates takes from
+   [studio.json](assets/audio/studio.json), plays them, and puts the ones you
+   keep into the game. The
    [audio README](assets/audio/README.md#generating-and-choosing-takes) has
    the details.
 2. For a recording made elsewhere, such as on Suno's website from

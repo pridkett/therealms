@@ -1,6 +1,8 @@
 package audio
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"strings"
@@ -95,7 +97,7 @@ func TestScoreIsComplete(t *testing.T) {
 	}
 }
 
-// studioPrompts reads the entries studio.py can generate, as "kind/id".
+// studioPrompts reads the entries mediagen can generate, as "kind/id".
 func studioPrompts(t *testing.T) map[string]bool {
 	t.Helper()
 	data, err := os.ReadFile("studio.json")
@@ -150,5 +152,27 @@ func TestOverrideDirectoryReplacesAFile(t *testing.T) {
 	}
 	if _, err := readFile("../score.json"); err == nil {
 		t.Fatal("a path outside the override directory was read")
+	}
+}
+
+// Each generated file must still be the one its record in takes.json describes.
+func TestTakesRecord(t *testing.T) {
+	data, err := os.ReadFile("takes.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record struct {
+		Clips []struct{ File, SHA256 string }
+	}
+	if err := json.Unmarshal(data, &record); err != nil {
+		t.Fatal(err)
+	}
+	for _, clip := range record.Clips {
+		audio, err := os.ReadFile(clip.File)
+		if err != nil {
+			t.Error(err)
+		} else if sum := sha256.Sum256(audio); hex.EncodeToString(sum[:]) != clip.SHA256 {
+			t.Errorf("%s is not the file takes.json describes; run `mediagen plan sync`", clip.File)
+		}
 	}
 }

@@ -1,18 +1,16 @@
 {
   "title": "The Realms · audio",
-  "takes": "takes",
+  "game": "therealms",
   "on_change": [
     "./import.py",
     "--json",
-    "sync",
-    "{id}"
+    "sync"
   ],
   "groups": [
     {
       "kind": "music",
       "title": "Music",
       "tool": "music_compose",
-      "pick": "many",
       "start": true,
       "playing": [
         "music/{id}.opus",
@@ -194,7 +192,6 @@
       "kind": "sfx",
       "title": "Effects",
       "tool": "sound_effect",
-      "pick": "one",
       "playing": [
         "sfx/{id}.opus"
       ],
