@@ -30,14 +30,14 @@ func peopleBackdrop(size image.Point) image.Image {
 	return p.NRGBA
 }
 
-func socialChoice(t *door.Session, title, sub string, info []string, items []screen.Item, art adventureArtwork) (int, error) {
+func socialChoice(t menuDisplay, title, sub string, info []string, items []screen.Item, art adventureArtwork) (int, error) {
 	for i := range items {
 		if items[i].Key == 0 && i < 9 {
 			items[i].Key = byte('1' + i)
 		}
 	}
 	menu := screen.Menu{Title: title, Subtitle: sub, Items: append(items, screen.Item{Key: 'B', Label: "Back"}), Info: info}
-	i, err := chooseAdventureArt(t, t.GetKey, menu, art)
+	i, err := t.chooseAdventureArt(menu, art)
 	if i >= len(items) {
 		i = -1
 	}
@@ -64,7 +64,7 @@ func runPeople(ctx context.Context, t *door.Session, c *world.Client, scope worl
 		}
 		items = append(items, screen.Item{Key: 'R', Label: "Rumors", Detail: fmt.Sprintf("%d stories heard. Talk to people near you for news.", len(v.Rumors))})
 		info := []string{"Visit your home town to meet the sawyer. Find the crew at the Drowned Orchard."}
-		i, err := socialChoice(t, "People of the March", "Meet people, keep promises and exchange letters", info, items, func(item screen.Item) image.Image {
+		i, err := socialChoice(menuDisplay{Session: t}, "People of the March", "Meet people, keep promises and exchange letters", info, items, func(item screen.Item) image.Image {
 			k := int(item.Key) - '1'
 			if k < 0 || k >= len(v.People) {
 				return nil
@@ -85,7 +85,7 @@ func runPeople(ctx context.Context, t *door.Session, c *world.Client, scope worl
 				}
 				stories = append(stories, screen.Item{Label: who, Detail: r.Day + " · " + r.Text})
 			}
-			_, err = socialChoice(t, "Rumors", "Stories heard by this ruler", nil, stories, nil)
+			_, err = socialChoice(menuDisplay{Session: t}, "Rumors", "Stories heard by this ruler", nil, stories, nil)
 		} else {
 			err = talk(ctx, t, c, scope, v.People[i], pics)
 		}
@@ -114,7 +114,7 @@ func talk(ctx context.Context, t *door.Session, c *world.Client, scope world.Sco
 			info = append(info, "Your promise · "+a.Promise)
 		}
 		info = append(info, strings.Join(a.Quests, " · "))
-		i, err := socialChoice(t, a.Name, a.Site+" · "+a.Disposition, info, items, art)
+		i, err := socialChoice(menuDisplay{Session: t}, a.Name, a.Site+" · "+a.Disposition, info, items, art)
 		if err != nil || i < 0 {
 			return err
 		}
@@ -128,14 +128,14 @@ func talk(ctx context.Context, t *door.Session, c *world.Client, scope world.Sco
 				}
 				history = append(history, screen.Item{Label: d.Day + " · " + strings.ReplaceAll(d.Action, "_", " "), Detail: detail})
 			}
-			if _, err = socialChoice(t, a.Name, "Recent conversations", nil, history, art); err != nil {
+			if _, err = socialChoice(menuDisplay{Session: t}, a.Name, "Recent conversations", nil, history, art); err != nil {
 				return err
 			}
 			continue
 		}
 		q := world.Conversation{NPC: a.ID, Revision: a.Revision, Action: a.Actions[i], CommandID: rand.Text()}
 		if q.Action == "write_letter" || q.Action == "say" {
-			values, save, err := editOperatorForm(t, peopleBackdrop, operatorForm{Title: conversationLabels[q.Action] + " · " + a.Name, Fields: []operatorField{{Label: "Message", Limit: 180}}, Help: []string{"When enabled, the realm's dialogue provider can read your words."}, SubmitLabel: "Send"})
+			values, save, err := editOperatorForm(menuDisplay{Session: t}, peopleBackdrop, operatorForm{Title: conversationLabels[q.Action] + " · " + a.Name, Fields: []operatorField{{Label: "Message", Limit: 180}}, Help: []string{"When enabled, the realm's dialogue provider can read your words."}, SubmitLabel: "Send"})
 			if err != nil {
 				return err
 			}

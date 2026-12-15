@@ -136,7 +136,7 @@ func discoverRealms(ctx context.Context, roots []Realm, legacy *world.Client) []
 
 var errRealmUnavailable = errors.New("realm unavailable")
 
-func browseRealms(ctx context.Context, session *door.Session, roots []Realm, legacy *world.Client,
+func browseRealms(ctx context.Context, session menuDisplay, roots []Realm, legacy *world.Client,
 	realms []Realm, action door.Key, sound *doorsound.Player,
 ) error {
 	operator := operatorAllowed(session.Ctx)
@@ -146,9 +146,9 @@ func browseRealms(ctx context.Context, session *door.Session, roots []Realm, leg
 		menu := realmMenu(realms, operator, action)
 		menu.Default, menu.Subtitle = min(focused, len(realms)-1), message
 		if action != 'A' {
-			decorateRealmMenu(ctx, session, realms, legacy, &menu)
+			decorateRealmMenu(ctx, session.Session, realms, legacy, &menu)
 		}
-		i, err := chooseAdventureArt(session, session.GetKey, menu, func(item screen.Item) image.Image {
+		i, err := session.chooseAdventureArt(menu, func(item screen.Item) image.Image {
 			for index, realm := range realms {
 				if menu.Items[index] == item {
 					return worldCover(realm.cover)

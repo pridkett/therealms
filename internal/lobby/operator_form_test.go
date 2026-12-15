@@ -88,7 +88,7 @@ func TestOperatorFormLayoutMouseAndBackdrop(t *testing.T) {
 				draw.Draw(picture, picture.Bounds(), image.NewUniform(base), image.Point{}, draw.Src)
 				return picture
 			})
-			frame := paintOperatorForm(view, background, input, true)
+			frame := paintOperatorForm(view, background, input)
 			if frame.box.Empty() || frame.box.Overlaps(image.Rect(0, 0, 1, 1)) || !frame.box.In(frame.Image.Bounds()) {
 				t.Fatalf("modal bounds = %v on canvas %v", frame.box, view.Pixels)
 			}
@@ -108,7 +108,7 @@ func TestOperatorFormLayoutMouseAndBackdrop(t *testing.T) {
 			if _, done, _ := input.click(operatorFormCell(t, view, frame.buttons[0]), frame); done || input.validation == "" {
 				t.Fatalf("invalid Save click returned done=%v validation=%q", done, input.validation)
 			}
-			frame = paintOperatorForm(view, background, input, true)
+			frame = paintOperatorForm(view, background, input)
 			if projection = strings.Join(frame.text, "\n"); !strings.Contains(projection, "Maximum cost must be positive.") {
 				t.Errorf("missing error in projection %q", projection)
 			}
@@ -121,14 +121,14 @@ func TestOperatorFormLayoutMouseAndBackdrop(t *testing.T) {
 
 func TestOperatorFormTextFallbackSaveAndCancel(t *testing.T) {
 	h := openLobbyTerminal(t, func(_ context.Context, session *door.Session) error {
-		values, saved, err := editOperatorForm(session, nil, testOperatorMovementForm())
+		values, saved, err := editOperatorForm(menuDisplay{Session: session}, nil, testOperatorMovementForm())
 		if err != nil {
 			return err
 		}
 		if !saved || !reflect.DeepEqual(values, []string{"4", "3"}) {
 			return fmt.Errorf("fallback save returned %v %v", values, saved)
 		}
-		_, saved, err = editOperatorForm(session, nil, testOperatorMovementForm())
+		_, saved, err = editOperatorForm(menuDisplay{Session: session}, nil, testOperatorMovementForm())
 		if err != nil {
 			return err
 		}
@@ -151,7 +151,7 @@ func TestOperatorThreeFieldFormFitsWideTerminal(t *testing.T) {
 	view := screen.CanvasViewport{Cells: image.Pt(100, 25), Pixels: image.Pt(800, 400)}
 	form := testOperatorMovementForm()
 	form.Fields = append(form.Fields, operatorField{Label: "Treasury gold", Value: "36", Limit: 10})
-	frame := paintOperatorForm(view, operatorFormBackdrop(view.Pixels, nil), newOperatorFormInput(form), true)
+	frame := paintOperatorForm(view, operatorFormBackdrop(view.Pixels, nil), newOperatorFormInput(form))
 	if frame.box.Empty() || len(frame.fields) != 3 {
 		t.Fatalf("the form should show all three Kitty fields at %v", view.Cells)
 	}
@@ -166,7 +166,7 @@ func TestOperatorFormCompactKittyFallbackRetainsDraftWhenResized(t *testing.T) {
 			return nil
 		}
 		session.Ctx.KittyGraphics = true
-		values, saved, err := editOperatorForm(session, nil, testOperatorMovementForm())
+		values, saved, err := editOperatorForm(menuDisplay{Session: session}, nil, testOperatorMovementForm())
 		if err != nil {
 			return err
 		}

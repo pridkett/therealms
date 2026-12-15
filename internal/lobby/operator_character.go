@@ -23,7 +23,7 @@ type operatorCharacterEditor struct {
 	notice    operatorFeedback
 }
 
-func editOperatorCharacter(ctx context.Context, terminal *door.Session, client *world.Client,
+func editOperatorCharacter(ctx context.Context, terminal menuDisplay, client *world.Client,
 	player world.OperatorPlayer, heroID, realmName string,
 ) error {
 	ref := world.OperatorCharacterRef{WorldID: player.WorldID, RulerID: player.ID, HeroID: heroID}
@@ -57,7 +57,7 @@ func (e *operatorCharacterEditor) run() error {
 		}, nil, nil)
 		if errors.Is(err, screen.ErrUnavailable) {
 			menu := screen.Menu{Title: "Edit character", Subtitle: e.hero.Name, Items: e.actions(), Info: e.lines()[3:], Theme: screen.Amber}
-			i, chooseErr := screen.Choose(menuPort{e.visuals.terminal}, e.visuals.terminal.GetKey, menu)
+			i, chooseErr := screen.Choose(menuPort{e.visuals.terminal.Session}, e.visuals.terminal.GetKey, menu)
 			err, key = chooseErr, 'B'
 			if i >= 0 {
 				key = door.Key(menu.Items[i].Key)

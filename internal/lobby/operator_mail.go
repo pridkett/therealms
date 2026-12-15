@@ -21,7 +21,7 @@ var operatorMailActions = []screen.Item{
 	{Key: 'B', Label: "Back to Administration"},
 }
 
-func runOperatorMail(ctx context.Context, session *door.Session, client *world.Client, worldID, realmName string) error {
+func runOperatorMail(ctx context.Context, session menuDisplay, client *world.Client, worldID, realmName string) error {
 	var feedback string
 	var failed bool
 	focus := door.Key('C')
@@ -34,7 +34,7 @@ func runOperatorMail(ctx context.Context, session *door.Session, client *world.C
 			return paintOperatorMail(size, focus, status, realmName, feedback, failed), nil
 		}, nil, nil)
 		if errors.Is(err, screen.ErrUnavailable) {
-			selected, fallbackErr := screen.Choose(menuPort{session}, session.GetKey, screen.Menu{
+			selected, fallbackErr := screen.Choose(menuPort{session.Session}, session.GetKey, screen.Menu{
 				Title: "Mail administration", Subtitle: realmName, Theme: screen.Amber,
 				Info: operatorMailSummary(status, feedback), Items: operatorMailActions,
 			})

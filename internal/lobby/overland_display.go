@@ -1,17 +1,12 @@
 package lobby
 
 import (
-	"bytes"
 	"errors"
 	"image"
-	"image/png"
-	"strings"
 
-	"github.com/pridkett/bbs-common/kitty"
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
-	"github.com/pridkett/therealms/internal/realmspaint"
 )
 
 // Keep the chart on screen while the next move resolves. The map is already
@@ -68,27 +63,7 @@ func (c *overlandDisplay) paint(terminal *door.Session, v screen.CanvasViewport,
 	return nil
 }
 
-type chartTiles struct {
-	bank     kitty.Bank
-	visible  []kitty.Placement
-	previous *image.NRGBA
-}
-
-func (t *chartTiles) reset() string {
-	t.visible = nil
-	t.previous = nil
-	return t.bank.Reset()
-}
-
-func (t *chartTiles) clear(terminal *door.Session) error {
-	if data := t.reset(); data != "" {
-		if _, err := terminal.Write([]byte(data)); err != nil {
-			return err
-		}
-		return terminal.Flush()
-	}
-	return nil
-}
+type chartTiles struct{ frameTiles }
 
 // Separate the movement counter and progress bar from the much denser
 // terrain. Each region covers a whole number of terminal cells.
@@ -110,49 +85,5 @@ func chartRegions(v screen.CanvasViewport, chart image.Rectangle) []image.Rectan
 
 func (t *chartTiles) present(v screen.CanvasViewport, frame overlandFrame, text string) (string, error) {
 	t.bank.Limit = 16 << 20
-	// Send all uploads first, then text and removals, then every placement
-	// from left to right. Text erases overwrite image cells, and at fractional
-	// CSS cell widths xterm.js sometimes rounds a placement one column into
-	// its neighbor. Re-placing the entire row repairs both without new PNGs.
-	var uploads, updates, placements strings.Builder
-	updates.WriteString(text)
-	art := realmspaint.NRGBA(frame.Image, nil)
-	cell := image.Pt(v.Pixels.X/v.Cells.X, v.Pixels.Y/v.Cells.Y)
-	regions := chartRegions(v, frame.chart)
-	next := make([]kitty.Placement, len(regions))
-	for i, r := range regions {
-		box := image.Rect(r.Min.X*cell.X, r.Min.Y*cell.Y, r.Max.X*cell.X, r.Max.Y*cell.Y)
-		if t.previous != nil && samePixels(t.previous, art, box) {
-			next[i] = t.visible[i]
-			placements.WriteString(t.bank.Place(next[i]))
-			continue
-		}
-		var buf bytes.Buffer
-		if err := png.Encode(&buf, art.SubImage(box)); err != nil {
-			return "", err
-		}
-		id, upload := t.bank.Ensure(buf.Bytes())
-		uploads.WriteString(upload)
-		if t.previous != nil {
-			updates.WriteString(t.bank.Remove(t.visible[i]))
-		}
-		next[i] = kitty.Placement{
-			ImageID: id, PlacementID: uint32(i + 1), Z: 10,
-			Col: r.Min.X + 1, Row: r.Min.Y + 1, Cols: r.Dx(), Rows: r.Dy(),
-		}
-		placements.WriteString(t.bank.Place(next[i]))
-	}
-	t.visible, t.previous = next, art
-	return uploads.String() + updates.String() + placements.String(), nil
-}
-
-func samePixels(a, b *image.NRGBA, box image.Rectangle) bool {
-	for y := box.Min.Y; y < box.Max.Y; y++ {
-		i, j := a.PixOffset(box.Min.X, y), b.PixOffset(box.Min.X, y)
-		n := box.Dx() * 4
-		if !bytes.Equal(a.Pix[i:i+n], b.Pix[j:j+n]) {
-			return false
-		}
-	}
-	return true
+	return t.compose(v, frame.Image, chartRegions(v, frame.chart), text, nil)
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
-func changeOperatorDay(ctx context.Context, session *door.Session, client *world.Client, worldID, realmName string,
+func changeOperatorDay(ctx context.Context, session menuDisplay, client *world.Client, worldID, realmName string,
 	calendar world.Calendar, key door.Key, backdrop func(image.Point) image.Image,
 ) (operatorFeedback, error) {
 	form := operatorForm{

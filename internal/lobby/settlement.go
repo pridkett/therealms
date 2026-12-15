@@ -193,7 +193,7 @@ func showFoundingGuide(terminal *door.Session, site world.Settlement, hasHome bo
 	} else {
 		notes = append(notes, "To settle a first town, choose a site offered during ruler founding. A landless ruler can check resettlement in Court and reserves.")
 	}
-	_, _, err := founderGraphicChoice(terminal, 'B', func(size image.Point, _ door.Key) (founderFrame, error) {
+	_, _, err := founderGraphicChoice(menuDisplay{Session: terminal}, 'B', func(size image.Point, _ door.Key) (founderFrame, error) {
 		return paintFoundingGuide(size, name, notes), nil
 	}, nil, nil)
 	if errors.Is(err, screen.ErrUnavailable) {

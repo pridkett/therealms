@@ -50,7 +50,12 @@ therealms admin restore --world-id westgate --backup ./backups/westgate.sqlite -
 
 Renegade board operators can open **Administration** from The Realms title
 screen. Choose the realm to administer when prompted. The dashboard displays
-the selected realm and its active settings. Choose **Create world** to enter
+the selected realm and its active settings. When the actions need more room,
+the range above them shows which ones are visible. Scroll with the wheel,
+click the arrows or scrollbar, or use the arrow keys, Page Up, Page Down,
+Home and End. Letter shortcuts work even when the action is offscreen.
+
+Choose **Create world** to enter
 a name, a maximum number of BBS accounts, and the starting movement allowance.
 The new world opens in Administration as soon as it is ready and appears for
 callers in the realm picker. Each world has a separate save.

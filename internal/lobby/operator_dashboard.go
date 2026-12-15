@@ -13,9 +13,30 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
-func paintOperatorDashboard(size image.Point, status world.OperatorStatus, realmName string, items []screen.Item,
-	focus door.Key, feedback operatorFeedback,
-) founderFrame {
+// A dashboard lives for one status snapshot. Only the controls change
+// while browsing, so keep the painted status cards and landscape.
+type operatorDashboard struct {
+	status    world.OperatorStatus
+	realmName string
+	items     []screen.Item
+	feedback  operatorFeedback
+	base      *image.NRGBA
+	area      image.Rectangle
+}
+
+func (d *operatorDashboard) paint(pane *actionPane, size, cells image.Point, focus door.Key) founderFrame {
+	if d.base == nil || d.base.Bounds().Size() != size {
+		d.base, d.area = operatorBackground(size, d.status, d.realmName, d.feedback)
+	}
+	p := newFounderPainter(size)
+	defer p.close()
+	copy(p.Pix, d.base.Pix)
+	frame := founderFrame{Image: p.NRGBA, text: operatorDashboardLines(d.status, d.realmName, d.items, d.feedback)}
+	pane.paint(p, &frame, cells, d.area, d.items, focus)
+	return frame
+}
+
+func operatorBackground(size image.Point, status world.OperatorStatus, realmName string, feedback operatorFeedback) (*image.NRGBA, image.Rectangle) {
 	p := newFounderPainter(size)
 	defer p.close()
 	paintFounderBackdrop(p)
@@ -24,25 +45,16 @@ func paintOperatorDashboard(size image.Point, status world.OperatorStatus, realm
 	p.write(image.Rect(left, p.u(13), right, p.u(51)), "The Realms Administration", 30, true, founderPaper, false)
 	realmRight := right
 	if status.Calendar.BoardDay != "" {
-		realmRight = left + (right-left)*63/100
+		realmRight = right - p.u(190)
 		p.write(image.Rect(realmRight, p.u(52), right, p.u(73)),
 			"Board day · "+status.Calendar.BoardDay, 15, false, founderMuted, false)
 	}
-	p.write(image.Rect(left, p.u(52), realmRight-p.u(6), p.u(73)), "Realm · "+realmName, 17, true, founderGold, false)
+
 	paintFounderRule(p, left, right, p.u(81))
 	bodyY, bottom := p.u(95), size.Y-p.u(42)
 	split := left + (right-left)*42/100
 	body := image.Rect(split+p.u(15), bodyY, right, bottom)
-	frame := founderFrame{Image: p.NRGBA, text: operatorDashboardLines(status, realmName, items, feedback)}
-	slot := min(p.u(53), (bottom-bodyY)/max(1, len(items)))
-	for i, item := range items {
-		y := bodyY + i*slot
-		box := image.Rect(left, y, split, y+slot-p.u(6))
-		key := door.Key(item.Key)
-		paintOperatorAction(p, box, item, focus == key)
-		frame.controls = append(frame.controls, founderControl{box: box, focus: key, action: key})
-		frame.order = append(frame.order, key)
-	}
+	p.write(image.Rect(left, p.u(52), realmRight-p.u(6), p.u(73)), "Realm · "+realmName, 17, true, founderGold, false)
 	paintOperatorOverview(p, body, status)
 	footer := image.Rect(left, bottom+p.u(5), right, size.Y-p.u(9))
 	if feedback.text != "" {
@@ -55,7 +67,7 @@ func paintOperatorDashboard(size image.Point, status world.OperatorStatus, realm
 	} else {
 		p.write(footer, "Arrows to browse  ·  Enter or click to open  ·  Esc to go back", 13, false, founderMuted, false)
 	}
-	return frame
+	return p.NRGBA, image.Rect(left, bodyY, split, bottom)
 }
 
 func paintOperatorAction(p *founderPainter, box image.Rectangle, item screen.Item, selected bool) {
@@ -69,15 +81,11 @@ func paintOperatorAction(p *founderPainter, box image.Rectangle, item screen.Ite
 	p.panel(badge, founderWell, border)
 	p.write(badge, string(item.Key), 14, true, ink, true)
 	label := image.Rect(badge.Max.X+p.u(8), box.Min.Y, box.Max.X-p.u(7), box.Max.Y)
-	if item.Label != rulerLimitTitle {
-		p.write(label, item.Label, 16, true, ink, false)
-		return
+	labelText := item.Label
+	if labelText == rulerLimitTitle {
+		labelText = "Rulers per BBS user"
 	}
-	split := label.Min.Y + label.Dy()/2
-	p.write(image.Rect(label.Min.X, label.Min.Y+p.u(2), label.Max.X, split),
-		"Set maximum number of rulers", 14, true, ink, false)
-	p.write(image.Rect(label.Min.X, split, label.Max.X, label.Max.Y-p.u(2)),
-		"per BBS user", 14, true, ink, false)
+	p.write(label, labelText, 16, true, ink, false)
 }
 
 func paintOperatorOverview(p *founderPainter, body image.Rectangle, status world.OperatorStatus) {

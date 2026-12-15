@@ -22,10 +22,9 @@ var landingWordmark = sync.OnceValues(func() (image.Image, error) {
 	return png.Decode(art.LandingWordmark())
 })
 
-func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Session, subtitle, cover string) (key door.Key, err error) {
+func show(ctx context.Context, canvas *founderCanvas, session *door.Session, subtitle, cover string) (key door.Key, err error) {
 	operator := operatorAllowed(session.Ctx)
-	canvas := newFounderCanvas(terminal)
-	defer func() { err = errors.Join(err, canvas.Close()) }()
+
 	var advanceAt time.Time
 	for ctx.Err() == nil {
 		viewport := canvas.Viewport()
@@ -33,6 +32,7 @@ func show(ctx context.Context, terminal *screen.KittyScreen, session *door.Sessi
 		if err != nil {
 			return 0, err
 		}
+		frame.regions = []image.Rectangle{{Max: viewport.Cells}}
 		if err := paintFounderFrame(session, canvas, viewport, frame); errors.Is(err, screen.ErrRedraw) {
 			continue
 		} else if err != nil {

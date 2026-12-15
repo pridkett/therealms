@@ -40,6 +40,8 @@ type founderFrame struct {
 	controls []founderControl
 	order    []door.Key
 	text     []string
+	regions  []image.Rectangle
+	pane     *actionPane
 }
 
 func (f founderFrame) hit(point image.Point) (founderControl, bool) {
@@ -51,17 +53,15 @@ func (f founderFrame) hit(point image.Point) (founderControl, bool) {
 	return founderControl{}, false
 }
 
-func founderGraphicChoice(terminal *door.Session, start door.Key, frame func(image.Point, door.Key) (founderFrame, error),
+func founderGraphicChoice(terminal menuDisplay, start door.Key, frame func(image.Point, door.Key) (founderFrame, error),
 	shortcut func(key, focus door.Key) door.Key, retain func(action, focus door.Key) (door.Key, bool, error)) (door.Key, door.Key, error) {
 	return chooseFounderCanvas(terminal, start, image.Pt(48, 16), frame, shortcut, retain)
 }
 
-func chooseFounderCanvas(terminal *door.Session, start door.Key, minimum image.Point, frame func(image.Point, door.Key) (founderFrame, error),
+func chooseFounderCanvas(terminal menuDisplay, start door.Key, minimum image.Point, frame func(image.Point, door.Key) (founderFrame, error),
 	shortcut func(key, focus door.Key) door.Key, retain func(action, focus door.Key) (door.Key, bool, error)) (chosen, lastFocus door.Key, err error) {
 	lastFocus = start
-	err = screen.WithKitty(menuPort{terminal}, func(ks *screen.KittyScreen) (err error) {
-		canvas := newFounderCanvas(ks)
-		defer func() { err = errors.Join(err, canvas.Close()) }()
+	err = terminal.withCanvas(func(canvas *founderCanvas) (err error) {
 		for {
 			viewport := canvas.Viewport()
 			if viewport.Cells.X < minimum.X || viewport.Cells.Y < minimum.Y {
@@ -71,12 +71,12 @@ func chooseFounderCanvas(terminal *door.Session, start door.Key, minimum image.P
 			if err != nil {
 				return err
 			}
-			if err := paintFounderFrame(terminal, canvas, viewport, view); errors.Is(err, screen.ErrRedraw) {
+			if err := paintFounderFrame(terminal.Session, canvas, viewport, view); errors.Is(err, screen.ErrRedraw) {
 				continue
 			} else if err != nil {
 				return err
 			}
-			key, focus, err := readFounderFrame(terminal, canvas, viewport, view, lastFocus, shortcut)
+			key, focus, err := readFounderFrame(terminal.Session, canvas, viewport, view, lastFocus, shortcut)
 			lastFocus = focus
 			if err != nil {
 				return err
@@ -114,6 +114,10 @@ func readFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport sc
 		if key == door.KeyResize || key == screen.Redraw || canvas.Viewport() != viewport {
 			canvas.redraw()
 			return 0, focus, nil
+		}
+		if view.pane != nil && view.pane.navigate(key, viewport) {
+			doorsound.Cue("ui-move")
+			return 0, view.order[view.pane.bar.Selected], nil
 		}
 		if x, y, hover := key.MouseHover(); hover {
 			pt, valid := viewport.Point(x, y)
@@ -172,6 +176,7 @@ type founderCanvas struct {
 	text  realmspaint.TextRows
 	shown screen.CanvasViewport
 	buf   *image.NRGBA
+	tiles *menuTiles
 }
 
 func newFounderCanvas(ks *screen.KittyScreen) *founderCanvas {
@@ -179,6 +184,13 @@ func newFounderCanvas(ks *screen.KittyScreen) *founderCanvas {
 }
 
 func paintFounderFrame(terminal *door.Session, canvas *founderCanvas, viewport screen.CanvasViewport, frame founderFrame) error {
+	if canvas.tiles != nil {
+		if err := canvas.paintMenu(terminal, viewport, frame); err != nil {
+			return err
+		}
+		doorsound.Settle()
+		return nil
+	}
 	canvas.setText(viewport, frame)
 	if err := canvas.writeText(terminal, viewport); err != nil {
 		return err
@@ -224,6 +236,7 @@ func (c *founderCanvas) writeText(terminal *door.Session, viewport screen.Canvas
 // redraw resends the whole frame and its text after the terminal was
 // resized or the host drew over the screen.
 func (c *founderCanvas) redraw() {
+	c.shown = screen.CanvasViewport{}
 	c.Invalidate()
 	c.text.Forget()
 }

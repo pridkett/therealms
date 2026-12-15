@@ -10,7 +10,7 @@ func TestOperatorSettingsSaveAndCancelAgainstWorker(t *testing.T) {
 	t.Setenv("RENEGADE_CONTEXT_JSON", `{"version":1,"board_id":"board","player_id":42,"alias":"Operator","operator":true,"kitty_graphics":true}`)
 	client, ctx := founderTestWorker(t)
 	term := openTerminal(t, client)
-	output := term.waitFor(t, 0, firstLandingFrame)
+	output := term.waitFor(t, 0, "A  Administration")
 	press := actorTestPress(t, term, &output)
 	press("A", "The Realms Administration")
 
@@ -77,7 +77,7 @@ func TestOperatorSettingsSaveAndCancelAgainstWorker(t *testing.T) {
 	if status.DefaultRulerLimit != nil {
 		t.Fatalf("Unlimited saved a numeric limit: %d", *status.DefaultRulerLimit)
 	}
-	press("B", firstLandingFrame)
+	press("B", "A  Administration")
 	press("P", "[Q] Return to BBS")
 	term.send(t, "Q")
 	term.waitExit(t)

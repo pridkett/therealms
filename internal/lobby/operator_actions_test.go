@@ -58,7 +58,7 @@ func TestOperatorDayControlsDefaultToCancelAndDispatchByRealm(t *testing.T) {
 		emptyRulerList(mux)
 	})
 	term := openTerminal(t, client)
-	output := term.waitFor(t, 0, firstLandingFrame)
+	output := term.waitFor(t, 0, "A  Administration")
 	press := actorTestPress(t, term, &output)
 	press("A", "The Realms Administration")
 	press("R", "[Reset day] [Cancel]")
@@ -73,7 +73,7 @@ func TestOperatorDayControlsDefaultToCancelAndDispatchByRealm(t *testing.T) {
 	if reset.Load() != 1 || advance.Load() != 1 {
 		t.Fatalf("dispatched resets=%d advances=%d", reset.Load(), advance.Load())
 	}
-	press("B", firstLandingFrame)
+	press("B", "A  Administration")
 	press("P", "[Q] Return to BBS")
 	term.send(t, "Q")
 	term.waitExit(t)
@@ -118,7 +118,7 @@ func TestOperatorEditsPickedPlayersBalances(t *testing.T) {
 		emptyRulerList(mux)
 	})
 	term := openTerminal(t, client)
-	output := term.waitFor(t, 0, firstLandingFrame)
+	output := term.waitFor(t, 0, "A  Administration")
 	press := actorTestPress(t, term, &output)
 	press("A", "The Realms Administration")
 	press("E", "Mira of Westgate")
@@ -135,7 +135,7 @@ func TestOperatorEditsPickedPlayersBalances(t *testing.T) {
 	}
 	press("B", "Mira of Westgate")
 	press("B", "The Realms Administration")
-	press("B", firstLandingFrame)
+	press("B", "A  Administration")
 	press("P", "[Q] Return to BBS")
 	term.send(t, "Q")
 	term.waitExit(t)

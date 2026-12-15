@@ -20,7 +20,7 @@ func operatorAllowed(c door.Context) bool {
 	return c.Operator && c.BoardID != "" && c.PlayerID > 0
 }
 
-func runAdministration(ctx context.Context, session *door.Session, base, client *world.Client, realm Realm, canSwitch bool) error {
+func runAdministration(ctx context.Context, session menuDisplay, base, client *world.Client, realm Realm, canSwitch bool) error {
 	if !operatorAllowed(session.Ctx) {
 		return nil
 	}
@@ -55,6 +55,7 @@ func runAdministration(ctx context.Context, session *door.Session, base, client 
 			{Key: 'S', Label: "Configure world"},
 		}, items...)
 	}
+	var pane actionPane
 	focus := door.Key('W')
 	var feedback operatorFeedback
 	for ctx.Err() == nil {
@@ -63,9 +64,10 @@ func runAdministration(ctx context.Context, session *door.Session, base, client 
 			return err
 		}
 		backdrop := func(size image.Point) image.Image {
-			return paintOperatorDashboard(size, status, realmName, items, focus, operatorFeedback{}).Image
+			d := operatorDashboard{status: status, realmName: realmName, items: items}
+			return d.paint(&pane, size, session.Geometry().Cells, focus).Image
 		}
-		key, err := chooseOperatorDashboard(session, status, realmName, items, focus, feedback)
+		key, err := chooseOperatorDashboard(session, &pane, status, realmName, items, focus, feedback)
 		if err != nil || key == 'B' || key == 0 {
 			return err
 		}
@@ -112,11 +114,12 @@ type operatorFeedback struct {
 	failed bool
 }
 
-func chooseOperatorDashboard(session *door.Session, status world.OperatorStatus, realmName string,
+func chooseOperatorDashboard(session menuDisplay, pane *actionPane, status world.OperatorStatus, realmName string,
 	items []screen.Item, focus door.Key, feedback operatorFeedback,
 ) (door.Key, error) {
+	d := operatorDashboard{status: status, realmName: realmName, items: items, feedback: feedback}
 	key, _, err := founderGraphicChoice(session, focus, func(size image.Point, current door.Key) (founderFrame, error) {
-		return paintOperatorDashboard(size, status, realmName, items, current, feedback), nil
+		return d.paint(pane, size, session.Geometry().Cells, current), nil
 	}, nil, nil)
 	if !errors.Is(err, screen.ErrUnavailable) {
 		return key, err
@@ -124,7 +127,7 @@ func chooseOperatorDashboard(session *door.Session, status world.OperatorStatus,
 	menu := screen.Menu{Title: "The Realms Administration", Subtitle: realmName, Items: items, Theme: screen.Amber}
 	lines := operatorDashboardLines(status, realmName, nil, feedback)
 	menu.Info = lines[2:]
-	index, err := screen.Choose(menuPort{session}, session.GetKey, menu)
+	index, err := screen.Choose(menuPort{session.Session}, session.GetKey, menu)
 	if err != nil || index < 0 {
 		return 0, err
 	}
@@ -142,7 +145,7 @@ func operatorRulerLimit(value *int64) string {
 	return strconv.FormatInt(*value, 10)
 }
 
-func changeMovementPolicy(ctx context.Context, session *door.Session, client *world.Client,
+func changeMovementPolicy(ctx context.Context, session menuDisplay, client *world.Client,
 	worldID string, status world.OperatorStatus, backdrop func(image.Point) image.Image,
 ) (operatorFeedback, error) {
 	current := status.MovementRules
@@ -190,7 +193,7 @@ func readMovementPolicy(values []string) (world.MovementRules, bool) {
 	return rules, stepsErr == nil && maxErr == nil && rules.ValidPolicy()
 }
 
-func changeRulerLimit(ctx context.Context, session *door.Session, client *world.Client,
+func changeRulerLimit(ctx context.Context, session menuDisplay, client *world.Client,
 	worldID string, current *int64, backdrop func(image.Point) image.Image,
 ) (operatorFeedback, error) {
 	form := operatorForm{

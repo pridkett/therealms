@@ -72,7 +72,7 @@ func chooseAdventureHub(terminal *door.Session, hub adventureHub, start door.Key
 	if hub.index(start) < 0 {
 		shown = hub.firstIn(active)
 	}
-	key, _, err := founderGraphicChoice(terminal, shown, func(size image.Point, focus door.Key) (founderFrame, error) {
+	key, _, err := founderGraphicChoice(menuDisplay{Session: terminal}, shown, func(size image.Point, focus door.Key) (founderFrame, error) {
 		if hub.index(focus) >= 0 && focus != 'B' {
 			shown = focus
 		}

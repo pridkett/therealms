@@ -7,13 +7,12 @@ import (
 	"image/draw"
 	"strconv"
 
-	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/world"
 )
 
-func runOperatorPlayers(ctx context.Context, session *door.Session, client *world.Client, worldID, realmName string) error {
+func runOperatorPlayers(ctx context.Context, session menuDisplay, client *world.Client, worldID, realmName string) error {
 	query := world.OperatorPlayerQuery{WorldID: worldID, Limit: 8}
 	var previous []string
 	for ctx.Err() == nil {
@@ -48,7 +47,7 @@ func runOperatorPlayers(ctx context.Context, session *door.Session, client *worl
 			menu.Items = append(menu.Items, screen.Item{Key: 'N', Label: "Next page"})
 		}
 		menu.Items = append(menu.Items, screen.Item{Key: 'B', Label: "Back to Administration"})
-		index, err := chooseAdventure(session, session.GetKey, menu)
+		index, err := session.chooseAdventure(menu)
 		if err != nil || index < 0 {
 			return err
 		}
@@ -82,7 +81,7 @@ func runOperatorPlayers(ctx context.Context, session *door.Session, client *worl
 	return nil
 }
 
-func editOperatorPlayer(ctx context.Context, session *door.Session, client *world.Client, worldID, realmName, rulerID string) error {
+func editOperatorPlayer(ctx context.Context, session menuDisplay, client *world.Client, worldID, realmName, rulerID string) error {
 	var feedback string
 	for ctx.Err() == nil {
 		player, err := client.OperatorPlayer(ctx, worldID, rulerID)
@@ -108,7 +107,7 @@ func editOperatorPlayer(ctx context.Context, session *door.Session, client *worl
 		if feedback != "" {
 			menu.Info = append([]string{feedback}, menu.Info...)
 		}
-		index, err := chooseAdventure(session, session.GetKey, menu)
+		index, err := session.chooseAdventure(menu)
 		if err != nil || index < 0 {
 			return err
 		}
@@ -139,7 +138,7 @@ func editOperatorPlayer(ctx context.Context, session *door.Session, client *worl
 	return nil
 }
 
-func editOperatorBalances(session *door.Session, backdrop func(image.Point) image.Image,
+func editOperatorBalances(session menuDisplay, backdrop func(image.Point) image.Image,
 	player world.OperatorPlayer, request *world.OperatorPlayerEdit,
 ) (bool, error) {
 	limit := len(strconv.Itoa(world.MaxOperatorPlayerAmount))
@@ -189,7 +188,7 @@ func operatorBalanceChange(text string, current int) *int {
 	return &value
 }
 
-func chooseOperatorCharacter(ctx context.Context, session *door.Session, client *world.Client,
+func chooseOperatorCharacter(ctx context.Context, session menuDisplay, client *world.Client,
 	player world.OperatorPlayer, realmName string,
 ) error {
 	focused := 0
@@ -214,7 +213,7 @@ func chooseOperatorCharacter(ctx context.Context, session *door.Session, client 
 		}
 		menu.Items = append(menu.Items, screen.Item{Key: 'B', Label: "Back to player"})
 		portraits := map[byte]image.Image{}
-		index, err := chooseAdventureArt(session, session.GetKey, menu, func(item screen.Item) image.Image {
+		index, err := session.chooseAdventureArt(menu, func(item screen.Item) image.Image {
 			i := int(item.Key) - '1'
 			if i < 0 || i >= len(player.Heroes) || player.Heroes[i].Visual == nil {
 				return nil

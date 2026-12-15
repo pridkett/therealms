@@ -19,7 +19,7 @@ var (
 	operatorRose = color.NRGBA{240, 157, 136, 255}
 )
 
-func showWorldStatus(session *door.Session, status world.OperatorStatus, realmName string) error {
+func showWorldStatus(session menuDisplay, status world.OperatorStatus, realmName string) error {
 	if realmName == "" {
 		realmName = status.WorldID
 	}
@@ -28,7 +28,7 @@ func showWorldStatus(session *door.Session, status world.OperatorStatus, realmNa
 			return paintWorldStatus(size, focus, status, realmName), nil
 		}, nil, nil)
 		if errors.Is(err, screen.ErrUnavailable) {
-			return screen.InfoTheme(menuPort{session}, session.GetKey, "World status", append([]string{realmName}, worldStatusDetails(status)...), screen.Amber)
+			return screen.InfoTheme(menuPort{session.Session}, session.GetKey, "World status", append([]string{realmName}, worldStatusDetails(status)...), screen.Amber)
 		}
 		if err != nil || action != 'D' {
 			return err
@@ -189,7 +189,7 @@ func paintOperatorMetrics(p *founderPainter, box image.Rectangle, controllers, l
 	p.write(operatorLine(p, right, 41, 17), fmt.Sprintf("%d account overrides", overrides), 13, false, founderMuted, false)
 }
 
-func showOperatorDetails(session *door.Session, title, realmName, back string, notes []string) error {
+func showOperatorDetails(session menuDisplay, title, realmName, back string, notes []string) error {
 	page, pages := 0, 0
 	_, _, err := founderGraphicChoice(session, 'B', func(size image.Point, focus door.Key) (founderFrame, error) {
 		p, main, footer := newOperatorDashboard(size, title, realmName)
@@ -241,7 +241,7 @@ func showOperatorDetails(session *door.Session, title, realmName, back string, n
 		return 'B', true, nil
 	})
 	if errors.Is(err, screen.ErrUnavailable) {
-		return screen.InfoTheme(menuPort{session}, session.GetKey, title, notes, screen.Amber)
+		return screen.InfoTheme(menuPort{session.Session}, session.GetKey, title, notes, screen.Amber)
 	}
 	return err
 }
