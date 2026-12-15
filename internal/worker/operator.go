@@ -12,6 +12,7 @@ import (
 )
 
 func (s *store) operatorRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/admin/npcs/memories", westgateHandler(s.npcMemories))
 	mux.HandleFunc("POST /v1/admin/npcs", westgateHandler(s.operatorNPCs))
 	mux.HandleFunc("POST /v1/admin/npcs/edit", westgateHandler(s.editNPC))
 	mux.HandleFunc("GET /v1/admin/status", func(w http.ResponseWriter, r *http.Request) {

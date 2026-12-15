@@ -7,6 +7,11 @@ import (
 )
 
 func (t operatorTools) registerNPCs(server *mcp.Server, id string) {
+	mcp.AddTool(server, operatorMCPTool("operator_list_npc_memories", "Read reports delivered to this NPC, optionally about one ruler. Follow next_cursor while more is true.", true),
+		func(ctx context.Context, _ *mcp.CallToolRequest, in world.NPCMemoryFilter) (*mcp.CallToolResult, world.NPCMemories, error) {
+			out, err := t.memories(ctx, world.NPCMemoryQuery{WorldID: id, NPCMemoryFilter: in})
+			return nil, out, operatorToolError(err)
+		})
 	mcp.AddTool(server, operatorMCPTool("operator_list_npcs", "List the realm's Orchard cast, posts and quest roles.", true),
 		func(ctx context.Context, _ *mcp.CallToolRequest, in struct{}) (*mcp.CallToolResult, world.NPCList, error) {
 			out, err := t.npcs(ctx, world.NPCQuery{WorldID: id})

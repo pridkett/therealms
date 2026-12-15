@@ -80,7 +80,7 @@ func TestOperatorMCPCommandUsesOnlyTheSelectedWorld(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"operator_edit_character", "operator_edit_npc", "operator_inspect_character", "operator_inspect_npc", "operator_inspect_ruler", "operator_list_npcs", "operator_list_rulers"}) {
+	if !slices.Equal(names, []string{"operator_edit_character", "operator_edit_npc", "operator_inspect_character", "operator_inspect_npc", "operator_inspect_ruler", "operator_list_npc_memories", "operator_list_npcs", "operator_list_rulers"}) {
 		t.Fatalf("operator MCP tools = %v", names)
 	}
 	var page world.OperatorPlayerPage

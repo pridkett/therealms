@@ -126,6 +126,12 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
+		if next.ReliefCrew {
+			next.Orchard.RescueWitness, err = rescueWitness(ctx, tx, scope)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+		}
 		cast, err := orchardCast(ctx, tx, scope.WorldID, pack)
 		if err != nil {
 			return world.WestgateReceipt{}, err
@@ -203,6 +209,9 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 		}
 		if next.Result != nil {
 			if next.Result.HarvestReady {
+				if err := reportRescue(ctx, tx, scope, next, current.revision+1); err != nil {
+					return world.WestgateReceipt{}, err
+				}
 				_, err := tx.ExecContext(ctx, `INSERT INTO orchard_site(world_id, harvest_ruler) VALUES (?, ?)
 					ON CONFLICT(world_id) DO UPDATE SET harvest_ruler=excluded.harvest_ruler WHERE harvest_ruler=''`, scope.WorldID, scope.RulerID)
 				if err != nil {

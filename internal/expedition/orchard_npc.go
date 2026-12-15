@@ -34,6 +34,9 @@ func (b *battle) askKeeper(speaker, keeper *Actor, topic Action) {
 		reply = "Open the spillway, then guide both pruners back to the western shelter."
 		if b.state.ReliefCrew {
 			reply = "The water is down. Check the spillway lining and bring both relief workers back to shelter."
+			if o.RescueWitness != "" {
+				reply = o.RescueWitness + " told me you brought them both home. Check the lining and guide the new crew to shelter."
+			}
 		}
 	}
 	b.events = append(b.events, Event{Kind: string(topic), Actor: keeper.ID, Target: speaker.ID, At: keeper.At, Title: keeper.Name, Text: reply, Cue: "notification"})

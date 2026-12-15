@@ -56,3 +56,13 @@ questions appear in `get_scene`. Read the ruler’s replies with
 `get_social_journal`, passing `next_cursor` as `after_cursor` while
 `more` is true. Contacts are recorded on entry or when asking a question
 in a visit saved before the upgrade.
+
+## Who told the keeper?
+
+When both original workers reach shelter and the company completes the
+rescue, the first pruner reports the deed to the keeper. Ask about the
+crew on a relief visit to hear the keeper recognize the rescuing ruler.
+The report uses the witness’s name at the time of rescue. An operator
+can trace the source, board day and original encounter revision with
+`operator_list_npc_memories` using `npc_id` of `keeper-halwen` and an
+optional `ruler_id`. Only rescues completed after this update send reports.

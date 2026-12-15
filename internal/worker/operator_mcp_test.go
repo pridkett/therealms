@@ -49,7 +49,7 @@ func TestBrokerOperatorToolsOnPlayerSocket(t *testing.T) {
 		}
 		seen[tool.Name] = true
 	}
-	if len(seen) != 7 || !seen["operator_list_npcs"] || !seen["operator_inspect_npc"] || !seen["operator_edit_npc"] || !seen["operator_list_rulers"] || !seen["operator_inspect_ruler"] || !seen["operator_inspect_character"] || !seen["operator_edit_character"] {
+	if len(seen) != 8 || !seen["operator_list_npc_memories"] || !seen["operator_list_npcs"] || !seen["operator_inspect_npc"] || !seen["operator_edit_npc"] || !seen["operator_list_rulers"] || !seen["operator_inspect_ruler"] || !seen["operator_inspect_character"] || !seen["operator_edit_character"] {
 		t.Fatalf("admin catalog: %v", seen)
 	}
 	reply, err := admin.CallTool(ctx, &mcp.CallToolParams{Name: "list_players", Arguments: map[string]any{}})
