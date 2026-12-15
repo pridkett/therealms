@@ -14,18 +14,18 @@ func TestSeedReplaysAndSettlementPressureExtendsTheRoad(t *testing.T) {
 		t.Fatalf("founding offers were not distinct and repeatable: %+v", first)
 	}
 	for _, offer := range first {
-		if marketDistance, ok := valley.Distances(offer.At, 8)[Market]; !ok || marketDistance != offer.Market ||
+		if marketDistance, ok := valley.Distances(offer.At, 16)[Market]; !ok || marketDistance != offer.Market ||
 			offer.Resource == "" || offer.Lead == "" {
 			t.Fatalf("unviable founding choice: %+v", offer)
 		}
 	}
-	if _, ok := valley.Distances(Westgate, 8)[Temple]; !ok {
+	if _, ok := valley.Distances(Westgate, 16)[Temple]; !ok {
 		t.Fatal("the starting valley has no reachable temple")
 	}
-	if _, ok := valley.Distances(Westgate, 8)[travel.PumpHouse]; !ok {
+	if _, ok := valley.Distances(Westgate, 16)[travel.PumpHouse]; !ok {
 		t.Fatal("the starting valley has no reachable expedition")
 	}
-	known := valley.At(travel.Hex{Q: 2, R: 4})
+	known := valley.At(travel.Hex{Q: 4, R: 8})
 	var claimed []travel.Hex
 	reachedFrontier := false
 	for range 32 {
@@ -40,9 +40,9 @@ func TestSeedReplaysAndSettlementPressureExtendsTheRoad(t *testing.T) {
 			}
 		}
 		claimed = append(claimed, next.At)
-		reachedFrontier = reachedFrontier || next.At.Q > 12
+		reachedFrontier = reachedFrontier || next.At.Q > HubSpacing
 	}
-	if !reachedFrontier || known != valley.At(travel.Hex{Q: 2, R: 4}) {
+	if !reachedFrontier || known != valley.At(travel.Hex{Q: 4, R: 8}) {
 		t.Fatal("crowding failed to grow the region or regenerated old land")
 	}
 }
@@ -56,32 +56,32 @@ func TestRegionalRoadNetworkWindsBetweenTheMarkets(t *testing.T) {
 		at := queue[0]
 		queue = queue[1:]
 		for _, next := range Neighborhood(at) {
-			if tile := region.At(next); !reach[next] && tile.Road && tile.Passable && next.Q <= 60 && next.Q >= -30 && next.R >= -30 && next.R <= 30 {
+			if tile := region.At(next); !reach[next] && tile.Road && tile.Passable && next.Q <= 5*HubSpacing && next.Q >= -60 && next.R >= -60 && next.R <= 60 {
 				reach[next] = true
 				queue = append(queue, next)
 			}
 		}
 	}
-	for _, hub := range []travel.Hex{Market, {Q: 12}, {Q: 24}, {Q: 36}, {Q: 48}, {Q: 60}} {
+	for _, hub := range []travel.Hex{Market, {Q: HubSpacing}, {Q: 2 * HubSpacing}, {Q: 3 * HubSpacing}, {Q: 4 * HubSpacing}, {Q: 5 * HubSpacing}} {
 		if !reach[hub] {
 			t.Fatalf("the March road does not reach %v", hub)
 		}
 	}
 	straight := 0
-	for q := 1; q <= 40; q++ {
+	for q := 1; q <= 80; q++ {
 		if region.At(travel.Hex{Q: q}).Road {
 			straight++
 		}
 	}
-	if straight > 30 {
-		t.Fatalf("the March road inside the map still runs straight along r=0 (%d of 40 hexes)", straight)
+	if straight > 60 {
+		t.Fatalf("the March road inside the map still runs straight along r=0 (%d of 80 hexes)", straight)
 	}
-	for _, at := range []travel.Hex{{R: 1}, {R: 3}, Stoneford, {Q: 12, R: 1}, {Q: 12, R: 2}} {
+	for _, at := range []travel.Hex{Temple, Stoneford, {Q: HubSpacing, R: 1}, {Q: HubSpacing, R: 3}, {Q: HubSpacing, R: HubTempleR}} {
 		if tile := region.At(at); !tile.Road || !tile.Passable {
 			t.Fatalf("a town or temple spur breaks at %+v", tile)
 		}
 	}
-	for _, at := range []travel.Hex{{Q: 8, R: 4}, {Q: 4, R: 8}, {Q: 16, R: -4}, {Q: 9, R: 4}} {
+	for _, at := range []travel.Hex{{Q: 16, R: 8}, {Q: 8, R: 16}, {Q: 32, R: -8}, {Q: 18, R: 8}} {
 		if tile := region.At(at); tile.Road || !tile.Passable {
 			t.Fatalf("a former grid tile should be roadless and remain walkable: %+v", tile)
 		}

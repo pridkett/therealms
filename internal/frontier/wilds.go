@@ -45,7 +45,7 @@ func (r Region) wilds(at travel.Hex) Tile {
 }
 
 // wildsBlend is how many hexes the authored edge reaches into the wilds.
-const wildsBlend = 8
+const wildsBlend = 16
 
 // terrainClimate is the height and wetness that grow a kind of ground.
 func terrainClimate(terrain string) (height, wet float64) {
@@ -75,7 +75,7 @@ func hexCentre(at travel.Hex) (x, y float64) {
 // fractal is value noise in [0,1] with three octaves. Features span roughly
 // six to twelve hexes.
 func (r Region) fractal(x, y float64, layer uint64) float64 {
-	total, weight, scale := 0.0, 0.0, 9.0
+	total, weight, scale := 0.0, 0.0, 18.0
 	for octave := range uint64(3) {
 		amplitude := 1 / float64(int(1)<<octave)
 		total += amplitude * r.smooth(x/scale, y/scale, layer*16+octave)

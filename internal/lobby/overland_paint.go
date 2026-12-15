@@ -333,7 +333,7 @@ func (m overlandMap) paintOverlandDetails(p *founderPainter, frame *overlandFram
 		for _, site := range encounters {
 			notes = append(notes, site.Name)
 		}
-		if !tile.Road && tile.Landmark == "" && tile.Passable && overlandDistance(cursor.hex, travel.Home) > 3 &&
+		if !tile.Road && tile.Landmark == "" && tile.Passable && overlandDistance(cursor.hex, travel.Home) > 6 &&
 			(!hasSite || site.Kind == world.SettlementFounding) {
 			notes = append(notes, "Off-road travel here can draw an ambush.")
 		}

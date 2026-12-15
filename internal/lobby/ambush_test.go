@@ -25,7 +25,7 @@ func TestHostedRoadsideAmbushShowsBriefingThenResumesTheTacticalDashboard(t *tes
 	}
 
 	pick := -1
-	route, ok := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: 12}, 40)
+	route, ok := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: frontier.HubSpacing}, 80)
 	if !ok {
 		t.Fatal("no road from Westgate to March Market 2")
 	}

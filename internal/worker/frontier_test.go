@@ -9,7 +9,6 @@ import (
 	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/frontier"
-	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -66,10 +65,10 @@ func TestFrontierFoundingClaimsAndRulerMapsRemainSeparate(t *testing.T) {
 	if secondView.Location.Hex.At != survey.Sites[1].At {
 		t.Fatalf("second party starts at %+v", secondView)
 	}
-	for q := 1; q <= 3; q++ {
+	for q, at := range testRoute(first.WorldID, firstLocation.Location.Hex.At, frontier.Market) {
 		receipt, err := client.MoveOverland(ctx, world.TravelMove{
 			Scope: first, CommandID: "survey-" + strconv.Itoa(q), Revision: firstLocation.Location.Revision,
-			To: travel.Hex{Q: q},
+			To: at,
 		})
 		if err != nil {
 			t.Fatal(err)

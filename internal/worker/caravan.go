@@ -512,7 +512,7 @@ func knownTradeRoute(ctx context.Context, tx *sql.Tx, scope world.Scope, region 
 // route uses only hexes the ruler has seen.
 func caravanPathWithin(region frontier.Region, from, to travel.Hex, known map[travel.Hex]bool) []travel.Hex {
 	path, _, ok := frontier.CheapestRoute(from, to, func(at, next travel.Hex) int {
-		if (known != nil && !known[next]) || frontier.Distance(from, next) > 32 {
+		if (known != nil && !known[next]) || frontier.Distance(from, next) > 64 {
 			return 0
 		}
 		here, there := region.At(at), region.At(next)

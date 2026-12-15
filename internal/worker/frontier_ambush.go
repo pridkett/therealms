@@ -32,12 +32,12 @@ const wildernessExposureMigration = `
 const ambushExposureLimit = 4
 
 func wildernessExposure(tile frontier.Tile) int {
-	if !tile.Passable || tile.Road || tile.Landmark != "" || hexDistance(travel.Home, tile.At) <= 3 {
+	if !tile.Passable || tile.Road || tile.Landmark != "" || hexDistance(travel.Home, tile.At) <= 6 {
 		return 0
 	}
 	switch tile.Terrain {
 	case "woods", "hills", "wetland":
-		if hexDistance(travel.Home, tile.At) > 5 {
+		if hexDistance(travel.Home, tile.At) > 10 {
 			return ambushExposureLimit
 		}
 		return 2

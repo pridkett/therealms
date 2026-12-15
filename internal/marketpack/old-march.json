@@ -29,7 +29,7 @@
       "site": "Unclaimed {resource} land {distance} hexes {direction} of {home}"
     },
     "empty": {
-      "markets": "No market is on your map yet. Old March Market stands on the March road, four hexes east of Westgate Ford; travel or send a wagon there to open its stalls to you.",
+      "markets": "No market is on your map yet. Old March Market stands on the March road, nine hexes east of Westgate Ford; travel or send a wagon there to open its stalls to you.",
       "wagons": "You have no wagons. Every ruler who holds a town receives one."
     }
   },

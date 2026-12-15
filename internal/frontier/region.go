@@ -37,11 +37,23 @@ type Region struct {
 	Seed uint64
 }
 
+// HubSpacing is how far apart the market hubs on the east road stand. Hub n
+// (n >= 2) is March Market n at (HubSpacing*(n-1), 0), with its temple
+// HubTempleR hexes south at the end of a short spur.
+const (
+	HubSpacing = 24
+	HubTempleR = 4
+)
+
+// IsHub reports whether q is the column of a road hub past the Old March
+// Market.
+func IsHub(q int) bool { return q >= HubSpacing && q%HubSpacing == 0 }
+
 var (
-	Market    = travel.Hex{Q: 4, R: 0}
-	Temple    = travel.Hex{Q: 0, R: 2}
+	Market    = travel.Hex{Q: 9, R: -1}
+	Temple    = travel.Hex{Q: -5, R: 9}
 	Westgate  = travel.Hex{}
-	Stoneford = travel.Hex{Q: 0, R: 4}
+	Stoneford = travel.Hex{Q: 3, R: 7}
 	signposts = map[travel.Hex]Tile{
 		Market:           {Service: "market", Landmark: "Old March Market", Road: true, Terrain: "farmland"},
 		Temple:           {Service: "temple", Landmark: "Lantern Abbey", Road: true, Terrain: "farmland"},
@@ -58,13 +70,13 @@ func (r Region) At(at travel.Hex) Tile {
 		return place
 	}
 	// The east road grows a chain of market and temple hubs on fixed coordinates.
-	if at.Q >= 12 && at.Q%12 == 0 && (at.R == 0 || at.R == 2) {
+	if IsHub(at.Q) && (at.R == 0 || at.R == HubTempleR) {
 		if at.R == 0 {
 			return Tile{At: at, Terrain: "farmland", Passable: true, Road: true, Service: "market",
-				Landmark: fmt.Sprintf("March Market %d", at.Q/12+1)}
+				Landmark: fmt.Sprintf("March Market %d", at.Q/HubSpacing+1), Region: March.Area(at)}
 		}
 		return Tile{At: at, Terrain: "farmland", Passable: true, Road: true, Service: "temple",
-			Landmark: fmt.Sprintf("March Temple %d", at.Q/12+1)}
+			Landmark: fmt.Sprintf("March Temple %d", at.Q/HubSpacing+1), Region: March.Area(at)}
 	}
 	if known, ok := travel.At(at); ok {
 		terrain := known.Terrain
@@ -92,7 +104,7 @@ func (r Region) At(at travel.Hex) Tile {
 // March road carries on along r = 0, and every road hub has a spur to its
 // temple.
 func establishedRoad(at travel.Hex) bool {
-	if at.Q >= 12 && at.Q%12 == 0 && at.R == 1 {
+	if IsHub(at.Q) && at.R > 0 && at.R < HubTempleR {
 		return true
 	}
 	if March.Contains(at) {
@@ -196,10 +208,10 @@ func (r Region) Offers(claimed []travel.Hex) []Offer {
 	for index := 0; len(top) < 2 && index <= len(claimed)+4; index++ {
 		hub := Market
 		if index > 0 {
-			hub = travel.Hex{Q: index * 12}
+			hub = travel.Hex{Q: index * HubSpacing}
 		}
 		var offers []Offer
-		for at, marketDistance := range r.Distances(hub, 8) {
+		for at, marketDistance := range r.Distances(hub, 16) {
 			if !seen[at] {
 				if candidate, ok := r.validOffer(at, marketDistance, claimed); ok {
 					offers = append(offers, candidate)

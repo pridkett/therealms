@@ -22,9 +22,9 @@ func TestTravelSeparatesHomeFromUnclaimedNeutralFriendlyAndOccupiedSettlements(t
 		view.Location.Hex.Name != view.Home.Name || !view.Settlement.PrimarySeat || view.Settlement.Relation != world.SettlementControlled {
 		t.Fatalf("home projection = %+v, %v", view, err)
 	}
-	for r := 1; r <= 4; r++ {
+	for i, at := range testRoute(visitor.WorldID, travel.Home, frontier.Stoneford) {
 		move, err := client.MoveOverland(ctx, world.TravelMove{
-			Scope: visitor, CommandID: fmt.Sprintf("south-%d", r), Revision: view.Location.Revision, To: travel.Hex{R: r},
+			Scope: visitor, CommandID: fmt.Sprintf("south-%d", i), Revision: view.Location.Revision, To: at,
 		})
 		if err != nil {
 			t.Fatal(err)
