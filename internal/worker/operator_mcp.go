@@ -16,7 +16,7 @@ import (
 // caller headers. A tool name or argument can never switch catalogs.
 func (s *store) brokerMCP() http.Handler {
 	player := s.playerMCP()
-	server := operatorTools{s.listOperatorPlayers, s.operatorPlayer, s.operatorCharacter, s.editOperatorCharacter}.server(s.worldID)
+	server := operatorTools{inference: s.inferenceAdmin, social: s.socialAdmin, memories: s.npcMemories, list: s.listOperatorPlayers, ruler: s.operatorPlayer, inspect: s.operatorCharacter, edit: s.editOperatorCharacter, npcs: s.operatorNPCs, editNPC: s.editNPC}.server(s.worldID)
 	admin := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, PropagateRequestCancellation: true})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -35,15 +35,20 @@ func (s *store) brokerMCP() http.Handler {
 }
 
 type operatorTools struct {
-	list    func(context.Context, world.OperatorPlayerQuery) (world.OperatorPlayerPage, error)
-	ruler   func(context.Context, string, string) (world.OperatorPlayer, error)
-	inspect func(context.Context, world.OperatorCharacterRef) (world.OperatorCharacter, error)
-	edit    func(context.Context, world.OperatorCharacterEdit) (world.OperatorCharacter, error)
+	inference func(context.Context, world.InferenceRequest) (world.InferenceStatus, error)
+	social    func(context.Context, world.SocialRequest) (world.SocialView, error)
+	memories  func(context.Context, world.NPCMemoryQuery) (world.NPCMemories, error)
+	npcs      func(context.Context, world.NPCQuery) (world.NPCList, error)
+	editNPC   func(context.Context, world.NPCEdit) (world.OperatorNPC, error)
+	list      func(context.Context, world.OperatorPlayerQuery) (world.OperatorPlayerPage, error)
+	ruler     func(context.Context, string, string) (world.OperatorPlayer, error)
+	inspect   func(context.Context, world.OperatorCharacterRef) (world.OperatorCharacter, error)
+	edit      func(context.Context, world.OperatorCharacterEdit) (world.OperatorCharacter, error)
 }
 
 // LocalOperatorMCP adapts the same operations for existing local stdio clients.
 func LocalOperatorMCP(c *world.Client, worldID string) *mcp.Server {
-	return operatorTools{c.ListOperatorPlayers, c.OperatorPlayer, c.OperatorCharacter, c.EditOperatorCharacter}.server(worldID)
+	return operatorTools{inference: c.Inference, social: c.Social, memories: c.NPCMemories, list: c.ListOperatorPlayers, ruler: c.OperatorPlayer, inspect: c.OperatorCharacter, edit: c.EditOperatorCharacter, npcs: c.OperatorNPCs, editNPC: c.EditNPC}.server(worldID)
 }
 
 type operatorMCPRulerQuery struct {
@@ -107,6 +112,8 @@ func (tools operatorTools) server(worldID string) *mcp.Server {
 			})
 			return nil, character, operatorToolError(err)
 		})
+	tools.registerNPCs(server, worldID)
+	tools.registerIntelligence(server, worldID)
 	return server
 }
 
@@ -123,7 +130,7 @@ func operatorToolError(err error) error {
 	if errors.Is(err, founder.ErrRevision) {
 		return errCharacterChanged
 	}
-	for _, known := range []error{errInput, errOperatorPlayerMissing, errCharacterMissing, errCharacterChanged,
+	for _, known := range []error{errInput, errPolicy, errNPCChanged, errOperatorPlayerMissing, errCharacterMissing, errCharacterChanged,
 		errCharacterActive, errCharacterEncounter, errCharacterDraft, errCharacterInvalid} {
 		if errors.Is(err, known) {
 			return err

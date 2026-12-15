@@ -54,7 +54,7 @@ func TestOperatorMCPCommandUsesOnlyTheSelectedWorld(t *testing.T) {
 	var names []string
 	for _, tool := range listed.Tools {
 		names = append(names, tool.Name)
-		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint != (tool.Name != "operator_edit_character") {
+		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint != (!slices.Contains([]string{"operator_edit_character", "operator_edit_npc", "operator_set_npc_behavior", "operator_seed_rumor", "operator_edit_npc_memory", "operator_set_inference_policy", "operator_test_inference_provider"}, tool.Name)) {
 			t.Errorf("unexpected annotations for %s: %+v", tool.Name, tool.Annotations)
 		}
 		var schema struct{ Properties map[string]json.RawMessage }
@@ -80,7 +80,7 @@ func TestOperatorMCPCommandUsesOnlyTheSelectedWorld(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"operator_edit_character", "operator_inspect_character", "operator_inspect_ruler", "operator_list_rulers"}) {
+	if !slices.Equal(names, []string{"operator_edit_character", "operator_edit_npc", "operator_edit_npc_memory", "operator_get_inference_policy", "operator_get_inference_usage", "operator_get_npc_behavior", "operator_get_npc_decisions", "operator_get_npc_quests", "operator_get_npc_relationships", "operator_get_simulation_status", "operator_get_social_graph", "operator_inspect_character", "operator_inspect_npc", "operator_inspect_ruler", "operator_list_npc_correspondence", "operator_list_npc_goals", "operator_list_npc_memories", "operator_list_npcs", "operator_list_rulers", "operator_list_rumors", "operator_locate_npc", "operator_preview_npc_decision", "operator_seed_rumor", "operator_set_inference_policy", "operator_set_npc_behavior", "operator_test_inference_provider", "operator_trace_rumor"}) {
 		t.Fatalf("operator MCP tools = %v", names)
 	}
 	var page world.OperatorPlayerPage

@@ -81,7 +81,7 @@ func (b *battle) orchardParley(speaker, keeper *Actor) {
 		if speaker.Founder != nil {
 			influence = speaker.Founder.Influence
 		}
-		if b.roll(20)+influence < 13 {
+		if b.roll(20)+influence+b.state.Orchard.KeeperInfluence < 13 {
 			b.emit("parley_refused", speaker.ID, keeper.ID, keeper.At, 0,
 				"The keeper refuses passage. The maintenance stair remains an option.", "")
 			b.endTurn(speaker)

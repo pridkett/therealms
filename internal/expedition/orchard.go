@@ -11,9 +11,13 @@ import (
 // OrchardState keeps the validated definitions and geometry that were active
 // at entry. Later installations can never change a committed action or map.
 type OrchardState struct {
-	Pack         OrchardPack `json:"pack"`
-	Complication string      `json:"complication"`
-	UpperOpen    bool        `json:"upper_open"`
+	KeeperInfluence int         `json:"keeper_influence,omitempty"`
+	RescueWitness   string      `json:"rescue_witness,omitempty"`
+	AskedCrossing   bool        `json:"asked_crossing,omitempty"`
+	AskedCrew       bool        `json:"asked_crew,omitempty"`
+	Pack            OrchardPack `json:"pack"`
+	Complication    string      `json:"complication"`
+	UpperOpen       bool        `json:"upper_open"`
 }
 
 func NewOrchard(pack OrchardPack, approach Approach, company []founder.Hero, seed uint64, relief, salvageTaken bool) (State, error) {
