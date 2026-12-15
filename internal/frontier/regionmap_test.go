@@ -14,7 +14,13 @@ func TestEveryWorldSharesTheAuthoredGeography(t *testing.T) {
 			t.Fatalf("seeds disagree inside the map at %v: %+v vs %+v", at, a.At(at), b.At(at))
 		}
 	}
-	if tile := a.At(travel.Hex{Q: 18}); tile.Landmark != "Harl's Bridge" || !tile.Road || March.River(tile.At) == 0 {
+	var bridge travel.Hex
+	for _, place := range March.Places {
+		if place.Name == "Harl's Bridge" {
+			bridge = travel.Hex{Q: place.At[0], R: place.At[1]}
+		}
+	}
+	if tile := a.At(bridge); tile.Landmark != "Harl's Bridge" || !tile.Road || March.River(tile.At) == 0 {
 		t.Fatalf("the March road should cross the Brannock at Harl's Bridge: %+v", tile)
 	}
 	if got := a.At(travel.Hex{Q: -14, R: 4}).Region; got != "Ashenholt" {

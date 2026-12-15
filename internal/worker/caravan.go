@@ -507,32 +507,27 @@ func knownTradeRoute(ctx context.Context, tx *sql.Tx, scope world.Scope, region 
 	return slices.Clone(requested), nil
 }
 
+// caravanPathWithin finds the quickest wagon route, preferring roads, through
+// passable hexes no more than 32 steps from the start. With known set, the
+// route uses only hexes the ruler has seen.
 func caravanPathWithin(region frontier.Region, from, to travel.Hex, known map[travel.Hex]bool) []travel.Hex {
-	back := map[travel.Hex]travel.Hex{from: from}
-	var stack []travel.Hex
-	layer := []travel.Hex{from}
-	for range 32 {
-		for _, at := range layer {
-			for _, next := range frontier.Neighborhood(at) {
-				if _, seen := back[next]; seen || (known != nil && !known[next]) || !region.At(next).Passable {
-					continue
-				}
-				back[next] = at
-				if next == to {
-					path := []travel.Hex{to}
-					for next != from {
-						next = back[next]
-						path = append(path, next)
-					}
-					slices.Reverse(path)
-					return path
-				}
-				stack = append(stack, next)
-			}
+	path, _, ok := frontier.CheapestRoute(from, to, func(at, next travel.Hex) int {
+		if (known != nil && !known[next]) || frontier.Distance(from, next) > 32 {
+			return 0
 		}
-		layer, stack = stack, layer[:0]
+		here, there := region.At(at), region.At(next)
+		if !there.Passable {
+			return 0
+		}
+		if here.Road && there.Road {
+			return 1
+		}
+		return 2
+	})
+	if !ok {
+		return nil
 	}
-	return nil
+	return append([]travel.Hex{from}, path...)
 }
 
 func (s *store) tradeNotice(ctx context.Context, tx *sql.Tx, ruler, key, subject, body string, at time.Time) error {

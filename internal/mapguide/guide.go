@@ -44,6 +44,8 @@ type Options struct {
 	Radius float64
 	Size   image.Point
 	Grid   bool
+	// Bare leaves out every name, for a seed image handed to an image model.
+	Bare bool
 }
 
 // Transform places a hex centre on the guide, and on any painting made
@@ -119,6 +121,15 @@ func Render(m *frontier.RegionMap, opts Options) (*image.NRGBA, Transform) {
 		}
 	}
 
+	if opts.Bare {
+		for _, h := range hexes {
+			if tile := region.At(h); tile.Service != "" || tile.Landmark != "" && !m.Contains(h) || h == frontier.Westgate || h == frontier.Stoneford {
+				x, y := at(h)
+				square(img, x, y, opts.Radius/1.6, ink)
+			}
+		}
+		return img, transform
+	}
 	regular := face(goregular.TTF, opts.Radius*0.9)
 	bold := face(gobold.TTF, opts.Radius*0.95)
 	italic := face(goitalic.TTF, opts.Radius*1.5)

@@ -22,11 +22,10 @@ func TestMarchTempleOffersThePublicHealingServiceOnArrival(t *testing.T) {
 	if err != nil || view.PublicTemple != "" {
 		t.Fatalf("home view = %+v, %v", view, err)
 	}
-	path := make([]travel.Hex, 0, 14)
-	for q := 1; q <= 12; q++ {
-		path = append(path, travel.Hex{Q: q})
+	path, ok := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: 12, R: 2}, 40)
+	if !ok {
+		t.Fatal("no road from Westgate to the March temple")
 	}
-	path = append(path, travel.Hex{Q: 12, R: 1}, travel.Hex{Q: 12, R: 2})
 	for i, at := range path {
 		move, err := client.MoveOverland(ctx, world.TravelMove{
 			Scope: scope, CommandID: fmt.Sprintf("east-road-%d", i), Revision: view.Location.Revision, To: at,
@@ -58,8 +57,14 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 	}
 	region := frontier.Region{Seed: 143}
 	var ambushReq world.TravelMove
-	for q := 1; q <= 12 && ambushReq.CommandID == ""; q++ {
-		at := travel.Hex{Q: q}
+	route, ok := region.RoadRoute(travel.Home, travel.Hex{Q: 12}, 40)
+	if !ok {
+		t.Fatal("no road from Westgate to March Market 2")
+	}
+	for q, at := range route {
+		if ambushReq.CommandID != "" {
+			break
+		}
 		road, err := client.MoveOverland(ctx, world.TravelMove{
 			Scope: scope, CommandID: fmt.Sprintf("road-%d", q), Revision: view.Location.Revision, To: at,
 		})
@@ -67,7 +72,7 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 			t.Fatalf("safe road step %d = %+v, %v", q, road, err)
 		}
 		view = road.View
-		if q < 7 {
+		if hexDistance(travel.Home, at) < 6 {
 			continue
 		}
 		for _, neighbor := range view.Neighbors {

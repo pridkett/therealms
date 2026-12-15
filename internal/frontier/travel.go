@@ -94,3 +94,35 @@ func (h *routeHeap) Pop() any {
 	*h = items[:len(items)-1]
 	return last
 }
+
+// RoadRoute follows roads from one hex to another by the fewest steps and
+// returns the path without the starting hex. It searches at most limit steps.
+func (r Region) RoadRoute(from, to travel.Hex, limit int) ([]travel.Hex, bool) {
+	previous := map[travel.Hex]travel.Hex{from: from}
+	frontier := []travel.Hex{from}
+	for steps := 0; steps < limit && len(frontier) > 0; steps++ {
+		var next []travel.Hex
+		for _, at := range frontier {
+			for _, near := range Neighborhood(at) {
+				if _, seen := previous[near]; seen {
+					continue
+				}
+				if tile := r.At(near); !tile.Road || !tile.Passable {
+					continue
+				}
+				previous[near] = at
+				if near == to {
+					var path []travel.Hex
+					for step := to; step != from; step = previous[step] {
+						path = append(path, step)
+					}
+					slices.Reverse(path)
+					return path, true
+				}
+				next = append(next, near)
+			}
+		}
+		frontier = next
+	}
+	return nil, false
+}

@@ -25,10 +25,17 @@ func TestHostedRoadsideAmbushShowsBriefingThenResumesTheTacticalDashboard(t *tes
 	}
 
 	pick := -1
-	for q := 1; q <= 12 && pick < 0; q++ {
+	route, ok := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: 12}, 40)
+	if !ok {
+		t.Fatal("no road from Westgate to March Market 2")
+	}
+	for q, at := range route {
+		if pick >= 0 {
+			break
+		}
 		step, err := client.MoveOverland(ctx, world.TravelMove{
 			Scope: scope, CommandID: fmt.Sprintf("east-for-ambush-%d", q),
-			Revision: view.Location.Revision, To: travel.Hex{Q: q},
+			Revision: view.Location.Revision, To: at,
 		})
 		if err != nil || step.Ambush != nil {
 			t.Fatalf("approaching ambush ground along the road: %+v, %v", step, err)

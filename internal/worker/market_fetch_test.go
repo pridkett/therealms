@@ -90,8 +90,9 @@ func TestMarchMarketHubsTradeOnceKnown(t *testing.T) {
 		{ref, travel.Home, town.Goods{Grain: 12, Timber: 6, Stone: 4, Gold: 60}, town.Goods{Grain: 2}},
 	})
 	editCampFixture(t, config, func(ctx context.Context, tx *sql.Tx) error {
-		for q := 1; q <= 12; q++ {
-			if err := recordExploration(ctx, tx, scope, travel.Hex{Q: q}); err != nil {
+		route, _ := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: 12}, 40)
+		for _, at := range route {
+			if err := recordExploration(ctx, tx, scope, at); err != nil {
 				return err
 			}
 		}
@@ -107,7 +108,7 @@ func TestMarchMarketHubsTradeOnceKnown(t *testing.T) {
 	}
 	market := view.Markets[hub]
 	if market.Name != "March Market 2" || market.At != (travel.Hex{Q: 12}) || market.Stock != hubFounding(2) ||
-		market.Journey != 6*town.Day {
+		market.Journey != 15*12*time.Hour { // fifteen road hexes at half a day each
 		t.Fatalf("March Market 2 = %+v", market)
 	}
 	if pack := view.Text; pack.Hub(2, hubSpecialty(2)).Factor == "" {
@@ -124,7 +125,7 @@ func TestMarchMarketHubsTradeOnceKnown(t *testing.T) {
 	}
 	tradeOrder(t, ctx, client, scope, "hub-timber", world.TradeCommand{Directive: "market_buy", Site: market.ID,
 		Wagon: view.Wagons[0].ID, Cargo: caravan.Cargo{Good: "timber", Units: 10}, Price: 2})
-	clock.Add(int64(12 * town.Day))
+	clock.Add(int64(16 * town.Day)) // there and back on the winding road
 	after := getTrade(t, ctx, client, scope)
 	if stores := getTown(t, ctx, client, scope).State.Stores; stores.Timber != 16 || stores.Gold != 40 ||
 		after.Markets[hub].Stock.Timber != hubFounding(2).Timber-10 {

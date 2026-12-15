@@ -20,7 +20,7 @@ import (
 
 const mapUsage = `Usage:
   therealms map check [--file PATH] [--json]
-  therealms map guide --out PNG [--file PATH] [--radius PIXELS | --size WxH] [--grid=false] [--json]
+  therealms map guide --out PNG [--file PATH] [--radius PIXELS | --size WxH] [--grid=false] [--bare] [--json]
 
 The region map is the hand-designed geography every world shares: terrain,
 named areas, rivers and places. The built-in map is
@@ -46,6 +46,8 @@ Flags:
                    a painting of that size (e.g. 1536x1024). guide prints
                    the hex-to-pixel transform a painting made over it uses.
   --grid           Outline each hex in the guide (default true).
+  --bare           Leave out every name, keeping town squares. Use it for a
+                   seed image given to an image model, which garbles text.
 
 Examples:
   therealms map check
@@ -80,6 +82,7 @@ func runMap(args []string) error {
 	radius := flags.Float64("radius", 14, "guide hex radius in pixels")
 	grid := flags.Bool("grid", true, "outline hexes in the guide")
 	sizeFlag := flags.String("size", "", "fit the guide to WxH pixels")
+	bare := flags.Bool("bare", false, "leave out all names")
 	if err := flags.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			fmt.Print(mapUsage)
@@ -120,7 +123,7 @@ func runMap(args []string) error {
 				return fmt.Errorf("therealms map guide: --size %q should be WIDTHxHEIGHT in pixels, at least 64x64, such as 1536x1024", *sizeFlag)
 			}
 		}
-		img, transform := mapguide.Render(m, mapguide.Options{Radius: *radius, Size: size, Grid: *grid})
+		img, transform := mapguide.Render(m, mapguide.Options{Radius: *radius, Size: size, Grid: *grid, Bare: *bare})
 		var buf bytes.Buffer
 		if err := png.Encode(&buf, img); err != nil {
 			return err
