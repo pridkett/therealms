@@ -95,12 +95,6 @@ func (m overlandMap) paintOverview(p *founderPainter, atlas *regionalAtlas, fram
 		frame.projection, box = painted.frame(frame.chart, origin)
 		project = frame.projection.point
 		m.paintPaintedGround(&clipped, painted, atlas, frame, box)
-		// Home and the party carry their own plates below.
-		skip := map[travel.Hex]bool{origin: true}
-		if home != nil {
-			skip[home.At] = true
-		}
-		m.paintPaintedNames(&clipped, frame, skip)
 	} else {
 		var vertices [6]image.Point
 		for i, pt := range atlas.polygon {
