@@ -20,3 +20,12 @@ corners). For each sheet:
 
 Then `uv run kit/atlas_sheets.py compose sheets atlas.png` feathers the
 nine sheets into `atlas.png` and `atlas.webp`.
+
+## What was painted
+
+`kit/prompt.txt` alone was used for sheet 11 and for the rejected takes
+01-take-1 and 01-take-2, which turned the grey mountains into sea. Every
+other take adds the `all` text and the sheet's own text from
+`kit/prompt-extra.json`.
+
+Kept takes: 00-2, 01-4, 02-1, 10-2, 11-1, 12-2, 20-1, 21-1, 22-2.
