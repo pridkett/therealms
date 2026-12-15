@@ -2,7 +2,7 @@ package art
 
 import _ "embed"
 
-// PaintedMarch is the painted map of the March region (WebP, 1536 × 1024),
+// PaintedMarch is the painted map of the March region (WebP, 2048 × 1536),
 // made over the painting guide in art/region-map so its hexes line up with
 // the region map.
 //

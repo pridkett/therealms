@@ -70,9 +70,15 @@ func paintedPlaceName(tile frontier.Tile, site world.Settlement, hasSite bool) (
 // paintPaintedNames letters the painted overview: region names over the
 // areas the company has seen, then the places it knows, most important
 // first. A name that would cover one already written is left off.
-func (m overlandMap) paintPaintedNames(p *founderPainter, frame *overlandFrame, skip map[travel.Hex]bool) {
+func (m overlandMap) paintPaintedNames(p *founderPainter, frame *overlandFrame, pins map[travel.Hex]bool) []image.Rectangle {
 	project := frame.projection.point
+	// Home and the party carry pins; keep names off the pins. Their plates
+	// are written afterwards only where the names leave room.
 	var drawn []image.Rectangle
+	for at := range pins {
+		c := project(at)
+		drawn = append(drawn, image.Rect(c.X-p.u(12), c.Y-p.u(10), c.X+p.u(12), c.Y+p.u(10)))
+	}
 	fits := func(box image.Rectangle) bool {
 		return box.In(frame.chart) && !slices.ContainsFunc(drawn, func(r image.Rectangle) bool { return r.Overlaps(box) })
 	}
@@ -84,7 +90,7 @@ func (m overlandMap) paintPaintedNames(p *founderPainter, frame *overlandFrame, 
 	}
 	var names []name
 	for at, tile := range m.terrain {
-		if skip[at] || !frontier.March.Contains(at) {
+		if !frontier.March.Contains(at) {
 			continue
 		}
 		site, hasSite := m.sites[at]
@@ -103,22 +109,34 @@ func (m overlandMap) paintPaintedNames(p *founderPainter, frame *overlandFrame, 
 	})
 	for _, n := range names {
 		at := project(n.at)
-		size := 11
+		size := 9
 		if n.rank == 3 {
-			size = 10
+			size = 8
 		}
 		face := p.face(size, true)
 		width := font.MeasureString(face, n.label).Ceil() + p.u(4)
 		height := face.Metrics().Height.Ceil() + p.u(2)
-		top := at.Y + max(p.u(5), int(frame.projection.stepY*0.45))
-		box := image.Rect(at.X-width/2, top, at.X-width/2+width, top+height)
-		if !fits(box) {
-			// Try above the place before giving up.
-			box = box.Sub(image.Pt(0, box.Dy()+2*(top-at.Y)))
-			if !fits(box) {
-				continue
-			}
+		gap := max(p.u(5), int(frame.projection.stepY*0.45))
+		if pins[n.at] {
+			gap = p.u(11)
 		}
+		// Below the place, then above it, then to either side, then on the
+		// diagonals.
+		candidates := []image.Rectangle{
+			image.Rect(at.X-width/2, at.Y+gap, at.X-width/2+width, at.Y+gap+height),
+			image.Rect(at.X-width/2, at.Y-gap-height, at.X-width/2+width, at.Y-gap),
+			image.Rect(at.X+gap, at.Y-height/2, at.X+gap+width, at.Y-height/2+height),
+			image.Rect(at.X-gap-width, at.Y-height/2, at.X-gap, at.Y-height/2+height),
+			image.Rect(at.X+gap, at.Y-gap-height, at.X+gap+width, at.Y-gap),
+			image.Rect(at.X+gap, at.Y+gap, at.X+gap+width, at.Y+gap+height),
+			image.Rect(at.X-gap-width, at.Y-gap-height, at.X-gap, at.Y-gap),
+			image.Rect(at.X-gap-width, at.Y+gap, at.X-gap, at.Y+gap+height),
+		}
+		i := slices.IndexFunc(candidates, fits)
+		if i < 0 {
+			continue
+		}
+		box := candidates[i]
 		drawn = append(drawn, box)
 		p.haloText(box, n.label, size, true, paintedNameInk, paintedNameHalo)
 		frame.text = append(frame.text, "Map label: "+n.label)
@@ -132,7 +150,7 @@ func (m overlandMap) paintPaintedNames(p *founderPainter, frame *overlandFrame, 
 			continue
 		}
 		at := project(anchor)
-		face := p.face(13, false)
+		face := p.face(10, false)
 		width := font.MeasureString(face, area).Ceil() + p.u(4)
 		height := face.Metrics().Height.Ceil() + p.u(2)
 		box := image.Rect(at.X-width/2, at.Y-height/2, at.X-width/2+width, at.Y-height/2+height)
@@ -140,9 +158,10 @@ func (m overlandMap) paintPaintedNames(p *founderPainter, frame *overlandFrame, 
 			continue
 		}
 		drawn = append(drawn, box)
-		p.haloText(box, area, 13, false, paintedRegionInk, paintedRegionHalo)
+		p.haloText(box, area, 10, false, paintedRegionInk, paintedRegionHalo)
 		frame.text = append(frame.text, "Map region: "+area)
 	}
+	return drawn
 }
 
 func (m overlandMap) knowsArea(area string) bool {

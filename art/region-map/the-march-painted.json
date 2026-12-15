@@ -1,5 +1,5 @@
 {
-  "created": "2026-12-15T16:14:39-05:00",
+  "created": "2026-12-15T17:05:00-05:00",
   "file": "the-march-painted.webp",
   "library": {
     "group": "the-march-painted-map",
@@ -8,43 +8,22 @@
       "therealms",
       "map"
     ],
-    "title": "The March painted map B"
+    "title": "The March painted map v3"
   },
   "request": {
     "images": [
       "art/region-map/the-march-seed.png"
     ],
     "model": "openai/gpt-image-2.6-sunburst",
-    "n": 2,
+    "n": 4,
     "output_format": "png",
-    "prompt": "Repaint this flat-color layout as a finished, full-color hand-painted watercolor fantasy map of an original borderland, seen from above, same framing and scale. Keep every coastline, lake, river, forest edge, hill country and mountain range exactly where the layout puts it; the layout's colors mean: grey = high mountains, tan = hills, dark green = forest, light green = meadow, gold = farmland, grey-green = fen and marsh, blue = lake and sea, thin blue lines = rivers, thin brown lines = roads, black squares = towns. Turn the stepped hexagon edges into natural organic shapes. Paint the mountains as finely detailed watercolor-and-ink peaks with snowy tops, ridgelines and cast shadows, overlapping in rows; foothills as soft rounded rises. Forests as dense clustered tree crowns with darker edges. Where the western river meets the lake, paint a branching river delta with several channels, reed islands and sandbars; the grey-green areas become reed fens with pools. Farmland as a patchwork of small golden and green fields with hedgerows. Roads as thin winding earth tracks that follow the brown lines but curve naturally. At each black square paint a town drawn larger than life, about three times the size of the square: clustered red and slate roofs, a church tower, walls on the biggest; the westernmost town is a fortified river-ford town. A small stone bridge where the main road crosses the eastern river. A pale sandy coast with surf lines and shoals along the south sea, a few tiny fishing boats. Style of a lavishly illustrated full-color fantasy atlas page: rich gouache and watercolor, fine pen linework on mountains and coasts, deep saturated greens and blues, aged cream parchment showing at the very edges. No text, no labels, no letters, no compass rose, no hex grid, no border or frame.",
+    "prompt": "Repaint this map as a finished, full-colour hand-painted watercolour fantasy map of a frontier region, in the style of a classic illustrated campaign atlas. Keep the geography exactly where it is: every coastline, lake, river, forest, hill band, mountain range, marsh and road must stay in the same position and shape, and the map must keep the same size and framing. Grey areas are high snowy mountains: paint them as detailed inked peaks with shadows. Brown areas are rolling hills and downs. Dark green is dense forest drawn as many small painted trees. Light green is open grassland, pale yellow is farmland with field patterns, grey-green is fen and marsh with reeds, and blue is lakes and sea with soft shoreline washes and small waves. Turn the thin blue lines into rivers that meander naturally along the same course and widen into small deltas where they meet lakes and the sea. Turn the thin brown lines into winding dirt roads along the same course. Each small black square is a town: paint each as a distinct walled market town or village with clustered roofs, a little larger than the square, and keep every town separate from its neighbours. Do not merge towns. No text, no labels, no letters, no compass rose, no legend, no border frame, no hex grid. Warm parchment tones at the edges, rich colour inside.",
     "quality": "high",
-    "size": "1536x1024"
-  },
-  "response": {
-    "background": "opaque",
-    "format": "png",
-    "model": "gpt-image-2.6-sunburst",
-    "quality": "high",
-    "requested": "openai/gpt-image-2.6-sunburst",
-    "size": "1536x1024",
-    "usage": {
-      "input_tokens": 3868,
-      "input_tokens_details": {
-        "image_tokens": 3072,
-        "text_tokens": 796
-      },
-      "output_tokens": 2744,
-      "output_tokens_details": {
-        "image_tokens": 2744,
-        "text_tokens": 0
-      },
-      "total_tokens": 6612
-    }
+    "size": "2048x1536"
   },
   "tool": "image_edit",
   "derived": {
-    "from": "take-b1.png (raw take on branch claude/painted-march-takes, commit 80acfd8)",
-    "format": "webp quality 90 via Pillow"
+    "from": "v3-take-3.png with the three hub temples from a second image_edit blended in (v3-take-3-temples.png, branch claude/painted-march-takes-v3, commit 29595d3)",
+    "format": "webp quality 86 via Pillow"
   }
 }
