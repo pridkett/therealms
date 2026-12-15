@@ -302,7 +302,7 @@ func (s *store) narrate(ctx context.Context, scope world.Scope, key string, read
 	if tx.Rollback() != nil {
 		return
 	}
-	n.line, _ = s.generate(ctx, n.policy, callKey(scope.RulerID, key), illustration(n.person, x.bond, x.reply.Action, n.fact, message), false)
+	n.line, _ = s.generate(ctx, n.policy, callKey(scope.RulerID, key), illustration(n.person, x.bond, x.reply.Action, n.fact, message), inferenceSource{kind: "dialogue", npc: n.person.ID})
 	return
 }
 func (s *store) converse(ctx context.Context, req world.ConversationOrder) (world.Decision, error) {

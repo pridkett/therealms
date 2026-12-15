@@ -176,6 +176,7 @@ func openRuntime(ctx context.Context, config Config, managed bool) (*store, stri
 		return nil, "", nil, fmt.Errorf("catch up world calendar: %w", err)
 	}
 
+	s.checkInference(ctx)
 	opened = true
 	return s, dbPath, closeStore, nil
 }

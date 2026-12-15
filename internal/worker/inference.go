@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"strconv"
@@ -28,12 +29,14 @@ const intelligenceMigration = `
  CREATE TABLE npc_calls(world_id TEXT NOT NULL REFERENCES world(id), request_key TEXT NOT NULL,
  day TEXT NOT NULL, PRIMARY KEY(world_id,request_key)) STRICT;`
 
+var errDailyLimit = errors.New("daily inference limit reached")
 var errPolicy = errors.New("invalid or stale inference policy. Reload settings and check the configured endpoint, model and limits")
 
 // Each managed world has independent accounting but shares this installation
 // limit and the operator-selected destination. No request can supply a URL.
 type InferenceConfig struct {
 	endpoint, provider string
+	problem            string
 	client             *llm.Client
 	apis               []llm.API
 	defaults           world.InferencePolicy
@@ -81,7 +84,17 @@ func InferenceEnvironment() *InferenceConfig {
 		}
 		return n
 	}
-	enabled := func(k string) bool { v, _ := strconv.ParseBool(env(k)); return v }
+	badFlag := false
+	enabled := func(k string) bool {
+		if env(k) == "" {
+			return false
+		}
+		v, err := strconv.ParseBool(env(k))
+		if err != nil {
+			badFlag = true
+		}
+		return v
+	}
 	policy := world.InferencePolicy{Enabled: enabled("ENABLED"), Model: env("MODEL"), Requests: number("DAILY_REQUESTS", 100),
 		Input: number("DAILY_INPUT_TOKENS", 200000), Output: number("DAILY_OUTPUT_TOKENS", 30000), Timeout: number("TIMEOUT_SECONDS", 5), Background: enabled("BACKGROUND")}
 	limit := number("MAX_CONCURRENT", 2)
@@ -95,7 +108,15 @@ func InferenceEnvironment() *InferenceConfig {
 		policy.API = apis[0]
 	}
 	cfg := &InferenceConfig{defaults: policy, provider: provider, apis: apis}
-	if !slices.Contains(apis, policy.API) || limit < 1 || limit > 16 || !validPolicy(policy) {
+	switch {
+	case len(apis) == 0:
+		cfg.problem = "invalid_provider"
+	case !slices.Contains(apis, policy.API):
+		cfg.problem = "invalid_api"
+	case badFlag || limit < 1 || limit > 16 || !validPolicy(policy):
+		cfg.problem = "invalid_policy"
+	}
+	if cfg.problem != "" {
 		cfg.defaults = offlinePolicy()
 		return cfg
 	}
@@ -104,6 +125,7 @@ func InferenceEnvironment() *InferenceConfig {
 	if env("API_KEY_FILE") != "" {
 		raw, err := os.ReadFile(env("API_KEY_FILE"))
 		if err != nil || len(raw) > 8192 || len(bytes.TrimSpace(raw)) == 0 {
+			cfg.problem = "invalid_key_file"
 			cfg.defaults.Enabled = false
 			return cfg
 		}
@@ -114,6 +136,11 @@ func InferenceEnvironment() *InferenceConfig {
 	}
 	client, err := llm.New(llm.Config{BaseURL: base, APIKey: key, LegacyChatTokens: provider == "openai-compatible"})
 	if err != nil {
+		if base != "" {
+			cfg.problem = "invalid_endpoint_or_key"
+		} else if policy.Enabled {
+			cfg.problem = "missing_endpoint"
+		}
 		cfg.defaults.Enabled = false
 		return cfg
 	}
@@ -158,7 +185,7 @@ func (s *store) inferenceAdmin(ctx context.Context, q world.InferenceRequest) (w
 		if err != nil {
 			return v, err
 		}
-		_, reason := s.generate(ctx, status.Policy, "", prompt{Topic: "test", Fact: "Greet a traveler at the orchard."}, true)
+		_, reason := s.generate(ctx, status.Policy, "", prompt{Topic: "test", Fact: "Greet a traveler at the orchard."}, inferenceSource{kind: "test"})
 		v, err = s.inferenceAdmin(ctx, world.InferenceRequest{WorldID: s.worldID})
 		v.Result = reason
 		return v, err
@@ -185,7 +212,12 @@ func (s *store) inferenceAdmin(ctx context.Context, q world.InferenceRequest) (w
 		if n.API == "" {
 			n.API = p.API
 		}
-		if !slices.Contains(v.APIs, n.API) || !validPolicy(n) || n.Revision != p.Revision || n.Enabled && !v.Configured {
+		if n.Revision != p.Revision {
+			return v, errPolicy
+		}
+		if !slices.Contains(v.APIs, n.API) || !validPolicy(n) || n.Enabled && !v.Configured {
+			// Only log the active settings, never the rejected input.
+			s.logInference(ctx, p, inferenceSource{kind: "operator"}, inferenceEvent{level: slog.LevelError, reason: "invalid_policy"}, "", 0)
 			return v, errPolicy
 		}
 		n.Revision++
@@ -225,7 +257,10 @@ func (s *store) reserve(ctx context.Context, p world.InferencePolicy, key string
 	}
 	defer tx.Rollback()
 	live, err := s.policy(ctx, tx)
-	if err != nil || live != p {
+	if err != nil {
+		return "", err
+	}
+	if live != p {
 		return "", errPolicy
 	}
 	var day string
@@ -254,7 +289,10 @@ func (s *store) reserve(ctx context.Context, p world.InferencePolicy, key string
 		if _, err = tx.ExecContext(ctx, "UPDATE npc_usage SET fallback=fallback+1 WHERE world_id=? AND day=?", s.worldID, day); err != nil {
 			return "", err
 		}
-		return "", tx.Commit()
+		if err = tx.Commit(); err != nil {
+			return "", err
+		}
+		return day, errDailyLimit
 	}
 	return day, tx.Commit()
 }
@@ -263,31 +301,44 @@ func callKey(ruler, command string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(ruler+"\x00"+command)))
 }
 
-func (s *store) generate(ctx context.Context, p world.InferencePolicy, key string, ob prompt, test bool) (line, reason string) {
+func (s *store) generate(ctx context.Context, p world.InferencePolicy, key string, ob prompt, src inferenceSource) (line, reason string) {
+	if src.kind != "test" && !p.Enabled {
+		return "", "Offline"
+	}
+	start := time.Now()
+	var day string
+	logEvent := func(e inferenceEvent) { s.logInference(ctx, p, src, e, day, time.Since(start)) }
 	cfg := s.inference
 	if cfg == nil || cfg.client == nil || p.Model == "" {
+		logEvent(inferenceEvent{level: slog.LevelError, reason: "provider_unconfigured"})
 		return "", "Provider unavailable"
 	}
 	if !slices.Contains(cfg.apis, p.API) {
+		logEvent(inferenceEvent{level: slog.LevelError, reason: "invalid_api"})
 		return "", "Choose a supported API for this provider"
-	}
-	if !test && !p.Enabled {
-		return "", "Offline"
 	}
 	select {
 	case cfg.slots <- struct{}{}:
 		defer func() { <-cfg.slots }()
 	default:
+		logEvent(inferenceEvent{level: slog.LevelWarn, reason: "provider_busy"})
 		return "", "Provider busy"
 	}
 	input, _ := json.Marshal(ob)
 	estimate := len(input) + len(direction) + 128
 	day, err := s.reserve(ctx, p, key, estimate)
-	if err != nil {
-		return "", "Request unavailable"
-	}
-	if day == "" {
+	switch {
+	case errors.Is(err, errDailyLimit):
+		logEvent(inferenceEvent{level: slog.LevelInfo, reason: "daily_limit"})
 		return "", "Daily limit reached"
+	case errors.Is(err, errCommandID), errors.Is(err, errPolicy):
+		// Another caller won the reservation or a SysOp changed the policy.
+		return "", "Request unavailable"
+	case err != nil:
+		if ctx.Err() == nil {
+			logEvent(inferenceEvent{level: slog.LevelError, reason: "reservation_failed"})
+		}
+		return "", "Request unavailable"
 	}
 	var completion llm.Result
 	defer func() {
@@ -300,7 +351,10 @@ func (s *store) generate(ctx context.Context, p world.InferencePolicy, key strin
 		}
 		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 		defer cancel()
-		_, _ = s.db.ExecContext(done, `UPDATE npc_usage SET input=input+?,output=output+?,generated=generated+?,fallback=fallback+? WHERE world_id=? AND day=?`, usedIn-estimate, usedOut-maxCompletion, line != "", line == "", s.worldID, day)
+		_, err := s.db.ExecContext(done, `UPDATE npc_usage SET input=input+?,output=output+?,generated=generated+?,fallback=fallback+? WHERE world_id=? AND day=?`, usedIn-estimate, usedOut-maxCompletion, line != "", line == "", s.worldID, day)
+		if err != nil {
+			logEvent(inferenceEvent{level: slog.LevelError, reason: "usage_update_failed"})
+		}
 	}()
 	timeout, cancel := context.WithTimeout(ctx, time.Duration(p.Timeout)*time.Second)
 	defer cancel()
@@ -308,10 +362,13 @@ func (s *store) generate(ctx context.Context, p world.InferencePolicy, key strin
 		API: p.API, Model: p.Model, Instructions: direction, Input: string(input), MaxOutputTokens: maxCompletion,
 	})
 	if err != nil {
+		logEvent(classifyGeneration(err))
 		return "", err.Error()
 	}
 	if !displayText(completion.Text, 160) {
+		logEvent(inferenceEvent{level: slog.LevelWarn, reason: "unusable_response"})
 		return "", "Unusable response"
 	}
+	logEvent(classifyGeneration(nil))
 	return completion.Text, "Connected"
 }

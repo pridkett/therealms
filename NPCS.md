@@ -86,6 +86,33 @@ spend gold, start missions or grant rewards. Leave background generation
 off to keep every rollover and letter offline. When enabled the worker
 can draft replies to pending letters before rollover.
 
+## Diagnosing inference failures
+
+Look for `NPC inference` in Renegade’s door logs. A standalone worker
+can write JSON lines to `DOOR_LOG_FILE`. Without a pipe or file it uses
+stderr. Set `RENEGADE_LOG_LEVEL=debug` for the standalone file logger
+to include successful calls.
+
+| Level | Meaning |
+| --- | --- |
+| ERROR | Invalid settings, rejected credentials or requests, or failed budget accounting |
+| WARN | A timeout, connection failure, busy or unavailable service, rate limit, or unusable response |
+| INFO | The daily request or token budget was exhausted |
+| DEBUG | A generation succeeded or was canceled |
+
+The `source` field distinguishes startup, operator settings, tests,
+dialogue and letter drafts. Records include the world, reason and
+elapsed milliseconds, with NPC ID, provider, API, model, board day and
+HTTP status where applicable. They omit request and response bodies,
+endpoints, credentials, private memories and player input.
+
+Within a world, each failure reason and HTTP status logs at most once
+per minute. The next occurrence after that window reports the number
+of suppressed repeats. The budget notice appears once per board day.
+A new policy revision or worker restart resets suppression. The limits
+affect only logs. Each attempted generation still uses normal accounting
+and the game keeps its built-in replies available.
+
 ## Who remembers what
 
 The content pack supplies Orchard names and posts. The bundled

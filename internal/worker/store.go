@@ -31,6 +31,7 @@ var (
 
 type store struct {
 	inference            *InferenceConfig
+	inferenceLogs        inferenceLogs
 	db                   *sql.DB
 	worldID              string
 	now                  func() time.Time
