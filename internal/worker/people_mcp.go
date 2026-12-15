@@ -52,21 +52,26 @@ func (s *store) registerPeople(server *doormcp.Server) {
 		doormcp.AddTool(server, tool, desc, false, func(ctx context.Context, c doormcp.Caller, in struct {
 			mcpSessionInput
 			ID string `json:"npc_id"`
-		}) (world.Person, error) { v, err := s.people(ctx, mcpScope(c, in.Session)); if err != nil {
-			return world.Person{}, mcpGameError(err)
-		}; for _, p := range v.People {
-			if p.ID == in.ID {
-				if tool != "get_conversation" {
-					p.Actions = nil
-					p.History = nil
-				}
-				if tool == "get_npc_quests" {
-					p.Promise = ""
-					p.Disposition = ""
-				}
-				return p, nil
+		}) (world.Person, error) {
+			v, err := s.people(ctx, mcpScope(c, in.Session))
+			if err != nil {
+				return world.Person{}, mcpGameError(err)
 			}
-		}; return world.Person{}, doormcp.Refuse("Unknown contact.") })
+			for _, p := range v.People {
+				if p.ID == in.ID {
+					if tool != "get_conversation" {
+						p.Actions = nil
+						p.History = nil
+					}
+					if tool == "get_npc_quests" {
+						p.Promise = ""
+						p.Disposition = ""
+					}
+					return p, nil
+				}
+			}
+			return world.Person{}, doormcp.Refuse("Unknown contact.")
+		})
 	}
 	doormcp.AddTool(server, "conversation_act", "Use one available action from get_conversation. Include message only with say or write_letter. Reuse command_id for retries.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
@@ -92,7 +97,7 @@ func (t operatorTools) registerIntelligence(server *mcp.Server, id string) {
 			return nil, v, operatorToolError(err)
 		})
 	}
-	mcp.AddTool(server, operatorMCPTool("operator_set_inference_policy", "Replace the complete policy using the current revision. The destination and credentials belong to the worker.", false), func(ctx context.Context, _ *mcp.CallToolRequest, p world.InferencePolicy) (*mcp.CallToolResult, world.InferenceStatus, error) {
+	mcp.AddTool(server, operatorMCPTool("operator_set_inference_policy", "Replace the complete policy using the current revision and an api from available_apis. The destination and credentials belong to the worker.", false), func(ctx context.Context, _ *mcp.CallToolRequest, p world.InferencePolicy) (*mcp.CallToolResult, world.InferenceStatus, error) {
 		v, err := t.inference(ctx, world.InferenceRequest{WorldID: id, Policy: &p})
 		return nil, v, operatorToolError(err)
 	})
@@ -165,6 +170,9 @@ func (t operatorTools) registerIntelligence(server *mcp.Server, id string) {
 	for _, name := range []string{"operator_get_npc_quests", "operator_locate_npc"} {
 		mcp.AddTool(server, operatorMCPTool(name, "Inspect NPC posts, live instances and associated quests. Omit npc_id for the roster.", true), func(ctx context.Context, _ *mcp.CallToolRequest, q struct {
 			ID string `json:"npc_id,omitempty"`
-		}) (*mcp.CallToolResult, world.NPCList, error) { v, err := t.npcs(ctx, world.NPCQuery{WorldID: id, ID: q.ID}); return nil, v, operatorToolError(err) })
+		}) (*mcp.CallToolResult, world.NPCList, error) {
+			v, err := t.npcs(ctx, world.NPCQuery{WorldID: id, ID: q.ID})
+			return nil, v, operatorToolError(err)
+		})
 	}
 }

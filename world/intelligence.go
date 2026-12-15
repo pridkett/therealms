@@ -3,19 +3,22 @@ package world
 import (
 	"context"
 	"net/http"
+
+	"github.com/pridkett/doorgames-common/llm"
 )
 
 // The endpoint and credentials belong to the worker process. Only the
 // non-secret policy below may be written to a realm or changed over MCP.
 type InferencePolicy struct {
-	Revision   int64  `json:"revision"`
-	Enabled    bool   `json:"enabled"`
-	Model      string `json:"model"`
-	Requests   int    `json:"daily_requests"`
-	Input      int    `json:"daily_input_tokens"`
-	Output     int    `json:"daily_output_tokens"`
-	Timeout    int    `json:"timeout_seconds"`
-	Background bool   `json:"background"`
+	API        llm.API `json:"api,omitempty" jsonschema:"chat-completions, responses or messages from available_apis"`
+	Revision   int64   `json:"revision"`
+	Enabled    bool    `json:"enabled"`
+	Model      string  `json:"model"`
+	Requests   int     `json:"daily_requests"`
+	Input      int     `json:"daily_input_tokens"`
+	Output     int     `json:"daily_output_tokens"`
+	Timeout    int     `json:"timeout_seconds"`
+	Background bool    `json:"background"`
 }
 
 type InferenceUsage struct {
@@ -27,6 +30,7 @@ type InferenceUsage struct {
 	Fallback  int    `json:"fallback"`
 }
 type InferenceStatus struct {
+	APIs       []llm.API       `json:"available_apis"`
 	Provider   string          `json:"provider"`
 	Endpoint   string          `json:"endpoint"`
 	Configured bool            `json:"configured"`

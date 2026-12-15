@@ -27,7 +27,7 @@ func providerFixture(t *testing.T, handler http.HandlerFunc) *InferenceConfig {
 	if err := os.WriteFile(file, []byte("fixture-only\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for k, v := range map[string]string{"ENABLED": "true", "PROVIDER": "openai-compatible", "API_KEY_FILE": file, "MODEL": "story", "BASE_URL": server.URL + "/v1/", "DAILY_REQUESTS": "1", "TIMEOUT_SECONDS": "2", "MAX_CONCURRENT": "1", "DAILY_INPUT_TOKENS": "20000", "DAILY_OUTPUT_TOKENS": "500", "BACKGROUND": "false"} {
+	for k, v := range map[string]string{"API": "chat-completions", "ENABLED": "true", "PROVIDER": "openai-compatible", "API_KEY_FILE": file, "MODEL": "story", "BASE_URL": server.URL + "/v1/", "DAILY_REQUESTS": "1", "TIMEOUT_SECONDS": "2", "MAX_CONCURRENT": "1", "DAILY_INPUT_TOKENS": "20000", "DAILY_OUTPUT_TOKENS": "500", "BACKGROUND": "false"} {
 		t.Setenv("REALMS_LLM_"+k, v)
 	}
 	return InferenceEnvironment()

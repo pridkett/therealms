@@ -49,7 +49,7 @@ func runIntelligence(ctx context.Context, t *door.Session, c *world.Client, id s
 		p, u := v.Policy, v.Usage
 		endpoint := v.Endpoint
 		if !v.Configured {
-			endpoint = "Set REALMS_LLM_BASE_URL on the worker to connect."
+			endpoint = "Check the worker’s REALMS_LLM_BASE_URL, API and credentials."
 		}
 		info := []string{notice, endpoint, fmt.Sprintf("%s · %d requests · %d generated · %d fallback", u.Day, u.Requests, u.Generated, u.Fallback), fmt.Sprintf("%d input · %d output tokens", u.Input, u.Output)}
 		i, err := socialChoice(t, "NPC Intelligence", v.Provider+" · "+p.Model, info, []screen.Item{
@@ -58,6 +58,7 @@ func runIntelligence(ctx context.Context, t *door.Session, c *world.Client, id s
 			{Label: "Letter drafts · " + onOff(p.Background), Detail: "Allow background generation for replies to player letters."},
 			{Label: "Model and timeout", Detail: fmt.Sprintf("%s · %ds", p.Model, p.Timeout)},
 			{Label: "Daily limits", Detail: fmt.Sprintf("%d requests · %d input · %d output tokens", p.Requests, p.Input, p.Output)},
+			{Label: "API · " + string(p.API), Detail: "Choose the request format for this realm. The endpoint and key stay on the worker."},
 			{Label: "Test provider", Detail: "Send one budgeted test even when dialogue is off."},
 		}, nil)
 		if err != nil || i < 0 {
@@ -102,7 +103,20 @@ func runIntelligence(ctx context.Context, t *door.Session, c *world.Client, id s
 			p.Input, _ = strconv.Atoi(values[1])
 			p.Output, _ = strconv.Atoi(values[2])
 		case 5:
-			yes, err := confirmAdventure(t, t.GetKey, "Test provider", "Send a test greeting and spend one request?", false)
+			items := make([]screen.Item, len(v.APIs))
+			for i, api := range v.APIs {
+				items[i] = screen.Item{Label: string(api), Detail: "Use " + string(api) + " with " + v.Provider + "."}
+			}
+			j, err := socialChoice(t, "Dialogue API", v.Provider, []string{endpoint, "Save the protocol, then use Test provider to try it."}, items, nil)
+			if err != nil {
+				return err
+			}
+			if j < 0 {
+				continue
+			}
+			p.API = v.APIs[j]
+		case 6:
+			yes, err := confirmAdventure(t, t.GetKey, "Test provider", "Send a "+string(p.API)+" test greeting and spend one request?", false)
 			if err != nil {
 				return err
 			}

@@ -8,16 +8,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/pridkett/doorgames-common/llm"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -34,9 +33,40 @@ var errPolicy = errors.New("invalid or stale inference policy. Reload settings a
 // Each managed world has independent accounting but shares this installation
 // limit and the operator-selected destination. No request can supply a URL.
 type InferenceConfig struct {
-	endpoint, key string
-	defaults      world.InferencePolicy
-	slots         chan struct{}
+	endpoint, provider string
+	client             *llm.Client
+	apis               []llm.API
+	defaults           world.InferencePolicy
+	slots              chan struct{}
+}
+
+// Provider identity controls ambient credentials. A protocol alone never
+// authorizes forwarding a vendor credential to a proxy.
+func vendorKey(provider, base string) string {
+	switch {
+	case provider == "openai" && base == "https://api.openai.com/v1":
+		return strings.TrimSpace(os.Getenv("OPENAI_API_KEY"))
+	case provider == "anthropic" && base == "https://api.anthropic.com/v1":
+		return strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY"))
+	}
+	return ""
+}
+
+func providerAPIs(provider string) []llm.API {
+	switch provider {
+	case "openai":
+		return []llm.API{llm.ChatCompletions, llm.Responses}
+	case "anthropic":
+		return []llm.API{llm.Messages}
+	case "openai-compatible", "proxy":
+		return []llm.API{llm.ChatCompletions, llm.Responses, llm.Messages}
+	default:
+		return nil
+	}
+}
+
+func offlinePolicy() world.InferencePolicy {
+	return world.InferencePolicy{API: llm.ChatCompletions, Requests: 100, Input: 200000, Output: 30000, Timeout: 5}
 }
 
 func InferenceEnvironment() *InferenceConfig {
@@ -55,14 +85,21 @@ func InferenceEnvironment() *InferenceConfig {
 	policy := world.InferencePolicy{Enabled: enabled("ENABLED"), Model: env("MODEL"), Requests: number("DAILY_REQUESTS", 100),
 		Input: number("DAILY_INPUT_TOKENS", 200000), Output: number("DAILY_OUTPUT_TOKENS", 30000), Timeout: number("TIMEOUT_SECONDS", 5), Background: enabled("BACKGROUND")}
 	limit := number("MAX_CONCURRENT", 2)
-	cfg := &InferenceConfig{defaults: policy}
 	provider := env("PROVIDER")
-	u, err := url.Parse(strings.TrimRight(env("BASE_URL"), "/"))
-	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery ||
-		(u.Scheme != "https" && u.Scheme != "http") || (provider != "" && provider != "openai-compatible") || limit < 1 || limit > 16 || !validPolicy(policy) {
-		cfg.defaults = world.InferencePolicy{Requests: 100, Input: 200000, Output: 30000, Timeout: 5}
+	if provider == "" {
+		provider = "openai-compatible"
+	}
+	apis := providerAPIs(provider)
+	policy.API = llm.API(env("API"))
+	if policy.API == "" && len(apis) > 0 {
+		policy.API = apis[0]
+	}
+	cfg := &InferenceConfig{defaults: policy, provider: provider, apis: apis}
+	if !slices.Contains(apis, policy.API) || limit < 1 || limit > 16 || !validPolicy(policy) {
+		cfg.defaults = offlinePolicy()
 		return cfg
 	}
+	base := strings.TrimRight(env("BASE_URL"), "/")
 	key := env("API_KEY")
 	if env("API_KEY_FILE") != "" {
 		raw, err := os.ReadFile(env("API_KEY_FILE"))
@@ -72,11 +109,15 @@ func InferenceEnvironment() *InferenceConfig {
 		}
 		key = strings.TrimSpace(string(raw))
 	}
-	if strings.ContainsAny(key, "\r\n") || (key != "" && u.Scheme != "https" && u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" && u.Hostname() != "::1") {
+	if key == "" {
+		key = vendorKey(provider, base)
+	}
+	client, err := llm.New(llm.Config{BaseURL: base, APIKey: key, LegacyChatTokens: provider == "openai-compatible"})
+	if err != nil {
 		cfg.defaults.Enabled = false
 		return cfg
 	}
-	cfg.endpoint, cfg.key, cfg.slots = u.String(), key, make(chan struct{}, limit)
+	cfg.client, cfg.endpoint, cfg.slots = client, base, make(chan struct{}, limit)
 	return cfg
 }
 
@@ -84,11 +125,11 @@ func displayText(v string, limit int) bool {
 	return utf8.ValidString(v) && utf8.RuneCountInString(v) <= limit && strings.IndexFunc(v, func(r rune) bool { return !unicode.IsPrint(r) }) < 0
 }
 func validPolicy(p world.InferencePolicy) bool {
-	return (!p.Enabled || strings.TrimSpace(p.Model) != "") && displayText(p.Model, 120) && p.Timeout >= 1 && p.Timeout <= 8 &&
+	return p.API.Valid() && (!p.Enabled || strings.TrimSpace(p.Model) != "") && displayText(p.Model, 120) && p.Timeout >= 1 && p.Timeout <= 8 &&
 		p.Requests >= 0 && p.Requests <= 1000000 && p.Input >= 0 && p.Input <= 1000000000 && p.Output >= 0 && p.Output <= 1000000000
 }
 func (s *store) policy(ctx context.Context, tx *sql.Tx) (world.InferencePolicy, error) {
-	p := world.InferencePolicy{Requests: 100, Input: 200000, Output: 30000, Timeout: 5}
+	p := offlinePolicy()
 	if s.inference != nil {
 		p = s.inference.defaults
 	}
@@ -128,7 +169,10 @@ func (s *store) inferenceAdmin(ctx context.Context, q world.InferenceRequest) (w
 	}
 	defer tx.Rollback()
 	v.Provider = "openai-compatible"
+	v.APIs = providerAPIs(v.Provider)
 	if s.inference != nil {
+		v.Provider = s.inference.provider
+		v.APIs = s.inference.apis
 		v.Endpoint = s.inference.endpoint
 		v.Configured = v.Endpoint != ""
 	}
@@ -138,7 +182,10 @@ func (s *store) inferenceAdmin(ctx context.Context, q world.InferenceRequest) (w
 	}
 	if q.Policy != nil {
 		n := *q.Policy
-		if !validPolicy(n) || n.Revision != p.Revision || n.Enabled && !v.Configured {
+		if n.API == "" {
+			n.API = p.API
+		}
+		if !slices.Contains(v.APIs, n.API) || !validPolicy(n) || n.Revision != p.Revision || n.Enabled && !v.Configured {
 			return v, errPolicy
 		}
 		n.Revision++
@@ -218,8 +265,11 @@ func callKey(ruler, command string) string {
 
 func (s *store) generate(ctx context.Context, p world.InferencePolicy, key string, ob prompt, test bool) (line, reason string) {
 	cfg := s.inference
-	if cfg == nil || cfg.endpoint == "" || p.Model == "" {
+	if cfg == nil || cfg.client == nil || p.Model == "" {
 		return "", "Provider unavailable"
+	}
+	if !slices.Contains(cfg.apis, p.API) {
+		return "", "Choose a supported API for this provider"
 	}
 	if !test && !p.Enabled {
 		return "", "Offline"
@@ -239,21 +289,9 @@ func (s *store) generate(ctx context.Context, p world.InferencePolicy, key strin
 	if day == "" {
 		return "", "Daily limit reached"
 	}
-	payload, _ := json.Marshal(map[string]any{"model": p.Model, "stream": false, "max_tokens": maxCompletion,
-		"messages": []map[string]string{{"role": "system", "content": direction}, {"role": "user", "content": string(input)}}})
-	var completion struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-		Usage struct {
-			Input  int `json:"prompt_tokens"`
-			Output int `json:"completion_tokens"`
-		} `json:"usage"`
-	}
+	var completion llm.Result
 	defer func() {
-		usedIn, usedOut := completion.Usage.Input, completion.Usage.Output
+		usedIn, usedOut := completion.InputTokens, completion.OutputTokens
 		if usedIn <= 0 || usedIn > 10000000 {
 			usedIn = estimate
 		}
@@ -266,30 +304,14 @@ func (s *store) generate(ctx context.Context, p world.InferencePolicy, key strin
 	}()
 	timeout, cancel := context.WithTimeout(ctx, time.Duration(p.Timeout)*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(timeout, http.MethodPost, cfg.endpoint+"/chat/completions", bytes.NewReader(payload))
+	completion, err = cfg.client.Generate(timeout, llm.Request{
+		API: p.API, Model: p.Model, Instructions: direction, Input: string(input), MaxOutputTokens: maxCompletion,
+	})
 	if err != nil {
-		return "", "Invalid endpoint"
+		return "", err.Error()
 	}
-	req.Header.Set("Content-Type", "application/json")
-	if cfg.key != "" {
-		req.Header.Set("Authorization", "Bearer "+cfg.key)
-	}
-	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	res, err := client.Do(req)
-	if err != nil {
-		return "", "Connection failed or timed out"
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return "", fmt.Sprintf("Provider returned HTTP %d", res.StatusCode)
-	}
-	raw, err := io.ReadAll(io.LimitReader(res.Body, 65537))
-	if err != nil || len(raw) > 65536 || json.Unmarshal(raw, &completion) != nil || len(completion.Choices) == 0 {
-		return "", "Invalid provider response"
-	}
-	line = strings.TrimSpace(completion.Choices[0].Message.Content)
-	if line == "" || !displayText(line, 160) || (cfg.key != "" && strings.Contains(line, cfg.key)) {
+	if !displayText(completion.Text, 160) {
 		return "", "Unusable response"
 	}
-	return line, "Connected"
+	return completion.Text, "Connected"
 }

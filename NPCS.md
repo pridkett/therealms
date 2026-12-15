@@ -7,13 +7,14 @@ Their questions, reputations, letters and rumors work offline.
 
 ## Connect a provider
 
-No provider or key is required. To enable an OpenAI-compatible chat
-completions endpoint, set these variables in the process that starts
+No provider or key is required for offline play. To enable generated
+dialogue, set these variables in the process that starts
 `therealms serve`, or in the Renegade service supervising the worker.
 Replace the example model ID with one your endpoint serves.
 
 ```sh
 export REALMS_LLM_PROVIDER=openai-compatible
+export REALMS_LLM_API=chat-completions
 export REALMS_LLM_BASE_URL=http://127.0.0.1:11434/v1
 export REALMS_LLM_MODEL=your-installed-model
 export REALMS_LLM_ENABLED=true
@@ -26,16 +27,42 @@ export REALMS_LLM_BACKGROUND=false
 ./therealms serve --world-id westgate --db ./westgate/world.sqlite --socket ./westgate/run/worker.sock
 ```
 
-Use an address reachable from the worker. The worker appends
-`/chat/completions`. Use HTTPS for remote providers. If authentication
-is required, set `REALMS_LLM_API_KEY_FILE` to a private readable file or
-supply `REALMS_LLM_API_KEY` in the service environment. The file takes
-precedence. Keep credentials out of URLs, player door definitions, MCP
-arguments, and the world database. Restart the worker to change the
+Use an address reachable from the worker. The base URL is the exact
+prefix, including `/v1` only when the service expects it. A proxy with
+`REALMS_LLM_BASE_URL=https://proxy.example.org` and
+`REALMS_LLM_API=responses` receives `POST /responses`.
+
+| `REALMS_LLM_API` | Path appended to base URL | Authentication when configured |
+| --- | --- | --- |
+| `chat-completions` | `/chat/completions` | Bearer |
+| `responses` | `/responses` | Bearer |
+| `messages` | `/messages` | x-api-key and anthropic-version 2023-06-01 |
+
+Choose `REALMS_LLM_PROVIDER` separately. For proxies, `openai-compatible`
+(the default) uses legacy `max_tokens` for Chat Completions and `proxy`
+uses `max_completion_tokens`. Both support all three protocols and
+default to Chat Completions. Use a dedicated `REALMS_LLM_API_KEY` or
+`REALMS_LLM_API_KEY_FILE` for an authenticated proxy. The file takes
+precedence. A missing or empty configured file disables the client.
+
+Direct vendor credentials are optional fallbacks only for the following
+explicit provider and base URL pairs. With any other URL the worker never
+uses a standard vendor key. A Realms-specific key overrides the fallback.
+
+| Provider | Base URL | Supported APIs, default first | Fallback key |
+| --- | --- | --- | --- |
+| `openai` | `https://api.openai.com/v1` | `chat-completions`, `responses` | `OPENAI_API_KEY` |
+| `anthropic` | `https://api.anthropic.com/v1` | `messages` | `ANTHROPIC_API_KEY` |
+
+Use HTTPS for remote providers. Keep credentials out of URLs, player
+door definitions, MCP arguments and the world database. The Realms reads
+the service environment and passes explicit configuration to the shared
+`doorgames-common/llm` client. Restart the worker to change the provider,
 endpoint, key or installation concurrency (1–16, default 2).
 
-In **Administration → NPC Intelligence**, check the endpoint and select
-**Test provider** to send a synthetic greeting. This explicit test can
+In **Administration → NPC Intelligence → API**, select the protocol for
+this world. **Test provider** sends a synthetic greeting using the saved
+protocol and reports the result. This explicit test can
 spend one request even when dialogue is off. Set the model, timeout
 (1–8 seconds), daily caps and activation here. Saving stores a complete
 per-world policy that takes precedence over environment defaults. Remove
@@ -111,7 +138,9 @@ A distant contact can receive letters after you meet.
 
 Read policy and usage with `operator_get_inference_policy` and
 `operator_get_inference_usage`. Pass the complete policy object with its
-revision to `operator_set_inference_policy`. The explicit
+revision and an `api` from `available_apis` to
+`operator_set_inference_policy`. Older callers that omit `api` retain
+the current selection. The explicit
 `operator_test_inference_provider` call requires edit access.
 
 Read `operator_get_npc_behavior`, then pass one full profile with its

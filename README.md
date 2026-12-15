@@ -93,7 +93,8 @@ Leave the name empty to restore the pack name, or press Esc to cancel.
 **NPC Intelligence** manages profiles, relationships, memory, public news
 and optional generation. Players can open **Realm → People of the March**
 to talk, write letters and read past conversations. The built-in dialogue
-works offline. See [NPC setup and tools](NPCS.md) for the worker environment,
+works offline. Choose Chat Completions, Responses or Messages for
+generated dialogue. See [NPC setup and tools](NPCS.md) for the worker environment,
 spending limits, and player and operator MCP calls.
 
 **Edit players** finds a ruler by name or ID in the selected realm. You can set
