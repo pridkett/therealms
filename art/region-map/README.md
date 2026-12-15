@@ -12,8 +12,10 @@ Westgate stands at the west gate of the March, where the farmland ends at
 the eaves of **Ashenholt**, the old forest. The **River Wend** rises at
 Wendhead Springs under the **Harrow Fells**, runs past Westgate and the pump
 house, and loses itself in the **Wendmouth Fens** before the **Glassmere**.
-The March road runs east-south-east past Old March Market and the three
-road markets. It crosses the **Brannock** at **Harl's Bridge**. North-east
+The March road winds east-south-east past Old March Market and the three
+road markets. It crosses the **Brannock** at **Harl's Bridge**. A fell road
+climbs from Westgate to Crane's Notch, and a forest track runs into
+Ashenholt as far as Hollin Keep. North-east
 of the bridge the ground climbs into the **Copperridge**, with the Anvil and
 an old copper minehead. The Glassmere drains through the Lowan Narrows to
 the **Shoal Sea**. The **Greenwold** fills the south-east corner between the
@@ -26,11 +28,14 @@ Each `terrain` row is one map row read west to east. The key is in the
 file: `.` plains, `,` farmland, `n` hills, `^` mountain, `T` woods,
 `%` wetland, `~` water. The `areas` rows use the same layout and name the
 region each hex belongs to. Rivers are lists of neighboring `[q, r]` hexes
-from source to mouth, and places name single hexes.
+from source to mouth, roads are lists of neighboring hexes, and places name
+single hexes. Past the map's eastern edge the March road carries on along
+r = 0, and each road market has a spur to its temple.
 
 Westgate, the pump house, Lantern Abbey, Stoneford, Old March Market and
 the road markets keep their coordinates and stay passable whatever the
-map draws under them. The March road is always walkable.
+map draws under them. Roads are always walkable, and wagons take the
+quickest road route.
 
 After an edit:
 
@@ -56,22 +61,40 @@ geography changes.
 The guides are flat-color layouts made by `therealms map guide`. They are
 not game art.
 
-## The painted map (to be made)
+## The painted map
 
-A painted map of the whole region, in the spirit of the area maps of the
-old Gold Box games, for a full-screen **Map of the March** that shows where
-the party stands. Paint it over the painting guide so every river, town
-and coast sits where the game puts it. Leave it free of lettering: the
-game writes the names and the party marker on top, so they stay readable
-and follow edits to the map file.
+[the-march-painted.webp](the-march-painted.webp) is the painted map of the
+whole region. The overview zoom shows it as the map of the March, with the
+party marker on top and the hexes the company has not seen yet veiled.
+Past the painting's edge, the closer zooms still show the wilds hex by hex.
 
-Generate at 1536 × 1024 with the painting guide attached as the layout
-reference. Save the accepted take as
-`art/region-map/the-march-painted-v1.png`, record the prompt and model
-here, and keep the rejected takes with the raw media release.
+It was made with mediagen's `image_edit`, which takes a seed image: the
+seed was [the-march-seed.png](the-march-seed.png), made by
+`therealms map guide --size 1536x1024 --grid=false --bare`. That gives the
+model the layout with no names to garble. The model was
+`openai/gpt-image-2.6-sunburst` at high quality and 1536 × 1024. That model
+refuses `input_fidelity`, so leave it out. The full prompt and usage are in
+[the-march-painted.json](the-march-painted.json). Four takes were made
+(two watercolor, two illustrated-atlas). The raw PNGs are on the
+`claude/painted-march-takes` branch, and take B1 was kept and saved as
+WebP at quality 90.
 
-> Use case: stylized-concept. Original game asset for The Realms, an illustrated 1990s-style fantasy tactical RPG. A top-down painted regional map of an original fantasy borderland, 1536 × 1024, matching the attached layout guide exactly: every coastline, lake, river, forest edge, hill and mountain range must sit where the guide puts it, at the same scale, with nothing moved or added. Translate the guide's flat colors into painted terrain seen from straight above: grey-violet snow-capped mountains with shadowed ridgelines across the whole north edge, one narrow pass near the top middle; tawny rolling hills below them and across the east; a deep dark-green old forest filling the west third, with a small clearing and a stagnant black mire inside it; bare chalk downs south of the forest edge; olive meadow and patchwork golden farmland in a broad band running from the upper middle to the lower right; a long clear blue-green lake south of the farmland, reed fens on its north-west shore; three thin winding rivers in clear blue drawn exactly along the guide's blue lines; a grey shallow sea along the south edge with a pale sandy shore; a second forest in the south-east corner. Draw the road as a thin worn earth track exactly along the guide's brown line, with tiny clustered roofs at the square markers and a small stone bridge where the road crosses the eastern river. Rich hand-placed pixel clusters, clean hard stair-step edges, selective dark outlines, a limited warm VGA-era palette, soft light from the upper left, a faint parchment tone at the outer margin. No lettering, no labels, no compass, no hex grid, no UI, no frame, no border ornament.
+The terrain was then read back from the painting:
 
-When the painting exists, the overview zoom can offer it as **Map of the
-March**: draw the painting, place the party marker and the names with the
-transform above, and keep the hex overview for the land beyond the map.
+```sh
+therealms map derive --painting take-b1.png \
+    --file internal/frontier/maps/the-march.json --write internal/frontier/maps/the-march.json
+```
+
+`derive` learns what each ground looks like in the painting from the
+map's own interior hexes. It moves a hex to another ground only when the
+paint clearly shows one that already lies within two hexes. Lone
+disagreements follow their neighbors. Towns, river and road hexes, and the
+map's outer two rings keep their ground. For take B1 it moved 120 hexes,
+mostly hills, meadow and fen edges.
+
+To repaint: change the map, redraw the seed, run `image_edit` with the
+seed and the prompt from the JSON, pick a take, save it as WebP over
+`the-march-painted.webp`, run `derive` on the PNG, and raise the map's
+`revision`. The painting must stay 1536 × 1024 and made over the seed, or
+the party marker will not line up.

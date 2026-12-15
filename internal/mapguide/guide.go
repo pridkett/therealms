@@ -64,10 +64,12 @@ func (t Transform) Point(at travel.Hex) (float64, float64) {
 	return x + t.X, y + t.Y
 }
 
-// Render draws the whole map. Hexes outside the map are left out.
-func Render(m *frontier.RegionMap, opts Options) (*image.NRGBA, Transform) {
-	if opts.Radius <= 0 {
-		opts.Radius = 14
+// Fit places the map's hexes on an image. With a zero size the image is
+// as big as the map at the given hex radius plus a margin; otherwise the map
+// is scaled to fit inside size and centred.
+func Fit(m *frontier.RegionMap, radius float64, size image.Point) Transform {
+	if radius <= 0 {
+		radius = 14
 	}
 	hexes := m.Hexes()
 	bounds := func(radius float64) (minX, minY, maxX, maxY float64) {
@@ -79,18 +81,25 @@ func Render(m *frontier.RegionMap, opts Options) (*image.NRGBA, Transform) {
 		}
 		return
 	}
-	minX, minY, maxX, maxY := bounds(opts.Radius)
-	margin := opts.Radius * 2
-	size := image.Pt(int(maxX-minX+2*margin), int(maxY-minY+2*margin))
-	if opts.Size.X > 0 && opts.Size.Y > 0 {
-		scale := min(float64(opts.Size.X)/float64(size.X), float64(opts.Size.Y)/float64(size.Y))
-		opts.Radius *= scale
-		margin *= scale
-		minX, minY, maxX, maxY = bounds(opts.Radius)
-		size = opts.Size
+	minX, minY, maxX, maxY := bounds(radius)
+	margin := radius * 2
+	natural := image.Pt(int(maxX-minX+2*margin), int(maxY-minY+2*margin))
+	if size.X > 0 && size.Y > 0 {
+		radius *= min(float64(size.X)/float64(natural.X), float64(size.Y)/float64(natural.Y))
+		minX, minY, maxX, maxY = bounds(radius)
+	} else {
+		size = natural
 	}
-	transform := Transform{Radius: opts.Radius, Width: size.X, Height: size.Y,
+	return Transform{Radius: radius, Width: size.X, Height: size.Y,
 		X: (float64(size.X)-(maxX-minX))/2 - minX, Y: (float64(size.Y)-(maxY-minY))/2 - minY}
+}
+
+// Render draws the whole map. Hexes outside the map are left out.
+func Render(m *frontier.RegionMap, opts Options) (*image.NRGBA, Transform) {
+	transform := Fit(m, opts.Radius, opts.Size)
+	opts.Radius = transform.Radius
+	hexes := m.Hexes()
+	size := image.Pt(transform.Width, transform.Height)
 	img := image.NewNRGBA(image.Rectangle{Max: size})
 	draw.Draw(img, img.Bounds(), &image.Uniform{color.NRGBA{236, 226, 200, 255}}, image.Point{}, draw.Src)
 	at := transform.Point
