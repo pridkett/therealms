@@ -39,6 +39,7 @@ func run(ctx context.Context, args []string) (err error) {
   therealms content check [--manifest PATH]
   therealms content install|status|use-builtin --socket PATH --world-id ID
   therealms art install|status|use-builtin --socket PATH --world-id ID
+  therealms map check|guide [--file PATH]   (therealms map --help for details)
   therealms door --socket PATH --world-id ID
   therealms mcp --dir WORLD --mcp-socket PATH --mcp-world ID
   therealms operator-mcp --socket PATH --world-id ID
@@ -107,6 +108,8 @@ func run(ctx context.Context, args []string) (err error) {
 		return runContent(ctx, args[1:])
 	case "art":
 		return runArt(ctx, args[1:])
+	case "map":
+		return runMap(args[1:])
 	case "admin":
 		return runOperator(ctx, args[1:])
 	case "mail":

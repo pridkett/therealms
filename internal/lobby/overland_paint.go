@@ -116,7 +116,7 @@ func paintOverland(size image.Point, atlas *regionalAtlas, chart overlandMap, cu
 	chart.paintMapControls(p, &frame, mapBox, cursor)
 	legend := image.Rect(pad, size.Y-p.u(34), size.X-pad, size.Y-p.u(12))
 	paintOverlandLegend(p, legend)
-	frame.text = append(frame.text, "Map key: Town · Landmark (market, temple or ford, on a name plate) · Potential site · Encounter · Party · Route · Blocked · Fog of war",
+	frame.text = append(frame.text, "Map key: Town · Landmark (market, temple, ford or named place, on a name plate) · Potential site · Encounter · Party · Route · Blocked · Fog of war",
 		"Town borders: blue yours · green ally · red rival · stone unaligned")
 	return frame
 }
@@ -431,6 +431,9 @@ func (m overlandMap) locationName(at travel.Hex, tile frontier.Tile, known bool)
 	if !known {
 		return fmt.Sprintf("Unknown hex %d,%d", at.Q, at.R)
 	}
+	if tile.Region != "" {
+		return tile.Region
+	}
 	return fmt.Sprintf("Hex %d,%d", at.Q, at.R)
 }
 
@@ -709,13 +712,17 @@ func overlandLine(dst draw.Image, from, to image.Point, width int, ink color.Col
 }
 
 // overlandPlaceLabel is the name a map hex carries on a plate: markets,
-// temples and the pump house ford, the places the Routes screen talks about.
+// temples and the pump house ford, the places the Routes screen talks about,
+// then the named places of the region map.
 func overlandPlaceLabel(tile frontier.Tile) string {
 	switch {
 	case tile.Service == "market" || tile.Service == "temple":
 		return tile.Landmark
 	case tile.At == travel.PumpHouse:
 		return "Pump house ford"
+	}
+	if place, ok := frontier.March.Place(tile.At); ok {
+		return place.Name
 	}
 	return ""
 }
@@ -726,10 +733,10 @@ func (m overlandMap) paintOverlandPlaceLabels(p *founderPainter, frame *overland
 	if frame.projection.stepX < float64(p.u(20)) {
 		return
 	}
-	// Markets first, then temples, then the ford: a plate that would cover
+	// Markets first, then temples, the ford and named places: a plate that would cover
 	// one already drawn is left off.
 	var drawn []image.Rectangle
-	for _, rank := range []int{0, 1, 2} {
+	for _, rank := range []int{0, 1, 2, 3} {
 		for _, cell := range frame.cells {
 			tile, known := m.terrain[cell.at]
 			label := overlandPlaceLabel(tile)
@@ -759,7 +766,10 @@ func overlandPlaceRank(tile frontier.Tile) int {
 	case "temple":
 		return 1
 	}
-	return 2
+	if tile.At == travel.PumpHouse {
+		return 2
+	}
+	return 3
 }
 
 func paintOverlandPlateKey(p *founderPainter, at image.Point) {

@@ -7,48 +7,32 @@ import (
 	"github.com/pridkett/therealms/internal/travel"
 )
 
-func TestWestgateChannelIsOneContinuousCourse(t *testing.T) {
-	head := travel.Hex{Q: 1, R: -5}
-	mouth := travel.Hex{Q: 8, R: 5}
+func TestRiversRunUnbrokenFromSourceToWater(t *testing.T) {
 	region := Region{Seed: 143}
-	if len(westgateChannel) < 10 {
-		t.Fatalf("expected a regional channel with at least ten reaches, got %d", len(westgateChannel))
-	}
-	seen := make(map[travel.Hex]bool)
-	current := head
-	for {
-		seen[current] = true
-		edges := region.Landscape(region.At(current)).River
-		wanted := 2
-		if current == head || current == mouth {
-			wanted = 1
+	for _, river := range March.Rivers {
+		if len(river.Course) < 3 {
+			t.Fatalf("%s is too short: %v", river.Name, river.Course)
 		}
-		if bits.OnesCount8(edges) != wanted {
-			t.Fatalf("unexpected number of reaches at %v: %06b", current, edges)
-		}
-		if current == mouth {
-			break
-		}
-		moved := false
-		for bit, direction := range landscapeDirections {
-			if edges&(1<<bit) == 0 {
-				continue
+		for i, at := range river.Course {
+			hex := travel.Hex{Q: at[0], R: at[1]}
+			edges := region.Landscape(region.At(hex)).River
+			if i > 0 && i < len(river.Course)-1 && bits.OnesCount8(edges) < 2 {
+				t.Fatalf("%s breaks at %v: %06b", river.Name, hex, edges)
 			}
-			next := travel.Hex{Q: current.Q + direction.Q, R: current.R + direction.R}
-			if westgateChannel[next]&(1<<((bit+3)%6)) == 0 {
-				t.Fatalf("river ended between %v and %v", current, next)
-			}
-			if !seen[next] {
-				current, moved = next, true
-				break
+			if i < len(river.Course)-1 && river.Name != "Lowan" && !region.At(hex).Passable {
+				t.Fatalf("%s runs through impassable ground at %v", river.Name, hex)
 			}
 		}
-		if !moved {
-			t.Fatalf("could not follow the channel to its mouth from %v", current)
+		end := river.Course[len(river.Course)-1]
+		if tile := region.At(travel.Hex{Q: end[0], R: end[1]}); tile.Terrain != "water" {
+			t.Fatalf("%s ends on %s at %v, not in a lake or the sea", river.Name, tile.Terrain, end)
 		}
 	}
-	if len(seen) != len(westgateChannel) {
-		t.Fatalf("the channel left some mapped reaches unconnected: %v", seen)
+	// The Wend keeps the course the Westgate valley has always had.
+	for _, at := range []travel.Hex{{Q: 1, R: -5}, {Q: 2, R: -1}, {Q: 2}, {Q: 4, R: 1}, {Q: 8, R: 5}} {
+		if March.River(at) == 0 {
+			t.Fatalf("the Wend no longer passes %v", at)
+		}
 	}
 	if tile := region.At(travel.Hex{Q: 2}); !tile.Passable || !tile.Road {
 		t.Fatalf("the channel changed the traveled River Bend crossing: %+v", tile)

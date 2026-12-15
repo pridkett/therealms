@@ -36,11 +36,11 @@ mask extends ridges, canopy, fields and marshes into connected neighbors.
 Open water shares a single surface across each edge with no artificial
 river strip.
 
-The Westgate channel is an authored meander through Reedbank and River
-Bend to the lower marshes. The chart paints this course independently of
-lake joins. Its banks taper around bends and its curves meet at the shared
-edge midpoints and the channel flows into any lake it meets. The course
-follows the valley's existing crossings.
+Rivers come from the [region map](../../region-map/README.md): the Wend
+through Reedbank and River Bend to the Wendmouth Fens, the Brannock under
+Harl's Bridge and the short Lowan to the sea. Their banks taper around
+bends, their curves meet at the shared edge midpoints, and each channel
+flows into the lake or sea at its mouth.
 
 The renderer chooses interior variants by world coordinate. Road curves
 meet at shared edge midpoints, neutral gray fog spans the unsurveyed ground,

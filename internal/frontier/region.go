@@ -19,6 +19,7 @@ type Tile struct {
 	Resource  string     `json:"resource,omitempty"`
 	Landmark  string     `json:"landmark,omitempty"`
 	Memo      string     `json:"memo,omitempty"`
+	Region    string     `json:"region,omitempty"`
 	Landscape *Landscape `json:"landscape,omitempty"`
 }
 
@@ -53,7 +54,7 @@ var (
 
 func (r Region) At(at travel.Hex) Tile {
 	if place, ok := signposts[at]; ok {
-		place.At, place.Passable = at, true
+		place.At, place.Passable, place.Region = at, true, March.Area(at)
 		return place
 	}
 	// The east road grows a chain of market and temple hubs on fixed coordinates.
@@ -70,28 +71,19 @@ func (r Region) At(at travel.Hex) Tile {
 		if terrain == "road" || terrain == "river" {
 			terrain = "plains"
 		}
-		return Tile{At: at, Passable: true, Terrain: terrain, Road: true, Landmark: known.Name}
+		return Tile{At: at, Passable: true, Terrain: terrain, Road: true, Landmark: known.Name,
+			Water: March.River(at) != 0, Region: March.Area(at)}
 	}
-	number := r.value(at)
-	tile := Tile{At: at, Passable: true, Road: establishedRoad(at)}
-	// Keep the original ground on former roads so existing locations and
-	// surveyed routes stay traversable when the road network changes.
-	stableGround := tile.Road || at.Q%4 == 0 || at.R%4 == 0
-	switch {
-	case number%13 == 0 && !stableGround:
-		tile.Terrain, tile.Passable = "mountain", false
-	case number%17 == 0 && !stableGround:
-		tile.Terrain, tile.Passable = "water", false
-		tile.Water = true
-	case number%5 == 0:
-		tile.Terrain, tile.Resource = "woods", "timber"
-	case number%5 == 1:
-		tile.Terrain, tile.Resource = "hills", "stone"
-	case number%5 == 2:
-		tile.Terrain, tile.Resource = "farmland", "grain"
-		tile.Water = number%3 == 0
-	default:
-		tile.Terrain = "plains"
+	tile, authored := March.tile(at)
+	if !authored {
+		tile = r.wilds(at)
+	}
+	if establishedRoad(at) {
+		// Roads keep their hexes walkable wherever the ground would block them.
+		tile.Road = true
+		if !tile.Passable {
+			tile.Terrain, tile.Passable, tile.Resource = "plains", true, ""
+		}
 	}
 	return tile
 }
