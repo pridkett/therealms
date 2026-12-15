@@ -123,3 +123,38 @@ func TestOrchardBoarBecomesVisibleAtTheStair(t *testing.T) {
 		}
 	}
 }
+
+func TestOrchardQuestionsRequireParley(t *testing.T) {
+	pack, err := BuiltinOrchard()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewOrchard(pack, ApproachOrchardUpper, nil, 0, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := Command{Kind: AskCrew, Target: "orchard-keeper"}
+	next, events, err := Apply(s, ask)
+	if err != nil || len(events) != 1 || s.Orchard.AskedCrew || !next.Orchard.AskedCrew || next.ParleyClosed || next.Orchard.UpperOpen {
+		t.Fatal(events, err)
+	}
+	if _, _, err := Apply(next, ask); err == nil {
+		t.Fatal("duplicate question")
+	}
+	if _, _, err := Apply(next, Command{Kind: OfferSafePassage, Target: ask.Target}); err != nil {
+		t.Fatal(err)
+	}
+	s.ParleyClosed = true
+	if _, _, err := Apply(s, ask); err == nil {
+		t.Fatal("closed parley")
+	}
+	s.ParleyClosed = false
+	for i := range s.Actors {
+		if s.Actors[i].ID == ask.Target {
+			s.Actors[i].At = Point{X: 11, Y: 5}
+		}
+	}
+	if _, _, err := Apply(s, ask); err == nil {
+		t.Fatal("out of reach")
+	}
+}

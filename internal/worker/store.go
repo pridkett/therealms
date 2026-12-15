@@ -30,6 +30,7 @@ var (
 )
 
 type store struct {
+	inference            *InferenceConfig
 	db                   *sql.DB
 	worldID              string
 	now                  func() time.Time
@@ -77,7 +78,7 @@ var migrations = []string{`
 		receipt BLOB NOT NULL,
 		PRIMARY KEY (world_id, ruler_id, command_id),
 		FOREIGN KEY (world_id, ruler_id) REFERENCES rulers(world_id, ruler_id)
-	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration, westgateMigration, founderMigration, observationMigration, travelMigration, dungeonMigration, frontierMigration, artMigration, westgateMailMigration, campMigration, socialMigration, rendezvousMigration, westgateClaimsMigration, sharedWestgateMigration, townMigration, missionBoardMigration, jointCampMigration, caravanMigration, outpostMigration, contentMigration, battleClockMigration, armyMigration, orchardMigration, armyBattleMigration, recruitmentMigration, duelMigration, convoyMigration, orchardObservationMigration, westgateTrapMigration, equipmentMigration, siegeMigration, chestMigration, signatureMigration, civicMigration, courtMigration, operatorDayMigration, frontierAmbushMigration, realmConfigurationMigration, sessionResumeMigration, wildernessExposureMigration, frontierVisitMigration, signaturePackMigration, marketPackMigration, mapScaleMigration}
+	) STRICT;`, clockMigration, rulerMigration, realmsmail.Migration, westgateMigration, founderMigration, observationMigration, travelMigration, dungeonMigration, frontierMigration, artMigration, westgateMailMigration, campMigration, socialMigration, rendezvousMigration, westgateClaimsMigration, sharedWestgateMigration, townMigration, missionBoardMigration, jointCampMigration, caravanMigration, outpostMigration, contentMigration, battleClockMigration, armyMigration, orchardMigration, armyBattleMigration, recruitmentMigration, duelMigration, convoyMigration, orchardObservationMigration, westgateTrapMigration, equipmentMigration, siegeMigration, chestMigration, signatureMigration, civicMigration, courtMigration, operatorDayMigration, frontierAmbushMigration, realmConfigurationMigration, sessionResumeMigration, wildernessExposureMigration, frontierVisitMigration, signaturePackMigration, marketPackMigration, mapScaleMigration, npcMigration, npcJournalMigration, npcReportMigration, intelligenceMigration, socialMigrationNPC}
 
 func openStore(ctx context.Context, path, worldID string) (*store, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
@@ -121,6 +122,20 @@ func (s *store) migrate(ctx context.Context) error {
 	}
 
 	previousVersion := version
+	// The early NPC preview and the larger March map both took schema 47.
+	// A preview has npc_names but still uses the old hex grid.
+	if version >= 47 && version <= 49 {
+		var preview int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='npc_names'").Scan(&preview); err != nil {
+			return err
+		}
+		if preview > 0 {
+			if _, err := tx.ExecContext(ctx, mapScaleMigration); err != nil {
+				return err
+			}
+			version++
+		}
+	}
 	for version < len(migrations) {
 		if _, err := tx.ExecContext(ctx, migrations[version]); err != nil {
 			return fmt.Errorf("migrate world to version %d: %w", version+1, err)

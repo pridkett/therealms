@@ -341,6 +341,9 @@ func (s *store) processRollovers(ctx context.Context, tx *sql.Tx, calendar *worl
 				return err
 			}
 		}
+		if err := s.socialDay(ctx, tx, calendar.BoardDay, calendar.LastRollover); err != nil {
+			return err
+		}
 		if err := s.naturalizeTowns(ctx, tx); err != nil {
 			return err
 		}

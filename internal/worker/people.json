@@ -1,0 +1,8 @@
+[
+ {"npc_id":"keeper-halwen","voice":"Practical, dry, impatient with excuses","goal":"Protect the lower houses and reopen the pear rows","autonomy":"autonomous","dialogue":"inherit","mail":true,"sociability":75,"discretion":65,"friend":"westgate-sawyer"},
+ {"npc_id":"orchard-pruner-1","voice":"Brisk, vivid, easily excited","goal":"Keep the crew together","autonomy":"reactive","dialogue":"inherit","mail":true,"sociability":80,"discretion":25,"friend":"keeper-halwen"},
+ {"npc_id":"orchard-pruner-2","voice":"Reserved and observant","goal":"Reach the shelter","autonomy":"reactive","dialogue":"inherit","mail":true,"sociability":30,"discretion":70,"friend":"orchard-pruner-1"},
+ {"npc_id":"relief-pruner-1","voice":"Cheerful, fond of proverbs","goal":"Inspect the stonework","autonomy":"reactive","dialogue":"inherit","mail":true,"sociability":60,"discretion":35,"friend":"keeper-halwen"},
+ {"npc_id":"relief-pruner-2","voice":"Meticulous and cautious","goal":"Escort the relief crew home","autonomy":"reactive","dialogue":"inherit","mail":true,"sociability":40,"discretion":65,"friend":"relief-pruner-1"},
+ {"npc_id":"westgate-sawyer","voice":"Blunt, counts every board twice","goal":"Get timber moving through Westgate","autonomy":"autonomous","dialogue":"inherit","mail":true,"sociability":80,"discretion":35,"friend":"keeper-halwen"}
+]

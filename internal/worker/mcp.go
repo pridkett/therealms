@@ -77,6 +77,7 @@ func (s *store) playerMCP() http.Handler {
 	s.registerDuelTools(server)
 	s.registerMissionTools(server)
 	s.registerObservationTools(server)
+	s.registerNPCTools(server)
 	s.registerTravelTools(server)
 	s.registerFounderTools(server)
 	s.registerRecruitmentTools(server)
@@ -105,7 +106,7 @@ func mcpGameError(err error) error {
 		return doormcp.Refuse(err.Error())
 	}
 	switch {
-	case errors.Is(err, errInput), errors.Is(err, errCommandID), errors.Is(err, errNoRuler),
+	case errors.Is(err, errNPCChanged), errors.Is(err, errInput), errors.Is(err, errCommandID), errors.Is(err, errNoRuler),
 		errors.Is(err, errTerminalController), errors.Is(err, errMCPController),
 		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay),
 		errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),

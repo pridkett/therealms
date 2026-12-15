@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -44,12 +45,12 @@ func TestBrokerOperatorToolsOnPlayerSocket(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint != (tool.Name != "operator_edit_character") {
+		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint != (!slices.Contains([]string{"operator_edit_character", "operator_edit_npc", "operator_set_npc_behavior", "operator_seed_rumor", "operator_edit_npc_memory", "operator_set_inference_policy", "operator_test_inference_provider"}, tool.Name)) {
 			t.Errorf("bad permission hint for %s", tool.Name)
 		}
 		seen[tool.Name] = true
 	}
-	if len(seen) != 4 || !seen["operator_list_rulers"] || !seen["operator_inspect_ruler"] || !seen["operator_inspect_character"] || !seen["operator_edit_character"] {
+	if len(seen) != 27 || !seen["operator_list_npc_memories"] || !seen["operator_list_npcs"] || !seen["operator_inspect_npc"] || !seen["operator_edit_npc"] || !seen["operator_list_rulers"] || !seen["operator_inspect_ruler"] || !seen["operator_inspect_character"] || !seen["operator_edit_character"] {
 		t.Fatalf("admin catalog: %v", seen)
 	}
 	reply, err := admin.CallTool(ctx, &mcp.CallToolParams{Name: "list_players", Arguments: map[string]any{}})

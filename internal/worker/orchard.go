@@ -126,6 +126,34 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
+		// Pin social consequences to this visit just like the pack and names.
+		standing, err := bond(ctx, tx, scope.WorldID, scope.RulerID, keeper)
+		if err != nil {
+			return world.WestgateReceipt{}, err
+		}
+		switch disposition(standing) {
+		case "friendly":
+			next.Orchard.KeeperInfluence = 3
+		case "afraid", "wary":
+			next.Orchard.KeeperInfluence = -3
+		}
+		if next.ReliefCrew {
+			next.Orchard.RescueWitness, err = rescueWitness(ctx, tx, scope)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+		}
+		cast, err := orchardCast(ctx, tx, scope.WorldID, pack)
+		if err != nil {
+			return world.WestgateReceipt{}, err
+		}
+		for i, a := range next.Actors {
+			for _, npc := range cast {
+				if expedition.OrchardNPCID(a.ID, next.ReliefCrew) == npc.ID {
+					next.Actors[i].Name = npc.Name
+				}
+			}
+		}
 		next.ArtRevision, err = activeArtRevision(ctx, tx, scope.WorldID)
 		if err != nil {
 			return world.WestgateReceipt{}, err
@@ -138,6 +166,9 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		}
 		current = savedOrchard{revision: current.revision + 1, state: next, recent: []expedition.Event{orchardArrival(next)}}
 		if err := current.save(ctx, tx, scope); err != nil {
+			return world.WestgateReceipt{}, err
+		}
+		if err := rememberOrchardCast(ctx, tx, scope, next); err != nil {
 			return world.WestgateReceipt{}, err
 		}
 		if err := recordOrchardObservation(ctx, tx, scope, current.revision, current.recent); err != nil {
@@ -164,6 +195,7 @@ func orchardArrival(state expedition.State) expedition.Event {
 }
 
 func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (world.WestgateReceipt, error) {
+	line := s.orchardLine(ctx, req)
 	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req, func(tx *sql.Tx, scope world.Scope) (world.WestgateReceipt, error) {
 		current, err := loadOrchard(ctx, tx, scope)
 		if err != nil {
@@ -179,6 +211,29 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
+		for i, event := range events {
+			if event.Kind != string(expedition.AskCrew) && event.Kind != string(expedition.AskCrossing) {
+				continue
+			}
+			v, err := bond(ctx, tx, scope.WorldID, scope.RulerID, keeper)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			all, err := profiles(ctx, tx, scope.WorldID)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			p, err := persona(all, keeper)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
+			events[i].Text = line.apply(ctx, tx, s, p, v, scope.BoardDay, event.Text)
+			recall(&v, scope.BoardDay, "orchard", event.Kind, false)
+			v.History = append(v.History, world.Decision{Day: scope.BoardDay, Action: event.Kind, Reason: "orchard", Text: events[i].Text})
+			if err = saveBond(ctx, tx, scope.WorldID, v); err != nil {
+				return world.WestgateReceipt{}, err
+			}
+		}
 		if next.LockerHolder != "" && current.state.LockerHolder == "" {
 			_, err := tx.ExecContext(ctx, `INSERT INTO orchard_site(world_id, salvage_holder) VALUES (?, ?)
 				ON CONFLICT(world_id) DO UPDATE SET salvage_holder=excluded.salvage_holder WHERE salvage_holder=''`,
@@ -189,6 +244,9 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 		}
 		if next.Result != nil {
 			if next.Result.HarvestReady {
+				if err := reportRescue(ctx, tx, scope, next, current.revision+1); err != nil {
+					return world.WestgateReceipt{}, err
+				}
 				_, err := tx.ExecContext(ctx, `INSERT INTO orchard_site(world_id, harvest_ruler) VALUES (?, ?)
 					ON CONFLICT(world_id) DO UPDATE SET harvest_ruler=excluded.harvest_ruler WHERE harvest_ruler=''`, scope.WorldID, scope.RulerID)
 				if err != nil {
@@ -218,6 +276,9 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 		current.recent = append(current.recent, events...)
 		current.recent = slices.Clone(current.recent[max(0, len(current.recent)-24):])
 		if err := current.save(ctx, tx, scope); err != nil {
+			return world.WestgateReceipt{}, err
+		}
+		if err := recordQuestions(ctx, tx, scope, current, events); err != nil {
 			return world.WestgateReceipt{}, err
 		}
 		if err := recordOrchardObservation(ctx, tx, scope, current.revision, events); err != nil {

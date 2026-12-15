@@ -66,6 +66,11 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		}
 		focus = door.Key(items[selected].Key)
 		switch items[selected].Key {
+		case 'V':
+			if err := runPeople(ctx, terminal, client, scope); err != nil {
+				return err
+			}
+			continue
 		case 'I':
 			if err := inspectLocalSettlement(ctx, terminal, client, scope); err != nil {
 				return err

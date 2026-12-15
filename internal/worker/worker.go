@@ -32,6 +32,7 @@ import (
 )
 
 type Config struct {
+	Inference            *InferenceConfig
 	Database             string
 	Socket               string
 	WorldID              string
@@ -62,6 +63,7 @@ func Run(ctx context.Context, config Config) error {
 		return err
 	}
 	defer realms.close()
+	realms.startDrafts(s)
 
 	listener, socketLock, err := listen(config.Socket)
 	if err != nil {
@@ -144,6 +146,7 @@ func openRuntime(ctx context.Context, config Config, managed bool) (*store, stri
 			closeStore()
 		}
 	}()
+	s.inference = config.Inference
 	s.ancestries = ancestries
 	s.battleDecisionWindow = config.BattleDecisionWindow
 	if config.Now != nil {
@@ -372,6 +375,10 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 	if err != nil {
 		status, code, message := http.StatusInternalServerError, "worker_error", "world worker failed to process the request"
 		switch {
+		case errors.Is(err, errPolicy):
+			status, code, message = http.StatusConflict, "inference_policy", err.Error()
+		case errors.Is(err, errNPCChanged):
+			status, code, message = http.StatusConflict, "npc_changed", err.Error()
 		case errors.Is(err, errWorld):
 			status, code, message = http.StatusNotFound, "wrong_world", err.Error()
 		case errors.Is(err, errOwner):

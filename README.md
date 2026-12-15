@@ -85,6 +85,18 @@ rollover, including siege progression and scheduled effects. The next
 automatic rollover still follows the board's local reset schedule. Both
 actions ask for confirmation and apply to the selected realm.
 
+**Edit NPCs** shows the Orchard cast and the home town sawyer, including
+their posts, quests and active visits.
+Browse with the arrows. Enter or click to rename an NPC for new visits.
+Leave the name empty to restore the pack name, or press Esc to cancel.
+
+**NPC Intelligence** manages profiles, relationships, memory, public news
+and optional generation. Players can open **Realm → People of the March**
+to talk, write letters and read past conversations. The built-in dialogue
+works offline. Choose Chat Completions, Responses or Messages for
+generated dialogue. See [NPC setup and tools](NPCS.md) for the worker environment,
+spending limits, and player and operator MCP calls.
+
 **Edit players** finds a ruler by name or ID in the selected realm. You can set
 their remaining movement for the current board day, change company gold or the
 controlled town's treasury. Open **Edit character** to manage a hero's
@@ -336,6 +348,8 @@ Choose a character's gender while creating their draft. Once the hero is saved,
 changes to gender go through the operator character editor.
 
 ## Operator MCP
+
+See [NPC administration and dialogue](NPCS.md) for the Orchard cast and operator tools.
 
 In Renegade, open **Personal Settings → MCP credentials → Create an agent key**
 and select The Realms. SysOps can grant **Admin · Read** to browse rulers and
