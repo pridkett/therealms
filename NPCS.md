@@ -41,3 +41,18 @@ could choose among legal actions under an explicit budget, with zero
 background calls by default. The worker checks the latest state and
 commits the result. On timeout use the built-in policy. External rival
 rulers continue to play through the ordinary player MCP catalog.
+
+## Speaking to the keeper
+
+Enter Drowned Orchard at the keeper’s footbridge. Select the keeper
+before resolving parley. Ask about the crossings or the crew. Each
+question is available once per visit and leaves the gate decision open.
+
+With a player MCP session, call `list_known_npcs` and pass an observed
+`npc_id` to `inspect_npc`. Send a returned action as `order` to `act`
+with `site`, the `scene_revision` as `expected_revision`, the session ID
+and a fresh command ID. Use the same arguments to retry. The same
+questions appear in `get_scene`. Read the ruler’s replies with
+`get_social_journal`, passing `next_cursor` as `after_cursor` while
+`more` is true. Contacts are recorded on entry or when asking a question
+in a visit saved before the upgrade.

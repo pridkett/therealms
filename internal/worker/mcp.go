@@ -77,6 +77,7 @@ func (s *store) playerMCP() http.Handler {
 	s.registerDuelTools(server)
 	s.registerMissionTools(server)
 	s.registerObservationTools(server)
+	s.registerNPCTools(server)
 	s.registerTravelTools(server)
 	s.registerFounderTools(server)
 	s.registerRecruitmentTools(server)

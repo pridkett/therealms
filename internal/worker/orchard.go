@@ -151,6 +151,9 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		if err := current.save(ctx, tx, scope); err != nil {
 			return world.WestgateReceipt{}, err
 		}
+		if err := rememberOrchardCast(ctx, tx, scope, next); err != nil {
+			return world.WestgateReceipt{}, err
+		}
 		if err := recordOrchardObservation(ctx, tx, scope, current.revision, current.recent); err != nil {
 			return world.WestgateReceipt{}, err
 		}
@@ -229,6 +232,9 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 		current.recent = append(current.recent, events...)
 		current.recent = slices.Clone(current.recent[max(0, len(current.recent)-24):])
 		if err := current.save(ctx, tx, scope); err != nil {
+			return world.WestgateReceipt{}, err
+		}
+		if err := recordQuestions(ctx, tx, scope, current, events); err != nil {
 			return world.WestgateReceipt{}, err
 		}
 		if err := recordOrchardObservation(ctx, tx, scope, current.revision, events); err != nil {

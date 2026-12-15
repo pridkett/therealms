@@ -33,6 +33,10 @@ func orchardActionLabel(action expedition.Action) string {
 		return "Open the spillway"
 	case expedition.TestLever:
 		return "Inspect the spillway lining"
+	case expedition.AskCrossing:
+		return "Ask about the two crossings"
+	case expedition.AskCrew:
+		return "Ask about the orchard crew"
 	case expedition.OfferSafePassage:
 		return "Show the keeper the high-water chalk"
 	case expedition.OpenLocker:

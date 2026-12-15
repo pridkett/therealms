@@ -14,3 +14,27 @@ func OrchardNPCID(actor string, relief bool) string {
 	}
 	return ""
 }
+
+const (
+	AskCrossing Action = "ask_crossing"
+	AskCrew     Action = "ask_crew"
+)
+
+func (b *battle) askKeeper(speaker, keeper *Actor, topic Action) {
+	o := b.state.Orchard
+	var reply string
+	if topic == AskCrossing {
+		o.AskedCrossing = true
+		reply = "Show me the high-water chalk for the bridge. Or clear the branches off the maintenance stair."
+		if o.Complication == "toll-watch" {
+			reply = "The toll watch is here. Even with the chalk, you may have to clear the maintenance stair."
+		}
+	} else {
+		o.AskedCrew = true
+		reply = "Open the spillway, then guide both pruners back to the western shelter."
+		if b.state.ReliefCrew {
+			reply = "The water is down. Check the spillway lining and bring both relief workers back to shelter."
+		}
+	}
+	b.events = append(b.events, Event{Kind: string(topic), Actor: keeper.ID, Target: speaker.ID, At: keeper.At, Title: keeper.Name, Text: reply, Cue: "notification"})
+}
