@@ -29,7 +29,7 @@ func TestRiversRunUnbrokenFromSourceToWater(t *testing.T) {
 		}
 	}
 	// The Wend keeps the course the Westgate valley has always had.
-	for _, at := range []travel.Hex{{Q: 2, R: -10}, {Q: 2, R: -1}, {Q: 2}, {Q: 4, R: 1}, {Q: 16, R: 10}} {
+	for _, at := range []travel.Hex{{Q: 1, R: -5}, {Q: 2, R: -1}, {Q: 2}, {Q: 4, R: 1}, {Q: 8, R: 5}} {
 		if March.River(at) == 0 {
 			t.Fatalf("the Wend no longer passes %v", at)
 		}

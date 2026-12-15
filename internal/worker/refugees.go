@@ -26,7 +26,7 @@ func (s *store) routeRefugees(ctx context.Context, tx *sql.Tx, r *civic.Refugees
 	if err != nil {
 		return err
 	}
-	distance := region.Distances(r.At, 48)
+	distance := region.Distances(r.At, 24)
 	rows, err := tx.QueryContext(ctx, `SELECT f.ruler_id,COALESCE(o.controller,f.ruler_id),f.q,f.r
 		FROM frontier_settlements f JOIN town_economies t ON t.world_id=f.world_id AND t.ruler_id=f.ruler_id
 		LEFT JOIN occupied_towns o ON o.world_id=f.world_id AND o.origin=f.ruler_id

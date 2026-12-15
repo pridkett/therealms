@@ -98,7 +98,7 @@ func (s *store) evacuateCourt(ctx context.Context, tx *sql.Tx, former world.Scop
 }
 
 func closestCourtSite(region frontier.Region, from travel.Hex, sites []court.Site) (court.Site, bool) {
-	distance := region.Distances(from, 48)
+	distance := region.Distances(from, 24)
 	var chosen court.Site
 	best := 25
 	for _, site := range sites {

@@ -9,7 +9,6 @@ import (
 
 	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/founder"
-	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
@@ -53,7 +52,7 @@ func TestTwoGuildsShareOneRerollBalanceAcrossControllerSwitchAndBoardReset(t *te
 		!reflect.DeepEqual(recruit.Gear, baseline.Gear) || recruit.Level != baseline.Level {
 		t.Fatalf("reroll changed a fixed recruit field: %+v", recruit)
 	}
-	walkRecruitment(t, ctx, client, lead, "to-allied-hall", frontier.Stoneford)
+	walkRecruitment(t, ctx, client, lead, "to-allied-hall", travel.Hex{R: 1}, travel.Hex{R: 2}, travel.Hex{R: 3}, travel.Hex{R: 4})
 	allyView := readRecruitment(t, ctx, client, lead)
 	if allyView.Hall == nil || allyView.Hall.ID != ally.RulerID || allyView.Rerolls != 6 || allyView.Offer != nil {
 		t.Fatalf("another guild changed the budget or used the home applicant: %+v", allyView)
@@ -163,44 +162,16 @@ func foundRecruitTown(t *testing.T, ctx context.Context, client *world.Client, o
 
 func walkRecruitment(t *testing.T, ctx context.Context, client *world.Client, scope world.Scope, identity string, waypoints ...travel.Hex) {
 	t.Helper()
-	step := 0
-	for _, goal := range waypoints {
+	for i, at := range waypoints {
 		view, err := client.Travel(ctx, scope)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, at := range testRoute(scope.WorldID, view.Location.Hex.At, goal) {
-			view, err := client.Travel(ctx, scope)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = client.MoveOverland(ctx, world.TravelMove{Scope: scope, CommandID: fmt.Sprintf("%s-%d", identity, step), Revision: view.Location.Revision, To: at})
-			if err != nil {
-				t.Fatalf("walk %s to %v (toward %v): %v", identity, at, goal, err)
-			}
-			step++
+		_, err = client.MoveOverland(ctx, world.TravelMove{Scope: scope, CommandID: fmt.Sprintf("%s-%d", identity, i), Revision: view.Location.Revision, To: at})
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
-}
-
-// testRoute is the cheapest walk between two hexes, preferring roads, for
-// tests that name only the places a party visits. Neighbouring hexes are one
-// step.
-func testRoute(worldID string, from, to travel.Hex) []travel.Hex {
-	if frontier.Distance(from, to) <= 1 {
-		return []travel.Hex{to}
-	}
-	region := defaultRegion(worldID)
-	path, _, ok := frontier.CheapestRoute(from, to, func(a, b travel.Hex) int {
-		if frontier.Distance(from, b) > 64 {
-			return 0
-		}
-		return frontier.TravelCost(12, region.At(a), region.At(b))
-	})
-	if !ok {
-		return []travel.Hex{to}
-	}
-	return path
 }
 
 func recruitmentOrder(scope world.Scope, view world.RecruitmentView, command, action string, class founder.Class) world.RecruitOrder {

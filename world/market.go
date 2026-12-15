@@ -20,8 +20,7 @@ const (
 )
 
 // MarchMarketID names the generated market hub with this number. The March
-// road grows one every frontier.HubSpacing hexes east: March Market 2 stands
-// at 24,0.
+// road grows one every twelve hexes east: March Market 2 stands at 12,0.
 func MarchMarketID(number int) string { return fmt.Sprintf("%s%d", marchMarket, number) }
 
 // MarchMarketNumber reads a generated market hub's number from its ID.
@@ -32,7 +31,7 @@ func MarchMarketNumber(id string) (int, bool) {
 }
 
 // MarchMarketAt is where a generated market hub stands.
-func MarchMarketAt(number int) travel.Hex { return travel.Hex{Q: frontier.HubSpacing * (number - 1)} }
+func MarchMarketAt(number int) travel.Hex { return travel.Hex{Q: 12 * (number - 1)} }
 
 // IsNeutralMarket reports whether an ID is a market no ruler owns.
 func IsNeutralMarket(id string) bool {
@@ -102,8 +101,8 @@ func NeutralMarketAt(at travel.Hex) (string, bool) {
 	switch {
 	case at == frontier.Market:
 		return OldMarchMarket, true
-	case at.R == 0 && frontier.IsHub(at.Q):
-		return MarchMarketID(at.Q/frontier.HubSpacing + 1), true
+	case at.R == 0 && at.Q >= 12 && at.Q%12 == 0:
+		return MarchMarketID(at.Q/12 + 1), true
 	}
 	return "", false
 }

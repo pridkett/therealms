@@ -193,7 +193,7 @@ func travelProjection(region frontier.Region, location world.Location, remaining
 	return view
 }
 
-const expeditionTravelReach = 32
+const expeditionTravelReach = 16
 
 // expeditionEntryCost includes the first dungeon square. Keep the site's
 // existing overland reach and price the best route within that area.

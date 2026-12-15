@@ -80,7 +80,7 @@ func TestMissionDiscoveryUsesActualVisitsAndStaysPrivateThroughMCP(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, point := range append(testRoute(scope.WorldID, travel.Home, frontier.Temple), testRoute(scope.WorldID, frontier.Temple, travel.Hex{R: 1})...) {
+	for i, point := range []travel.Hex{{R: 1}, frontier.Temple, {R: 1}} {
 		view, err := client.Travel(ctx, scope)
 		if err != nil {
 			t.Fatal(err)

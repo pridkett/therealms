@@ -39,6 +39,3 @@ func At(at Hex) (Landmark, bool) {
 	}
 	return Landmark{}, false
 }
-
-// Nearby lists the authored landmarks around Westgate.
-func Nearby() []Landmark { return nearby[:] }

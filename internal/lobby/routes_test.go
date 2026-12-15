@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/pridkett/therealms/internal/caravan"
-	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/marketpack"
 	"github.com/pridkett/therealms/internal/town"
 	"github.com/pridkett/therealms/internal/travel"
@@ -78,12 +77,12 @@ func TestMarketPlanShowsCostAndRoundTrip(t *testing.T) {
 }
 
 func TestNeutralMarketsStandOnTheMarchRoad(t *testing.T) {
-	for at, want := range map[travel.Hex]string{frontier.Market: world.OldMarchMarket, {Q: frontier.HubSpacing}: "march-market-2", {Q: 3 * frontier.HubSpacing}: "march-market-4"} {
+	for at, want := range map[travel.Hex]string{{Q: 4}: world.OldMarchMarket, {Q: 12}: "march-market-2", {Q: 36}: "march-market-4"} {
 		if got, ok := world.NeutralMarketAt(at); !ok || got != want {
 			t.Errorf("market at %v = %q", at, got)
 		}
 	}
-	if _, ok := world.NeutralMarketAt(travel.Hex{Q: frontier.HubSpacing, R: frontier.HubTempleR}); ok {
+	if _, ok := world.NeutralMarketAt(travel.Hex{Q: 12, R: 2}); ok {
 		t.Error("March Temple 2 is not a market")
 	}
 }

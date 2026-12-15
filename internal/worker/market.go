@@ -127,7 +127,7 @@ func knowsMarketHex(ctx context.Context, tx *sql.Tx, scope world.Scope, at trave
 // knownMarketHubs lists the generated March Markets a ruler has on their map.
 func knownMarketHubs(ctx context.Context, tx *sql.Tx, scope world.Scope) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT q FROM frontier_known WHERE world_id=? AND ruler_id=?
-		AND r=0 AND q>=? AND q%?=0 ORDER BY q`, scope.WorldID, scope.RulerID, frontier.HubSpacing, frontier.HubSpacing)
+		AND r=0 AND q>=12 AND q%12=0 ORDER BY q`, scope.WorldID, scope.RulerID)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func knownMarketHubs(ctx context.Context, tx *sql.Tx, scope world.Scope) ([]stri
 		if err := rows.Scan(&q); err != nil {
 			return nil, err
 		}
-		ids = append(ids, world.MarchMarketID(q/frontier.HubSpacing+1))
+		ids = append(ids, world.MarchMarketID(q/12+1))
 	}
 	return ids, rows.Err()
 }
@@ -309,10 +309,7 @@ func (s *store) crossGrainRoad(ctx context.Context, tx *sql.Tx, ledger *tradeLed
 	from travel.Hex, region frontier.Region, at time.Time) (bool, error) {
 	road := &ledger.Neutral.Road
 	sale := ledger.Offers[wagon.Sale]
-	// The crisis hits grain coming home from the Old March Market: the wagon's
-	// route began at the market and it has just stepped onto the crossing.
-	fromMarket := len(wagon.Path) > 0 && wagon.Path[0] == frontier.Market && from != road.At
-	if road.Resolved || wagon.At != road.At || !fromMarket || wagon.Cargo.Good != "grain" ||
+	if road.Resolved || wagon.At != road.At || from != frontier.Market || wagon.Cargo.Good != "grain" ||
 		!world.IsNeutralMarket(sale.Seller) || sale.Seller == world.LanternAbbey || sale.State != caravan.InTransit {
 		return false, nil
 	}

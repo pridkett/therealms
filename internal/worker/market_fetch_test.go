@@ -37,8 +37,8 @@ func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
 	if wagon.Name != pack.WagonNames[0] || wagon.Place == "" || wagon.Place != view.Town.Name || view.Text == nil {
 		t.Fatalf("the wagon was not named and placed in words: %+v, town %+v", wagon, view.Town)
 	}
-	if view.Markets[0].Journey != 108*time.Hour {
-		t.Fatalf("nine road hexes should take four and a half days, got %v", view.Markets[0].Journey)
+	if view.Markets[0].Journey != 48*time.Hour {
+		t.Fatalf("four road hexes should take two days, got %v", view.Markets[0].Journey)
 	}
 	order := world.TradeCommand{Directive: "market_buy", Site: world.OldMarchMarket, Wagon: wagon.ID,
 		Cargo: caravan.Cargo{Good: "timber", Units: 3}, Price: 3}
@@ -48,12 +48,12 @@ func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
 		sent.View.Markets[0].Stock.Timber != 9 || getTown(t, ctx, client, scope).State.Stores.Gold != 31 {
 		t.Fatalf("a home order did not reserve and send an empty wagon: %+v, %+v", out, sent.View.Markets[0])
 	}
-	clock.Add(int64(108 * time.Hour))
+	clock.Add(int64(2 * town.Day))
 	loading := getTrade(t, ctx, client, scope).Wagons[0]
 	if loading.Phase != caravan.Hauling || loading.Cargo != order.Cargo || loading.At != frontier.Market {
 		t.Fatalf("the wagon did not load its paid order at the market: %+v", loading)
 	}
-	clock.Add(int64(108 * time.Hour))
+	clock.Add(int64(2 * town.Day))
 	home := getTrade(t, ctx, client, scope)
 	if stores := getTown(t, ctx, client, scope).State.Stores; stores.Timber != 9 || stores.Gold != 31 ||
 		!home.Wagons[0].Ready(home.Home) || home.Markets[0].Stock.Gold != 109 {
@@ -90,7 +90,7 @@ func TestMarchMarketHubsTradeOnceKnown(t *testing.T) {
 		{ref, travel.Home, town.Goods{Grain: 12, Timber: 6, Stone: 4, Gold: 60}, town.Goods{Grain: 2}},
 	})
 	editCampFixture(t, config, func(ctx context.Context, tx *sql.Tx) error {
-		route, _ := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: frontier.HubSpacing}, 80)
+		route, _ := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: 12}, 40)
 		for _, at := range route {
 			if err := recordExploration(ctx, tx, scope, at); err != nil {
 				return err
@@ -107,8 +107,8 @@ func TestMarchMarketHubsTradeOnceKnown(t *testing.T) {
 		t.Fatalf("March Market 2 did not open once its hex was known: %+v", view.Markets)
 	}
 	market := view.Markets[hub]
-	if market.Name != "March Market 2" || market.At != (travel.Hex{Q: frontier.HubSpacing}) || market.Stock != hubFounding(2) ||
-		market.Journey != 28*12*time.Hour { // twenty-eight road hexes at half a day each
+	if market.Name != "March Market 2" || market.At != (travel.Hex{Q: 12}) || market.Stock != hubFounding(2) ||
+		market.Journey != 15*12*time.Hour { // fifteen road hexes at half a day each
 		t.Fatalf("March Market 2 = %+v", market)
 	}
 	if pack := view.Text; pack.Hub(2, hubSpecialty(2)).Factor == "" {
@@ -125,7 +125,7 @@ func TestMarchMarketHubsTradeOnceKnown(t *testing.T) {
 	}
 	tradeOrder(t, ctx, client, scope, "hub-timber", world.TradeCommand{Directive: "market_buy", Site: market.ID,
 		Wagon: view.Wagons[0].ID, Cargo: caravan.Cargo{Good: "timber", Units: 10}, Price: 2})
-	clock.Add(int64(29 * town.Day)) // there and back on the winding road
+	clock.Add(int64(16 * town.Day)) // there and back on the winding road
 	after := getTrade(t, ctx, client, scope)
 	if stores := getTown(t, ctx, client, scope).State.Stores; stores.Timber != 16 || stores.Gold != 40 ||
 		after.Markets[hub].Stock.Timber != hubFounding(2).Timber-10 {

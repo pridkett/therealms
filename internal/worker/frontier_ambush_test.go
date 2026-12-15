@@ -22,7 +22,7 @@ func TestMarchTempleOffersThePublicHealingServiceOnArrival(t *testing.T) {
 	if err != nil || view.PublicTemple != "" {
 		t.Fatalf("home view = %+v, %v", view, err)
 	}
-	path, ok := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: frontier.HubSpacing, R: frontier.HubTempleR}, 80)
+	path, ok := frontier.Region{Seed: 143}.RoadRoute(travel.Home, travel.Hex{Q: 12, R: 2}, 40)
 	if !ok {
 		t.Fatal("no road from Westgate to the March temple")
 	}
@@ -57,7 +57,7 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 	}
 	region := frontier.Region{Seed: 143}
 	var ambushReq world.TravelMove
-	route, ok := region.RoadRoute(travel.Home, travel.Hex{Q: frontier.HubSpacing}, 80)
+	route, ok := region.RoadRoute(travel.Home, travel.Hex{Q: 12}, 40)
 	if !ok {
 		t.Fatal("no road from Westgate to March Market 2")
 	}
