@@ -1,12 +1,10 @@
 package lobby
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/frontier"
-	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -14,16 +12,7 @@ func TestHostedKittyOpensTheNeutralMarketAndShipsAStandingBid(t *testing.T) {
 	client, ctx := founderTestWorker(t)
 	scope := makeSharedDoorRuler(t, ctx, client, 42, "Mara")
 	foundSharedDoorParty(t, ctx, client, scope)
-	for i, at := range []travel.Hex{{Q: 1}, {Q: 2}, travel.PumpHouse, frontier.Market} {
-		view, err := client.Travel(ctx, scope)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := client.MoveOverland(ctx, world.TravelMove{Scope: scope, CommandID: fmt.Sprintf("meet-market-%d", i),
-			Revision: view.Location.Revision, To: at}); err != nil {
-			t.Fatal(err)
-		}
-	}
+	walkSharedRuler(t, ctx, client, scope, "meet-market", frontier.Market)
 	terminal := openSharedDoorCaller(t, client, 42)
 	pressSharedDoor(t, terminal, "T", "Visit Old March Market")
 	pressSharedDoor(t, terminal, "M", "Maud Penhallow")

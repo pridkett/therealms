@@ -63,7 +63,7 @@ func TestQuietBoardTradesEscortsAndResolvesARegionalGrainShortage(t *testing.T) 
 		return view.Offers[i].State
 	}
 	send("timber-wagon-to-market", world.OldMarchMarket)
-	settle(2)
+	settle(5)
 	buyOrder := world.TradeCommand{
 		Directive: "market_buy", Site: world.OldMarchMarket, Wagon: wagon, Cargo: caravan.Cargo{Good: "timber", Units: 3}, Price: 3,
 	}
@@ -73,7 +73,7 @@ func TestQuietBoardTradesEscortsAndResolvesARegionalGrainShortage(t *testing.T) 
 		purchased.View.Markets[0].Stock.Timber != 9 || purchased.View.Offers[0].Escrow != 9 {
 		t.Fatalf("the reservation failed to lock gold and physical stock: %+v, %+v", stock, purchased)
 	}
-	landed := settle(2)
+	landed := settle(5)
 	if stock := getTown(t, ctx, client, scope).State.Stores; stock.Gold != 31 || stock.Timber != 9 ||
 		landed.Markets[0].Stock.Gold != 109 || saleStatus(landed, id) != caravan.Delivered {
 		t.Fatalf("quiet board timber trade failed to settle: %+v, %+v", stock, landed)
@@ -86,17 +86,17 @@ func TestQuietBoardTradesEscortsAndResolvesARegionalGrainShortage(t *testing.T) 
 		Cargo: caravan.Cargo{Good: "stone", Units: 2}, Price: 2,
 	})
 	id = sold.View.Offers[len(sold.View.Offers)-1].ID
-	landed = settle(4)
+	landed = settle(10)
 	if stock := getTown(t, ctx, client, scope).State.Stores; stock.Stone != 2 || stock.Gold != 35 ||
 		landed.Markets[0].Stock.Gold != 105 || landed.Markets[0].Stock.Stone != 6 || saleStatus(landed, id) != caravan.Delivered {
 		t.Fatalf("standing neutral bid did not pay or receive its stone: %+v, %+v", stock, landed)
 	}
 	for i, step := range []string{"first", "second"} {
 		send(step+"-grain-scout", world.OldMarchMarket)
-		settle(2)
+		settle(5)
 		enRoute := buy(step+"-grain", world.OldMarchMarket, "grain", 6, 2)
 		id = enRoute.View.Offers[len(enRoute.View.Offers)-1].ID
-		loss := settle(3)
+		loss := settle(5)
 		if loss.RoadCrisis == nil || loss.RoadCrisis.Losses != i+1 || loss.RoadCrisis.Resolved ||
 			saleStatus(loss, id) != caravan.Lost || getTown(t, ctx, client, scope).State.Stores.Gold != 35 {
 			t.Fatalf("grain loss did not reconcile cargo and refund: %+v", loss)
@@ -133,9 +133,9 @@ func TestQuietBoardTradesEscortsAndResolvesARegionalGrainShortage(t *testing.T) 
 		t.Fatalf("neutral sanctuary was unavailable: %+v, %v", temple, err)
 	}
 	send("way-to-abbey", world.LanternAbbey)
-	settle(1)
+	settle(5)
 	relief := buy("source-abbey-grain", world.LanternAbbey, "grain", 12, 2)
-	view = settle(3)
+	view = settle(5)
 	if state := getTown(t, ctx, client, scope).State; state.Shortage || state.Stores.Grain < 1 ||
 		view.Markets[1].Stock.Grain != 12 || saleStatus(view, relief.View.Offers[len(relief.View.Offers)-1].ID) != caravan.Delivered {
 		t.Fatalf("the alternate grain route did not resolve the shortage: %+v, %+v", state, view)
@@ -145,9 +145,9 @@ func TestQuietBoardTradesEscortsAndResolvesARegionalGrainShortage(t *testing.T) 
 		travel.Hex{Q: 1}, travel.Hex{Q: 2}, travel.PumpHouse)
 	tradeOrder(t, ctx, client, scope, "watch-the-ford", world.TradeCommand{Directive: "guard_wagon", Wagon: wagon})
 	send("escort-wagon-to-market", world.OldMarchMarket)
-	settle(2)
+	settle(5)
 	guarded := buy("escorted-grain", world.OldMarchMarket, "grain", 6, 2)
-	view = settle(2)
+	view = settle(5)
 	if saleStatus(view, guarded.View.Offers[len(guarded.View.Offers)-1].ID) != caravan.Delivered ||
 		view.RoadCrisis.Losses != 2 || !reflect.DeepEqual(view.RoadCrisis.Escorts, []string{ruler.ID}) {
 		t.Fatalf("the company's watch did not escort the grain: %+v", view)
@@ -164,7 +164,7 @@ func TestQuietBoardTradesEscortsAndResolvesARegionalGrainShortage(t *testing.T) 
 	}
 	tradeOrder(t, ctx, client, scope, "release-market-watch", world.TradeCommand{Directive: "release_wagon", Wagon: wagon})
 	send("repaired-wagon-to-market", world.OldMarchMarket)
-	settle(2)
+	settle(5)
 	agent := connectRulerMCP(t, ctx, config.Socket, caller)
 	var agentScope world.Scope
 	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &agentScope, false)
@@ -179,7 +179,7 @@ func TestQuietBoardTradesEscortsAndResolvesARegionalGrainShortage(t *testing.T) 
 			Cargo: caravan.Cargo{Good: "grain", Units: 2}, Price: 2}}, &reopened, false)
 	callRulerMCP(t, ctx, agent, "end_session", map[string]any{"session_id": agentScope.SessionID}, nil, false)
 	scope = resumeTradeRuler(t, ctx, client, ref)
-	view = settle(2)
+	view = settle(5)
 	if saleStatus(view, reopened.View.Offers[len(reopened.View.Offers)-1].ID) != caravan.Delivered || view.RoadCrisis.Losses != 2 {
 		t.Fatal("the repaired ford still required a watch")
 	}

@@ -114,6 +114,14 @@ func Derive(m *frontier.RegionMap, painting image.Image, t Transform) Derived {
 		}
 	}
 
+	// A river's mouth stays water, so every river still ends in a lake or
+	// the sea.
+	for _, river := range m.Rivers {
+		if n := len(river.Course); n > 0 {
+			fixed[travel.Hex{Q: river.Course[n-1][0], R: river.Course[n-1][1]}] = true
+		}
+	}
+
 	var out Derived
 	next := map[travel.Hex]string{}
 	for _, at := range hexes {

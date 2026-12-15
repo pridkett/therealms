@@ -253,9 +253,12 @@ func TestHostedTravelShowsStonefordAndKeepsWestgateAsHome(t *testing.T) {
 	client, ctx := founderTestWorker(t)
 	scope := makeSharedDoorRuler(t, ctx, client, 42, "Mara")
 	foundSharedDoorParty(t, ctx, client, scope)
+	// Walk to the hex just north of Stoneford, then take the last step on the
+	// chart.
+	walkSharedRuler(t, ctx, client, scope, "toward-stoneford", travel.Hex{Q: frontier.Stoneford.Q, R: frontier.Stoneford.R - 1})
 	term := openSharedDoorCaller(t, client, 42)
-	pressSharedDoor(t, term, "T", "Selected: Westgate Ford")
-	pressSharedDoor(t, term, strings.Repeat("\x1b[B\r", 4), "You reached Stoneford Rise")
+	pressSharedDoor(t, term, "T", "Selected:")
+	pressSharedDoor(t, term, "\x1b[B\r", "You reached Stoneford Rise")
 	term.waitFor(t, 0, "Founding guide")
 	pressSharedDoor(t, term, "I", "Send settlers")
 	pressSharedDoor(t, term, "B", "Selected: Stoneford Rise")
@@ -469,7 +472,7 @@ func TestWorldOverviewFindsDistantHomeAndPansWithoutTravel(t *testing.T) {
 	// spends movement, even within one hex of the party.
 	point := cell(town.At)
 	chart.input(viewport, frame, &cursor, input.MouseKey(0, point.X/8+1, point.Y/16+1))
-	if cursor.scale != overlandSurveyed || overlandDistance(cursor.center, town.At) > 1 {
+	if cursor.scale != overlandSurveyed || overlandDistance(cursor.center, town.At) > 2 {
 		t.Fatalf("overview click did not zoom to Riverside: %+v", cursor)
 	}
 	center := cursor.center

@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
@@ -90,11 +91,17 @@ func (m overlandMap) paintOverview(p *founderPainter, atlas *regionalAtlas, fram
 	clipped.fill(frame.chart, fog)
 
 	// Inside the March, the overview is the painted map of the region.
+	var names []image.Rectangle
 	if painted := loadPaintedMap(); painted != nil && frontier.March.Contains(origin) {
 		var box image.Rectangle
 		frame.projection, box = painted.frame(frame.chart, origin)
 		project = frame.projection.point
 		m.paintPaintedGround(&clipped, painted, atlas, frame, box)
+		pins := map[travel.Hex]bool{origin: true}
+		if home != nil {
+			pins[home.At] = true
+		}
+		names = m.paintPaintedNames(&clipped, frame, pins)
 	} else {
 		var vertices [6]image.Point
 		for i, pt := range atlas.polygon {
@@ -151,7 +158,7 @@ func (m overlandMap) paintOverview(p *founderPainter, atlas *regionalAtlas, fram
 	if home != nil {
 		paintOverlandTown(&clipped, project(home.At), p.u(10), overlandYours)
 		if home.At != origin {
-			paintOverviewLabel(&clipped, frame.chart, project(home.At), home.Name, founderGold)
+			paintOverviewLabel(&clipped, frame.chart, project(home.At), home.Name, founderGold, names)
 		}
 	}
 	paintOverlandPin(&clipped, project(origin))
@@ -159,10 +166,12 @@ func (m overlandMap) paintOverview(p *founderPainter, atlas *regionalAtlas, fram
 	if home != nil && home.At == origin {
 		partyLabel = "Party at home"
 	}
-	paintOverviewLabel(&clipped, frame.chart, project(origin), partyLabel, overlandPin)
+	paintOverviewLabel(&clipped, frame.chart, project(origin), partyLabel, overlandPin, names)
 }
 
-func paintOverviewLabel(p *founderPainter, chart image.Rectangle, at image.Point, label string, ink color.NRGBA) {
+// paintOverviewLabel writes a plate under a pin. On the painted map a plate
+// that would cover a place name is left off; the pin still shows.
+func paintOverviewLabel(p *founderPainter, chart image.Rectangle, at image.Point, label string, ink color.NRGBA, names []image.Rectangle) {
 	height := p.u(17)
 	width := min(chart.Dx()-p.u(12), p.u(175), font.MeasureString(p.face(12, true), label).Ceil()+p.u(10))
 	x := max(chart.Min.X+p.u(5), min(at.X+1-width/2, chart.Max.X-width-p.u(5)))
@@ -171,6 +180,9 @@ func paintOverviewLabel(p *founderPainter, chart image.Rectangle, at image.Point
 		top = at.Y - p.u(19) - height
 	}
 	box := image.Rect(x, top, x+width, top+height)
+	if slices.ContainsFunc(names, box.Overlaps) {
+		return
+	}
 	p.fill(box, founderWell)
 	p.write(box, label, 12, true, ink, true)
 }
