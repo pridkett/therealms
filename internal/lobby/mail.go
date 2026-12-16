@@ -9,6 +9,7 @@ import (
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
+	"github.com/pridkett/therealms/internal/realmsmail"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -48,7 +49,7 @@ func runMessages(ctx context.Context, terminal *door.Session, client *world.Clie
 	var before int64
 	var previous []int64
 	for {
-		inbox, err := client.ListMail(ctx, scope, before, 5)
+		inbox, err := client.ListMail(ctx, scope, before, realmsmail.InboxPageSize)
 		if err != nil {
 			return err
 		}
@@ -130,16 +131,7 @@ func readMessage(terminal *door.Session, mail world.MailNotice, sound *doorsound
 		{{Text: "From " + mail.Sender}},
 		{{Text: mail.ReceivedAt.Format("2006-01-02 15:04 UTC") + " / " + copy}}, nil,
 	}}
-	if mail.Format == "markdown-lite-v1" {
-		if body, err := screen.MarkdownDocument("# Message\n\n"+mail.Body, screen.DocumentStyle{}); err == nil && len(body.Lines) > 0 {
-			document.Lines = append(document.Lines, body.Lines...)
-		}
-	}
-	if len(document.Lines) == 3 {
-		for _, line := range strings.Split(mail.Body, "\n") {
-			document.Lines = append(document.Lines, screen.DocumentLine{{Text: line}})
-		}
-	}
+	document.Lines = append(document.Lines, realmsmail.BodyLines(mail)...)
 	onVisible := func() {
 		if mail.FirstRead {
 			sound.Play("notification")

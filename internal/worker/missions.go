@@ -275,7 +275,12 @@ func (s *store) pursueMission(ctx context.Context, req world.MissionPursuit) (wo
 				return world.MissionEntry{}, err
 			}
 			at := slices.IndexFunc(board.Offers, func(entry world.MissionEntry) bool {
-				return entry.ID == req.OfferID && (entry.Status == world.MissionAvailable || entry.Status == world.MissionPursued)
+				id := entry.ID
+				if req.ControllerGrant != "" {
+					// Resolve only among current offers, after the command replay lookup.
+					id = selectionRef(req.SessionID, "mission", 0, id)
+				}
+				return id == req.OfferID && (entry.Status == world.MissionAvailable || entry.Status == world.MissionPursued)
 			})
 			if at == -1 {
 				return world.MissionEntry{}, errMissionUnavailable

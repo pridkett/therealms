@@ -129,7 +129,11 @@ func TestInspectionTrapSharesDifficultyThroughRestartAndDifferentThieves(t *test
 	var second, repeated world.WestgateReceipt
 	callRulerMCP(t, ctx, agent, "act", request, &second, false)
 	callRulerMCP(t, ctx, agent, "act", request, &repeated, false)
-	requireNarrow(second, thieves[1], 15, reopened.Remaining)
+	if len(second.Events) != 1 || second.Events[0].Kind != "trap_narrow_miss" || second.Events[0].Actor != thieves[1] ||
+		second.Events[0].Check != nil || second.Scene.Remaining != reopened.Remaining-1 ||
+		second.Scene.Tiles[10][2].Trap != expedition.TrapArmed || second.Scene.Tiles[10][2].TrapDifficulty != 16 {
+		t.Fatalf("expected visible outcome without the internal roll: %+v", second.Events)
+	}
 	if !reflect.DeepEqual(second, repeated) {
 		t.Fatal("retry changed the trap difficulty or charged the disarm twice")
 	}

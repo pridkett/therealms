@@ -183,6 +183,24 @@ func (s *store) orderChest(ctx context.Context, req world.ChestOrder) (world.Che
 		if chest.company.Revision != req.Revision {
 			return world.ChestReceipt{}, founder.ErrRevision
 		}
+		if req.ControllerGrant != "" {
+			id := ""
+			switch req.Action {
+			case "deposit":
+				id = listedItem(req.SessionID, "deposit", req.ItemID, chest.view.Deposit)
+			case "withdraw":
+				for _, entry := range chest.view.Stored {
+					if itemRef(req.SessionID, "withdraw", entry.Item) == req.ItemID {
+						id = entry.Item.ID
+						break
+					}
+				}
+			}
+			if id == "" {
+				return world.ChestReceipt{}, errChestItem
+			}
+			req.ItemID = id
+		}
 		var transfer world.ChestEntry
 		switch req.Action {
 		case "deposit":

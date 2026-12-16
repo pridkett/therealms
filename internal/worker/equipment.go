@@ -118,6 +118,12 @@ func (s *store) orderEquipment(ctx context.Context, req world.EquipmentOrder) (w
 		if !current.company.Confirmed || current.view.Revision != req.Revision {
 			return world.EquipmentReceipt{}, founder.ErrRevision
 		}
+		if req.ControllerGrant != "" && req.Action != "issued" {
+			req.ItemID = listedItem(req.SessionID, "equipment", req.ItemID, current.view.Items)
+			if req.ItemID == "" {
+				return world.EquipmentReceipt{}, errEquipmentAccess
+			}
+		}
 		if err := applyEquipmentOrder(ctx, tx, scope, &current, req); err != nil {
 			return world.EquipmentReceipt{}, err
 		}

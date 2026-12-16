@@ -19,9 +19,9 @@ func TestStartingClassCatalogAndGuildRecruitsShareRules(t *testing.T) {
 	if err != nil || len(native.Classes) != 8 {
 		t.Fatalf("native class catalog = %+v, %v", native, err)
 	}
-	var other world.FounderCatalog
+	var other rosterCatalog
 	callRulerMCP(t, ctx, agent, "founder_catalog", map[string]any{}, &other, false)
-	if !reflect.DeepEqual(other, native) {
+	if !reflect.DeepEqual(other, visibleCatalog(native)) {
 		t.Fatal("MCP and the worker returned different class catalogs")
 	}
 	_, scope := foundRecruitTown(t, ctx, client, mcpOwner(caller), "FirstKeeper", "westgate-ford", 1)
@@ -32,7 +32,8 @@ func TestStartingClassCatalogAndGuildRecruitsShareRules(t *testing.T) {
 			t.Fatalf("catalog does not explain %s: %+v", class, native.Classes)
 		}
 		view = orderRecruitment(t, ctx, client, scope, view, "request-"+string(class), "request", class).View
-		if view.Offer == nil || view.Offer.Hero.Class != class || view.Offer.Hero.Gear.ID != native.Classes[i].Kits[0].ID {
+		if view.Offer == nil || view.Offer.Hero.Class != class || view.Offer.Hero.Gear.ID != native.Classes[i].Kits[0].ID ||
+			other.Classes[i].Kits[0].ID != view.Offer.Hero.Gear.ID {
 			t.Fatalf("recruit does not match %s catalog: %+v", class, view.Offer)
 		}
 		view = orderRecruitment(t, ctx, client, scope, view, "hire-"+string(class), "hire", "").View

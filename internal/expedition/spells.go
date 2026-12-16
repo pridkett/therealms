@@ -200,13 +200,17 @@ func PreviewSpellFor(s State, rulerID string, center Point) (SpellPreview, error
 		return SpellPreview{}, illegal("only the ruler controlling the active figure can preview a spell")
 	}
 	preview, err := previewSpell(s, center)
-	if err != nil || s.Signature == nil {
+	if err != nil {
 		return preview, err
 	}
-	preview.Cells = slices.DeleteFunc(preview.Cells, func(at Point) bool { return !s.signatureSight(at) })
+	if s.Signature != nil {
+		preview.Cells = slices.DeleteFunc(preview.Cells, func(at Point) bool { return !s.signatureSight(at) })
+	}
+	visible := s.VisibleActorsFor(rulerID)
 	preview.Actors = slices.DeleteFunc(preview.Actors, func(id string) bool {
-		actor, _ := s.Actor(id)
-		return actor.Team != Party && !s.signatureSight(actor.At)
+		return !slices.ContainsFunc(visible, func(a Actor) bool {
+			return a.ID == id
+		})
 	})
 	return preview, nil
 }

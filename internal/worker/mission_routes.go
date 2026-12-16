@@ -16,20 +16,20 @@ func (s *store) missionRoutes(mux *http.ServeMux) {
 
 func (s *store) registerMissionTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "get_mission_board", "Read public opportunities, their terms and your company’s recent missions and discoveries.", false,
-		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (world.MissionBoard, error) {
+		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (mcpMissionBoard, error) {
 			out, err := s.missionBoard(ctx, mcpScope(c, in.Session))
-			return out, mcpGameError(err)
+			return projectBoard(in.Session, out), mcpGameError(err)
 		})
 	doormcp.AddTool(server, "pursue_mission", "Accept an available mission offer and record your company’s interest for game notices.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			mcpSessionInput
 			CommandID string `json:"command_id"`
 			OfferID   string `json:"offer_id" jsonschema:"ID of an available offer from get_mission_board"`
-		}) (world.MissionEntry, error) {
+		}) (mcpOffer, error) {
 			out, err := s.pursueMission(ctx, world.MissionPursuit{Scope: mcpScope(c, in.Session), CommandID: in.CommandID, OfferID: in.OfferID})
 			if errors.Is(err, errMissionUnavailable) {
-				return out, doormcp.Refuse(err.Error())
+				return mcpOffer{}, doormcp.Refuse(err.Error())
 			}
-			return out, mcpGameError(err)
+			return projectOffer(in.Session, out), mcpGameError(err)
 		})
 }

@@ -17,11 +17,11 @@ func (s *store) equipmentRoutes(mux *http.ServeMux) {
 
 func (s *store) registerEquipmentTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "get_equipment", "See recovered weapons, current holder, workshop choices and personal enchantment points.", false,
-		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.EquipmentView, error) {
+		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (gearMCPView, error) {
 			view, err := s.equipment(ctx, mcpScope(caller, in.Session))
-			return view, equipmentError(err)
+			return visibleGear(in.Session, view), equipmentError(err)
 		})
-	doormcp.AddTool(server, "equipment_order", "Ready a recovered weapon, switch to issued gear, lend it, enchant it or salvage it at a workshop.", true,
+	doormcp.AddTool(server, "equipment_order", "Ready a recovered weapon, switch to issued gear, lend it, enchant it or salvage it at a workshop. Use an item ID from get_equipment. Refresh after reconnecting.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
 			CommandID    string `json:"command_id"`
@@ -31,12 +31,12 @@ func (s *store) registerEquipmentTools(server *doormcp.Server) {
 			ItemRevision int64  `json:"expected_item_revision,omitempty"`
 			HeroID       string `json:"hero_id,omitempty"`
 			Choice       string `json:"choice,omitempty"`
-		}) (world.EquipmentReceipt, error) {
+		}) (gearMCPReceipt, error) {
 			out, err := s.orderEquipment(ctx, world.EquipmentOrder{
 				Scope: mcpScope(caller, in.Session), CommandID: in.CommandID, Action: in.Action, Revision: in.Revision,
 				ItemID: in.ItemID, ItemRevision: in.ItemRevision, HeroID: in.HeroID, Choice: in.Choice,
 			})
-			return out, equipmentError(err)
+			return gearMCPReceipt{out.CommandID, visibleGear(in.Session, out.View)}, equipmentError(err)
 		})
 }
 

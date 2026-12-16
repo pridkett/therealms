@@ -17,9 +17,9 @@ func (s *store) recruitmentRoutes(mux *http.ServeMux) {
 
 func (s *store) registerRecruitmentTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "get_recruitment", "Inspect the current guild or wandering contact, company vacancies and board-day reroll balance.", false,
-		func(ctx context.Context, caller doormcp.Caller, input mcpSessionInput) (world.RecruitmentView, error) {
+		func(ctx context.Context, caller doormcp.Caller, input mcpSessionInput) (recruitMCPView, error) {
 			view, err := s.recruitmentView(ctx, mcpScope(caller, input.Session))
-			return view, recruitmentError(err)
+			return visibleRecruitment(view), recruitmentError(err)
 		})
 	doormcp.AddTool(server, "recruit_order", "Request a class in a guild, reroll, hire, pass, or dismiss an adventurer at home.", true,
 		func(ctx context.Context, caller doormcp.Caller, input struct {
@@ -30,12 +30,12 @@ func (s *store) registerRecruitmentTools(server *doormcp.Server) {
 			HeroID        string        `json:"hero_id,omitempty"`
 			Revision      int64         `json:"expected_company_revision"`
 			OfferRevision int64         `json:"expected_offer_revision,omitempty"`
-		}) (world.RecruitReceipt, error) {
+		}) (recruitMCPReceipt, error) {
 			receipt, err := s.orderRecruit(ctx, world.RecruitOrder{
 				Scope: mcpScope(caller, input.Session), CommandID: input.CommandID, Action: input.Action,
 				Class: input.Class, HeroID: input.HeroID, Revision: input.Revision, OfferRevision: input.OfferRevision,
 			})
-			return receipt, recruitmentError(err)
+			return recruitMCPReceipt{receipt.CommandID, visibleRecruitment(receipt.View)}, recruitmentError(err)
 		})
 }
 

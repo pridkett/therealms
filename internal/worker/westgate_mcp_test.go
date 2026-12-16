@@ -35,10 +35,10 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &active, false)
 	callRulerMCP(t, ctx, secondAgent, "start_session", map[string]any{"ruler_id": ruler.ID}, nil, true)
 	callRulerMCP(t, ctx, secondAgent, "start_session", map[string]any{"ruler_id": second.ID}, &separate, false)
-	var scene world.WestgateScene
+	var scene mcpScene
 	session := map[string]any{"session_id": active.SessionID}
 	callRulerMCP(t, ctx, agent, "get_scene", session, &scene, false)
-	if !reflect.DeepEqual(original, scene) {
+	if !reflect.DeepEqual(projectScene(original), scene) {
 		t.Fatal("the initial MCP scene differs from the native scene")
 	}
 	callRulerMCP(t, ctx, secondAgent, "get_scene", session, nil, true)
@@ -63,7 +63,7 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 		"session_id": active.SessionID, "expected_revision": original.Revision,
 		"command_id": "agent-wedge", "order": find(expedition.WedgeChain),
 	}
-	var receipt, replay world.WestgateReceipt
+	var receipt, replay mcpReceipt
 	callRulerMCP(t, ctx, secondAgent, "act", order, nil, true)
 	_, err = client.OrderWestgate(ctx, world.WestgateOrder{
 		Scope: human, CommandID: "old-controller", Revision: original.Revision, Order: find(expedition.WedgeChain),
@@ -78,13 +78,13 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 	order["command_id"], order["order"] = "agent-end-turn", find(expedition.EndTurn)
 	callRulerMCP(t, ctx, agent, "act", order, nil, true)
 	order["expected_revision"] = scene.Revision
-	var advanced world.WestgateReceipt
+	var advanced mcpReceipt
 	callRulerMCP(t, ctx, agent, "act", order, &advanced, false)
 	if advanced.Scene.Round <= original.Round || advanced.Scene.Remaining != 87 {
 		t.Fatalf("agent did not finish the existing turn: %+v", advanced.Scene)
 	}
 
-	var otherEntry world.WestgateReceipt
+	var otherEntry mcpReceipt
 	callRulerMCP(t, ctx, secondAgent, "start_expedition", map[string]any{
 		"session_id": separate.SessionID, "command_id": "agent-wedge",
 		"approach": "loading", "party_size": 4,
@@ -97,7 +97,28 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fromDoor, err := client.Westgate(ctx, resumed); err != nil || !reflect.DeepEqual(fromDoor, advanced.Scene) {
+	if fromDoor, err := client.Westgate(ctx, resumed); err != nil || !reflect.DeepEqual(projectScene(fromDoor), advanced.Scene) {
 		t.Fatalf("native scene did not resume the MCP turn: %v", err)
+	}
+}
+
+func TestMCPHiddenValuesDoNotChangeEncounterResponses(t *testing.T) {
+	views := func(secret int) string {
+		a := expedition.Actor{ID: "foe", Team: expedition.Foes, HP: 5, MaxHP: 8, AP: secret, Defense: secret,
+			Perception: secret, GuardAP: secret, SpellPenalty: secret, Founder: &expedition.FounderLoadout{
+				StrengthSave: secret, Aim: secret, WeaponSeed: int64(secret), TrapSkill: secret},
+			Control: &expedition.ControlEffect{Spell: expedition.CharmPerson, TurnsLeft: 2, Caster: string(rune(secret))}}
+		event := expedition.Event{Kind: "trap", Check: &expedition.SkillCheck{Bonus: secret}}
+		s := world.WestgateScene{Actors: []expedition.Actor{a}, Recent: []expedition.Event{event, {Kind: "control_resisted", Amount: secret}, {Kind: "guard", Amount: secret}}, Result: &expedition.Result{Items: []expedition.Item{{Name: "Ring", Seed: int64(secret)}}}}
+		d := world.Duel{Scene: &s}
+		v := []any{projectScene(s), projectFigure(a, s.Active), projectReceipt(world.WestgateReceipt{Scene: s, Events: s.Recent}),
+			projectDuel(d), projectDuelReceipt(world.DuelReceipt{Duel: d, Events: s.Recent}), projectTravelReceipt(world.TravelReceipt{Ambush: &s})}
+		if s.Recent[0].Check == nil || s.Actors[0].Founder == nil {
+			t.Fatal("projection altered persisted data")
+		}
+		return string(encodeFixture(t, v))
+	}
+	if views(0) != views(73) {
+		t.Fatal("private details changed a public response")
 	}
 }

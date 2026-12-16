@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"reflect"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -97,11 +98,11 @@ func TestSharedWestgateSettlementChargesAndAwardsActualOwners(t *testing.T) {
 	callRulerMCP(t, ctx, connection, "get_scene", map[string]any{"session_id": guestControl.SessionID}, &scene, false)
 	request := map[string]any{"session_id": guestControl.SessionID, "command_id": "guest-finishes",
 		"expected_revision": scene.Revision, "order": expedition.Command{Kind: expedition.Leave, Actor: finisher}}
-	var complete, replay world.WestgateReceipt
+	var complete, replay mcpReceipt
 	callRulerMCP(t, ctx, connection, "act", request, &complete, false)
 	callRulerMCP(t, ctx, connection, "act", request, &replay, false)
-	if replay.Scene.Revision != complete.Scene.Revision || complete.Scene.Result == nil || !complete.Scene.Result.FreightReady ||
-		len(complete.Scene.Result.Items) != 0 || len(complete.Scene.Result.Awards) != 6 {
+	if !reflect.DeepEqual(complete, replay) || complete.Scene.Result == nil ||
+		len(complete.Scene.Result.Items) != 0 || complete.Scene.Result.CombatXP == "" && complete.Scene.Result.MissionXP == "" {
 		t.Fatalf("guest reward scope or idempotence was lost: %+v", complete)
 	}
 	leaderView, err := client.Westgate(ctx, leader)
@@ -114,6 +115,10 @@ func TestSharedWestgateSettlementChargesAndAwardsActualOwners(t *testing.T) {
 	guest, err = client.StartSession(ctx, f.guest)
 	if err != nil {
 		t.Fatal(err)
+	}
+	guestView, err := client.Westgate(ctx, guest)
+	if err != nil || guestView.Result == nil || !guestView.Result.FreightReady || len(guestView.Result.Awards) != 6 || !reflect.DeepEqual(projectResult(guestView.Result), complete.Scene.Result) {
+		t.Fatalf("guest report differs from settlement: %+v, %v", guestView.Result, err)
 	}
 	for _, scope := range []world.Scope{leader, guest} {
 		company, err := client.Founder(ctx, scope)
