@@ -49,9 +49,10 @@ type RulerQuery struct {
 }
 
 type RulerPage struct {
-	Rulers   []Ruler        `json:"rulers"`
-	Next     string         `json:"next,omitempty"`
-	Activity *RealmActivity `json:"activity,omitempty"`
+	Rulers                []Ruler        `json:"rulers"`
+	Next                  string         `json:"next,omitempty"`
+	Activity              *RealmActivity `json:"activity,omitempty"`
+	CreationBlockedReason string         `json:"creation_blocked_reason,omitempty" jsonschema:"If present, why this account cannot add a new ruler in this world"`
 }
 
 // RealmActivity summarizes only the requesting account's play in this world.
