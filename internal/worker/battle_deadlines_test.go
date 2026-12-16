@@ -242,17 +242,17 @@ func TestPactReliefActsAfterGraceAndOwnerReclaimsTheSameTurn(t *testing.T) {
 	}
 	base := instant("2026-12-09T12:00:00Z")
 	f.clock.Store(base.Add(90 * time.Second).UnixNano())
-	var waiting world.WestgateScene
+	var waiting mcpScene
 	callRulerMCP(t, ctx, connection, "get_scene", map[string]any{"session_id": ally.SessionID}, &waiting, false)
 	if waiting.ActiveController != lead.RulerID || len(waiting.Actions) != 0 || waiting.BattleDeadlines == nil ||
-		len(waiting.BattleDeadlines.Reconnect) != 1 || waiting.BattleDeadlines.Reconnect[0].Seconds != 30 {
+		waiting.BattleDeadlines.ReconnectSeconds != 30 || waiting.BattleDeadlines.Relief {
 		t.Fatalf("relief skipped its owner's remaining grace: %+v", waiting)
 	}
 	f.clock.Store(base.Add(121 * time.Second).UnixNano())
-	var delegated world.WestgateScene
+	var delegated mcpScene
 	callRulerMCP(t, ctx, connection, "get_scene", map[string]any{"session_id": ally.SessionID}, &delegated, false)
 	if delegated.Active != waiting.Active || delegated.ActiveController != ally.RulerID ||
-		delegated.BattleDeadlines == nil || delegated.BattleDeadlines.ActingFor != lead.RulerID {
+		delegated.BattleDeadlines == nil || !delegated.BattleDeadlines.Relief {
 		t.Fatalf("the pact ally did not inherit only the tactical turn: %+v", delegated)
 	}
 	i := slices.IndexFunc(delegated.Actions, func(a expedition.Command) bool { return a.Kind == expedition.Move })

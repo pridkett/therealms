@@ -155,10 +155,10 @@ func TestMCPAndDoorShareTheSameOrchard(t *testing.T) {
 	agent := connectRulerMCP(t, ctx, config.Socket, caller)
 	var control world.Scope
 	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &control, false)
-	var scene world.WestgateScene
+	var scene mcpScene
 	args := map[string]any{"session_id": control.SessionID, "site": world.OrchardSite}
 	callRulerMCP(t, ctx, agent, "get_scene", args, &scene, false)
-	if !reflect.DeepEqual(scene, entry.Scene) {
+	if !reflect.DeepEqual(scene, projectScene(entry.Scene)) {
 		t.Fatal("MCP did not recover the Orchard as seen by the door")
 	}
 	var mapView world.ObservedMap
@@ -176,7 +176,7 @@ func TestMCPAndDoorShareTheSameOrchard(t *testing.T) {
 	delete(args, "at")
 	args["command_id"] = "agent-step"
 	args["order"] = expedition.Command{Kind: expedition.Move, At: expedition.Point{X: 6, Y: 7}}
-	var receipt world.WestgateReceipt
+	var receipt mcpReceipt
 	callRulerMCP(t, ctx, agent, "act", args, &receipt, false)
 	var mcpJournal world.ObservedEvents
 	callRulerMCP(t, ctx, agent, "read_events", map[string]any{"session_id": control.SessionID,
@@ -191,10 +191,10 @@ func TestMCPAndDoorShareTheSameOrchard(t *testing.T) {
 		t.Fatal(err)
 	}
 	nativeJournal, err := client.OrchardEvents(ctx, world.WestgateEventRequest{Scope: scope, Cursor: entry.Scene.Revision})
-	if err != nil || !reflect.DeepEqual(nativeJournal, mcpJournal) {
+	if err != nil || !reflect.DeepEqual(projectJournal(nativeJournal), mcpJournal) {
 		t.Fatalf("Orchard event cursors disagreed after controller handoff: %+v, %v", nativeJournal, err)
 	}
-	if fromDoor, err := client.Orchard(ctx, scope); err != nil || !reflect.DeepEqual(fromDoor, receipt.Scene) {
+	if fromDoor, err := client.Orchard(ctx, scope); err != nil || !reflect.DeepEqual(projectScene(fromDoor), receipt.Scene) {
 		t.Fatalf("the door did not recover the agent's new Orchard turn: %v", err)
 	}
 }

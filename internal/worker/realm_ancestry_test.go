@@ -67,10 +67,18 @@ func TestRealmAncestriesApplyToDoorAndMCP(t *testing.T) {
 		t.Fatalf("restricted catalog = %v, %v", currentCatalog.Ancestries, err)
 	}
 	agent := connectRulerMCP(t, ctx, config.Socket, caller)
-	var mcpCatalog world.FounderCatalog
+	var mcpCatalog rosterCatalog
 	callRulerMCP(t, ctx, agent, "founder_catalog", map[string]any{}, &mcpCatalog, false)
-	if !reflect.DeepEqual(mcpCatalog, currentCatalog) {
+	if len(mcpCatalog.Ancestries) != 2 || mcpCatalog.Ancestries[0].ID != string(founder.Elf) || mcpCatalog.Ancestries[1].ID != string(founder.HalfOrc) {
 		t.Fatal("the terminal and MCP got different ancestry choices")
+	}
+	if len(mcpCatalog.Classes) != len(currentCatalog.Classes) {
+		t.Fatal("class selection mismatch")
+	}
+	for i, c := range currentCatalog.Classes {
+		if got := mcpCatalog.Classes[i]; got.ID != c.ID || len(got.Kits) != len(c.Kits) || !reflect.DeepEqual(got.Known, c.Known) {
+			t.Fatalf("missing editor options for %s", c.ID)
+		}
 	}
 	scope, err = client.StartSession(ctx, ref)
 	if err != nil {

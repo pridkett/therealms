@@ -17,9 +17,9 @@ func (s *store) instructionRoutes(mux *http.ServeMux) {
 
 func (s *store) registerInstructionTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "get_guild_instruction", "Read the current guild's actual instructors, tuition, qualified adventurers and master schools.", false,
-		func(ctx context.Context, caller doormcp.Caller, input mcpSessionInput) (world.GuildInstruction, error) {
+		func(ctx context.Context, caller doormcp.Caller, input mcpSessionInput) (guildMCPView, error) {
 			out, err := s.guildInstruction(ctx, mcpScope(caller, input.Session))
-			return out, instructionError(err)
+			return visibleGuild(out), instructionError(err)
 		})
 	doormcp.AddTool(server, "guild_instruction_order", "Train for the next level or permanently induct an eligible adventurer into a school present here.", true,
 		func(ctx context.Context, caller doormcp.Caller, input struct {
@@ -29,12 +29,12 @@ func (s *store) registerInstructionTools(server *doormcp.Server) {
 			HeroID     string             `json:"hero_id"`
 			Revision   int64              `json:"expected_company_revision"`
 			Discipline founder.Discipline `json:"discipline,omitempty"`
-		}) (world.InstructionReceipt, error) {
+		}) (guildMCPReceipt, error) {
 			out, err := s.orderInstruction(ctx, world.InstructionOrder{
 				Scope: mcpScope(caller, input.Session), CommandID: input.CommandID, Action: input.Action,
 				HeroID: input.HeroID, Revision: input.Revision, Discipline: input.Discipline,
 			})
-			return out, instructionError(err)
+			return guildMCPReceipt{out.CommandID, out.Paid, visibleGuild(out.Guild)}, instructionError(err)
 		})
 }
 

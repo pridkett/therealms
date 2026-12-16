@@ -52,14 +52,14 @@ type mcpDuelPreview struct {
 
 func (s *store) registerDuelTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "list_duels", "See nearby companies, invitations and your duel history.", false,
-		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.DuelList, error) {
+		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (mcpDuelList, error) {
 			out, err := s.listDuels(ctx, mcpScope(caller, in.Session))
-			return out, mcpDuelError(err)
+			return projectDuelList(out), mcpDuelError(err)
 		})
 	doormcp.AddTool(server, "get_duel", "Read your invitation, visible tactical state or personal duel recap.", false,
-		func(ctx context.Context, caller doormcp.Caller, in mcpDuelInput) (world.Duel, error) {
+		func(ctx context.Context, caller doormcp.Caller, in mcpDuelInput) (mcpDuel, error) {
 			out, err := s.duelView(ctx, world.DuelQuery{Scope: mcpScope(caller, in.Session), ID: in.ID})
-			return out, mcpDuelError(err)
+			return projectDuel(out), mcpDuelError(err)
 		})
 	doormcp.AddTool(server, "duel_order", "Offer, accept, decline, cancel, act or yield. Practice has no stakes and temporarily lends Charm Person and Dominate Person to your wizards. Consequential consent must repeat the agreed wager and persistent wounds.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
@@ -71,12 +71,12 @@ func (s *store) registerDuelTools(server *doormcp.Server) {
 			Opponent  string              `json:"opponent_ruler_id,omitempty" jsonschema:"Nearby company from list_duels when offering terms"`
 			Terms     world.DuelTerms     `json:"terms,omitempty" jsonschema:"Terms for an offer or matching consent, in gold per company"`
 			Order     *expedition.Command `json:"order,omitempty" jsonschema:"Ordinary legal tactical command when action is act"`
-		}) (world.DuelReceipt, error) {
+		}) (mcpDuelReceipt, error) {
 			out, err := s.orderDuel(ctx, world.DuelCommand{
 				DuelQuery: world.DuelQuery{Scope: mcpScope(caller, in.Session), ID: in.ID},
 				CommandID: in.CommandID, Revision: in.Revision, Action: in.Action, Target: in.Opponent, Terms: in.Terms, Order: in.Order,
 			})
-			return out, mcpDuelError(err)
+			return projectDuelReceipt(out), mcpDuelError(err)
 		})
 	doormcp.AddTool(server, "preview_duel_move", "Quote a path and its action points in the current duel.", false,
 		func(ctx context.Context, caller doormcp.Caller, in mcpDuelPreview) (expedition.MovePreview, error) {

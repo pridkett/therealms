@@ -12,9 +12,9 @@ import (
 
 func (s *store) registerObservationTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "get_westgate_records", "Read owned Westgate property and the site fixtures when the party is at Westgate.", false,
-		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.WestgateSiteStatus, error) {
+		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (mcpSiteRecords, error) {
 			status, err := s.siteStatus(ctx, mcpScope(caller, in.Session))
-			return status, mcpGameError(err)
+			return projectRecords(status), mcpGameError(err)
 		})
 	doormcp.AddTool(server, "inspect_map", "Inspect the discovered encounter map or a rectangular subset of it. Bounds are one-based and inclusive.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
@@ -33,16 +33,16 @@ func (s *store) registerObservationTools(server *doormcp.Server) {
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSiteInput
 			FigureID string `json:"figure_id"`
-		}) (expedition.Actor, error) {
+		}) (mcpFigure, error) {
 			scene, err := s.readEncounterSite(ctx, mcpScope(caller, in.Session), in.Site)
 			if err != nil {
-				return expedition.Actor{}, mcpExpeditionError(err)
+				return mcpFigure{}, mcpExpeditionError(err)
 			}
 			i := slices.IndexFunc(scene.Actors, func(actor expedition.Actor) bool { return actor.ID == in.FigureID })
 			if i < 0 {
-				return expedition.Actor{}, doormcp.Refuse("That figure is unavailable from this scene.")
+				return mcpFigure{}, doormcp.Refuse("That figure is unavailable from this scene.")
 			}
-			return scene.Actors[i], nil
+			return projectFigure(scene.Actors[i], scene.Active), nil
 		})
 	doormcp.AddTool(server, "inspect_feature", "Inspect a feature identified on your visible or remembered map, and see any legal actions.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
@@ -69,6 +69,6 @@ func (s *store) registerObservationTools(server *doormcp.Server) {
 			if errors.Is(err, errFutureObservation) {
 				return world.ObservedEvents{}, doormcp.Refuse(err.Error())
 			}
-			return events, mcpExpeditionError(err)
+			return projectJournal(events), mcpExpeditionError(err)
 		})
 }

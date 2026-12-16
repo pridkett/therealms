@@ -104,18 +104,23 @@ func TestMissionDiscoveryUsesActualVisitsAndStaysPrivateThroughMCP(t *testing.T)
 	var scoped, separate world.Scope
 	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &scoped, false)
 	callRulerMCP(t, ctx, otherAgent, "start_session", map[string]any{"ruler_id": other.ID}, &separate, false)
-	var trail, untouched world.MissionBoard
+	var trail, untouched mcpMissionBoard
 	callRulerMCP(t, ctx, agent, "get_mission_board", map[string]any{"session_id": scoped.SessionID}, &trail, false)
 	callRulerMCP(t, ctx, otherAgent, "get_mission_board", map[string]any{"session_id": separate.SessionID}, &untouched, false)
 	callRulerMCP(t, ctx, otherAgent, "get_mission_board", map[string]any{"session_id": scoped.SessionID}, nil, true)
-	if !reflect.DeepEqual(trail, board) || len(untouched.Recent) != 0 {
+	if !reflect.DeepEqual(trail, projectBoard(scoped.SessionID, board)) || len(untouched.Recent) != 0 {
 		t.Fatalf("MCP board did not preserve the same private discoveries: %+v / %+v", trail, untouched)
 	}
-	var accepted world.MissionEntry
-	callRulerMCP(t, ctx, agent, "pursue_mission", map[string]any{
-		"session_id": scoped.SessionID, "command_id": "mcp-pursuit", "offer_id": board.Offers[0].ID,
-	}, &accepted, false)
-	if accepted.Status != world.MissionPursued || slices.ContainsFunc(untouched.Offers, func(offer world.MissionEntry) bool {
+	var accepted, replay mcpOffer
+	request := map[string]any{"session_id": scoped.SessionID, "command_id": "mcp-pursuit", "offer_id": board.Offers[0].ID}
+	callRulerMCP(t, ctx, agent, "pursue_mission", request, nil, true)
+	request["offer_id"] = trail.Offers[0].ID
+	callRulerMCP(t, ctx, agent, "pursue_mission", request, &accepted, false)
+	callRulerMCP(t, ctx, agent, "pursue_mission", request, &replay, false)
+	if accepted.ID != trail.Offers[0].ID || !reflect.DeepEqual(accepted, replay) {
+		t.Fatal("mission selection changed on replay")
+	}
+	if accepted.Status != world.MissionPursued || slices.ContainsFunc(untouched.Offers, func(offer mcpOffer) bool {
 		return offer.Status == world.MissionPursued
 	}) {
 		t.Fatalf("MCP acceptance failed or leaked interest: %+v / %+v", accepted, untouched)

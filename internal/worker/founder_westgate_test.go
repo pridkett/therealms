@@ -26,14 +26,14 @@ func TestMCPFieldsCompanyConfirmedThroughNativeWorker(t *testing.T) {
 	connection := connectRulerMCP(t, ctx, config.Socket, caller)
 	var controller world.Scope
 	callRulerMCP(t, ctx, connection, "start_session", map[string]any{"ruler_id": ruler.ID}, &controller, false)
-	var entry world.WestgateReceipt
+	var entry mcpReceipt
 	callRulerMCP(t, ctx, connection, "start_expedition", map[string]any{
 		"session_id": controller.SessionID, "command_id": "agent-company-entry",
 		"approach": "gallery", "use_company": true,
 	}, &entry, false)
 	var actual []string
 	for _, actor := range entry.Scene.Actors {
-		if actor.Team == expedition.Party && actor.Founder != nil {
+		if actor.Team == expedition.Party && actor.Weapon != "" {
 			actual = append(actual, actor.ID)
 		}
 	}

@@ -17,11 +17,11 @@ func (s *store) chestRoutes(mux *http.ServeMux) {
 
 func (s *store) registerChestTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "get_town_chest", "See the shared chest at the party's current town and its recorded transfers.", false,
-		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.TownChest, error) {
+		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (chestMCPView, error) {
 			out, err := s.townChest(ctx, mcpScope(caller, in.Session))
-			return out, chestError(err)
+			return visibleChest(in.Session, out), chestError(err)
 		})
-	doormcp.AddTool(server, "town_chest_order", "Deposit an owned weapon as a gift or withdraw one as a currently eligible visitor.", true,
+	doormcp.AddTool(server, "town_chest_order", "Deposit an owned weapon as a gift or withdraw one as a currently eligible visitor. Use an item ID from the matching list in get_town_chest. Refresh after reconnecting.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
 			CommandID    string     `json:"command_id"`
@@ -32,10 +32,10 @@ func (s *store) registerChestTools(server *doormcp.Server) {
 			ItemRevision int64      `json:"expected_item_revision"`
 			Revision     int64      `json:"expected_company_revision"`
 			HeroID       string     `json:"hero_id,omitempty"`
-		}) (world.ChestReceipt, error) {
+		}) (chestMCPReceipt, error) {
 			out, err := s.orderChest(ctx, world.ChestOrder{Scope: mcpScope(caller, in.Session), CommandID: in.CommandID, Action: in.Action,
 				Origin: in.Origin, At: in.At, ItemID: in.ItemID, ItemRevision: in.ItemRevision, Revision: in.Revision, HeroID: in.HeroID})
-			return out, chestError(err)
+			return chestMCPReceipt{out.CommandID, visibleTransfer(out.Transfer), visibleChest(in.Session, out.Chest)}, chestError(err)
 		})
 }
 

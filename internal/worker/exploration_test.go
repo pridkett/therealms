@@ -73,7 +73,7 @@ func TestWestgateLastDungeonMoveStartsBattleAndDoesNotCamp(t *testing.T) {
 		"session_id": control.SessionID, "expected_revision": entry.Scene.Revision, "command_id": "last-move",
 		"order": expedition.Command{Kind: expedition.Move, At: at},
 	}
-	var contact, again world.WestgateReceipt
+	var contact, again mcpReceipt
 	callRulerMCP(t, ctx, agent, "act", order, &contact, false)
 	callRulerMCP(t, ctx, agent, "act", order, &again, false)
 	if contact.Scene.Exploring || contact.Scene.Remaining != 0 || len(contact.Scene.Initiative) == 0 {
@@ -88,7 +88,7 @@ func TestWestgateLastDungeonMoveStartsBattleAndDoesNotCamp(t *testing.T) {
 		t.Fatal(err)
 	}
 	scene, err := client.Westgate(ctx, scope)
-	if err != nil || !reflect.DeepEqual(scene, contact.Scene) {
+	if err != nil || !reflect.DeepEqual(projectScene(scene), contact.Scene) {
 		t.Fatalf("the door did not resume the exact scene placed by MCP: %v", err)
 	}
 	move := expedition.Point{X: 11, Y: 2}

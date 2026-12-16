@@ -72,9 +72,9 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			TravelRevision *int64              `json:"expected_travel_revision,omitempty" jsonschema:"Quoted location revision from get_overland"`
 			UseCompany     bool                `json:"use_company,omitempty" jsonschema:"Field the confirmed company in its saved marching order"`
 			Explore        bool                `json:"explore,omitempty" jsonschema:"Enter before contact and spend dungeon movement one square at a time"`
-		}) (world.WestgateReceipt, error) {
+		}) (mcpReceipt, error) {
 			if !supportedEncounterSite(in.Site) {
-				return world.WestgateReceipt{}, mcpExpeditionError(errInput)
+				return mcpReceipt{}, mcpExpeditionError(errInput)
 			}
 			start := s.startWestgate
 			if in.Site == world.OrchardSite {
@@ -86,12 +86,12 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), CommandID: in.CommandID,
 				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany, TravelRevision: in.TravelRevision, Explore: in.Explore,
 			})
-			return receipt, mcpExpeditionError(err)
+			return projectReceipt(receipt), mcpExpeditionError(err)
 		})
 	doormcp.AddTool(server, "get_scene", "Read the visible encounter map, party, legal decisions and scene revision for your active ruler.", false,
-		func(ctx context.Context, caller doormcp.Caller, in mcpSiteInput) (world.WestgateScene, error) {
+		func(ctx context.Context, caller doormcp.Caller, in mcpSiteInput) (mcpScene, error) {
 			scene, err := s.readEncounterSite(ctx, mcpScope(caller, in.Session), in.Site)
-			return scene, mcpExpeditionError(err)
+			return projectScene(scene), mcpExpeditionError(err)
 		})
 	doormcp.AddTool(server, "preview_move", "Quote dungeon movement before contact or action points during initiative.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
@@ -137,9 +137,9 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			CommandID    string             `json:"command_id" jsonschema:"Stable ID for this command"`
 			SiteRevision *int64             `json:"expected_site_revision,omitempty" jsonschema:"Shared site revision from get_scene"`
 			Order        expedition.Command `json:"order" jsonschema:"Typed order from the current scene including actor and any target"`
-		}) (world.WestgateReceipt, error) {
+		}) (mcpReceipt, error) {
 			if !supportedEncounterSite(in.Site) {
-				return world.WestgateReceipt{}, mcpExpeditionError(errInput)
+				return mcpReceipt{}, mcpExpeditionError(errInput)
 			}
 			order := s.orderWestgate
 			if in.Site == world.OrchardSite {
@@ -150,7 +150,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			receipt, err := order(ctx, world.WestgateOrder{
 				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), CommandID: in.CommandID, Revision: in.Revision, SiteRevision: in.SiteRevision, Order: in.Order,
 			})
-			return receipt, mcpExpeditionError(err)
+			return projectReceipt(receipt), mcpExpeditionError(err)
 		})
 }
 

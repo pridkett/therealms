@@ -160,6 +160,21 @@ func TestDuelConsentSpellControlAndEscrowThroughNativeAndMCP(t *testing.T) {
 	if started.Duel.Status != world.DuelLive || len(started.Duel.Scene.Actors) != 5 {
 		t.Fatalf("exact consent did not stage both companies: %+v", started.Duel)
 	}
+	checkFigures := func(view world.Duel) {
+		t.Helper()
+		if view.Scene == nil || len(view.Scene.Actors) != 5 {
+			t.Fatal("missing public duel roster")
+		}
+		for _, a := range view.Scene.Actors {
+			if a.Founder != nil || a.Perception != 0 || a.GuardAP != 0 || len(a.Spells) != 0 || a.ID != view.Scene.Active && a.Defense != 0 {
+				t.Fatalf("private combat details for %s", a.ID)
+			}
+		}
+	}
+	checkFigures(started.Duel)
+	var acceptedAgain world.DuelReceipt
+	callRulerMCP(t, ctx, mcp, "duel_order", base, &acceptedAgain, false)
+	checkFigures(acceptedAgain.Duel)
 	leadCompany, err := client.Founder(ctx, lead)
 	if err != nil || leadCompany.Purse != founder.FoundingPurse-5 {
 		t.Fatalf("escrow reserve = %+v, %v", leadCompany, err)
@@ -203,6 +218,7 @@ func TestDuelConsentSpellControlAndEscrowThroughNativeAndMCP(t *testing.T) {
 	}
 	var waiting world.Duel
 	callRulerMCP(t, ctx, mcp, "get_duel", map[string]any{"session_id": agent.SessionID, "duel_id": offer.ID}, &waiting, false)
+	checkFigures(waiting)
 	if len(waiting.Scene.Actions) != 0 || waiting.Scene.Revision != match.Scene.Revision {
 		t.Fatalf("formerly controlling ruler was offered an action: %+v", waiting.Scene)
 	}
@@ -221,6 +237,8 @@ func TestDuelConsentSpellControlAndEscrowThroughNativeAndMCP(t *testing.T) {
 	var finished, replay world.DuelReceipt
 	callRulerMCP(t, ctx, mcp, "duel_order", yield, &finished, false)
 	callRulerMCP(t, ctx, mcp, "duel_order", yield, &replay, false)
+	checkFigures(finished.Duel)
+	checkFigures(replay.Duel)
 	if finished.Duel.Recap == nil || finished.Duel.Recap.Winner != lead.RulerID || finished.Duel.Recap.PurseDelta != -5 ||
 		finished.Duel.Recap.Restored || len(finished.Duel.Recap.Company) != 3 || !reflect.DeepEqual(replay, finished) {
 		t.Fatalf("concession or durable receipt = %+v, replay %+v", finished.Duel, replay.Duel)

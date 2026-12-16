@@ -211,3 +211,23 @@ func landSpellTestHit(t *testing.T, state State) State {
 	}
 	return b.state
 }
+
+func TestSharedSpellPreviewOmitsTargetsOutsideCasterSight(t *testing.T) {
+	s := spellTrial()
+	s.Participants = []Participant{{RulerID: "caster"}, {RulerID: "ally"}}
+	s.Actors[0].RulerID = "caster"
+	s.Actors[1].RulerID = "ally"
+	s.Actors[0].Casting = &Casting{Spell: Fireball, Ready: true}
+	// The footprint extends beyond the caster's eight-square line of sight.
+	s.Actors[0].At = Point{3, 8}
+	s.Actors[2].At = Point{12, 8}
+	p := Point{10, 8}
+	full, err := previewSpell(s, p)
+	if err != nil || !slices.Contains(full.Actors, "slinger") {
+		t.Fatalf("missing engine target: %+v %v", full, err)
+	}
+	seen, err := PreviewSpellFor(s, "caster", p)
+	if err != nil || !slices.Equal(seen.Actors, []string{"guard"}) {
+		t.Fatalf("visible targets: %+v %v", seen, err)
+	}
+}

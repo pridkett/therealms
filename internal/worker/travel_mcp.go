@@ -27,11 +27,11 @@ func (s *store) registerTravelTools(server *doormcp.Server) {
 			Revision int64      `json:"expected_revision" jsonschema:"Location revision from get_overland"`
 			OrderID  string     `json:"command_id" jsonschema:"Stable ID for this step"`
 			To       travel.Hex `json:"to" jsonschema:"Axial coordinates of an adjacent hex from get_overland"`
-		}) (world.TravelReceipt, error) {
+		}) (mcpTravelReceipt, error) {
 			out, err := s.moveOverland(ctx, world.TravelMove{
 				Scope: mcpScope(caller, in.Session), Revision: in.Revision, CommandID: in.OrderID, To: in.To,
 			})
-			return out, mcpTravelError(err)
+			return projectTravelReceipt(out), mcpTravelError(err)
 		})
 }
 

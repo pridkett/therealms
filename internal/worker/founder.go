@@ -70,6 +70,10 @@ func (s *store) orderFounder(ctx context.Context, request world.FounderOrder) (w
 				}
 				offers = []founder.TownOffer{town}
 			}
+			// Generate MCP rolls only for new orders, after the replay check.
+			if request.ControllerGrant != "" {
+				prepareRosterOrder(&request.Order, current)
+			}
 			next, err := founder.ApplySurveyed(current, request.Order, offers)
 			if err != nil {
 				return world.FounderReceipt{}, err

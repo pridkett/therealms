@@ -79,10 +79,10 @@ func TestSignatureTannerySharesVisibleFallAndRiseAcrossClients(t *testing.T) {
 	var mcp world.Scope
 	callRulerMCP(t, ctx, bridge, "start_session", map[string]any{"ruler_id": ruler.ID}, &mcp, false)
 	options := map[string]any{"site": expedition.TannerySite, "session_id": mcp.SessionID}
-	var observed world.WestgateScene
+	var observed mcpScene
 	callRulerMCP(t, ctx, bridge, "get_scene", options, &observed, false)
 	payload, err := json.Marshal(observed)
-	if err != nil || !reflect.DeepEqual(fall.Scene, observed) || strings.Contains(string(payload), "revival_round") ||
+	if err != nil || !reflect.DeepEqual(projectScene(fall.Scene), observed) || strings.Contains(string(payload), "revival_round") ||
 		slices.Contains(observed.Initiative, "vat-troll") {
 		t.Fatalf("the fallen creature must have no pending trigger in either view: %+v, %v", observed.Initiative, err)
 	}
@@ -97,7 +97,7 @@ func TestSignatureTannerySharesVisibleFallAndRiseAcrossClients(t *testing.T) {
 	stop()
 	client, _, ctx = runTimedWorld(t, config)
 	bridge = connectRulerMCP(t, ctx, config.Socket, caller)
-	var rise world.WestgateReceipt
+	var rise mcpReceipt
 	for i := 0; i < 3; i++ {
 		callRulerMCP(t, ctx, bridge, "act", map[string]any{
 			"site": expedition.TannerySite, "session_id": mcp.SessionID, "expected_revision": observed.Revision,
@@ -124,7 +124,7 @@ func TestSignatureTannerySharesVisibleFallAndRiseAcrossClients(t *testing.T) {
 		t.Fatal(err)
 	}
 	resumed, err := client.Signature(ctx, world.SiteScope{Scope: scope, Site: expedition.TannerySite})
-	if err != nil || !reflect.DeepEqual(rise.Scene, resumed) {
+	if err != nil || !reflect.DeepEqual(rise.Scene, projectScene(resumed)) {
 		t.Fatalf("native reconnect diverged from the risen troll: %+v, %v", resumed.Recent, err)
 	}
 }

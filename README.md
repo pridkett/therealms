@@ -349,6 +349,22 @@ ID, revision and amount to retrieve its saved result. For overland travel,
 location revision and destination to `move_overland` to commit one step.
 End a session with `end_session`.
 
+`get_scene`, `get_duel`, `inspect_figure` and action receipts use the
+player's combat display. Figures report condition, roster readings and
+the active figure's defense. The weapon label replaces the internal
+`founder` record. Reports give company experience totals and recovered
+item names. These limits also apply when retrying an old command.
+Site records show recovered items and mission totals. Recruitment,
+instruction and equipment use their respective menu readings. When creating
+heroes, let the worker roll attributes. Use the current list's opaque IDs
+for mission offers, equipment and chest items. Refresh the list after a
+session change or worker restart before making a new selection. Retrying a
+committed order still uses its original arguments and command ID.
+
+`read_inbox` lists up to five subjects and unread markers per page.
+`read_message` returns the rendered body and requires play access because
+opening a notice marks it read.
+
 Choose a character's gender while creating their draft. Once the hero is saved,
 changes to gender go through the operator character editor.
 
