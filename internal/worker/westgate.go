@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/pridkett/therealms/internal/expedition"
@@ -300,9 +301,23 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 		})
 }
 
+// Check the site inside the command transaction, after receipt replay and
+// before comparing revisions that belong to different encounters.
+func encounterLocation(ctx context.Context, tx *sql.Tx, scope world.Scope, site string) (world.Location, error) {
+	from, err := loadLocation(ctx, tx, scope)
+	if err == nil && from.Interior != "" && from.Interior != site {
+		return world.Location{}, fmt.Errorf("%w: missing or wrong site. Use site %q for the active encounter", errInput, from.Interior)
+	}
+	return from, err
+}
+
 func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (world.WestgateReceipt, error) {
 	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req,
 		func(tx *sql.Tx, scope world.Scope) (world.WestgateReceipt, error) {
+			from, err := encounterLocation(ctx, tx, scope, world.WestgateSite)
+			if err != nil {
+				return world.WestgateReceipt{}, err
+			}
 			current, err := loadWestgate(ctx, tx, scope)
 			if err != nil {
 				return world.WestgateReceipt{}, err
@@ -338,10 +353,6 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			if next.Result != nil {
 				party := westgateContribution{scope: scope, awards: next.Result.Awards}
 				if err := s.settleWestgateMission(ctx, tx, current.cycle, *next.Result, firstFreight, party); err != nil {
-					return world.WestgateReceipt{}, err
-				}
-				from, err := loadLocation(ctx, tx, scope)
-				if err != nil {
 					return world.WestgateReceipt{}, err
 				}
 				dest := travel.PumpHouse

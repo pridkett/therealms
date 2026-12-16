@@ -70,7 +70,7 @@ func TestWestgateLastDungeonMoveStartsBattleAndDoesNotCamp(t *testing.T) {
 		t.Fatalf("MCP dungeon movement preview = %+v", quote)
 	}
 	order := map[string]any{
-		"session_id": control.SessionID, "expected_revision": entry.Scene.Revision, "command_id": "last-move",
+		"session_id": control.SessionID, "expected_revision": entry.Scene.Revision, "full_scene": true, "command_id": "last-move",
 		"order": expedition.Command{Kind: expedition.Move, At: at},
 	}
 	var contact, again mcpReceipt

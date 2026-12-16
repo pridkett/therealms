@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 const (
@@ -55,6 +56,11 @@ const (
 	Confirm          Action = "confirm"
 )
 
+var actions = []Action{
+	ChooseTown, BeginHero, UpdateDraft, RollAttributes, SaveHero,
+	CancelDraft, RemoveHero, Reorder, ChangeAppearance, Confirm,
+}
+
 type Command struct {
 	Kind       Action      `json:"kind"`
 	TownID     string      `json:"town_id,omitempty"`
@@ -73,6 +79,13 @@ func Apply(state State, command Command) (State, error) {
 
 // ApplySurveyed applies a founder command using the worker's current town survey.
 func ApplySurveyed(state State, command Command, offers []TownOffer) (State, error) {
+	if !slices.Contains(actions, command.Kind) {
+		var kinds []string
+		for _, action := range actions {
+			kinds = append(kinds, string(action))
+		}
+		return state, invalid("unknown founder action. Choose one of " + strings.Join(kinds, ", "))
+	}
 	if state.Confirmed && command.Kind != Reorder && command.Kind != ChangeAppearance {
 		return state, ErrFoundingComplete
 	}
@@ -91,7 +104,13 @@ func ApplySurveyed(state State, command Command, offers []TownOffer) (State, err
 	case RollAttributes:
 		next, err = rollDraft(state, command.Seed)
 	case SaveHero:
-		next, err = saveHero(state)
+		next = state
+		if command.Draft != nil {
+			next, err = updateDraft(state, command.Draft)
+		}
+		if err == nil {
+			next, err = saveHero(next)
+		}
 	case CancelDraft:
 		state.Pending = nil
 		next = state
@@ -110,8 +129,6 @@ func ApplySurveyed(state State, command Command, offers []TownOffer) (State, err
 		}
 		state.Confirmed = true
 		next = state
-	default:
-		err = invalid("unknown founder action")
 	}
 	if err != nil {
 		return state, err

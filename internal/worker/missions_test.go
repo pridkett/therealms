@@ -25,6 +25,20 @@ func TestMissionBoardFollowsPhysicalRescueAndKeepsAcceptedTermsReplayable(t *tes
 		}
 		return board
 	}
+	sawyerQuests := func(scope world.Scope) []string {
+		t.Helper()
+		people, err := f.store.people(f.ctx, scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, person := range people.People {
+			if person.ID == sawyer {
+				return person.Quests
+			}
+		}
+		t.Fatal("missing sawyer")
+		return nil
+	}
 	first := readBoard(reader)
 	other := readBoard(stranger)
 	if len(first.Offers) != 2 || !reflect.DeepEqual(first, other) ||
@@ -33,6 +47,15 @@ func TestMissionBoardFollowsPhysicalRescueAndKeepsAcceptedTermsReplayable(t *tes
 	}
 	if got := f.number("SELECT COUNT(*) FROM westgate_pursuits"); got != 0 {
 		t.Fatalf("reading a rumor started %d pursuits", got)
+	}
+	if got := sawyerQuests(finisher); !slices.Equal(got, []string{first.Offers[0].Title}) {
+		t.Fatalf("initial sawyer quests = %v", got)
+	}
+	// Keep Edda in the contact list after leaving town.
+	if _, err := f.store.converse(f.ctx, world.ConversationOrder{Scope: finisher, Conversation: world.Conversation{
+		CommandID: "meet-sawyer", NPC: sawyer, Action: "greet",
+	}}); err != nil {
+		t.Fatal(err)
 	}
 	accept := world.MissionPursuit{Scope: reader, CommandID: "accept-rescue", OfferID: first.Offers[0].ID}
 	accepted, err := f.store.pursueMission(f.ctx, accept)
@@ -50,9 +73,15 @@ func TestMissionBoardFollowsPhysicalRescueAndKeepsAcceptedTermsReplayable(t *tes
 		t.Fatalf("discovering before a rumor changed the reward: %+v", result.Result)
 	}
 	updated := readBoard(stranger)
+	if got := sawyerQuests(finisher); len(got) != 0 {
+		t.Fatalf("sawyer still offers completed work: %v", got)
+	}
 	if len(updated.Offers) != 2 || updated.Offers[0].ID != "westgate-relief-v1-1" ||
 		updated.Offers[1].ID != first.Offers[1].ID || updated.Offers[0].Reward != first.Offers[0].Reward {
 		t.Fatalf("rescue did not replace only its shared objective: %+v", updated.Offers)
+	}
+	if got := sawyerQuests(stranger); !slices.Equal(got, []string{updated.Offers[0].Title}) {
+		t.Fatalf("sawyer did not update to the relief crew: %v", got)
 	}
 	if replay, err := f.store.pursueMission(f.ctx, accept); err != nil || !reflect.DeepEqual(replay, accepted) {
 		t.Fatalf("replayed acceptance lost its published terms: %+v, %v", replay, err)

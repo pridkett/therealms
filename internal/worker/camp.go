@@ -13,7 +13,6 @@ import (
 	"github.com/pridkett/therealms/internal/camp"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
-	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
 
@@ -126,7 +125,15 @@ func loadCampGround(ctx context.Context, tx *sql.Tx, scope world.Scope) (campGro
 				}
 			}
 		}
-	case location.Interior == "" && location.Hex.At == travel.Home:
+	default:
+		ground.reason = "At your home town or a safe pump house campsite, use camp_order with action begin."
+		if location.Interior != "" {
+			return ground, nil
+		}
+		home, err := settledAt(ctx, tx, scope)
+		if err != nil || location.Hex.At != home {
+			return ground, err
+		}
 		company, err := founder.Load(ctx, tx, founderRuler(scope))
 		if err != nil {
 			return ground, err
@@ -142,8 +149,6 @@ func loadCampGround(ctx context.Context, tx *sql.Tx, scope world.Scope) (campGro
 			}
 		}
 		ground.site, ground.reason = camp.Inn, "The company is under the inn's protection."
-	default:
-		ground.reason = "Use the home inn or find a spot to camp in the pump house."
 	}
 	if ground.site != "" && !slices.ContainsFunc(ground.party, func(m camp.Member) bool { return m.HP > 0 }) {
 		ground.site, ground.reason = "", "A conscious adventurer must make camp."
@@ -163,6 +168,9 @@ func (saved savedCamp) view(ground campGround) world.CampView {
 		Revision: saved.revision, Site: saved.Site, Phase: saved.State.Phase, Reason: ground.reason,
 		Risk: saved.Site.Risk(), Elapsed: saved.State.Elapsed, Party: ground.party,
 		Plans: saved.State.Plans, Last: saved.State.Last,
+	}
+	if view.Site == camp.Inn && view.Phase == camp.Ready {
+		view.Reason = "At your home inn, use camp_order with action begin to rest."
 	}
 	if view.Phase == camp.Resting || view.Phase == camp.Paused {
 		view.Next = camp.NextStep(ground.party, view.Plans)

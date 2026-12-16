@@ -16,7 +16,7 @@ type mcpSceneInput struct {
 
 type mcpSiteInput struct {
 	mcpSessionInput
-	Site string `json:"site,omitempty" jsonschema:"westgate-pump-house, drowned-orchard, roadside-ambush or a signature site ID such as cinder-tannery; defaults to Westgate"`
+	Site string `json:"site,omitempty" jsonschema:"westgate-pump-house, drowned-orchard, roadside-ambush or a signature site ID such as cinder-tannery; required outside Westgate, including during a roadside ambush"`
 }
 
 func supportedEncounterSite(site string) bool {
@@ -131,15 +131,16 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			})
 			return preview, mcpExpeditionError(err)
 		})
-	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
+	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Returns events and the updated encounter without map tiles or repeated history. Set full_scene or use get_scene for the full map. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSceneInput
 			CommandID    string             `json:"command_id" jsonschema:"Stable ID for this command"`
+			FullScene    bool               `json:"full_scene,omitempty" jsonschema:"Include map tiles and recent event history in the receipt"`
 			SiteRevision *int64             `json:"expected_site_revision,omitempty" jsonschema:"Shared site revision from get_scene"`
 			Order        expedition.Command `json:"order" jsonschema:"Typed order from the current scene including actor and any target"`
 		}) (mcpReceipt, error) {
 			if !supportedEncounterSite(in.Site) {
-				return mcpReceipt{}, mcpExpeditionError(errInput)
+				return mcpReceipt{}, doormcp.Refuse("Wrong site. Use the active encounter site from get_overland.")
 			}
 			order := s.orderWestgate
 			if in.Site == world.OrchardSite {
@@ -150,6 +151,10 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			receipt, err := order(ctx, world.WestgateOrder{
 				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), CommandID: in.CommandID, Revision: in.Revision, SiteRevision: in.SiteRevision, Order: in.Order,
 			})
+			// Leave the stored receipt intact for native clients and replays.
+			if !in.FullScene {
+				receipt.Scene.Tiles, receipt.Scene.Recent = nil, nil
+			}
 			return projectReceipt(receipt), mcpExpeditionError(err)
 		})
 }

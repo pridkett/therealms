@@ -235,6 +235,31 @@ func connectRulerMCP(t *testing.T, ctx context.Context, path string, caller door
 	return session
 }
 
+func requireToolRefusal(t *testing.T, ctx context.Context, agent *mcp.ClientSession, tool string, args map[string]any, want string) {
+	t.Helper()
+	reply, err := agent.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
+	if err != nil || !reply.IsError || len(reply.Content) == 0 {
+		t.Fatalf("%s = %+v, %v", tool, reply, err)
+	}
+	if msg, ok := reply.Content[0].(*mcp.TextContent); !ok || !strings.Contains(msg.Text, want) {
+		t.Fatalf("%s refusal = %+v, want %q", tool, reply.Content[0], want)
+	}
+}
+
+func toolInputSchema(t *testing.T, ctx context.Context, agent *mcp.ClientSession, name string) string {
+	t.Helper()
+	for tool, err := range agent.Tools(ctx, nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tool.Name == name {
+			return string(encodeFixture(t, tool.InputSchema))
+		}
+	}
+	t.Fatalf("missing tool %s", name)
+	return ""
+}
+
 func callRulerMCP(t *testing.T, ctx context.Context, session *mcp.ClientSession, name string, args map[string]any, dst any, wantError bool) {
 	t.Helper()
 	reply, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})

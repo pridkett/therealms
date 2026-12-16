@@ -31,6 +31,12 @@ func TestRosterMCPRollAndDraftReplay(t *testing.T) {
 		callRulerMCP(t, ctx, agent, "founder_act", input, &result, false)
 		state = result.State
 	}
+	const kinds = "choose_town, begin_hero, update_draft, roll_attributes, save_hero, cancel_draft, remove_hero, reorder, change_appearance, confirm"
+	schema := toolInputSchema(t, ctx, agent, "founder_act")
+	if !strings.Contains(schema, kinds) {
+		t.Fatalf("missing founder actions in schema %s", schema)
+	}
+	requireToolRefusal(t, ctx, agent, "founder_act", order("unknown", rosterCommand{Kind: "start"}), kinds)
 	act(order("town", rosterCommand{Kind: founder.ChooseTown, TownID: "westgate-ford"}))
 	act(order("begin", rosterCommand{Kind: founder.BeginHero, Class: founder.Fighter}))
 	callRulerMCP(t, ctx, agent, "founder_act", order("bad", map[string]any{"kind": "roll_attributes", "seed": 5}), nil, true)
@@ -47,6 +53,21 @@ func TestRosterMCPRollAndDraftReplay(t *testing.T) {
 	if len(state.Heroes) != 1 || state.Heroes[0].Name != "Wren" || state.Heroes[0].ID == "" {
 		t.Fatal(state)
 	}
+
+	act(order("second", rosterCommand{Kind: founder.BeginHero, Class: founder.Fighter}))
+	draft := *state.Pending
+	draft.Name, draft.Gender = "", founder.Male
+	callRulerMCP(t, ctx, agent, "founder_act", order("invalid", rosterCommand{Kind: founder.SaveHero, Draft: &draft}), nil, true)
+	draft.Name = "Reed"
+	save := order("inline", rosterCommand{Kind: founder.SaveHero, Draft: &draft})
+	act(save)
+	act(save)
+	if state.Pending != nil || len(state.Heroes) != 2 || state.Heroes[1].Name != draft.Name || state.Heroes[1].Gender != draft.Gender {
+		t.Fatalf("inline draft was not saved exactly once: %+v", state)
+	}
+	act(order("reopen", rosterCommand{Kind: founder.BeginHero, HeroID: state.Heroes[1].ID}))
+	state.Pending.Gender = founder.Female
+	requireToolRefusal(t, ctx, agent, "founder_act", order("locked", rosterCommand{Kind: founder.SaveHero, Draft: state.Pending}), "only an operator")
 }
 
 func TestRosterMCPViews(t *testing.T) {

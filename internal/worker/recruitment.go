@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/travel"
@@ -139,6 +140,15 @@ func (s *store) loadRecruitment(ctx context.Context, tx *sql.Tx, scope world.Sco
 		if err := json.Unmarshal(data, &out.view.Offer); err != nil {
 			return recruitmentState{}, err
 		}
+		// A company can hire a namesake elsewhere while this offer waits.
+		offer := out.view.Offer
+		if name := recruitName(offer.Hero.Name, company.Heroes); name != offer.Hero.Name {
+			offer.Hero.Name = name
+			offer.Revision++
+			if err := saveRecruitOffer(ctx, tx, scope, venue, *offer, false); err != nil {
+				return recruitmentState{}, err
+			}
+		}
 	}
 	return out, nil
 }
@@ -161,12 +171,22 @@ func wanderingVenue(ctx context.Context, tx *sql.Tx, scope world.Scope, at trave
 	return venue, seed, nil
 }
 
+func recruitName(preferred string, heroes []founder.Hero) string {
+	for _, name := range []string{preferred, "Brin", "Nessa", "Hale", "Aisla", "Tern", "Rowan"} {
+		if !slices.ContainsFunc(heroes, func(h founder.Hero) bool { return strings.EqualFold(h.Name, name) }) {
+			return name
+		}
+	}
+	// Only companies with fewer than six heroes can recruit.
+	return preferred
+}
+
 func (s *store) makeWanderingRecruit(company founder.State, median, ceiling int, seed uint64) (world.RecruitOffer, error) {
 	options := founder.Classes()
 	class := options[int(seed%uint64(len(options)))].ID
 	level := min(ceiling, max(1, median+int((seed>>32)%3)-1))
 	names := []string{"Brin", "Nessa", "Hale", "Aisla", "Tern"}
-	hero, err := founder.NewRecruit(class, rand.Text(), names[(seed>>8)%uint64(len(names))], company.Town.ID, level)
+	hero, err := founder.NewRecruit(class, rand.Text(), recruitName(names[(seed>>8)%uint64(len(names))], company.Heroes), company.Town.ID, level)
 	if err != nil {
 		return world.RecruitOffer{}, err
 	}
@@ -208,6 +228,19 @@ func (s *store) recruitmentView(ctx context.Context, scope world.Scope) (world.R
 func (s *store) orderRecruit(ctx context.Context, req world.RecruitOrder) (world.RecruitReceipt, error) {
 	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req,
 		func(tx *sql.Tx, scope world.Scope) (world.RecruitReceipt, error) {
+			switch req.Action {
+			case "hire", "reroll", "pass", "dismiss":
+				if strings.TrimSpace(req.HeroID) == "" {
+					return world.RecruitReceipt{}, fmt.Errorf("%w: hero_id is required for %s", errInput, req.Action)
+				}
+				if req.Action != "dismiss" && req.OfferRevision == 0 {
+					return world.RecruitReceipt{}, fmt.Errorf("%w: expected_offer_revision is required for %s", errInput, req.Action)
+				}
+			case "request":
+				if req.Class == "" {
+					return world.RecruitReceipt{}, fmt.Errorf("%w: class is required for request", errInput)
+				}
+			}
 			if err := ensureCourtRosterFree(ctx, tx, scope); err != nil {
 				return world.RecruitReceipt{}, err
 			}
@@ -248,7 +281,7 @@ func (s *store) applyRecruitOrder(ctx context.Context, tx *sql.Tx, scope world.S
 			return err
 		}
 		median, _, _ := founder.RecruitLevels(company.Heroes)
-		hero, err := founder.NewRecruit(req.Class, rand.Text(), draft.Name, company.Town.ID, max(1, min(median, current.view.Ceiling)))
+		hero, err := founder.NewRecruit(req.Class, rand.Text(), recruitName(draft.Name, company.Heroes), company.Town.ID, max(1, min(median, current.view.Ceiling)))
 		if err != nil {
 			return err
 		}

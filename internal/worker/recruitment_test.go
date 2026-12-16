@@ -14,6 +14,43 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
+func TestRecruitOrderDistinguishesMissingFieldsAndAvoidsNamesakes(t *testing.T) {
+	config := testConfig(t)
+	client, _, ctx := runTimedWorld(t, config)
+	caller := doormcp.Caller{BoardID: "board", PlayerID: 51, World: config.WorldID, Grant: "applicants", Play: true}
+	ruler, scope := foundRecruitTown(t, ctx, client, mcpOwner(caller), "Mara", "westgate-ford", 1)
+	view := readRecruitment(t, ctx, client, scope)
+	view = orderRecruitment(t, ctx, client, scope, view, "fighter", "request", founder.Fighter).View
+	if view.Offer.Hero.Name == view.Company[0].Name {
+		t.Fatal("guild offered a namesake")
+	}
+	agent := connectRulerMCP(t, ctx, config.Socket, caller)
+	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &scope, false)
+	args := map[string]any{"session_id": scope.SessionID, "command_id": "accept", "expected_company_revision": view.Revision}
+	for _, action := range []string{"dismiss", "reroll", "pass", "hire"} {
+		args["action"] = action
+		requireToolRefusal(t, ctx, agent, "recruit_order", args, "hero_id is required")
+	}
+	args["hero_id"] = view.Offer.Hero.ID
+	requireToolRefusal(t, ctx, agent, "recruit_order", args, "expected_offer_revision is required")
+	args["expected_offer_revision"] = view.Offer.Revision + 1
+	requireToolRefusal(t, ctx, agent, "recruit_order", args, "offer has changed")
+	args["expected_offer_revision"] = view.Offer.Revision
+	var result recruitMCPReceipt
+	callRulerMCP(t, ctx, agent, "recruit_order", args, &result, false)
+	if len(result.View.Company) != 2 || result.View.Company[1].Name != view.Offer.Hero.Name {
+		t.Fatalf("unexpected hire: %+v", result.View)
+	}
+}
+
+func TestWildernessRecruitAvoidsCompanyNames(t *testing.T) {
+	company := founder.State{Town: &founder.Town{}, Heroes: []founder.Hero{{Name: "BRIN"}, {Name: "Nessa"}, {Name: "Hale"}, {Name: "Aisla"}, {Name: "Tern"}}}
+	offer, err := (&store{}).makeWanderingRecruit(company, 1, 1, 0)
+	if err != nil || offer.Hero.Name != "Rowan" {
+		t.Fatalf("wilderness recruit = %q, %v", offer.Hero.Name, err)
+	}
+}
+
 func TestTwoGuildsShareOneRerollBalanceAcrossControllerSwitchAndBoardReset(t *testing.T) {
 	config, clock := timedConfig(t, instant("2026-12-10T06:59:30Z"))
 	client, _, ctx := runTimedWorld(t, config)

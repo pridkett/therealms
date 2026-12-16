@@ -42,11 +42,11 @@ type rosterDraft struct {
 }
 
 type rosterCommand struct {
-	Kind       founder.Action    `json:"kind"`
+	Kind       founder.Action    `json:"kind" jsonschema:"choose_town, begin_hero, update_draft, roll_attributes, save_hero, cancel_draft, remove_hero, reorder, change_appearance, confirm"`
 	TownID     string            `json:"town_id,omitempty"`
 	HeroID     string            `json:"hero_id,omitempty"`
 	Class      founder.Class     `json:"class,omitempty"`
-	Draft      *rosterDraft      `json:"draft,omitempty"`
+	Draft      *rosterDraft      `json:"draft,omitempty" jsonschema:"Full pending draft for update_draft or save_hero. Omit on save_hero to save the current draft."`
 	Order      []string          `json:"order,omitempty"`
 	Appearance *rosterAppearance `json:"appearance,omitempty"`
 }
@@ -70,7 +70,7 @@ func prepareRosterOrder(c *founder.Command, current founder.State) {
 		var seed [8]byte
 		rand.Read(seed[:])
 		c.Seed = binary.LittleEndian.Uint64(seed[:])
-	case founder.UpdateDraft:
+	case founder.UpdateDraft, founder.SaveHero:
 		if c.Draft != nil && current.Pending != nil {
 			c.Draft.Appearance.Seed = current.Pending.Appearance.Seed
 		}

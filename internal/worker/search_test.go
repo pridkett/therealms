@@ -123,7 +123,7 @@ func TestInspectionTrapSharesDifficultyThroughRestartAndDifferentThieves(t *test
 	if reopened.Tiles[10][2].TrapDifficulty != 15 {
 		t.Fatal("reconnect lost the first thief's change")
 	}
-	request := map[string]any{"session_id": scope.SessionID, "command_id": "second-thief-miss",
+	request := map[string]any{"session_id": scope.SessionID, "command_id": "second-thief-miss", "full_scene": true,
 		"expected_revision": reopened.Revision, "expected_site_revision": reopened.SiteRevision,
 		"order": action(reopened, thieves[1])}
 	var second, repeated world.WestgateReceipt

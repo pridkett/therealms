@@ -3,6 +3,7 @@ package caravan
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -83,7 +84,7 @@ type Wagon struct {
 	Phase         Phase           `json:"phase"`
 	Path          []travel.Hex    `json:"route,omitempty"`
 	Step          int             `json:"route_step,omitempty"`
-	Next          time.Time       `json:"next_crossing,omitempty"`
+	Next          time.Time       `json:"next_crossing,omitzero"`
 	Cargo         Cargo           `json:"manifest"`
 	Sale          string          `json:"sale_id,omitempty"`
 	AutoReturn    bool            `json:"return_after_delivery,omitempty"`
@@ -99,14 +100,40 @@ func (w Wagon) Ready(at travel.Hex) bool {
 	return w.Battle == "" && w.Next.IsZero() && w.Cargo.Units == 0 && w.Voyage == nil && w.SeizedFreight == (town.Goods{}) && w.At == at && w.Phase == Available
 }
 
-func (w *Wagon) Dispatch(phase Phase, path []travel.Hex, now time.Time, region frontier.Region) error {
-	if len(path) < 2 || len(path) > MaxPathHexes || path[0] != w.At {
-		return ErrRoute
+// ValidateRoute checks a path before dispatch or reservation. A nil known
+// set permits scouting, where the destination may still be unexplored.
+func ValidateRoute(region frontier.Region, from travel.Hex, path []travel.Hex, known map[travel.Hex]bool) error {
+	if len(path) == 0 {
+		return fmt.Errorf("%w: include the start (%d,%d) and at least one step", ErrRoute, from.Q, from.R)
 	}
-	for i := 1; i < len(path); i++ {
-		if !region.Adjacent(path[i-1], path[i]) {
-			return ErrRoute
+	if first := path[0]; first != from {
+		return fmt.Errorf("%w: starts at (%d,%d), expected (%d,%d)", ErrRoute, first.Q, first.R, from.Q, from.R)
+	}
+	if len(path) == 1 {
+		return fmt.Errorf("%w: missing a step after (%d,%d)", ErrRoute, from.Q, from.R)
+	}
+	if len(path) > MaxPathHexes {
+		at := path[MaxPathHexes]
+		return fmt.Errorf("%w: (%d,%d) exceeds the %d-hex limit", ErrRoute, at.Q, at.R, MaxPathHexes)
+	}
+	for _, at := range path[1:] {
+		if !slices.Contains(frontier.Neighborhood(from), at) {
+			return fmt.Errorf("%w: (%d,%d) is not adjacent to (%d,%d)", ErrRoute, at.Q, at.R, from.Q, from.R)
 		}
+		if known != nil && !known[at] {
+			return fmt.Errorf("%w: scout unexplored hex (%d,%d) first", ErrRoute, at.Q, at.R)
+		}
+		if !region.At(at).Passable {
+			return fmt.Errorf("%w: (%d,%d) is impassable", ErrRoute, at.Q, at.R)
+		}
+		from = at
+	}
+	return nil
+}
+
+func (w *Wagon) Dispatch(phase Phase, path []travel.Hex, now time.Time, region frontier.Region) error {
+	if err := ValidateRoute(region, w.At, path, nil); err != nil {
+		return err
 	}
 	w.Phase, w.Path, w.Step = phase, slices.Clone(path), 0
 	w.Next = now.Add(duration(region, path[0], path[1]))

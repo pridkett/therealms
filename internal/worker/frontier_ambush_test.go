@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/founder"
 	"github.com/pridkett/therealms/internal/frontier"
@@ -69,8 +70,9 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 	config := testConfig(t)
 	config.Seed = "143"
 	client, stop, ctx := runTimedWorld(t, config)
-	ref, scope := createWestgateFounder(t, ctx, client, config.WorldID)
-	buildWestgateCompany(t, ctx, client, scope, []founder.Class{founder.Fighter})
+	caller := doormcp.Caller{BoardID: "board", PlayerID: 52, World: config.WorldID, Grant: "ambush", Play: true}
+	ruler, scope := foundRecruitTown(t, ctx, client, mcpOwner(caller), "Millward", "westgate-ford", 1)
+	ref := world.RulerRef{WorldID: scope.WorldID, OwnerID: scope.OwnerID, RulerID: ruler.ID}
 	view, err := client.Travel(ctx, scope)
 	if err != nil {
 		t.Fatal(err)
@@ -113,6 +115,18 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 		len(move.View.Neighbors) != 0 || move.View.Remaining != view.Remaining-move.Cost {
 		t.Fatalf("ambush step = %+v, %v", move, err)
 	}
+	agent := connectRulerMCP(t, ctx, config.Socket, caller)
+	var active world.Scope
+	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &active, false)
+	args := map[string]any{"session_id": active.SessionID, "command_id": "wrong-site", "expected_revision": move.Ambush.Revision + 1, "order": expedition.Command{Kind: expedition.Retreat}}
+	requireToolRefusal(t, ctx, agent, "act", args, "missing or wrong site")
+	for _, site := range []string{world.WestgateSite, world.OrchardSite, "cinder-tannery"} {
+		args["site"] = site
+		requireToolRefusal(t, ctx, agent, "act", args, expedition.AmbushSite)
+	}
+	args["site"] = expedition.AmbushSite
+	requireToolRefusal(t, ctx, agent, "act", args, "encounter changed")
+	callRulerMCP(t, ctx, agent, "end_session", map[string]any{"session_id": active.SessionID}, nil, false)
 	stop()
 
 	client, _, ctx = runTimedWorld(t, config)

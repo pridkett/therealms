@@ -27,9 +27,9 @@ func (s *store) registerRecruitmentTools(server *doormcp.Server) {
 			CommandID     string        `json:"command_id"`
 			Action        string        `json:"action"`
 			Class         founder.Class `json:"class,omitempty"`
-			HeroID        string        `json:"hero_id,omitempty"`
+			HeroID        string        `json:"hero_id,omitempty" jsonschema:"Offer hero ID for hire, reroll or pass. Company hero ID for dismiss."`
 			Revision      int64         `json:"expected_company_revision"`
-			OfferRevision int64         `json:"expected_offer_revision,omitempty"`
+			OfferRevision int64         `json:"expected_offer_revision,omitempty" jsonschema:"Required for hire, reroll and pass."`
 		}) (recruitMCPReceipt, error) {
 			receipt, err := s.orderRecruit(ctx, world.RecruitOrder{
 				Scope: mcpScope(caller, input.Session), CommandID: input.CommandID, Action: input.Action,

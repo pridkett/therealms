@@ -197,6 +197,10 @@ func orchardArrival(state expedition.State) expedition.Event {
 func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (world.WestgateReceipt, error) {
 	line := s.orchardLine(ctx, req)
 	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req, func(tx *sql.Tx, scope world.Scope) (world.WestgateReceipt, error) {
+		from, err := encounterLocation(ctx, tx, scope, world.OrchardSite)
+		if err != nil {
+			return world.WestgateReceipt{}, err
+		}
 		current, err := loadOrchard(ctx, tx, scope)
 		if err != nil {
 			return world.WestgateReceipt{}, err
@@ -252,10 +256,6 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 				if err != nil {
 					return world.WestgateReceipt{}, err
 				}
-			}
-			from, err := loadLocation(ctx, tx, scope)
-			if err != nil {
-				return world.WestgateReceipt{}, err
 			}
 			to := expedition.OrchardGrounds
 			if next.Result.Reprieved != "" {

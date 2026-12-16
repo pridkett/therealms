@@ -153,11 +153,11 @@ func (s *store) startSignature(ctx context.Context, req world.WestgateStart) (wo
 
 func (s *store) orderSignature(ctx context.Context, req world.WestgateOrder) (world.WestgateReceipt, error) {
 	return commitGameCommand(ctx, s, req.Scope, req.CommandID, req, func(tx *sql.Tx, scope world.Scope) (world.WestgateReceipt, error) {
-		current, err := signatureAtRevision(ctx, tx, scope, req.Site, req.Revision)
+		from, err := encounterLocation(ctx, tx, scope, req.Site)
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
-		from, err := loadLocation(ctx, tx, scope)
+		current, err := signatureAtRevision(ctx, tx, scope, req.Site, req.Revision)
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}

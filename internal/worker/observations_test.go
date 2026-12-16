@@ -58,7 +58,7 @@ func TestWestgateObservedMapAndCursorSurviveReconnect(t *testing.T) {
 		}
 		var result mcpReceipt
 		callRulerMCP(t, ctx, agent, "act", map[string]any{
-			"session_id": scoped.SessionID, "expected_revision": view.Revision, "command_id": id, "order": view.Actions[index],
+			"session_id": scoped.SessionID, "expected_revision": view.Revision, "command_id": id, "full_scene": true, "order": view.Actions[index],
 		}, &result, false)
 		view = result.Scene
 		return result
@@ -161,7 +161,7 @@ func TestObservationDoorHidesAndRemembersFeaturesThroughHandoff(t *testing.T) {
 	}
 	var checkpoint world.ObservedEvents
 	callRulerMCP(t, ctx, agent, "read_events", query, &checkpoint, false)
-	request := map[string]any{"session_id": scope.SessionID, "command_id": "open-inspection-door",
+	request := map[string]any{"session_id": scope.SessionID, "full_scene": true, "command_id": "open-inspection-door",
 		"expected_revision": view.Revision, "order": feature.Actions[0]}
 	callRulerMCP(t, ctx, agent, "act", request, &observed, false)
 	if tile(observed.Scene, rack).Object != expedition.InspectionRackID || !tile(observed.Scene, door).Passable ||
@@ -170,7 +170,7 @@ func TestObservationDoorHidesAndRemembersFeaturesThroughHandoff(t *testing.T) {
 			tile(observed.Scene, door), tile(observed.Scene, rack), observed.Scene.Remaining)
 	}
 	for i, at := range []expedition.Point{{X: 3, Y: 8}, {X: 3, Y: 7}} {
-		request = map[string]any{"session_id": scope.SessionID, "command_id": fmt.Sprintf("leave-rack-%d", i),
+		request = map[string]any{"session_id": scope.SessionID, "full_scene": true, "command_id": fmt.Sprintf("leave-rack-%d", i),
 			"expected_revision": observed.Scene.Revision, "order": expedition.Command{Kind: expedition.Move, At: at}}
 		observed = mcpReceipt{}
 		callRulerMCP(t, ctx, agent, "act", request, &observed, false)

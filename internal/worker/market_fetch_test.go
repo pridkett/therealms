@@ -3,7 +3,9 @@ package worker
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,10 +42,16 @@ func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
 	if view.Markets[0].Journey != 216*time.Hour {
 		t.Fatalf("eighteen road hexes should take nine days, got %v", view.Markets[0].Journey)
 	}
+	if raw := string(encodeFixture(t, wagon)); strings.Contains(raw, "estimated_arrival") || strings.Contains(raw, "next_crossing") {
+		t.Errorf("idle wagon has travel times: %s", raw)
+	}
 	order := world.TradeCommand{Directive: "market_buy", Site: world.OldMarchMarket, Wagon: wagon.ID,
 		Cargo: caravan.Cargo{Good: "timber", Units: 3}, Price: 3}
 	sent := tradeOrder(t, ctx, client, scope, "fetch-timber", order)
 	out := sent.View.Wagons[0]
+	if out.ETA.IsZero() || out.Next.IsZero() {
+		t.Error("moving wagon lost its travel times")
+	}
 	if out.Phase != caravan.Fetching || out.Cargo.Units != 0 || out.Destination != "Old March Market" ||
 		sent.View.Markets[0].Stock.Timber != 9 || getTown(t, ctx, client, scope).State.Stores.Gold != 31 {
 		t.Fatalf("a home order did not reserve and send an empty wagon: %+v, %+v", out, sent.View.Markets[0])
@@ -62,6 +70,8 @@ func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
 
 	// A recalled fetch puts everything back where it was.
 	order.Cargo.Units = 2
+	// Older clients specify the loaded leg from the market to town.
+	order.Path = loading.Path
 	recalled := tradeOrder(t, ctx, client, scope, "fetch-then-recall", order)
 	clock.Add(int64(18 * time.Hour))
 	tradeOrder(t, ctx, client, scope, "recall-fetch", world.TradeCommand{Directive: "return", Wagon: wagon.ID})
@@ -75,6 +85,57 @@ func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
 	if i < 0 || back.Offers[i].State != caravan.Refunded {
 		t.Fatalf("the recalled order was not refunded: %+v", back.Offers)
 	}
+	agent := connectRulerMCP(t, ctx, config.Socket, caller)
+	var active world.Scope
+	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &active, false)
+	schema := toolInputSchema(t, ctx, agent, "route_order")
+	if !strings.Contains(schema, "home to market") || !strings.Contains(schema, "eligible_frontier") {
+		t.Fatal("route_order must explain route direction and primary settlement hex")
+	}
+	args := map[string]any{"session_id": active.SessionID, "command_id": "bad-route"}
+	order.Path = []travel.Hex{view.Home, travel.PumpHouse, frontier.Market}
+	args["order"] = order
+	requireToolRefusal(t, ctx, agent, "route_order", args, "(3,0) is not adjacent")
+	order.Path = out.Path
+	args["command_id"], args["order"] = "buy-from-home", order
+	var receipt world.TradeReceipt
+	callRulerMCP(t, ctx, agent, "route_order", args, &receipt, false)
+	if got := receipt.View.Wagons[0]; got.Phase != caravan.Fetching || !slices.Equal(got.Path, order.Path) ||
+		receipt.View.Markets[0].Stock.Timber != 7 {
+		t.Fatalf("explicit route failed to reserve exactly one purchase: %+v", got)
+	}
+	if sale := receipt.View.Offers[len(receipt.View.Offers)-1]; !slices.Equal(sale.Route, caravan.ReturnRoute(order.Path, len(order.Path)-1)) {
+		t.Fatalf("wagon will not retrace the route home: %v", sale.Route)
+	}
+}
+
+func TestKnownMarketRequiresAConnectedRoute(t *testing.T) {
+	f := newWestgateMissionFixture(t)
+	scope := f.ruler("Tamsin", 71)
+	f.tx(func(tx *sql.Tx) error {
+		// Knowing a market's location is distinct from knowing a road to it.
+		if err := recordExploration(f.ctx, tx, scope, frontier.Market); err != nil {
+			return err
+		}
+		region, err := loadRegion(f.ctx, tx, scope.WorldID)
+		if err != nil {
+			return err
+		}
+		check := func(path []travel.Hex, want string) {
+			t.Helper()
+			_, err := knownTradeRoute(f.ctx, tx, scope, region, travel.Home, frontier.Market, path)
+			if !errors.Is(err, caravan.ErrRoute) || !strings.Contains(err.Error(), want) {
+				t.Fatalf("route %v gave %v, want %q", path, err, want)
+			}
+		}
+		check(nil, "no known passable path from (0,0) to (18,-4)")
+		if err := recordExploration(f.ctx, tx, scope, travel.Home); err != nil {
+			return err
+		}
+		check([]travel.Hex{travel.Home, {Q: 1}, {Q: 2}, travel.PumpHouse}, "unexplored hex (2,0)")
+		check([]travel.Hex{travel.Home, {Q: 1}}, "ends at (1,0), expected (18,-4)")
+		return nil
+	})
 }
 
 func TestMarchMarketHubsTradeOnceKnown(t *testing.T) {
