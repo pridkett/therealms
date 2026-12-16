@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -35,10 +36,11 @@ const rulerMigration = `
 `
 
 var (
-	errRosterLimit  = errors.New("ruler creation limit reached")
-	errNoRuler      = errors.New("create a ruler before starting a session")
-	errSelectRuler  = errors.New("select a ruler from the authorized roster")
-	errCreateReplay = errors.New("creation request ID was already used with a different ruler name")
+	errRulerDisabled = errors.New("ruler creation is disabled for this account (limit 0). Ask the SysOp to raise the limit")
+	errRosterLimit   = errors.New("this account has reached its ruler limit")
+	errNoRuler       = errors.New("create a ruler before starting a session")
+	errSelectRuler   = errors.New("select a ruler from the authorized roster")
+	errCreateReplay  = errors.New("creation request ID was already used with a different ruler name")
 )
 
 func (s *store) checkOwner(owner world.OwnerRef) error {
@@ -102,6 +104,12 @@ func (s *store) listRulers(ctx context.Context, query world.RulerQuery) (world.R
 	}
 	if err := rows.Err(); err != nil {
 		return world.RulerPage{}, err
+	}
+	if err := checkRulerCapacity(ctx, tx, query.OwnerRef); err != nil {
+		if !isRulerCapacityError(err) {
+			return world.RulerPage{}, err
+		}
+		page.CreationBlockedReason = err.Error()
 	}
 	if query.IncludePreview {
 		for i := range page.Rulers {
@@ -169,25 +177,7 @@ func (s *store) createRuler(ctx context.Context, request world.CreateRuler) (wor
 	if !errors.Is(err, sql.ErrNoRows) {
 		return world.Ruler{}, err
 	}
-	var maximum sql.NullInt64
-	err = tx.QueryRowContext(ctx, `
-		SELECT maximum FROM ruler_limits WHERE world_id = ? AND owner_id IN (?, '')
-		ORDER BY CASE WHEN owner_id = ? THEN 0 ELSE 1 END LIMIT 1`,
-		request.WorldID, request.OwnerID, request.OwnerID).Scan(&maximum)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return world.Ruler{}, err
-	}
-	if maximum.Valid {
-		var count int64
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM rulers WHERE world_id = ? AND owner_id = ?`,
-			request.WorldID, request.OwnerID).Scan(&count); err != nil {
-			return world.Ruler{}, err
-		}
-		if count >= maximum.Int64 {
-			return world.Ruler{}, errRosterLimit
-		}
-	}
-	if err := checkRealmCapacity(ctx, tx, request.OwnerRef); err != nil {
+	if err := checkRulerCapacity(ctx, tx, request.OwnerRef); err != nil {
 		return world.Ruler{}, err
 	}
 	ruler = world.Ruler{ID: "ruler:" + rand.Text(), Name: name}
@@ -197,6 +187,36 @@ func (s *store) createRuler(ctx context.Context, request world.CreateRuler) (wor
 		return world.Ruler{}, err
 	}
 	return ruler, tx.Commit()
+}
+
+func isRulerCapacityError(err error) bool {
+	return errors.Is(err, errRulerDisabled) || errors.Is(err, errRosterLimit) || errors.Is(err, errRealmFull)
+}
+
+// Listing previews the same policy that creation checks after resolving retries.
+func checkRulerCapacity(ctx context.Context, tx *sql.Tx, owner world.OwnerRef) error {
+	var maximum sql.NullInt64
+	err := tx.QueryRowContext(ctx, `
+		SELECT maximum FROM ruler_limits WHERE world_id = ? AND owner_id IN (?, '')
+		ORDER BY CASE WHEN owner_id = ? THEN 0 ELSE 1 END LIMIT 1`,
+		owner.WorldID, owner.OwnerID, owner.OwnerID).Scan(&maximum)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if maximum.Valid {
+		if maximum.Int64 == 0 {
+			return errRulerDisabled
+		}
+		var count int64
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM rulers WHERE world_id = ? AND owner_id = ?`,
+			owner.WorldID, owner.OwnerID).Scan(&count); err != nil {
+			return err
+		}
+		if count >= maximum.Int64 {
+			return fmt.Errorf("%w of %d", errRosterLimit, maximum.Int64)
+		}
+	}
+	return checkRealmCapacity(ctx, tx, owner)
 }
 
 func validRulerName(name string) bool {

@@ -398,7 +398,7 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusServiceUnavailable, "realm_unavailable", err.Error()
 		case errors.Is(err, errRealmFull):
 			status, code, message = http.StatusConflict, "realm_full", err.Error()
-		case errors.Is(err, errRosterLimit):
+		case errors.Is(err, errRosterLimit), errors.Is(err, errRulerDisabled):
 			status, code, message = http.StatusConflict, "ruler_limit", err.Error()
 		case errors.Is(err, errCreateReplay), errors.Is(err, errRealmCreateReplay):
 			status, code, message = http.StatusConflict, "creation_id_conflict", err.Error()

@@ -388,7 +388,11 @@ operator on the worker socket.
 
 Add `--board-id BOARD --player-id ACCOUNT` for an account override. Set
 `unlimited` to allow any number of rulers or `inherit` to remove an account
-override. A lowered limit applies to future creation.
+override. A limit of `0` blocks even the first ruler. A limit of `1` lets
+each account create one ruler. Lowering the limit preserves existing rulers.
+The separate world player limit controls how many distinct accounts can join.
+When either limit blocks creation, MCP `list_players` includes
+`creation_blocked_reason` even if the roster is empty.
 
 ## Private Messages and BBS delivery
 

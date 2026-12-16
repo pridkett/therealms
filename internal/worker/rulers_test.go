@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -80,6 +81,65 @@ func TestRulerOwnershipAndControllerHandoff(t *testing.T) {
 	if err != nil || snapshot.RemainingMovement != 96 {
 		t.Fatalf("other owned ruler's balance = %+v, %v", snapshot, err)
 	}
+}
+
+func TestMCPFirstRulerLimits(t *testing.T) {
+	config := testConfig(t)
+	client, _, ctx := runTimedWorld(t, config)
+	caller := doormcp.Caller{BoardID: "board", PlayerID: 42, World: config.WorldID, Grant: "play", Play: true}
+	agent := connectRulerMCP(t, ctx, config.Socket, caller)
+	create := map[string]any{"name": "Wren", "request_id": "first"}
+	setLimit := func(n int64) {
+		t.Helper()
+		if err := client.SetRulerLimit(ctx, world.RulerLimit{OwnerRef: world.OwnerRef{WorldID: config.WorldID}, Limit: &n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkBlocked := func(agent *mcp.ClientSession, count int, reason string, args map[string]any) {
+		t.Helper()
+		var page world.RulerPage
+		callRulerMCP(t, ctx, agent, "list_players", map[string]any{}, &page, false)
+		if len(page.Rulers) != count || !strings.Contains(page.CreationBlockedReason, reason) {
+			t.Errorf("roster = %+v, want %d rulers and reason containing %q", page, count, reason)
+		}
+		reply, err := agent.CallTool(ctx, &mcp.CallToolParams{Name: "create_player", Arguments: args})
+		if err != nil || !reply.IsError || len(reply.Content) != 1 {
+			t.Fatalf("create_player = %+v, %v", reply, err)
+		}
+		if msg, ok := reply.Content[0].(*mcp.TextContent); !ok || msg.Text != page.CreationBlockedReason {
+			t.Errorf("creation refusal = %+v, want %q", reply.Content[0], page.CreationBlockedReason)
+		}
+	}
+
+	setLimit(0)
+	checkBlocked(agent, 0, "disabled", create)
+	setLimit(1)
+	var page world.RulerPage
+	callRulerMCP(t, ctx, agent, "list_players", map[string]any{}, &page, false)
+	if len(page.Rulers) != 0 || page.CreationBlockedReason != "" {
+		t.Fatalf("expected an open, empty roster, got %+v", page)
+	}
+	var ruler, replay world.Ruler
+	callRulerMCP(t, ctx, agent, "create_player", create, &ruler, false)
+	callRulerMCP(t, ctx, agent, "create_player", create, &replay, false)
+	if ruler.ID == "" || replay.ID != ruler.ID {
+		t.Fatalf("first ruler = %+v, replay = %+v", ruler, replay)
+	}
+	checkBlocked(agent, 1, "ruler limit of 1", map[string]any{"name": "Teal", "request_id": "second"})
+	var scope world.Scope
+	callRulerMCP(t, ctx, agent, "start_session", map[string]any{}, &scope, false)
+	if scope.RulerID != ruler.ID {
+		t.Fatalf("started %+v, want %s", scope, ruler.ID)
+	}
+
+	one := int64(1)
+	if err := client.UpdateRealm(ctx, world.UpdateRealm{ID: config.WorldID,
+		Settings: &world.RealmSettings{Name: "Westgate", PlayerLimit: &one}}); err != nil {
+		t.Fatal(err)
+	}
+	caller.PlayerID++
+	other := connectRulerMCP(t, ctx, config.Socket, caller)
+	checkBlocked(other, 0, "world", create)
 }
 
 func TestRulerLimitSerializesCreationAndAllowsOverrides(t *testing.T) {

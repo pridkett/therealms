@@ -24,7 +24,7 @@ type mcpSessionInput struct {
 func (s *store) playerMCP() http.Handler {
 	server := doormcp.NewGameServer("therealms", "0.1.0",
 		"List or create a ruler, then start a session to control that ruler.")
-	doormcp.AddTool(server, "list_players", "List the rulers this account owns.", false,
+	doormcp.AddTool(server, "list_players", "List this account's rulers. If creation_blocked_reason is present, new rulers cannot be added. Existing rulers can still play.", false,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			After string `json:"after,omitempty" jsonschema:"Continuation cursor from the previous page"`
 			Limit int    `json:"limit,omitempty" jsonschema:"Page size up to 100"`
@@ -108,7 +108,7 @@ func mcpGameError(err error) error {
 	switch {
 	case errors.Is(err, errNPCChanged), errors.Is(err, errInput), errors.Is(err, errCommandID), errors.Is(err, errNoRuler),
 		errors.Is(err, errTerminalController), errors.Is(err, errMCPController),
-		errors.Is(err, errSelectRuler), errors.Is(err, errRosterLimit), errors.Is(err, errCreateReplay),
+		errors.Is(err, errSelectRuler), isRulerCapacityError(err), errors.Is(err, errCreateReplay),
 		errors.Is(err, town.ErrRevision), errors.Is(err, town.ErrStock), errors.Is(err, town.ErrProject),
 		errors.Is(err, town.ErrReserve), errors.Is(err, town.ErrPriority), errors.Is(err, town.ErrUnfounded), errors.Is(err, errTownOccupied):
 		return doormcp.Refuse(err.Error())
