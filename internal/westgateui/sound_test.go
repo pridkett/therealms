@@ -3,6 +3,7 @@ package westgateui
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/pridkett/doorgames-common/door"
@@ -90,7 +91,9 @@ func TestEventsChooseCuesFromTheScore(t *testing.T) {
 	}
 	for i, c := range cases {
 		sound.play(int64(i+2), []expedition.Event{c.event})
-		if got := port.played[len(port.played)-1]; got != c.want {
+		// The player appends #N when it picks an alternate recording.
+		got, _, _ := strings.Cut(port.played[len(port.played)-1], "#")
+		if got != c.want {
 			t.Errorf("%s: cue %q, want %q", c.event.Kind, got, c.want)
 		}
 	}
