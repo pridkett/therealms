@@ -196,14 +196,14 @@ type mcpScene struct {
 	Round            int                      `json:"round"`
 	Approach         expedition.Approach      `json:"approach,omitempty"`
 	Actors           []mcpFigure              `json:"actors"`
-	Tiles            [][]expedition.Tile      `json:"tiles"`
+	Tiles            [][]expedition.Tile      `json:"tiles,omitempty"`
 	Actions          []expedition.Command     `json:"actions"`
 	Threat           *mcpThreat               `json:"threat,omitempty"`
 	Areas            []mcpArea                `json:"spell_areas,omitempty"`
 	PinFreed         bool                     `json:"pin_freed"`
 	CrossingOpen     bool                     `json:"crossing_open"`
 	LockerOpened     bool                     `json:"locker_opened"`
-	Recent           []expedition.Event       `json:"recent"`
+	Recent           []expedition.Event       `json:"recent,omitempty"`
 	Result           *mcpResult               `json:"result,omitempty"`
 }
 

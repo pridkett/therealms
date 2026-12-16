@@ -101,7 +101,7 @@ func TestSignatureTannerySharesVisibleFallAndRiseAcrossClients(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		callRulerMCP(t, ctx, bridge, "act", map[string]any{
 			"site": expedition.TannerySite, "session_id": mcp.SessionID, "expected_revision": observed.Revision,
-			"command_id": "watch-troll-" + string(rune('a'+i)), "order": expedition.Command{Kind: expedition.EndTurn},
+			"full_scene": true, "command_id": "watch-troll-" + string(rune('a'+i)), "order": expedition.Command{Kind: expedition.EndTurn},
 		}, &rise, false)
 		observed = rise.Scene
 		if slices.ContainsFunc(rise.Events, func(event expedition.Event) bool { return event.Kind == "troll_rose" }) {

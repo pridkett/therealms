@@ -24,6 +24,19 @@ func TestReliefCrewNeedsTheInspectionLever(t *testing.T) {
 			actor.At = Point{X: 11, Y: 2}
 		}
 	}
+	checkExit := func(s State, want Action) {
+		t.Helper()
+		var exits []Action
+		for _, c := range Actions(s) {
+			if c.Kind == Leave || c.Kind == Retreat {
+				exits = append(exits, c.Kind)
+			}
+		}
+		if len(exits) != 1 || exits[0] != want {
+			t.Fatalf("exit choices %v, want only %s", exits, want)
+		}
+	}
+	checkExit(state, Retreat)
 	if _, _, err := Apply(state, Command{Kind: Leave}); !errors.Is(err, ErrIllegal) {
 		t.Fatalf("a crew with an untested gate completed the mission: %v", err)
 	}
@@ -44,6 +57,7 @@ func TestReliefCrewNeedsTheInspectionLever(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	checkExit(atStair, Leave)
 	finished, _, err := Apply(atStair, Command{Kind: Leave})
 	if err != nil || finished.Result == nil || finished.Result.Outcome != Departed ||
 		len(finished.Result.Awards) != 1 || finished.Result.Awards[0].MissionXP != WestgateMissionXP {

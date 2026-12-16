@@ -174,6 +174,7 @@ func TestMCPAndDoorShareTheSameOrchard(t *testing.T) {
 		t.Fatalf("orchard preview = %+v", path)
 	}
 	delete(args, "at")
+	args["full_scene"] = true
 	args["command_id"] = "agent-step"
 	args["order"] = expedition.Command{Kind: expedition.Move, At: expedition.Point{X: 6, Y: 7}}
 	var receipt mcpReceipt

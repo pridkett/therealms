@@ -702,8 +702,13 @@ func actions(s State) []Command {
 	addAction(Defend, "")
 	addAction(Delay, "")
 	addAction(EndTurn, "")
-	addAction(Leave, "")
-	addAction(Retreat, "")
+	// Both use the same exit and cost one AP. Offer the objective-aware
+	// name, but keep accepting retreat for saved orders and fallback AI.
+	if s.rescueComplete() {
+		addAction(Leave, "")
+	} else {
+		addAction(Retreat, "")
+	}
 	for _, use := range actor.Spells {
 		rule, _ := SpellInfo(use.Spell)
 		if rule.Duration > 0 {

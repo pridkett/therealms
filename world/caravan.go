@@ -22,7 +22,7 @@ type TradeContact struct {
 
 type TradeWagon struct {
 	caravan.Wagon
-	ETA time.Time `json:"estimated_arrival,omitempty"`
+	ETA time.Time `json:"estimated_arrival,omitzero"`
 	// Name, Place and Destination say where the wagon is in words: its
 	// name from the market pack, the place it stands and where it is bound.
 	Name        string `json:"name,omitempty"`
@@ -73,9 +73,9 @@ type TradeCommand struct {
 	Sale       string        `json:"sale_id,omitempty"`
 	Cargo      caravan.Cargo `json:"cargo,omitempty"`
 	Price      int           `json:"gold_per_unit,omitempty"`
-	Path       []travel.Hex  `json:"route,omitempty"`
+	Path       []travel.Hex  `json:"route,omitempty" jsonschema:"2 to 129 adjacent passable hexes including both endpoints. For market_buy omit to use known roads and terrain, or supply the known route from home to market for a round trip or market to home for delivery. Scout and wander require a path starting at the wagon."`
 	Site       string        `json:"site_id,omitempty"`
-	Primary    *travel.Hex   `json:"primary,omitempty"`
+	Primary    *travel.Hex   `json:"primary,omitempty" jsonschema:"Destination hex from eligible_frontier for settle only. Use site_id for markets."`
 	Alternate  *travel.Hex   `json:"alternate,omitempty"`
 	Bundles    int           `json:"bundles,omitempty"`
 	RetreatAt  int           `json:"withdraw_at_percent,omitempty"`

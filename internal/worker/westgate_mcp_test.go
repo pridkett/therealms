@@ -74,6 +74,23 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 	if !reflect.DeepEqual(receipt, replay) || len(receipt.Events) != 1 || receipt.Events[0].Kind != "chain_wedged" {
 		t.Fatalf("retry = %+v, original = %+v", replay, receipt)
 	}
+	if len(receipt.Scene.Tiles) != 0 || len(receipt.Scene.Recent) != 0 || len(receipt.Scene.Actions) == 0 {
+		t.Fatal("act should return events and legal orders without the map or repeated history")
+	}
+	var refreshed mcpScene
+	callRulerMCP(t, ctx, agent, "get_scene", session, &refreshed, false)
+	compactBytes, fullBytes := len(encodeFixture(t, receipt)), len(encodeFixture(t, refreshed))
+	t.Logf("act receipt %d bytes, full scene %d bytes", compactBytes, fullBytes)
+	if len(refreshed.Tiles) == 0 || refreshed.Revision != receipt.Scene.Revision || compactBytes >= fullBytes/2 {
+		t.Fatal("get_scene should recover the same revision with the full map")
+	}
+	order["full_scene"] = true
+	var expanded mcpReceipt
+	callRulerMCP(t, ctx, agent, "act", order, &expanded, false)
+	if !reflect.DeepEqual(expanded.Scene, refreshed) || !reflect.DeepEqual(expanded.Events, receipt.Events) {
+		t.Fatal("requesting the full receipt must replay the original action without advancing the scene")
+	}
+	delete(order, "full_scene")
 	scene = receipt.Scene
 	order["command_id"], order["order"] = "agent-end-turn", find(expedition.EndTurn)
 	callRulerMCP(t, ctx, agent, "act", order, nil, true)
@@ -92,12 +109,14 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 	if otherEntry.Scene.Approach != expedition.ApproachLoading || otherEntry.Scene.Revision != 1 || otherEntry.Scene.Remaining != 87 {
 		t.Fatalf("independent agent entry = %+v", otherEntry.Scene)
 	}
+	var full mcpScene
+	callRulerMCP(t, ctx, agent, "get_scene", session, &full, false)
 	callRulerMCP(t, ctx, agent, "end_session", session, nil, false)
 	resumed, err := client.StartSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fromDoor, err := client.Westgate(ctx, resumed); err != nil || !reflect.DeepEqual(projectScene(fromDoor), advanced.Scene) {
+	if fromDoor, err := client.Westgate(ctx, resumed); err != nil || !reflect.DeepEqual(projectScene(fromDoor), full) {
 		t.Fatalf("native scene did not resume the MCP turn: %v", err)
 	}
 }

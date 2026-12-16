@@ -349,6 +349,20 @@ ID, revision and amount to retrieve its saved result. For overland travel,
 location revision and destination to `move_overland` to commit one step.
 End a session with `end_session`.
 
+Use the encounter's `site` when calling `act`. The receipt includes that
+order's events, the updated figures, objectives, legal actions and revisions.
+Set `full_scene` to true for tiles and recent history, or call `get_scene`
+for the current map. You can also replay the original command with
+`full_scene` to see the map at the time of that action.
+
+To buy from a discovered market, use `inspect_routes` to find an empty
+wagon, a market and its asking price. Send `route_order` with directive
+`market_buy`, `wagon_id`, `site_id`, `cargo` and `gold_per_unit`. Omit
+`route` to follow known terrain. From home, you can specify the round
+trip by listing adjacent hexes from home through the market. The wagon
+retraces them with the goods. A route starting at the market describes
+only the delivery home.
+
 `get_scene`, `get_duel`, `inspect_figure` and action receipts use the
 player's combat display. Figures report condition, roster readings and
 the active figure's defense. The weapon label replaces the internal
@@ -365,8 +379,10 @@ committed order still uses its original arguments and command ID.
 `read_message` returns the rendered body and requires play access because
 opening a notice marks it read.
 
-Choose a character's gender while creating their draft. Once the hero is saved,
-changes to gender go through the operator character editor.
+With `founder_act`, send the full edited draft in `order.draft` with
+`update_draft` or `save_hero`. Omitting it on `save_hero` saves the pending
+draft shown by `get_founder`. Choose the character's gender before saving.
+After saving, only the operator can change gender in the character editor.
 
 ## Operator MCP
 

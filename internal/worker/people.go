@@ -97,6 +97,22 @@ func peopleAt(ctx context.Context, tx *sql.Tx, scope world.Scope) (world.People,
 		if err != nil {
 			return out, err
 		}
+		if n.ID == sawyer {
+			// Use the same cycle and company progress as the mission board.
+			// Edda can discuss distant work even outside a day's travel.
+			site, err := readSite(ctx, tx, scope.WorldID)
+			if err != nil {
+				return out, err
+			}
+			offer, err := currentWestgateOffer(ctx, tx, scope, site.cycle, 0, true)
+			if err != nil {
+				return out, err
+			}
+			n.Quests = []string{}
+			if offer.Status != "" {
+				n.Quests = append(n.Quests, offer.Title)
+			}
+		}
 		a := world.Person{ID: n.ID, Name: n.Name, Role: n.Role, Site: n.SiteName, Hex: n.Hex, Quests: n.Quests, Nearby: near, Revision: v.Revision, History: v.History, Promise: v.Promise, Pending: v.Pending != "", Disposition: disposition(v)}
 		if near {
 			a.Actions = []string{"greet", "ask_work"}
@@ -198,7 +214,10 @@ func prepare(ctx context.Context, tx *sql.Tx, scope world.Scope, c world.Convers
 			d.Text = "Last time you said, “" + v.Notes[len(v.Notes)-1].Text + "”"
 		}
 	case "ask_work":
-		d.Text = x.profile.Goal + ". " + strings.Join(x.who.Quests, ". ") + "."
+		d.Text = "No more work for you just now."
+		if len(x.who.Quests) > 0 {
+			d.Text = x.profile.Goal + ". " + strings.Join(x.who.Quests, ". ") + "."
+		}
 	case "ask_rumors", "request_favor":
 		d.Text = "No fresh word has reached me."
 		if c.Action == "request_favor" {

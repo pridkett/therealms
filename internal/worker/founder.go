@@ -83,10 +83,9 @@ func (s *store) orderFounder(ctx context.Context, request world.FounderOrder) (w
 				if request.Order.HeroID == "" {
 					next.Pending.Ancestry = s.newHeroAncestry()
 				}
-			case founder.UpdateDraft:
-				ancestry := next.Pending.Ancestry
-				if ancestry != current.Pending.Ancestry && !includesAncestry(s.playableAncestries(), ancestry) {
-					return world.FounderReceipt{}, fmt.Errorf("%w: %s ancestry is unavailable in this realm", founder.ErrInvalid, ancestry.Label())
+			case founder.UpdateDraft, founder.SaveHero:
+				if draft := request.Order.Draft; draft != nil && draft.Ancestry != current.Pending.Ancestry && !includesAncestry(s.playableAncestries(), draft.Ancestry) {
+					return world.FounderReceipt{}, fmt.Errorf("%w: %s ancestry is unavailable in this realm", founder.ErrInvalid, draft.Ancestry.Label())
 				}
 			}
 			saved, err := founder.Save(ctx, tx, key, next)

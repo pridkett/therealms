@@ -495,14 +495,15 @@ func knownTradeRoute(ctx context.Context, tx *sql.Tx, scope world.Scope, region 
 	}
 	if len(requested) == 0 {
 		requested = caravanPathWithin(region, from, to, known)
-	}
-	if len(requested) < 2 || len(requested) > caravan.MaxPathHexes || requested[0] != from || requested[len(requested)-1] != to {
-		return nil, caravan.ErrRoute
-	}
-	for i := 1; i < len(requested); i++ {
-		if !known[requested[i]] || !region.Adjacent(requested[i-1], requested[i]) {
-			return nil, caravan.ErrRoute
+		if len(requested) == 0 {
+			return nil, fmt.Errorf("%w: no known passable path from (%d,%d) to (%d,%d) within %d steps; scout a connecting route", caravan.ErrRoute, from.Q, from.R, to.Q, to.R, caravan.MaxPathHexes-1)
 		}
+	}
+	if err := caravan.ValidateRoute(region, from, requested, known); err != nil {
+		return nil, err
+	}
+	if last := requested[len(requested)-1]; last != to {
+		return nil, fmt.Errorf("%w: ends at (%d,%d), expected (%d,%d)", caravan.ErrRoute, last.Q, last.R, to.Q, to.R)
 	}
 	return slices.Clone(requested), nil
 }

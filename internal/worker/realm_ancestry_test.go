@@ -102,6 +102,9 @@ func TestRealmAncestriesApplyToDoorAndMCP(t *testing.T) {
 	callRulerMCP(t, ctx, agent, "founder_act", map[string]any{
 		"session_id": scope.SessionID, "expected_revision": state.Revision, "command_id": "mcp-disallowed", "order": order,
 	}, nil, true)
+	_, err = client.OrderFounder(ctx, world.FounderOrder{Scope: scope, CommandID: "save-disallowed", Revision: state.Revision,
+		Order: founder.Command{Kind: founder.SaveHero, Draft: &draft}})
+	checkRemoteError(t, err, "invalid_founder")
 	draft.Ancestry = founder.HalfOrc
 	state = founderOrder(t, ctx, client, scope, state.Revision, "choose-new-ancestry", order)
 	state = founderOrder(t, ctx, client, scope, state.Revision, "save-new-hero", founder.Command{Kind: founder.SaveHero})

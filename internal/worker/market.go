@@ -241,15 +241,26 @@ func (s *store) orderMarket(ctx context.Context, tx *sql.Tx, state *tradeCommand
 	if price <= 0 || price != in.Price || wagon.At != from && !fetch {
 		return caravan.ErrTerms
 	}
-	var outbound []travel.Hex
-	if fetch {
-		if outbound, err = knownTradeRoute(ctx, tx, state.scope, state.region, state.home, market.At, nil); err != nil {
+	var outbound, path []travel.Hex
+	if fetch && (len(in.Path) == 0 || in.Path[0] != market.At) {
+		// A wagon sent from home can retrace its steps with the cargo.
+		outbound, err = knownTradeRoute(ctx, tx, state.scope, state.region, state.home, market.At, in.Path)
+		if err != nil {
 			return err
 		}
-	}
-	path, err := knownTradeRoute(ctx, tx, state.scope, state.region, from, dest, in.Path)
-	if err != nil {
-		return err
+		path = caravan.ReturnRoute(outbound, len(outbound)-1)
+	} else {
+		// Existing buyers may specify just the loaded market-to-home leg.
+		path, err = knownTradeRoute(ctx, tx, state.scope, state.region, from, dest, in.Path)
+		if err != nil {
+			return err
+		}
+		if fetch {
+			outbound, err = knownTradeRoute(ctx, tx, state.scope, state.region, state.home, market.At, nil)
+			if err != nil {
+				return err
+			}
+		}
 	}
 	amount := price * in.Cargo.Units
 	if buy {

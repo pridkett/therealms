@@ -16,6 +16,20 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
+func TestCampUsesTheFoundedTownAsHome(t *testing.T) {
+	config := testConfig(t)
+	client, _, ctx := runTimedWorld(t, config)
+	_, scope := foundRecruitTown(t, ctx, client, world.OwnerRef{WorldID: config.WorldID, OwnerID: "settler"}, "Mara", "stoneford-rise", 1)
+	view := readCampView(t, ctx, client, scope)
+	if view.Site != camp.Inn || !strings.Contains(view.Reason, "camp_order") || !strings.Contains(view.Reason, "begin") {
+		t.Fatalf("home inn = %+v", view)
+	}
+	begun := campOrder(t, ctx, client, scope, view, "begin", camp.Begin)
+	if begun.Phase != camp.Resting || begun.Risk != 0 {
+		t.Fatalf("home camp = %+v", begun)
+	}
+}
+
 func TestCampCurePauseAndRecoverySurviveMCPHandoff(t *testing.T) {
 	now := instant("2026-12-09T12:00:00Z")
 	config, clock := timedConfig(t, now)
