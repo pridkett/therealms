@@ -12,6 +12,24 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
+func TestOverlandRouteRollbackAndReplay(t *testing.T) {
+	config := testConfig(t)
+	client, _, ctx := runTimedWorld(t, config)
+	scope := testSession(t, ctx, client, config.WorldID)
+	req := world.TravelMove{Scope: scope, CommandID: "route", To: travel.Hex{Q: 1}, Then: []travel.Hex{{Q: 3}}}
+	_, err := client.MoveOverland(ctx, req)
+	checkRemoteError(t, err, "travel_blocked")
+	req.Then = []travel.Hex{{Q: 2}, {Q: 3}}
+	moved, err := client.MoveOverland(ctx, req)
+	if err != nil || moved.Cost != 8 || moved.View.Remaining != 88 || moved.View.Location.Revision != 3 || moved.View.Location.Hex.At != travel.PumpHouse {
+		t.Fatalf("route: %+v, %v", moved, err)
+	}
+	replay, err := client.MoveOverland(ctx, req)
+	if err != nil || !reflect.DeepEqual(replay, moved) {
+		t.Fatal("route replay changed")
+	}
+}
+
 func TestLastMovementStartsWestgateAndLeavesPartyAtTheGrounds(t *testing.T) {
 	config, clock := timedConfig(t, instant("2026-12-09T09:00:00Z"))
 	client, stop, ctx := runTimedWorld(t, config)

@@ -421,8 +421,15 @@ func (l SignatureLayout) has(id, trait string) bool {
 	return slices.Contains(l.foe(id).Traits, trait)
 }
 
+func (l SignatureLayout) objective() string {
+	if l.ID == TannerySite {
+		return l.Objective + " Defeat all foes and surviving civilians reach safety automatically."
+	}
+	return l.Objective
+}
+
 func (l SignatureLayout) site() SignatureSite {
-	return SignatureSite{ID: l.ID, Name: l.Name, Objective: l.Objective, Arrival: l.Arrival, Routes: l.Routes,
+	return SignatureSite{ID: l.ID, Name: l.Name, Objective: l.objective(), Arrival: l.Arrival, Routes: l.Routes,
 		Hex: l.Hex, Briefing: l.Briefing}
 }
 

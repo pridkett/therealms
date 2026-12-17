@@ -263,12 +263,12 @@ func releaseActions(s State, actor Actor) []Command {
 			for x := 1; x <= Width; x++ {
 				point := Point{x, y}
 				if canAim(s, actor, point, rules) {
-					result = append(result, Command{Kind: ReleaseSpell, Actor: actor.ID, Spell: actor.Casting.Spell, At: point})
+					result = append(result, Command{Kind: ReleaseSpell, Cost: new(0), Actor: actor.ID, Spell: actor.Casting.Spell, At: point})
 				}
 			}
 		}
 	}
-	return append(result, Command{Kind: DismissSpell, Actor: actor.ID, Spell: actor.Casting.Spell})
+	return append(result, Command{Kind: DismissSpell, Cost: new(0), Actor: actor.ID, Spell: actor.Casting.Spell})
 }
 
 func (b *battle) releaseSpell(caster *Actor, preview SpellPreview) {

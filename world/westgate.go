@@ -13,6 +13,7 @@ type WestgateStart struct {
 	CommandID      string              `json:"command_id"`
 	Approach       expedition.Approach `json:"approach"`
 	PartySize      int                 `json:"party_size"`
+	ConfirmedCost  *int                `json:"confirmed_entry_cost,omitempty"`
 	TravelRevision *int64              `json:"expected_travel_revision,omitempty"`
 	UseCompany     bool                `json:"use_company,omitempty"`
 	Explore        bool                `json:"explore,omitempty"`
@@ -76,6 +77,8 @@ type WestgateScene struct {
 }
 
 type WestgateReceipt struct {
+	Changed   []string           `json:"changed_figures,omitempty"`
+	Hidden    []string           `json:"no_longer_visible,omitempty"`
 	CommandID string             `json:"command_id"`
 	Scene     WestgateScene      `json:"scene"`
 	Events    []expedition.Event `json:"events,omitempty"`

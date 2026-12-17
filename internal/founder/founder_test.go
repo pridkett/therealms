@@ -24,6 +24,9 @@ func TestWorkedFighterAndCustomSecondFighter(t *testing.T) {
 	}
 
 	state = apply(t, state, Command{Kind: BeginHero, Class: Fighter})
+	if state.Pending.Name == first.Name {
+		t.Fatal("second fighter reused the first name")
+	}
 	updated := *state.Pending
 	updated.Name = "Sella"
 	updated.KitID = "axe-and-shield"

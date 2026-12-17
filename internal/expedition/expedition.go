@@ -5,6 +5,7 @@ package expedition
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/pridkett/therealms/internal/content"
 	"github.com/pridkett/therealms/internal/founder"
@@ -59,10 +60,12 @@ const (
 )
 
 type Command struct {
+	// Cost is a quote only. Apply recomputes every cost from the current state.
+	Cost   *int   `json:"cost,omitempty"`
 	Kind   Action `json:"kind"`
 	Actor  string `json:"actor,omitempty"`
 	Target string `json:"target,omitempty"`
-	At     Point  `json:"at"`
+	At     Point  `json:"at,omitempty"`
 	Spell  Spell  `json:"spell,omitempty"`
 }
 
@@ -419,6 +422,7 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 		s.Actors = append(s.Actors, west, north)
 	}
 	s.Actors = append(s.Actors, rilla, bram)
+	distinguishNames(s.Actors)
 
 	b := battle{state: s}
 	if exploring {
@@ -431,6 +435,20 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 		return State{}, b.err
 	}
 	return b.state, nil
+}
+
+// Actors are deployed in marching order before local characters. Keep
+// the first name and qualify namesakes without changing saved hero sheets.
+func distinguishNames(actors []Actor) {
+	used := make(map[string]bool)
+	for i := range actors {
+		a := &actors[i]
+		name := a.Name
+		for n := 2; used[strings.ToLower(a.Name)]; n++ {
+			a.Name = fmt.Sprintf("%s (%d)", name, n)
+		}
+		used[strings.ToLower(a.Name)] = true
+	}
 }
 
 func dexterity(kind string) int {

@@ -69,7 +69,7 @@ func (p SignaturePack) Site(id string) (SignatureSite, bool) {
 // started at, in its pack's words.
 func (s State) SignatureName() string { return s.Signature.layout().Name }
 
-func (s State) SignatureObjective() string { return s.Signature.layout().Objective }
+func (s State) SignatureObjective() string { return s.Signature.layout().objective() }
 
 // ValidSignatureID reports whether id could name a signature site.
 func ValidSignatureID(id string) bool {

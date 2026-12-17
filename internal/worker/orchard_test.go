@@ -157,7 +157,9 @@ func TestMCPAndDoorShareTheSameOrchard(t *testing.T) {
 	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &control, false)
 	var scene mcpScene
 	args := map[string]any{"session_id": control.SessionID, "site": world.OrchardSite}
+	args["full_scene"] = true
 	callRulerMCP(t, ctx, agent, "get_scene", args, &scene, false)
+	delete(args, "full_scene")
 	if !reflect.DeepEqual(scene, projectScene(entry.Scene)) {
 		t.Fatal("MCP did not recover the Orchard as seen by the door")
 	}

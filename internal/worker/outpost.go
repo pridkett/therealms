@@ -192,12 +192,23 @@ func (s *store) orderOutpost(ctx context.Context, tx *sql.Tx, state *tradeComman
 	return dispatchSupply(state, site, wagon, path, in.Bundles)
 }
 
+var errStoresQueued = errors.New("settler stores are queued")
+
 func startSettlers(ctx context.Context, tx *sql.Tx, state *tradeCommandState, cmd world.TradeCommand, wagon caravan.Wagon) error {
 	if wagon.Owner != state.scope.RulerID || !wagon.Ready(state.home) {
 		return caravan.ErrVehicle
 	}
 	kit := slices.Index(state.town.Completed, "settler-stores")
 	if kit < 0 {
+		for i, job := range state.town.Queue {
+			if job.Project.ID == "settler-stores" {
+				ready := state.town.ConstructionEstimates(state.now, nil)[i]
+				if ready.IsZero() {
+					return fmt.Errorf("%w, awaiting food and labor before work can resume", errStoresQueued)
+				}
+				return fmt.Errorf("%w, estimated ready %s", errStoresQueued, ready.UTC().Format(time.RFC3339))
+			}
+		}
 		return outpost.ErrStores
 	}
 	if state.town.Households < outpost.Households {

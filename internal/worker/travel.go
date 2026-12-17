@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
@@ -243,7 +244,33 @@ func (s *store) travelView(ctx context.Context, scope world.Scope) (world.Travel
 	if err != nil {
 		return world.TravelView{}, err
 	}
+	if loc.Interior == "" {
+		pack, err := activeSignaturePack(ctx, tx, scope.WorldID)
+		if err != nil {
+			return world.TravelView{}, err
+		}
+		view.Sites = []world.ExpeditionSite{{ID: world.WestgateSite, At: travel.PumpHouse, EntryCost: view.ThresholdCost, Approaches: []string{"loading", "gallery", "toll"}}}
+		quote := func(id string, at travel.Hex, approaches ...string) {
+			cost := expeditionEntryCost(region, loc.Hex.At, at, rules.UnitsPerHex)
+			view.Sites = append(view.Sites, world.ExpeditionSite{ID: id, At: at, EntryCost: cost, Approaches: approaches})
+		}
+		quote(world.OrchardSite, expedition.OrchardGrounds, "orchard-upper", "orchard-lower")
+		for _, site := range pack.RescueSites() {
+			quote(site.ID, travel.Hex{Q: site.Hex[0], R: site.Hex[1]}, "north", "south")
+		}
+	}
 	return view, tx.Commit()
+}
+
+var errTravelQuote = errors.New("confirm travel before entering")
+
+// MCP callers supply zero until they have seen the current quote. Check
+// the price inside the same transaction as the movement deduction.
+func confirmEntry(req world.WestgateStart, cost int) error {
+	if cost > 1 && req.ConfirmedCost != nil && *req.ConfirmedCost != cost {
+		return fmt.Errorf("%w: entry costs %d movement including the march. Check get_overland and set confirmed_entry_cost to %d", errTravelQuote, cost, cost)
+	}
+	return nil
 }
 
 func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.TravelReceipt, error) {
@@ -268,7 +295,7 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 				return world.TravelReceipt{}, errTravelRevision
 			case from.Interior != "":
 				return world.TravelReceipt{}, errTravelInterior
-			case !region.Adjacent(from.Hex.At, req.To):
+			case len(req.Then) >= 128:
 				return world.TravelReceipt{}, travel.ErrBlocked
 			}
 			rules, err := rulesOn(ctx, tx, scope.WorldID, scope.BoardDay)
@@ -279,36 +306,49 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			if err != nil {
 				return world.TravelReceipt{}, err
 			}
-			cost := frontier.TravelCost(rules.UnitsPerHex, region.At(from.Hex.At), region.At(req.To))
-			if player.RemainingMovement < cost {
-				return world.TravelReceipt{}, errTravelBudget
+			var receipt world.TravelReceipt
+			receipt.CommandID = req.CommandID
+			for _, to := range append([]travel.Hex{req.To}, req.Then...) {
+				if !region.Adjacent(from.Hex.At, to) {
+					return world.TravelReceipt{}, travel.ErrBlocked
+				}
+				cost := frontier.TravelCost(rules.UnitsPerHex, region.At(from.Hex.At), region.At(to))
+				if player.RemainingMovement < cost {
+					return world.TravelReceipt{}, errTravelBudget
+				}
+				if err := spendTravel(ctx, tx, &player, cost); err != nil {
+					return world.TravelReceipt{}, err
+				}
+				next, err := saveLocation(ctx, tx, scope, from, to, "")
+				if err != nil {
+					return world.TravelReceipt{}, err
+				}
+				firstVisit, err := recordFrontierVisit(ctx, tx, scope, to)
+				if err != nil {
+					return world.TravelReceipt{}, err
+				}
+				if err := moveFollowers(ctx, tx, scope, from.Hex.At, to); err != nil {
+					return world.TravelReceipt{}, err
+				}
+				if err := s.discoverTradeOnArrival(ctx, tx, scope, to); err != nil {
+					return world.TravelReceipt{}, err
+				}
+				view, err := addTravelSettlements(ctx, tx, scope, region, travelProjection(region, next, player.RemainingMovement, rules))
+				if err != nil {
+					return world.TravelReceipt{}, err
+				}
+				ambush, err := s.arrivalAmbush(ctx, tx, scope, region.At(to), &view)
+				if err != nil {
+					return world.TravelReceipt{}, err
+				}
+				receipt.Cost += cost
+				receipt.View, receipt.Ambush, receipt.FirstVisit = view, ambush, firstVisit
+				if ambush != nil {
+					break
+				}
+				from = next
 			}
-			if err := spendTravel(ctx, tx, &player, cost); err != nil {
-				return world.TravelReceipt{}, err
-			}
-			next, err := saveLocation(ctx, tx, scope, from, req.To, "")
-			if err != nil {
-				return world.TravelReceipt{}, err
-			}
-			firstVisit, err := recordFrontierVisit(ctx, tx, scope, req.To)
-			if err != nil {
-				return world.TravelReceipt{}, err
-			}
-			if err := moveFollowers(ctx, tx, scope, from.Hex.At, req.To); err != nil {
-				return world.TravelReceipt{}, err
-			}
-			if err := s.discoverTradeOnArrival(ctx, tx, scope, req.To); err != nil {
-				return world.TravelReceipt{}, err
-			}
-			view, err := addTravelSettlements(ctx, tx, scope, region, travelProjection(region, next, player.RemainingMovement, rules))
-			if err != nil {
-				return world.TravelReceipt{}, err
-			}
-			ambush, err := s.arrivalAmbush(ctx, tx, scope, region.At(req.To), &view)
-			if err != nil {
-				return world.TravelReceipt{}, err
-			}
-			return world.TravelReceipt{CommandID: req.CommandID, Cost: cost, View: view, Ambush: ambush, FirstVisit: firstVisit}, nil
+			return receipt, nil
 		})
 }
 

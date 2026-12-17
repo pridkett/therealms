@@ -18,7 +18,9 @@ func TestBardSpendsOneCharmAndUsesInfluenceInParley(t *testing.T) {
 		}
 	}
 	charm := Command{Kind: CastControl, Actor: "starter", Target: "slinger", Spell: CharmPerson}
-	if !slices.Contains(Actions(state), Command{Kind: CastControl, Actor: "starter", Target: "slinger", Spell: CharmPerson, At: Point{11, 8}}) {
+	if !slices.ContainsFunc(Actions(state), func(a Command) bool {
+		return a.Kind == CastControl && a.Actor == "starter" && a.Target == "slinger" && a.Spell == CharmPerson && a.At == (Point{11, 8}) && a.Cost != nil && *a.Cost == 4
+	}) {
 		t.Fatal("the ordinary action list did not expose the bard's Charm Person")
 	}
 	next, events := spellOrder(t, state, charm)

@@ -22,6 +22,7 @@ func (s *State) AssignWestgateRelief() {
 			s.Actors[i].Name = "Oren"
 		}
 	}
+	distinguishNames(s.Actors)
 }
 
 func (s State) westgateRescueComplete() bool {

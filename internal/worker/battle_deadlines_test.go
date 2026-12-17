@@ -250,7 +250,7 @@ func TestPactReliefActsAfterGraceAndOwnerReclaimsTheSameTurn(t *testing.T) {
 	}
 	f.clock.Store(base.Add(121 * time.Second).UnixNano())
 	var delegated mcpScene
-	callRulerMCP(t, ctx, connection, "get_scene", map[string]any{"session_id": ally.SessionID}, &delegated, false)
+	callRulerMCP(t, ctx, connection, "get_scene", map[string]any{"session_id": ally.SessionID, "full_scene": true}, &delegated, false)
 	if delegated.Active != waiting.Active || delegated.ActiveController != ally.RulerID ||
 		delegated.BattleDeadlines == nil || !delegated.BattleDeadlines.Relief {
 		t.Fatalf("the pact ally did not inherit only the tactical turn: %+v", delegated)

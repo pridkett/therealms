@@ -33,7 +33,15 @@ type Location struct {
 	Revision int64           `json:"revision"`
 }
 
+type ExpeditionSite struct {
+	ID         string     `json:"id"`
+	At         travel.Hex `json:"at"`
+	EntryCost  int        `json:"entry_cost"`
+	Approaches []string   `json:"approaches"`
+}
+
 type TravelView struct {
+	Sites         []ExpeditionSite  `json:"expedition_sites,omitempty"`
 	Location      Location          `json:"location"`
 	Neighbors     []travel.Landmark `json:"neighbors"`
 	Remaining     int               `json:"remaining_movement"`
@@ -46,9 +54,10 @@ type TravelView struct {
 
 type TravelMove struct {
 	Scope
-	CommandID string     `json:"command_id"`
-	Revision  int64      `json:"expected_revision"`
-	To        travel.Hex `json:"to"`
+	CommandID string       `json:"command_id"`
+	Revision  int64        `json:"expected_revision"`
+	To        travel.Hex   `json:"to"`
+	Then      []travel.Hex `json:"then,omitempty"`
 }
 
 type TravelReceipt struct {

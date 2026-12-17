@@ -29,7 +29,7 @@ func TestMCPFieldsCompanyConfirmedThroughNativeWorker(t *testing.T) {
 	var entry mcpReceipt
 	callRulerMCP(t, ctx, connection, "start_expedition", map[string]any{
 		"session_id": controller.SessionID, "command_id": "agent-company-entry",
-		"approach": "gallery", "use_company": true,
+		"confirmed_entry_cost": 9, "approach": "gallery", "use_company": true,
 	}, &entry, false)
 	var actual []string
 	for _, actor := range entry.Scene.Actors {

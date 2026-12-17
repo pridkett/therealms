@@ -98,6 +98,9 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 			return world.WestgateReceipt{}, err
 		}
 		cost := expeditionEntryCost(region, from.Hex.At, expedition.OrchardGrounds, rules.UnitsPerHex)
+		if err := confirmEntry(req, cost); err != nil {
+			return world.WestgateReceipt{}, err
+		}
 		if cost == 0 || player.RemainingMovement < cost {
 			return world.WestgateReceipt{}, errTravelBudget
 		}
@@ -211,6 +214,7 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 		if current.revision != req.Revision {
 			return world.WestgateReceipt{}, errWestgateRevision
 		}
+		before := current.state
 		next, events, err := expedition.Apply(current.state, req.Order)
 		if err != nil {
 			return world.WestgateReceipt{}, err
@@ -288,7 +292,7 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
-		return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement), Events: events}, nil
+		return encounterReceipt(req.CommandID, before, "", current.projection(player.RemainingMovement), events), nil
 	})
 }
 

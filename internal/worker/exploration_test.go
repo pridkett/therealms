@@ -38,7 +38,7 @@ func TestWestgateLastDungeonMoveStartsBattleAndDoesNotCamp(t *testing.T) {
 	var entry world.WestgateReceipt
 	callRulerMCP(t, ctx, agent, "start_expedition", map[string]any{
 		"session_id": control.SessionID, "command_id": "explore-gallery", "approach": expedition.ApproachGallery,
-		"party_size": 1, "explore": true,
+		"confirmed_entry_cost": view.ThresholdCost, "party_size": 1, "explore": true,
 	}, &entry, false)
 	if !entry.Scene.Exploring || entry.Scene.Remaining != 1 || len(entry.Scene.Initiative) != 0 {
 		t.Fatalf("expected one pre-contact move, got %+v", entry.Scene)

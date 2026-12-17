@@ -18,7 +18,7 @@ func (s State) Goals() []Goal {
 	switch {
 	case s.Signature != nil:
 		layout := s.Signature.layout()
-		goal := Goal{Text: layout.Objective, Done: s.rescueComplete()}
+		goal := Goal{Text: layout.objective(), Done: s.rescueComplete()}
 		if n := len(layout.Crew); n > 0 {
 			goal.Count, goal.Of = min(n, s.savedCrew()), n
 		}

@@ -202,6 +202,16 @@ func observedFeature(scene world.WestgateScene, id string) (world.ObservedFeatur
 					out.Actions = append(out.Actions, action)
 				}
 			}
+			if len(out.Actions) == 0 {
+				switch {
+				case scene.Site == world.OrchardSite && tile.Passable && (id == expedition.OrchardBridge || id == expedition.OrchardStair):
+					out.Hint = "Already open."
+				case scene.Site == world.OrchardSite && id == expedition.OrchardBridge:
+					out.Hint = "Move closer to the keeper and negotiate passage."
+				default:
+					out.Hint = "Move closer with the active hero and check remaining points and objectives."
+				}
+			}
 			return out, true
 		}
 	}

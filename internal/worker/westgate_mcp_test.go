@@ -37,7 +37,9 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 	callRulerMCP(t, ctx, secondAgent, "start_session", map[string]any{"ruler_id": second.ID}, &separate, false)
 	var scene mcpScene
 	session := map[string]any{"session_id": active.SessionID}
+	session["full_scene"] = true
 	callRulerMCP(t, ctx, agent, "get_scene", session, &scene, false)
+	delete(session, "full_scene")
 	if !reflect.DeepEqual(projectScene(original), scene) {
 		t.Fatal("the initial MCP scene differs from the native scene")
 	}
@@ -50,12 +52,17 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 		}
 		return scene.Actions[i]
 	}
+	var compact mcpScene
+	callRulerMCP(t, ctx, agent, "get_scene", session, &compact, false)
+	if len(compact.Moves) == 0 || len(compact.Tiles) > 0 || len(compact.Actors) != len(scene.Actors) || compact.CostUnit != "action_points" {
+		t.Fatal("expected compact scene with visible roster and movement prices")
+	}
 	move := find(expedition.Move)
 	var path expedition.MovePreview
 	callRulerMCP(t, ctx, agent, "preview_move", map[string]any{
 		"session_id": active.SessionID, "expected_revision": original.Revision, "at": move.At,
 	}, &path, false)
-	if path.Cost < 1 || len(path.Steps) == 0 {
+	if move.Cost == nil || *move.Cost != path.Cost || path.Cost < 1 || len(path.Steps) == 0 {
 		t.Fatalf("preview = %+v", path)
 	}
 
@@ -74,11 +81,11 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 	if !reflect.DeepEqual(receipt, replay) || len(receipt.Events) != 1 || receipt.Events[0].Kind != "chain_wedged" {
 		t.Fatalf("retry = %+v, original = %+v", replay, receipt)
 	}
-	if len(receipt.Scene.Tiles) != 0 || len(receipt.Scene.Recent) != 0 || len(receipt.Scene.Actions) == 0 {
+	if !receipt.Scene.PartialActors || len(receipt.Scene.Moves) == 0 || len(receipt.Scene.Tiles) != 0 || len(receipt.Scene.Recent) != 0 || len(receipt.Scene.Actions) == 0 {
 		t.Fatal("act should return events and legal orders without the map or repeated history")
 	}
 	var refreshed mcpScene
-	callRulerMCP(t, ctx, agent, "get_scene", session, &refreshed, false)
+	callRulerMCP(t, ctx, agent, "get_scene", map[string]any{"session_id": active.SessionID, "full_scene": true}, &refreshed, false)
 	compactBytes, fullBytes := len(encodeFixture(t, receipt)), len(encodeFixture(t, refreshed))
 	t.Logf("act receipt %d bytes, full scene %d bytes", compactBytes, fullBytes)
 	if len(refreshed.Tiles) == 0 || refreshed.Revision != receipt.Scene.Revision || compactBytes >= fullBytes/2 {
@@ -104,13 +111,18 @@ func TestMCPControllerContinuesTheNativeWestgateTurn(t *testing.T) {
 	var otherEntry mcpReceipt
 	callRulerMCP(t, ctx, secondAgent, "start_expedition", map[string]any{
 		"session_id": separate.SessionID, "command_id": "agent-wedge",
-		"approach": "loading", "party_size": 4,
+		"confirmed_entry_cost": 9, "approach": "loading", "party_size": 4,
 	}, &otherEntry, false)
 	if otherEntry.Scene.Approach != expedition.ApproachLoading || otherEntry.Scene.Revision != 1 || otherEntry.Scene.Remaining != 87 {
 		t.Fatalf("independent agent entry = %+v", otherEntry.Scene)
 	}
+	var round mcpReceipt
+	callRulerMCP(t, ctx, secondAgent, "act", map[string]any{"session_id": separate.SessionID, "command_id": "finish-round", "expected_revision": otherEntry.Scene.Revision, "order": map[string]any{"kind": "end_round"}}, &round, false)
+	if round.Scene.Round <= otherEntry.Scene.Round {
+		t.Fatal("end_round did not advance the party")
+	}
 	var full mcpScene
-	callRulerMCP(t, ctx, agent, "get_scene", session, &full, false)
+	callRulerMCP(t, ctx, agent, "get_scene", map[string]any{"session_id": active.SessionID, "full_scene": true}, &full, false)
 	callRulerMCP(t, ctx, agent, "end_session", session, nil, false)
 	resumed, err := client.StartSession(ctx, world.RulerRef{WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: ruler.ID})
 	if err != nil {

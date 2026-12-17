@@ -109,23 +109,23 @@ func explorationActions(s State) []Command {
 	if s.Result != nil || !ok {
 		return nil
 	}
-	actions := []Command{{Kind: SearchMode, Actor: lead.ID}}
+	actions := []Command{{Kind: SearchMode, Actor: lead.ID, Cost: new(0)}}
 	for _, delta := range steps {
 		p := add(lead.At, delta)
-		if _, err := previewExploration(s, p); err == nil {
-			actions = append(actions, Command{Kind: Move, Actor: lead.ID, At: p})
+		if step, err := previewExploration(s, p); err == nil {
+			actions = append(actions, Command{Kind: Move, Cost: new(step.Cost), Actor: lead.ID, At: p})
 		}
 	}
 	if at, err := s.checkDoor(lead, InspectionDoorID); err == nil {
-		actions = append(actions, Command{Kind: OpenDoor, Actor: lead.ID, Target: InspectionDoorID, At: at})
+		actions = append(actions, Command{Kind: OpenDoor, Cost: new(1), Actor: lead.ID, Target: InspectionDoorID, At: at})
 	}
 	for _, member := range s.Actors {
 		if s.canDisarmInspection(lead, member, InspectionRackID) {
-			actions = append(actions, Command{Kind: DisarmTrap, Actor: member.ID, Target: InspectionRackID, At: inspectionRack})
+			actions = append(actions, Command{Kind: DisarmTrap, Cost: new(1), Actor: member.ID, Target: InspectionRackID, At: inspectionRack})
 		}
 	}
 	if exit, ok := reachableExit(s, lead); ok {
-		actions = append(actions, Command{Kind: Retreat, Actor: lead.ID, At: exit})
+		actions = append(actions, Command{Kind: Retreat, Cost: new(0), Actor: lead.ID, At: exit})
 	}
 	return actions
 }
@@ -137,6 +137,7 @@ func applyExploration(s State, command Command) (State, []Event, error) {
 	}
 	b := battle{state: s}
 	b.state.Actors = slices.Clone(s.Actors)
+	distinguishNames(b.state.Actors)
 	exploration := *s.Exploration
 	exploration.Seen = maps.Clone(exploration.Seen)
 	b.state.Exploration = &exploration

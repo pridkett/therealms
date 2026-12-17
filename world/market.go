@@ -2,6 +2,7 @@ package world
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -54,7 +55,24 @@ type NeutralMarket struct {
 	Prices []MarketPrice `json:"prices"`
 	// Journey is the one-way wagon time from the ruler's town over roads
 	// the ruler knows; zero when no known road reaches the market.
-	Journey time.Duration `json:"journey_from_home,omitempty"`
+	Journey time.Duration `json:"journey_from_home_nanoseconds,omitempty"`
+}
+
+// UnmarshalJSON preserves the trip time in saved trade receipts written
+// before the wire field included its unit.
+func (m *NeutralMarket) UnmarshalJSON(raw []byte) error {
+	type market NeutralMarket
+	data := struct {
+		*market
+		LegacyJourney time.Duration `json:"journey_from_home"`
+	}{market: (*market)(m)}
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return err
+	}
+	if m.Journey == 0 {
+		m.Journey = data.LegacyJourney
+	}
+	return nil
 }
 
 // TradeTown is what the Routes screen needs to know about the ruler's

@@ -236,6 +236,9 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 				return world.WestgateReceipt{}, err
 			}
 			travelView := travelProjection(region, from, player.RemainingMovement, rules)
+			if err := confirmEntry(req, travelView.ThresholdCost); err != nil {
+				return world.WestgateReceipt{}, err
+			}
 			if travelView.ThresholdCost == 0 || player.RemainingMovement < travelView.ThresholdCost {
 				return world.WestgateReceipt{}, errWestgateNoMovement
 			}
@@ -334,6 +337,7 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			if len(current.state.Participants) > 0 {
 				return s.orderSharedWestgate(ctx, tx, scope, current, req)
 			}
+			before := current.state
 			next, events, err := applyWestgateOrder(ctx, tx, scope, current.state, req.Order)
 			if err != nil {
 				return world.WestgateReceipt{}, err
@@ -383,7 +387,7 @@ func (s *store) orderWestgate(ctx context.Context, req world.WestgateOrder) (wor
 			if err := recordObservation(ctx, tx, scope, current.revision, events); err != nil {
 				return world.WestgateReceipt{}, err
 			}
-			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement), Events: events}, nil
+			return encounterReceipt(req.CommandID, before, "", current.projection(player.RemainingMovement), events), nil
 		})
 }
 
