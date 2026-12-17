@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,6 +66,10 @@ func TestSettlerRaceAndSevenSuppliedDaysAcrossRestarts(t *testing.T) {
 		}
 	}
 	dispatch := now.Add(town.Day)
+	_, err := client.OrderTrade(ctx, world.TradeOrder{Scope: a, CommandID: "too-soon", Order: world.TradeCommand{Directive: "seek_outpost", Wagon: getTrade(t, ctx, client, a).Wagons[0].ID}})
+	if err == nil || !strings.Contains(err.Error(), "queued") || !strings.Contains(err.Error(), dispatch.Format(time.RFC3339)) {
+		t.Fatalf("queued stores: %v", err)
+	}
 	clock.Store(dispatch.UnixNano())
 	// The younger ruler sends the lower wagon ID first within the same second.
 	// The settled game creation order decides the tie at the destination.

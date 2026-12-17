@@ -80,9 +80,11 @@ func TestSignatureTannerySharesVisibleFallAndRiseAcrossClients(t *testing.T) {
 	callRulerMCP(t, ctx, bridge, "start_session", map[string]any{"ruler_id": ruler.ID}, &mcp, false)
 	options := map[string]any{"site": expedition.TannerySite, "session_id": mcp.SessionID}
 	var observed mcpScene
+	options["full_scene"] = true
 	callRulerMCP(t, ctx, bridge, "get_scene", options, &observed, false)
+	delete(options, "full_scene")
 	payload, err := json.Marshal(observed)
-	if err != nil || !reflect.DeepEqual(projectScene(fall.Scene), observed) || strings.Contains(string(payload), "revival_round") ||
+	if err != nil || !reflect.DeepEqual(projectScene(fall.Scene), observed) || strings.Contains(string(payload), "revival_round") || observed.PinFreed != nil || observed.CrossingOpen != nil || observed.LockerOpened != nil || !strings.Contains(observed.Objective, "automatically") ||
 		slices.Contains(observed.Initiative, "vat-troll") {
 		t.Fatalf("the fallen creature must have no pending trigger in either view: %+v, %v", observed.Initiative, err)
 	}

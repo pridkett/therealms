@@ -109,6 +109,7 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 		t.Fatal("the route never reached ambush terrain")
 	}
 	road := view.Location.Hex.At
+	ambushReq.Then = []travel.Hex{road}
 	move, err := client.MoveOverland(ctx, ambushReq)
 	if err != nil || move.Ambush == nil || move.Ambush.Site != expedition.AmbushSite || move.Ambush.Active == "" ||
 		move.View.Location.Interior != expedition.AmbushSite || move.View.Location.Revision != view.Location.Revision+1 ||

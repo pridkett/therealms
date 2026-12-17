@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -38,6 +39,13 @@ func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
 	wagon := view.Wagons[0]
 	if wagon.Name != pack.WagonNames[0] || wagon.Place == "" || wagon.Place != view.Town.Name || view.Text == nil {
 		t.Fatalf("the wagon was not named and placed in words: %+v, town %+v", wagon, view.Town)
+	}
+	var old world.NeutralMarket
+	if err := json.Unmarshal([]byte(`{"journey_from_home":950400000000000}`), &old); err != nil || old.Journey != 264*time.Hour {
+		t.Fatalf("saved market journey: %v, %v", old.Journey, err)
+	}
+	if !strings.Contains(string(encodeFixture(t, view.Markets[0])), "journey_from_home_nanoseconds") {
+		t.Fatal("journey duration omitted its unit")
 	}
 	if view.Markets[0].Journey != 216*time.Hour {
 		t.Fatalf("eighteen road hexes should take nine days, got %v", view.Markets[0].Journey)

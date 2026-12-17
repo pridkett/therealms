@@ -63,12 +63,13 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			}
 			return info, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "start_expedition", "Enter a site with the saved company or a sample party. Set explore to walk before contact at Westgate. See get_overland for the Westgate entry cost.", true,
+	doormcp.AddTool(server, "start_expedition", "Enter a site with the saved company or a sample party. Set explore to walk before contact at Westgate. Check get_overland for sites and costs. Confirm the exact entry cost when marching from another hex.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSiteInput
 			CommandID      string              `json:"command_id" jsonschema:"Stable ID for this entry request"`
 			Approach       expedition.Approach `json:"approach" jsonschema:"loading, gallery or toll for Westgate; orchard-upper or orchard-lower for the Orchard; north or south for other sites"`
 			PartySize      int                 `json:"party_size,omitempty" jsonschema:"Sample novices from 1 to 4; omit when fielding the saved company"`
+			ConfirmedCost  int                 `json:"confirmed_entry_cost,omitempty" jsonschema:"Exact entry_cost from get_overland, required for distant sites"`
 			TravelRevision *int64              `json:"expected_travel_revision,omitempty" jsonschema:"Quoted location revision from get_overland"`
 			UseCompany     bool                `json:"use_company,omitempty" jsonschema:"Field the confirmed company in its saved marching order"`
 			Explore        bool                `json:"explore,omitempty" jsonschema:"Enter before contact and spend dungeon movement one square at a time"`
@@ -84,14 +85,21 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			}
 			receipt, err := start(ctx, world.WestgateStart{
 				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), CommandID: in.CommandID,
-				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany, TravelRevision: in.TravelRevision, Explore: in.Explore,
+				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany, TravelRevision: in.TravelRevision, ConfirmedCost: &in.ConfirmedCost, Explore: in.Explore,
 			})
 			return projectReceipt(receipt), mcpExpeditionError(err)
 		})
-	doormcp.AddTool(server, "get_scene", "Read the visible encounter map, party, legal decisions and scene revision for your active ruler.", false,
-		func(ctx context.Context, caller doormcp.Caller, in mcpSiteInput) (mcpScene, error) {
+	doormcp.AddTool(server, "get_scene", "Read visible figures, objectives, revision, actions and moves_xy_cost triples [x,y,cost]. For tiles and history set full_scene.", false,
+		func(ctx context.Context, caller doormcp.Caller, in struct {
+			mcpSiteInput
+			FullScene bool `json:"full_scene,omitempty"`
+		}) (mcpScene, error) {
 			scene, err := s.readEncounterSite(ctx, mcpScope(caller, in.Session), in.Site)
-			return projectScene(scene), mcpExpeditionError(err)
+			out := projectScene(scene)
+			if !in.FullScene {
+				out.compact(nil)
+			}
+			return out, mcpExpeditionError(err)
 		})
 	doormcp.AddTool(server, "preview_move", "Quote dungeon movement before contact or action points during initiative.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
@@ -131,7 +139,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			})
 			return preview, mcpExpeditionError(err)
 		})
-	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Returns events and the updated encounter without map tiles or repeated history. Set full_scene or use get_scene for the full map. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
+	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Returns events, changed, active and involved figures, legal actions and moves_xy_cost triples [x,y,cost]. Set full_scene for all figures, tiles and history. Use end_round to finish your remaining consecutive turns or leave_party to walk out after objectives. Retreat allows early departure and is equivalent to leave after success. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSceneInput
 			CommandID    string             `json:"command_id" jsonschema:"Stable ID for this command"`
@@ -148,14 +156,16 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			} else if signatureRequestSite(in.Site) != "" {
 				order = s.orderSignature
 			}
+			in.Order.Cost = nil
 			receipt, err := order(ctx, world.WestgateOrder{
 				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), CommandID: in.CommandID, Revision: in.Revision, SiteRevision: in.SiteRevision, Order: in.Order,
 			})
 			// Leave the stored receipt intact for native clients and replays.
+			out := projectReceipt(receipt)
 			if !in.FullScene {
-				receipt.Scene.Tiles, receipt.Scene.Recent = nil, nil
+				out.Scene.compact(&receipt)
 			}
-			return projectReceipt(receipt), mcpExpeditionError(err)
+			return out, mcpExpeditionError(err)
 		})
 }
 

@@ -25,7 +25,30 @@ func TestNPCQuestionsStayWithRuler(t *testing.T) {
 	inspect := map[string]any{"session_id": scope.SessionID, "npc_id": "keeper-halwen"}
 	callRulerMCP(t, ctx, agent, "inspect_npc", inspect, nil, true)
 	var entry world.WestgateReceipt
-	callRulerMCP(t, ctx, agent, "start_expedition", map[string]any{"session_id": scope.SessionID, "command_id": "arrival", "site": world.OrchardSite, "approach": "orchard-upper"}, &entry, false)
+	var view world.TravelView
+	callRulerMCP(t, ctx, agent, "get_overland", session, &view, false)
+	var price int
+	var tannery bool
+	for _, site := range view.Sites {
+		if site.ID == world.OrchardSite && site.At == expedition.OrchardGrounds {
+			price = site.EntryCost
+		}
+		if site.ID == expedition.TannerySite && site.EntryCost > 0 {
+			tannery = true
+		}
+	}
+	if price <= 1 || !tannery {
+		t.Fatalf("site quotes: %+v", view.Sites)
+	}
+	req := map[string]any{"session_id": scope.SessionID, "command_id": "arrival", "site": world.OrchardSite, "approach": "orchard-upper"}
+	requireToolRefusal(t, ctx, agent, "start_expedition", req, "confirmed_entry_cost")
+	req["confirmed_entry_cost"] = price + 1
+	requireToolRefusal(t, ctx, agent, "start_expedition", req, "confirmed_entry_cost")
+	req["confirmed_entry_cost"] = price
+	callRulerMCP(t, ctx, agent, "start_expedition", req, &entry, false)
+	if entry.Scene.Remaining != view.Remaining-price {
+		t.Fatal("entry did not debit the quoted cost exactly once")
+	}
 	var contacts npcContacts
 	callRulerMCP(t, ctx, agent, "list_known_npcs", session, &contacts, false)
 	if len(contacts.NPCs) != 3 {

@@ -61,6 +61,7 @@ func NewOrchard(pack OrchardPack, approach Approach, company []founder.Hero, see
 		pruner.Crew = Waiting
 		state.Actors = append(state.Actors, pruner)
 	}
+	distinguishNames(state.Actors)
 	b := battle{state: state}
 	b.rollInitiative()
 	b.advance()
@@ -94,13 +95,13 @@ func (s State) orchardTile(p Point) Tile {
 	}
 	if p == point(layout.UpperGate) {
 		if s.Orchard.UpperOpen {
-			return Tile{Kind: Bridge, Passable: true, Cost: 1}
+			return Tile{Kind: Bridge, Passable: true, Cost: 1, Object: OrchardBridge}
 		}
 		return Tile{Kind: Fixture, Cover: true, Object: OrchardBridge}
 	}
 	if p == point(pack.Manifest.Features[OrchardStair].At) {
 		if s.PinFreed {
-			return Tile{Kind: Crossing, Passable: true, Cost: 1}
+			return Tile{Kind: Crossing, Passable: true, Cost: 1, Object: OrchardStair}
 		}
 		return Tile{Kind: Fixture, Cover: true, Object: OrchardStair}
 	}

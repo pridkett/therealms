@@ -345,15 +345,34 @@ The worker assigns the board day. Use `get_ruler` with the returned session
 ID, then call `spend_movement` with that session ID, the reported revision,
 a unique command ID and a positive amount. Retry a command with the same
 ID, revision and amount to retrieve its saved result. For overland travel,
-`get_overland` reports the worker's price for each adjacent hex. Pass the
-location revision and destination to `move_overland` to commit one step.
-End a session with `end_session`.
+`get_overland` lists adjacent hex prices and `expedition_sites` with
+coordinates, approaches and entry costs. Zero means out of reach. For a
+distant site, send its exact `entry_cost` as `confirmed_entry_cost` to
+`start_expedition`. The price includes the march and the first dungeon
+square. At the entrance only the dungeon square costs movement.
 
-Use the encounter's `site` when calling `act`. The receipt includes that
-order's events, the updated figures, objectives, legal actions and revisions.
-Set `full_scene` to true for tiles and recent history, or call `get_scene`
-for the current map. You can also replay the original command with
-`full_scene` to see the map at the time of that action.
+Pass the location revision and first destination in `to` to
+`move_overland`. Add an array of adjacent hexes in `then` to travel up
+to 128 steps. An ambush ends the journey immediately. A blocked or
+unaffordable step rolls back the whole route. End a session with
+`end_session`.
+
+Use the encounter's `site` when calling `act`. Its receipt includes the
+events, active and changed figures, objectives, actions and revisions.
+With `partial_actors`, retain other figures except those listed in
+`no_longer_visible`. Use `get_scene` for the current visible roster.
+Moves appear as `moves_xy_cost` triples of x, y and cost. The scene's
+`cost_unit` applies to these triples and the other action costs.
+Set `full_scene` on `get_scene`, `act` or `move_overland` for the map,
+expanded moves and recent history. Replay the original command ID with
+`full_scene` to inspect the map at the time of that action.
+
+Send `end_round` as the order kind to finish your consecutive turns in
+this round. After objectives are complete, `leave_party` walks heroes to
+an exit under normal combat rules. Both orders stop for another
+controller or a spell decision. Check the result and active figure
+before continuing. Individual `retreat` allows early withdrawal and has
+the same effect as `leave` once the goals are complete.
 
 To buy from a discovered market, use `inspect_routes` to find an empty
 wagon, a market and its asking price. Send `route_order` with directive

@@ -4,12 +4,36 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/expedition"
 	"github.com/pridkett/therealms/world"
 )
+
+func TestOrchardFeatureHints(t *testing.T) {
+	pack, err := expedition.BuiltinOrchard()
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := expedition.NewOrchard(pack, expedition.ApproachOrchardUpper, nil, 0, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scene := projectEncounter(state, 1, 50, nil)
+	for _, id := range []string{expedition.OrchardBridge, expedition.OrchardStair, expedition.OrchardSpillway} {
+		feature, ok := observedFeature(scene, id)
+		if !ok || !strings.Contains(feature.Hint, "Move closer") {
+			t.Fatalf("missing hint: %+v", feature)
+		}
+	}
+	state.Orchard.UpperOpen = true
+	feature, ok := observedFeature(projectEncounter(state, 2, 50, nil), expedition.OrchardBridge)
+	if !ok || feature.Hint != "Already open." {
+		t.Fatalf("open bridge: %+v", feature)
+	}
+}
 
 func TestWestgateObservedMapAndCursorSurviveReconnect(t *testing.T) {
 	config := testConfig(t)
@@ -37,7 +61,9 @@ func TestWestgateObservedMapAndCursorSurviveReconnect(t *testing.T) {
 		t.Fatalf("site readings = %+v", records)
 	}
 	var view mcpScene
+	session["full_scene"] = true
 	callRulerMCP(t, ctx, agent, "get_scene", session, &view, false)
+	delete(session, "full_scene")
 	if !reflect.DeepEqual(view, projectScene(before.Scene)) || slices.Contains(view.Initiative, "mooring-drake") {
 		t.Fatal("MCP has to match the native scene without exposing concealed initiative")
 	}
@@ -147,7 +173,9 @@ func TestObservationDoorHidesAndRemembersFeaturesThroughHandoff(t *testing.T) {
 	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &scope, false)
 	query := map[string]any{"session_id": scope.SessionID}
 	var view mcpScene
+	query["full_scene"] = true
 	callRulerMCP(t, ctx, agent, "get_scene", query, &view, false)
+	delete(query, "full_scene")
 	if !reflect.DeepEqual(previous, view) {
 		t.Fatal("MCP diverged from the caller's closed-door view")
 	}

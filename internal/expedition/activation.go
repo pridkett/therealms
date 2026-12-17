@@ -150,8 +150,19 @@ func (b *battle) guideEngineer(actor *Actor) {
 	} else if b.state.Orchard != nil {
 		exits, destination = []Point{point(b.state.Orchard.Pack.Layout.Shelter)}, "the orchard shelter"
 	}
-	if path, ok := bestExitPath(b.state, *actor, exits); ok {
+	start := actor.At
+	path, ok := bestExitPath(b.state, *actor, exits)
+	if ok {
 		b.moveAlong(actor, path)
+	}
+	if actor.At == start && !slices.Contains(exits, start) {
+		reason := "the path is blocked. Clear the route to safety."
+		if actor.Still {
+			reason = "a binding prevents movement."
+		} else if ok {
+			reason = "the next step costs more action points than are available."
+		}
+		b.emit("escort_blocked", actor.ID, "", start, 0, actor.Name+" stays put because "+reason, "")
 	}
 	if actor.Condition() == Conscious && slices.Contains(exits, actor.At) {
 		actor.Crew, actor.Escaped = Safe, true

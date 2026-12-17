@@ -163,6 +163,17 @@ func chooseTown(state State, id string, offers []TownOffer) (State, error) {
 	return state, invalid("choose one of the surveyed towns")
 }
 
+// AvailableName avoids namesakes in generated drafts and recruitment offers.
+func AvailableName(preferred string, heroes []Hero) string {
+	for _, name := range []string{preferred, "Brin", "Nessa", "Hale", "Aisla", "Tern", "Rowan"} {
+		if !slices.ContainsFunc(heroes, func(h Hero) bool { return strings.EqualFold(h.Name, name) }) {
+			return name
+		}
+	}
+	// Only companies with fewer than six heroes can recruit.
+	return preferred
+}
+
 func beginHero(state State, class Class, id string) (State, error) {
 	if state.Pending != nil {
 		return state, invalid("save or cancel the current hero first")
@@ -183,6 +194,7 @@ func beginHero(state State, class Class, id string) (State, error) {
 	if err != nil {
 		return state, err
 	}
+	draft.Name = AvailableName(draft.Name, state.Heroes)
 	state.Pending = &draft
 	return state, nil
 }

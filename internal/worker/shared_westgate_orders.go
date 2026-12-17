@@ -25,6 +25,7 @@ func (s *store) orderSharedWestgate(ctx context.Context, tx *sql.Tx, scope world
 	if err != nil {
 		return world.WestgateReceipt{}, err
 	}
+	before := current.state
 	next, events, err := expedition.ApplyFor(current.state, controller, req.Order)
 	if err != nil {
 		return world.WestgateReceipt{}, err
@@ -91,9 +92,7 @@ func (s *store) orderSharedWestgate(ctx context.Context, tx *sql.Tx, scope world
 		view.Actions = expedition.ActionsFor(next, controller)
 		view.BattleDeadlines = &world.BattleDeadlines{ActingFor: controller}
 	}
-	return world.WestgateReceipt{
-		CommandID: req.CommandID, Scene: view, Events: next.VisibleEventsFor(scope.RulerID, events),
-	}, nil
+	return encounterReceipt(req.CommandID, before, current.viewer, view, next.VisibleEventsFor(scope.RulerID, events)), nil
 }
 
 func (s *store) settleSharedWestgate(ctx context.Context, tx *sql.Tx, cycle int64, firstFreight bool, members []world.Scope, state expedition.State) error {

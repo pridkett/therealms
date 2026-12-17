@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"reflect"
 	"slices"
 
 	"github.com/pridkett/therealms/internal/expedition"
@@ -176,6 +177,10 @@ func projectDeadline(v world.WestgateScene) *mcpDeadline {
 }
 
 type mcpScene struct {
+	Hidden           []string                 `json:"no_longer_visible,omitempty"`
+	Moves            [][3]int                 `json:"moves_xy_cost,omitempty"`
+	PartialActors    bool                     `json:"partial_actors,omitempty"`
+	CostUnit         string                   `json:"cost_unit"`
 	Exploring        bool                     `json:"exploring,omitempty"`
 	Searching        bool                     `json:"searching,omitempty"`
 	ExplorationTime  int                      `json:"exploration_time,omitempty"`
@@ -200,15 +205,16 @@ type mcpScene struct {
 	Actions          []expedition.Command     `json:"actions"`
 	Threat           *mcpThreat               `json:"threat,omitempty"`
 	Areas            []mcpArea                `json:"spell_areas,omitempty"`
-	PinFreed         bool                     `json:"pin_freed"`
-	CrossingOpen     bool                     `json:"crossing_open"`
-	LockerOpened     bool                     `json:"locker_opened"`
+	PinFreed         *bool                    `json:"pin_freed,omitempty"`
+	CrossingOpen     *bool                    `json:"crossing_open,omitempty"`
+	LockerOpened     *bool                    `json:"locker_opened,omitempty"`
 	Recent           []expedition.Event       `json:"recent,omitempty"`
 	Result           *mcpResult               `json:"result,omitempty"`
 }
 
 func projectScene(v world.WestgateScene) mcpScene {
 	out := mcpScene{
+		CostUnit:         "action_points",
 		Exploring:        v.Exploring,
 		Searching:        v.Searching,
 		ExplorationTime:  v.ExplorationTime,
@@ -230,11 +236,14 @@ func projectScene(v world.WestgateScene) mcpScene {
 		Approach:         v.Approach,
 		Tiles:            v.Tiles,
 		Actions:          v.Actions,
-		PinFreed:         v.PinFreed,
-		CrossingOpen:     v.CrossingOpen,
-		LockerOpened:     v.LockerOpened,
 		Recent:           projectEvents(v.Recent),
 		Result:           projectResult(v.Result),
+	}
+	if v.Exploring {
+		out.CostUnit = "movement"
+	}
+	if v.Site == world.OrchardSite || v.Site == world.WestgateSite {
+		out.PinFreed, out.CrossingOpen, out.LockerOpened = &v.PinFreed, &v.CrossingOpen, &v.LockerOpened
 	}
 	if t := v.Threat; t != nil {
 		out.Threat = &mcpThreat{Kind: t.Kind, Cells: t.Cells, At: t.At}
@@ -252,6 +261,56 @@ func projectScene(v world.WestgateScene) mcpScene {
 		out.Areas = append(out.Areas, mcpArea{Cells: area.Cells})
 	}
 	return out
+}
+
+// Save the delta alongside the full receipt so retries are independent of
+// later orders. Compare only readings that the controller can see.
+func encounterReceipt(id string, before expedition.State, viewer string, scene world.WestgateScene, events []expedition.Event) world.WestgateReceipt {
+	out := world.WestgateReceipt{CommandID: id, Scene: scene, Events: events}
+	visible := before.VisibleActorsFor(viewer)
+	for _, a := range scene.Actors {
+		i := slices.IndexFunc(visible, func(old expedition.Actor) bool { return old.ID == a.ID })
+		if i < 0 || !reflect.DeepEqual(projectFigure(visible[i], before.Active), projectFigure(a, scene.Active)) {
+			out.Changed = append(out.Changed, a.ID)
+		}
+	}
+	for _, a := range visible {
+		if !slices.ContainsFunc(scene.Actors, func(now expedition.Actor) bool { return now.ID == a.ID }) {
+			out.Hidden = append(out.Hidden, a.ID)
+		}
+	}
+	return out
+}
+
+// Keep complete snapshots in durable receipts. Compact only the MCP copy.
+// On an order, include the active figure and visible participants in its
+// events. A get_scene read always supplies the complete visible roster.
+func (s *mcpScene) compact(order *world.WestgateReceipt) {
+	s.Tiles, s.Recent = nil, nil
+	var actions []expedition.Command
+	for _, a := range s.Actions {
+		if a.Kind == expedition.Move && a.Cost != nil {
+			s.Moves = append(s.Moves, [3]int{a.At.X, a.At.Y, *a.Cost})
+		} else {
+			actions = append(actions, a)
+		}
+	}
+	s.Actions = actions
+	if order == nil {
+		return
+	}
+	s.Hidden = order.Hidden
+	touched := map[string]bool{s.Active: true}
+	for _, id := range order.Changed {
+		touched[id] = true
+	}
+	for _, event := range order.Events {
+		touched[event.Actor], touched[event.Target] = true, true
+	}
+	n := len(s.Actors)
+	s.Actors = slices.DeleteFunc(s.Actors, func(a mcpFigure) bool { return !touched[a.ID] })
+	s.PartialActors = len(s.Actors) < n
+	s.Initiative, s.Participants = nil, nil
 }
 
 type mcpReceipt struct {

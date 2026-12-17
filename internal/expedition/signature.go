@@ -69,6 +69,7 @@ func NewSignatureFrom(pack SignaturePack, site string, approach Approach, compan
 	crew, foes := layout.actors()
 	state.Actors = append(state.Actors, foes...)
 	state.Actors = append(state.Actors, crew...)
+	distinguishNames(state.Actors)
 	b := battle{state: state}
 	b.rollInitiative()
 	b.advance()

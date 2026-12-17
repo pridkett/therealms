@@ -108,6 +108,9 @@ func (s *store) startSignature(ctx context.Context, req world.WestgateStart) (wo
 			return world.WestgateReceipt{}, err
 		}
 		cost := expeditionEntryCost(region, from.Hex.At, site, rules.UnitsPerHex)
+		if err := confirmEntry(req, cost); err != nil {
+			return world.WestgateReceipt{}, err
+		}
 		if cost == 0 || player.RemainingMovement < cost {
 			return world.WestgateReceipt{}, errTravelBudget
 		}
@@ -164,6 +167,7 @@ func (s *store) orderSignature(ctx context.Context, req world.WestgateOrder) (wo
 		if from.Interior != req.Site {
 			return world.WestgateReceipt{}, errSignatureMissing
 		}
+		before := current.state
 		next, events, err := expedition.Apply(current.state, req.Order)
 		if err != nil {
 			return world.WestgateReceipt{}, err
@@ -201,7 +205,7 @@ func (s *store) orderSignature(ctx context.Context, req world.WestgateOrder) (wo
 		if err != nil {
 			return world.WestgateReceipt{}, err
 		}
-		return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement), Events: visible}, nil
+		return encounterReceipt(req.CommandID, before, "", current.projection(player.RemainingMovement), visible), nil
 	})
 }
 

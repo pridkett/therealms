@@ -16,28 +16,34 @@ func (s *store) registerTravelTools(server *doormcp.Server) {
 			return survey, mcpGameError(err)
 		})
 
-	doormcp.AddTool(server, "get_overland", "Read the party location, remaining movement, the cost of each adjacent passable hex, and the cost to enter Westgate.", false,
+	doormcp.AddTool(server, "get_overland", "Read the party location, remaining movement, the cost of each adjacent passable hex, and all expedition sites, approaches and entry costs including travel. Zero means out of reach.", false,
 		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.TravelView, error) {
 			view, err := s.travelView(ctx, mcpScope(caller, in.Session))
 			return view, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "move_overland", "Enter an adjacent known world hex at the quoted cost. An ambush receipt includes its tactical scene.", true,
+	doormcp.AddTool(server, "move_overland", "Enter an adjacent known world hex at the quoted cost. Optionally follow additional adjacent hexes in then (128 steps total). Stop on ambush. Invalid or unaffordable steps roll back the trip.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
-			Revision int64      `json:"expected_revision" jsonschema:"Location revision from get_overland"`
-			OrderID  string     `json:"command_id" jsonschema:"Stable ID for this step"`
-			To       travel.Hex `json:"to" jsonschema:"Axial coordinates of an adjacent hex from get_overland"`
+			Revision  int64        `json:"expected_revision" jsonschema:"Location revision from get_overland"`
+			OrderID   string       `json:"command_id" jsonschema:"Stable ID for this route"`
+			Then      []travel.Hex `json:"then,omitempty" jsonschema:"Subsequent adjacent hexes in order"`
+			FullScene bool         `json:"full_scene,omitempty"`
+			To        travel.Hex   `json:"to" jsonschema:"Axial coordinates of an adjacent hex from get_overland"`
 		}) (mcpTravelReceipt, error) {
 			out, err := s.moveOverland(ctx, world.TravelMove{
-				Scope: mcpScope(caller, in.Session), Revision: in.Revision, CommandID: in.OrderID, To: in.To,
+				Scope: mcpScope(caller, in.Session), Revision: in.Revision, CommandID: in.OrderID, To: in.To, Then: in.Then,
 			})
-			return projectTravelReceipt(out), mcpTravelError(err)
+			receipt := projectTravelReceipt(out)
+			if receipt.Ambush != nil && !in.FullScene {
+				receipt.Ambush.compact(nil)
+			}
+			return receipt, mcpTravelError(err)
 		})
 }
 
 func mcpTravelError(err error) error {
 	switch {
-	case errors.Is(err, errTravelRevision), errors.Is(err, errTravelInterior),
+	case errors.Is(err, errTravelQuote), errors.Is(err, errTravelRevision), errors.Is(err, errTravelInterior),
 		errors.Is(err, errTravelBudget), errors.Is(err, travel.ErrBlocked):
 		return doormcp.Refuse(err.Error())
 	default:

@@ -17,6 +17,7 @@ type ObservedMap struct {
 }
 
 type ObservedFeature struct {
+	Hint     string               `json:"hint,omitempty"`
 	ID       string               `json:"id"`
 	Site     string               `json:"site"`
 	Revision int64                `json:"revision"`

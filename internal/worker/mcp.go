@@ -126,7 +126,7 @@ func mcpGameError(err error) error {
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, errConvoyWatch), errors.Is(err, caravan.ErrRoute), errors.Is(err, caravan.ErrTerms), errors.Is(err, caravan.ErrVehicle),
 		errors.Is(err, caravan.ErrCapture), errors.Is(err, caravan.ErrCargo),
-		errors.Is(err, outpost.ErrSite), errors.Is(err, outpost.ErrStores), errors.Is(err, outpost.ErrSupply), errors.Is(err, outpost.ErrStanding):
+		errors.Is(err, outpost.ErrSite), errors.Is(err, errStoresQueued), errors.Is(err, outpost.ErrStores), errors.Is(err, outpost.ErrSupply), errors.Is(err, outpost.ErrStanding):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, errSession), errors.Is(err, errOwner):
 		return doormcp.Refuse("That ruler session is unavailable for this account.")

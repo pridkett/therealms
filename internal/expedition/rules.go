@@ -345,14 +345,14 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		}
 		selected = intent{target: target, at: target.At, cost: 3}
 	case Cure:
-		if actor.Cures == 0 || target == nil || target.Concealed || target.Escaped ||
+		if actor.Cures == 0 || target == nil || opponents(*actor, *target) || target.Concealed || target.Escaped ||
 			target.Condition() == Dead || target.Condition() == Gone || target.HP == target.MaxHP {
-			return selected, illegal("choose a living wounded target when a cure is prepared")
+			return selected, illegal("choose a living wounded ally when a cure is prepared")
 		}
 		selected = intent{target: target, at: target.At, cost: 4}
 	case Bind:
-		if actor.Binds == 0 || target == nil || target.ID == actor.ID || !canStrike(b.state, actor.At, *target, weapon{reach: 6}) {
-			return selected, illegal("choose a visible target within six squares when binding is prepared")
+		if actor.Binds == 0 || target == nil || !opponents(*actor, *target) || !canStrike(b.state, actor.At, *target, weapon{reach: 6}) {
+			return selected, illegal("choose a visible opponent within six squares when binding is prepared")
 		}
 		selected = intent{target: target, at: target.At, cost: 4}
 	case Leave, Retreat:
@@ -428,6 +428,9 @@ func ApplyFor(s State, rulerID string, command Command) (State, []Event, error) 
 	if !s.ControlsActive(rulerID) {
 		return s, nil, illegal("only the ruler controlling the active figure can give that order")
 	}
+	if command.Kind == EndRound || command.Kind == LeaveParty {
+		return partyOrder(s, rulerID, command)
+	}
 	return applyOrder(s, command)
 }
 
@@ -445,6 +448,7 @@ func applyOrder(s State, command Command) (State, []Event, error) {
 	}
 	b := battle{state: s}
 	b.state.Actors = slices.Clone(s.Actors)
+	distinguishNames(b.state.Actors)
 	b.state.BorneRewards = slices.Clone(s.BorneRewards)
 	if s.Signature != nil {
 		room := *s.Signature
@@ -649,7 +653,7 @@ func actions(s State) []Command {
 	addAction := func(kind Action, target string) {
 		command := Command{Kind: kind, Actor: actor.ID, Target: target}
 		if selected, err := b.check(actor, command); err == nil {
-			command.At = selected.at
+			command.At, command.Cost = selected.at, new(selected.cost)
 			result = append(result, command)
 		}
 	}
@@ -666,7 +670,7 @@ func actions(s State) []Command {
 							continue
 						}
 					}
-					result = append(result, Command{Kind: Move, Actor: actor.ID, At: at})
+					result = append(result, Command{Kind: Move, Actor: actor.ID, At: at, Cost: new(cost)})
 				}
 			}
 		}
@@ -715,14 +719,15 @@ func actions(s State) []Command {
 			for _, other := range s.Actors {
 				command := Command{Kind: CastControl, Actor: actor.ID, Target: other.ID, Spell: use.Spell}
 				if selected, err := b.check(actor, command); err == nil {
-					command.At = selected.at
+					command.At, command.Cost = selected.at, new(selected.cost)
 					result = append(result, command)
 				}
 			}
 			continue
 		}
 		command := Command{Kind: StartSpell, Actor: actor.ID, Spell: use.Spell}
-		if _, err := b.check(actor, command); err == nil {
+		if selected, err := b.check(actor, command); err == nil {
+			command.Cost = new(selected.cost)
 			result = append(result, command)
 		}
 	}

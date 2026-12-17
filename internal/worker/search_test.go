@@ -119,7 +119,7 @@ func TestInspectionTrapSharesDifficultyThroughRestartAndDifferentThieves(t *test
 	var scope world.Scope
 	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": lead.RulerID}, &scope, false)
 	var reopened world.WestgateScene
-	callRulerMCP(t, ctx, agent, "get_scene", map[string]any{"session_id": scope.SessionID}, &reopened, false)
+	callRulerMCP(t, ctx, agent, "get_scene", map[string]any{"session_id": scope.SessionID, "full_scene": true}, &reopened, false)
 	if reopened.Tiles[10][2].TrapDifficulty != 15 {
 		t.Fatal("reconnect lost the first thief's change")
 	}

@@ -109,7 +109,7 @@ func TestRendezvousCostsOwnTravelUntilFollowingAndFreezesTheRoster(t *testing.T)
 		t.Fatalf("joint threshold = %+v, %v", entry, err)
 	}
 	var visitorScene world.WestgateScene
-	callRulerMCP(t, ctx, guestMCP, "get_scene", map[string]any{"session_id": guestScope.SessionID}, &visitorScene, false)
+	callRulerMCP(t, ctx, guestMCP, "get_scene", map[string]any{"session_id": guestScope.SessionID, "full_scene": true}, &visitorScene, false)
 	if visitorScene.Revision != entry.Scene.Revision || visitorScene.Active != entry.Scene.Active ||
 		visitorScene.Remaining != 0 || len(visitorScene.Participants) != 2 {
 		t.Fatalf("exhausted guest did not share the scene: %+v", visitorScene)
