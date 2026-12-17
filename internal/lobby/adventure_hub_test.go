@@ -55,7 +55,7 @@ func TestHostedAdventureHubPreviewsArtAndKeepsShortcuts(t *testing.T) {
 	output := term.waitFor(t, 0, firstLandingFrame)
 	press := actorTestPress(t, term, &output)
 	press("P", "Your rulers")
-	press("1", "Continue with Renegade mailbox copies")
+	press("1", "Continue with Afterbaud mailbox copies")
 	press("N", "Choose your town")
 	size := image.Pt(640, 384)
 	pumpHouse := pressFounderFrame(t, term, &output, press, "B", "Lead a company into the flooded pump house", size)

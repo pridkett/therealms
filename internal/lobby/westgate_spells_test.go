@@ -32,7 +32,7 @@ func TestDefaultLoadingDoorUsesPreviewBeforeReleasingSpell(t *testing.T) {
 		return output[start:]
 	}
 	press("P", "Your rulers")
-	press("1", "Continue with Renegade mailbox copies")
+	press("1", "Continue with Afterbaud mailbox copies")
 	press("N", "Choose your town")
 	press("B", "Movement remaining: 96")
 	press("W", "Loading doors")

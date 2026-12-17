@@ -40,7 +40,7 @@ func (s *store) registerMailTools(server *doormcp.Server, mail *realmsmail.Store
 			})
 			return reply, mailToolError(err)
 		})
-	doormcp.AddTool(server, "set_mail_preferences", "Choose whether new notices are copied to your Renegade mailbox.", true,
+	doormcp.AddTool(server, "set_mail_preferences", "Choose whether new notices are copied to your Afterbaud mailbox.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
 			CopyToBBS bool `json:"copy_to_bbs"`

@@ -12,7 +12,7 @@ import (
 
 func TestJointWestgatePublishesOnlyToItsIndependentPursuersAfterRestart(t *testing.T) {
 	// Leave the BBS transport offline and verify the durable outbound copy. The
-	// Renegade transport and ambiguous-delivery replay have their own tests.
+	// Afterbaud transport and ambiguous-delivery replay have their own tests.
 	t.Setenv("RENEGADE_MAIL_SOCKET", "")
 	t.Setenv("RENEGADE_MAIL_CREDENTIAL", "")
 	t.Setenv("RENEGADE_SERVICE_CONTEXT_JSON", "")

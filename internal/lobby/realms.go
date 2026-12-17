@@ -21,7 +21,7 @@ import (
 
 // RealmListEnvironment contains the connected realms an authenticated caller can
 // access. The BBS launcher supplies the list and the private worker sockets.
-const RealmListEnvironment = "RENEGADE_REALMS_JSON"
+const RealmListEnvironment = "AFTERBAUD_REALMS_JSON"
 
 // Realm identifies an eligible worker and its public name. The private socket
 // is used only to connect to that worker.

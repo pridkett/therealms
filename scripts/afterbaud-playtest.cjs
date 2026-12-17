@@ -1,11 +1,11 @@
-/* Replay against a disposable instance of Renegade's normal play launcher. */
+/* Replay against a disposable instance of Afterbaud's normal play launcher. */
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-function boardURL(address = process.argv[2] || process.env.RG_WEB_TEST_URL) {
-  assert.ok(address, 'Supply the URL of a disposable local Renegade board');
+function boardURL(address = process.argv[2] || process.env.AFTERBAUD_WEB_TEST_URL || process.env.RG_WEB_TEST_URL) {
+  assert.ok(address, 'Supply the URL of a disposable local Afterbaud board');
   const url = new URL(address);
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), 'Use a disposable local board');
   return url;
@@ -150,7 +150,7 @@ async function foundRuler(board, name) {
   await board.key('c');
   await board.wait('Ruler name:');
   await board.line(name);
-  await board.wait('Continue with Renegade mailbox copies');
+  await board.wait('Continue with Afterbaud mailbox copies');
   await board.key('n');
   await board.wait('Choose your town');
   await board.key('b');

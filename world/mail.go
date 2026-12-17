@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// MailAccount is the Renegade owner identity established by a trusted adapter.
+// MailAccount is the Afterbaud owner identity established by a trusted adapter.
 type MailAccount struct {
 	WorldID  string `json:"world_id"`
 	OwnerID  string `json:"owner_id"`

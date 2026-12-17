@@ -12,7 +12,7 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
-// mailRoutes belongs to the worker's private local socket. Renegade's player
+// mailRoutes belongs to the worker's private local socket. Afterbaud's player
 // MCP gateway forwards to /mcp and cannot call the local administration routes.
 func (s *store) mailRoutes(mux *http.ServeMux, mail *realmsmail.Store) {
 	mux.HandleFunc("POST /v1/messages/entry", func(w http.ResponseWriter, r *http.Request) {

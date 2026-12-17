@@ -96,9 +96,9 @@ func paintOperatorOverview(p *founderPainter, body image.Rectangle, status world
 	mail, mailInk := "Sender needs attention", warn
 	switch status.Mail.Binding.State {
 	case doormail.Ready:
-		mail, mailInk = "Renegade delivery ready", today
+		mail, mailInk = "Afterbaud delivery ready", today
 	case doormail.Disabled:
-		mail, mailInk = "Renegade delivery disabled", founderMuted
+		mail, mailInk = "Afterbaud delivery disabled", founderMuted
 	}
 	active := status.MovementRules
 	type overviewTile struct {

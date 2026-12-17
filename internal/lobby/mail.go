@@ -25,7 +25,7 @@ func prepareMailEntry(ctx context.Context, terminal *door.Session, client *world
 		return options, nil
 	}
 	items := []screen.Item{
-		{Key: 'C', Label: "Continue with Renegade mailbox copies"},
+		{Key: 'C', Label: "Continue with Afterbaud mailbox copies"},
 		{Key: 'N', Label: "Continue with in-game notices only"},
 		{Key: 'B', Label: "Back to your rulers"},
 	}
@@ -33,7 +33,7 @@ func prepareMailEntry(ctx context.Context, terminal *door.Session, client *world
 		Title: "Welcome to The Realms",
 		Info: []string{
 			"Read mission notices and siege letters in Messages.",
-			"You can change Renegade mailbox copies at any time.",
+			"You can change Afterbaud mailbox copies at any time.",
 		},
 		Items: items, Default: 0, Theme: screen.Amber,
 	})
@@ -76,7 +76,7 @@ func runMessages(ctx context.Context, terminal *door.Session, client *world.Clie
 			setting = "on"
 		}
 		if !prefs.InGameOnly {
-			items = append(items, screen.Item{Key: 'C', Label: "Renegade mailbox copies: " + setting})
+			items = append(items, screen.Item{Key: 'C', Label: "Afterbaud mailbox copies: " + setting})
 		}
 		items = append(items, screen.Item{Key: 'B', Label: "Back to your ruler"})
 		selected, err := chooseAdventure(terminal, terminal.GetKey, screen.Menu{
@@ -98,7 +98,7 @@ func runMessages(ctx context.Context, terminal *door.Session, client *world.Clie
 			if !enabled {
 				message = "Stop new copies and cancel copies still pending?"
 			}
-			confirmed, err := confirmAdventure(terminal, terminal.GetKey, "Renegade mailbox copies", message, false)
+			confirmed, err := confirmAdventure(terminal, terminal.GetKey, "Afterbaud mailbox copies", message, false)
 			if err != nil {
 				return err
 			}

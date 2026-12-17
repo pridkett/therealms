@@ -20,7 +20,7 @@ func TestHostedFounderShowsOnlyRealmAncestries(t *testing.T) {
 	output := terminal.waitFor(t, 0, firstLandingFrame)
 	press := actorTestPress(t, terminal, &output)
 	press("P", "Your rulers")
-	press("1", "Continue with Renegade mailbox copies")
+	press("1", "Continue with Afterbaud mailbox copies")
 	press("N", "Found your company")
 	press("A", "Choose a class")
 	press("1", "Edit hero")
@@ -82,7 +82,7 @@ func TestHostedFounderSavesExpandedAncestries(t *testing.T) {
 		landed = terminal.waitFor(t, len(landed), want)
 	}
 	press("P", "Your rulers")
-	press("1", "Continue with Renegade mailbox copies")
+	press("1", "Continue with Afterbaud mailbox copies")
 	press("N", "Found your company")
 	want := []founder.Ancestry{founder.Tiefling, founder.Gnome, founder.HalfElf, founder.HalfOrc}
 	for i, ancestry := range want {

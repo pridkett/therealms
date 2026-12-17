@@ -43,7 +43,7 @@ func (s *store) playerMCP() http.Handler {
 	doormcp.AddTool(server, "start_session", "Start or resume an owned ruler for the current day. An active terminal or MCP controller in this world must finish first.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			RulerID   string `json:"ruler_id,omitempty" jsonschema:"Stable ID from list_players; optional only when exactly one ruler qualifies"`
-			CopyToBBS *bool  `json:"copy_to_bbs,omitempty" jsonschema:"Welcome and notice copies to the Renegade mailbox; defaults on at first entry"`
+			CopyToBBS *bool  `json:"copy_to_bbs,omitempty" jsonschema:"Welcome and notice copies to the Afterbaud mailbox; defaults on at first entry"`
 		}) (world.Scope, error) {
 			owner := mcpOwner(c)
 			scope, err := s.startSession(ctx, world.RulerRef{

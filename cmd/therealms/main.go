@@ -48,7 +48,7 @@ func run(ctx context.Context, args []string) (err error) {
 		return errors.New(usage)
 	}
 	if args[0] != "door" {
-		// Workers and commands with no caller session log to Renegade's
+		// Workers and commands with no caller session log to Afterbaud's
 		// pipe, or stderr. The door logs through its session.
 		door.StartLogging()
 		defer door.FlushLogs(time.Second)
@@ -66,7 +66,7 @@ func run(ctx context.Context, args []string) (err error) {
 		flags.StringVar(&config.Database, "db", "", "world SQLite database path")
 		flags.StringVar(&config.Socket, "socket", "", "world worker Unix socket path")
 		flags.StringVar(&config.WorldID, "world-id", "", "stable installation world ID")
-		flags.StringVar(&config.BoardZone, "board-zone", "", "IANA timezone for a new world (defaults to the Renegade board zone or UTC)")
+		flags.StringVar(&config.BoardZone, "board-zone", "", "IANA timezone for a new world (defaults to the Afterbaud board zone or UTC)")
 		flags.StringVar(&config.Seed, "world-seed", "", "specific uint64 terrain seed for a new world")
 		flags.StringVar(&config.BoardReset, "board-reset", "", "HH:MM local rollover for a new world (default 00:00)")
 		flags.DurationVar(&config.BattleDecisionWindow, "battle-decision-timeout", 0, "shared battle turn decision deadline (default 3m)")
@@ -77,7 +77,7 @@ func run(ctx context.Context, args []string) (err error) {
 			return errors.New(usage)
 		}
 		config.Inference = worker.InferenceEnvironment()
-		config.BoardZoneFallback = os.Getenv("RENEGADE_BOARD_ZONE")
+		config.BoardZoneFallback = boardZone()
 		config.AllowedAncestries = os.Getenv("REALMS_ALLOWED_ANCESTRIES")
 		return worker.Run(ctx, config)
 	case "ruler-limit":
@@ -102,7 +102,7 @@ func run(ctx context.Context, args []string) (err error) {
 		}
 		return worker.Run(ctx, worker.Config{
 			Database: filepath.Join(*dir, "world.db"), Socket: mcp.Socket, WorldID: mcp.World,
-			BoardZoneFallback: os.Getenv("RENEGADE_BOARD_ZONE"), BattleDecisionWindow: *decisionWindow,
+			BoardZoneFallback: boardZone(), BattleDecisionWindow: *decisionWindow,
 			AllowedAncestries: os.Getenv("REALMS_ALLOWED_ANCESTRIES"),
 		})
 	case "content":
@@ -123,6 +123,9 @@ func run(ctx context.Context, args []string) (err error) {
 			return err
 		}
 		rawRealms, hasRealms := os.LookupEnv(lobby.RealmListEnvironment)
+		if !hasRealms {
+			rawRealms, hasRealms = os.LookupEnv("RENEGADE_REALMS_JSON")
+		}
 		pickRealm := args[0] == "door" && hasRealms
 		if flags.NArg() != 0 || (!pickRealm && (*socketPath == "" || *worldID == "")) {
 			return errors.New(usage)
@@ -211,4 +214,11 @@ func runDoor(ctx context.Context, socketPath, worldID, rawRealms string, pickRea
 	client := world.NewClient(socketPath)
 	defer client.Close()
 	return lobby.Run(ctx, session, client, worldID)
+}
+
+func boardZone() string {
+	if value, ok := os.LookupEnv("AFTERBAUD_BOARD_ZONE"); ok {
+		return value
+	}
+	return os.Getenv("RENEGADE_BOARD_ZONE")
 }

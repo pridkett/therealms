@@ -30,7 +30,7 @@ func TestHostedFounderResumesDraftAndReopensLineup(t *testing.T) {
 		return landed
 	}
 	pressed("P", "Your rulers")
-	pressed("1", "Continue with Renegade mailbox copies")
+	pressed("1", "Continue with Afterbaud mailbox copies")
 	pressed("N", "Choose your town")
 	pressed("V", "Founding survey near Westgate")
 	pressed("\r", "Choose your town")

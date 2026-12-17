@@ -25,7 +25,7 @@ func runMail(ctx context.Context, args []string) error {
 	switch action {
 	case "status", "check", "retry":
 	case "test":
-		recipient = fs.Int64("recipient-id", 0, "your Renegade account ID")
+		recipient = fs.Int64("recipient-id", 0, "your Afterbaud account ID")
 		request = fs.String("request-id", "", "use the same request ID to recover a lost acknowledgment")
 	default:
 		return fmt.Errorf("unknown mail command %q", action)

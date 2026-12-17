@@ -118,7 +118,7 @@ func TestHostedGraphicalRulerPickerPreviewsPagesAndPreservesControl(t *testing.T
 	}
 	// The picker was painted before the other terminal joined. The worker
 	// must still refuse the stale selection at session start.
-	press(hover(1, 0), "Continue with Renegade mailbox copies")
+	press(hover(1, 0), "Continue with Afterbaud mailbox copies")
 	press("N", "Your terminal session is active in this realm.")
 	if _, err := client.Snapshot(ctx, held); err != nil {
 		t.Fatalf("joining from a stale picker replaced the live controller: %v", err)

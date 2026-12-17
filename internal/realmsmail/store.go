@@ -10,7 +10,7 @@ import (
 	"github.com/pridkett/doorgames-common/doormail"
 )
 
-const serviceContextEnv = "RENEGADE_SERVICE_CONTEXT_JSON"
+const serviceContextEnv = "AFTERBAUD_SERVICE_CONTEXT_JSON"
 
 type Store struct {
 	db        *sql.DB
@@ -26,7 +26,11 @@ type Store struct {
 // grant. A missing service leaves the private in-game inbox available.
 func Open(db *sql.DB, worldID string, now func() time.Time) (*Store, func()) {
 	var hint doormail.Binding
-	if raw := os.Getenv(serviceContextEnv); raw != "" {
+	raw, ok := os.LookupEnv(serviceContextEnv)
+	if !ok {
+		raw = os.Getenv("RENEGADE_SERVICE_CONTEXT_JSON")
+	}
+	if raw != "" {
 		if err := json.Unmarshal([]byte(raw), &hint); err != nil {
 			slog.Warn("invalid board mail service context", "world", worldID)
 			hint = doormail.Binding{}

@@ -95,7 +95,7 @@ func bindingMessage(state doormail.State) string {
 	case doormail.Ready:
 		return "BBS sender is ready."
 	case doormail.MissingBinding:
-		return "BBS mail paused: assign a service identity to this installation in Renegade → Doors."
+		return "BBS mail paused: assign a service identity to this installation in Afterbaud → Doors."
 	case doormail.Disabled:
 		return "BBS mail paused because the service identity is disabled."
 	case doormail.MissingPermission:
@@ -178,7 +178,7 @@ func (s *Store) SendTest(ctx context.Context, req world.MailTestRequest) (doorma
 	receipt, err := s.transport.Send(probe, doormail.Notice{
 		BoardID: binding.BoardID, RecipientID: req.RecipientID,
 		EventID: fmt.Sprintf("realms:test:%x", sha256.Sum256([]byte(req.RequestID))),
-		Subject: "The Realms BBS mail test", Body: "The Realms worker can deliver notices to this Renegade mailbox.",
+		Subject: "The Realms BBS mail test", Body: "The Realms worker can deliver notices to this Afterbaud mailbox.",
 		Format: doormail.Plain,
 	})
 	if err != nil {

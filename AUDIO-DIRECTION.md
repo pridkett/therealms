@@ -234,7 +234,7 @@ the doorgames-common session. See also
   most 12 cues resident under the session's 16-cue ceiling and releases the
   least recently used one.
 - **Music bus.** Only terminals that negotiate the `rg-mix-1` extension have
-  one. These include the Renegade web terminal and TAP-enabled Ghostty. Music
+  one. These include the Afterbaud web terminal and TAP-enabled Ghostty. Music
   is Ogg Opus at 48 kHz, mono or stereo, ≤ 180 s and ≤ 1 MiB (48 kbps stereo
   fits), and loops with `L=forever`. Without the extension, music stays
   silent and effects behave exactly as before.
@@ -257,7 +257,7 @@ the doorgames-common session. See also
 ## Review checklist
 
 Run the pump house, one signature site, the overland map and a town on the
-Renegade web terminal with sound on.
+Afterbaud web terminal with sound on.
 
 - Does every transition between the hub, the town hall, the temple and the hub
   crossfade without restarting the hub track?

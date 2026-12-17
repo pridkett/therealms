@@ -9,7 +9,7 @@ Their questions, reputations, letters and rumors work offline.
 
 No provider or key is required for offline play. To enable generated
 dialogue, set these variables in the process that starts
-`therealms serve`, or in the Renegade service supervising the worker.
+`therealms serve`, or in the Afterbaud service supervising the worker.
 Replace the example model ID with one your endpoint serves.
 
 ```sh
@@ -88,9 +88,9 @@ can draft replies to pending letters before rollover.
 
 ## Diagnosing inference failures
 
-Look for `NPC inference` in Renegade’s door logs. A standalone worker
+Look for `NPC inference` in Afterbaud’s door logs. A standalone worker
 can write JSON lines to `DOOR_LOG_FILE`. Without a pipe or file it uses
-stderr. Set `RENEGADE_LOG_LEVEL=debug` for the standalone file logger
+stderr. Set `AFTERBAUD_LOG_LEVEL=debug` for the standalone file logger
 to include successful calls.
 
 | Level | Meaning |

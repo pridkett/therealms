@@ -1,8 +1,8 @@
-/* Paired browser and MCP playtest against a fresh Renegade Play world. */
+/* Paired browser and MCP playtest against a fresh Afterbaud Play world. */
 const assert = require('node:assert/strict');
 const { performance } = require('node:perf_hooks');
 const { setTimeout: delay } = require('node:timers/promises');
-const { boardURL, launchBrowser, callBoard, reconnectBoard, credential, tool, toolResponse, toolResult } = require('./renegade-playtest.cjs');
+const { boardURL, launchBrowser, callBoard, reconnectBoard, credential, tool, toolResponse, toolResult } = require('./afterbaud-playtest.cjs');
 
 const partySize = Number(process.argv[3]);
 assert.ok([2, 6].includes(partySize), 'Supply 2 or 6 adventurers per company');
