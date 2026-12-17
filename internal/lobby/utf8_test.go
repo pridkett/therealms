@@ -37,7 +37,7 @@ func TestHostedDoorSavesAndReloadsUnicodeRulerName(t *testing.T) {
 	term.send(t, "C")
 	prompt := term.waitFor(t, len(roster), "Ruler name:")
 	term.send(t, name+"\r")
-	term.waitFor(t, len(prompt), "Continue with Renegade mailbox copies")
+	term.waitFor(t, len(prompt), "Continue with Afterbaud mailbox copies")
 	owner := world.OwnerRef{WorldID: "westgate", OwnerID: world.BBSOwnerID("board", 42)}
 	page, err := client.ListRulers(ctx, world.RulerQuery{OwnerRef: owner})
 	if err != nil || len(page.Rulers) != 1 || page.Rulers[0].Name != name {

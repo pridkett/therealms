@@ -15,7 +15,7 @@ import (
 
 var operatorMailActions = []screen.Item{
 	{Key: 'C', Label: "Check configuration"},
-	{Key: 'T', Label: "Send test to my Renegade mailbox"},
+	{Key: 'T', Label: "Send test to my Afterbaud mailbox"},
 	{Key: 'R', Label: "Retry pending"},
 	{Key: 'D', Label: "Connection details"},
 	{Key: 'B', Label: "Back to Administration"},
@@ -103,7 +103,7 @@ func operatorMailDetails(status world.MailDiagnostics, launchBoard string) []str
 	}
 	lines := []string{
 		"BBS board ID " + board,
-		"Renegade identifies this BBS with this value. The same stored database keeps its ID across upgrades and restarts. A fresh database gets its own ID. In-memory boards get a new ID each time they start.",
+		"Afterbaud identifies this BBS with this value. The same stored database keeps its ID across upgrades and restarts. A fresh database gets its own ID. In-memory boards get a new ID each time they start.",
 	}
 	if status.Binding.InstallationID != "" {
 		lines = append(lines, "Door installation ID "+status.Binding.InstallationID)

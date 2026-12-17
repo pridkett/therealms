@@ -2,7 +2,7 @@
 
 ## Reproduce the launch checks
 
-Use a disposable Renegade checkout and a fresh world. The harness creates two
+Use a disposable Afterbaud checkout and a fresh world. The harness creates two
 BBS accounts and an MCP credential. It operates on the shared pin and winch,
 so repeat a measurement on a fresh world. The credential stays in the test
 process. The report records no credentials, account names, or session IDs.
@@ -12,7 +12,7 @@ Start the Renegade checkout with `./scripts/play.sh`, pointing
 `DOORGAMES_BIN_DIR` at that directory and `DOORGAMES_ROOT` at a separate world
 folder. For the packaged profile, start `./scripts/play.sh docker` in the
 isolated checkout with a unique `PLAY_PROJECT`, `PLAY_PORT`, and `PLAY_SSH_PORT`.
-Both runs used Renegade `2c55cb6` with the [door catalog fix](https://github.com/pridkett/renegade-go/pull/101).
+Both runs used Afterbaud `2c55cb6` with the [door catalog fix](https://github.com/pridkett/afterbaud/pull/101).
 The packaged run used a dedicated subnet for its disposable Compose project
 after the host's automatic subnet pool filled.
 
@@ -21,7 +21,7 @@ available. Set `PLAYWRIGHT_MODULE` to the installed Playwright or
 `playwright-core` package directory if it is outside Node’s module search path.
 
 ```sh
-node scripts/renegade-playtest.cjs http://localhost:62385
+node scripts/afterbaud-playtest.cjs http://localhost:62385
 ```
 
 The harness opens the default Games menu, verifies that graphics are required,
@@ -107,8 +107,8 @@ rendezvous, then takes control of the lead ruler through the browser and
 chooses Gallery stairs.
 
 ```sh
-node scripts/renegade-paired-playtest.cjs http://localhost:62385 2
-node scripts/renegade-paired-playtest.cjs http://localhost:62386 6
+node scripts/afterbaud-paired-playtest.cjs http://localhost:62385 2
+node scripts/afterbaud-paired-playtest.cjs http://localhost:62386 6
 ```
 
 Chromium 159.0.8154.58 ran the trials against game revision `8011fce` on

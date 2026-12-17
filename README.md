@@ -29,14 +29,14 @@ state and reclaims its stale socket. Use the same database and world ID on
 subsequent runs.
 
 The first startup saves the board's rollover settings. Rollover defaults to
-midnight in Renegade's board timezone, or midnight UTC on a standalone world.
+midnight in Afterbaud's board timezone, or midnight UTC on a standalone world.
 Pass `--board-zone America/New_York --board-reset 02:00` to establish a
 different local reset. Subsequent launches use the saved settings when the
 flags are omitted.
 
 ## Inspect, back up, and restore a world
 
-Run the operator commands as the service account. A supervised Renegade world
+Run the operator commands as the service account. A supervised Afterbaud world
 prints its `world`, `database` and `socket` in the **Realms world worker ready**
 log line. Use those values for the local launcher or container, and run the
 operator command inside the container for a packaged board. A standalone
@@ -48,7 +48,7 @@ therealms admin backup --world-id westgate --db ./westgate/world.sqlite --backup
 therealms admin restore --world-id westgate --backup ./backups/westgate.sqlite --db ./rehearsal/world.sqlite
 ```
 
-Renegade board operators can open **Administration** from The Realms title
+Afterbaud board operators can open **Administration** from The Realms title
 screen. Choose the realm to administer when prompted. The dashboard displays
 the selected realm and its active settings. When the actions need more room,
 the range above them shows which ones are visible. Scroll with the wheel,
@@ -79,7 +79,7 @@ The dashboard and **World status** show both the active and scheduled values.
 Enter `Unlimited` to remove the default cap or `0` to stop new rulers.
 Escape closes either settings dialog and returns to the dashboard.
 **Mail administration** checks the sender binding, retries pending copies, and
-sends a test to the signed-in operator's mailbox for a Renegade installation
+sends a test to the signed-in operator's mailbox for an Afterbaud installation
 with a configured sender. Worlds created from Administration use in-game
 notices.
 
@@ -128,7 +128,7 @@ paths when recovering the entire installation.
 
 Restore requires a fresh database path, with no existing database or SQLite
 journal files. For a rehearsal, use a separate directory, socket and standalone
-worker with the original world ID. Start it without Renegade mail credentials
+worker with the original world ID. Start it without Afterbaud mail credentials
 so the restored queue stays local. Compare the active encounter, mail queue,
 rollover and scheduled campaign events before moving any live caller to a
 recovered installation.
@@ -141,20 +141,20 @@ Use the same world ID and socket from a Kitty-capable terminal.
 ./therealms door --world-id westgate --socket ./westgate/run/worker.sock
 ```
 
-Renegade supplies the caller's verified graphics capability at launch. The
+Afterbaud supplies the caller's verified graphics capability at launch. The
 standalone command verifies the terminal directly. The Kitty title advances to
 **Your rulers** when one realm is available. Open **Return to BBS** from the
 ruler picker to leave. An unsupported terminal returns to the BBS before
 connecting to the world.
 
-### Configure realms on Renegade
+### Configure realms on Afterbaud
 
-Worlds created in Administration inherit access to the Renegade door entry
+Worlds created in Administration inherit access to the Afterbaud door entry
 through which they were created. For a realm that needs its own BBS access
 rules, ancestry configuration, or BBS mail identity, give it a separate
-definition in Renegade's door catalog. All definitions can
+definition in Afterbaud's door catalog. All definitions can
 share the same **The Realms** executable. Give each a distinct ID and
-directory. Renegade starts a worker and keeps a separate `world.db` in each
+directory. Afterbaud starts a worker and keeps a separate `world.db` in each
 directory. Keep the `the-realms` entry as the target of the default Games
 menu. When the caller can access several realms, that entry opens the Kitty
 **Choose a realm** screen. A caller with access to one realm goes directly to
@@ -162,7 +162,7 @@ its rulers. From **Your rulers**, the **Choose another realm** action switches
 campaigns when more than one is available. Operators can use the same action
 from **Administration** to choose a different realm to manage.
 
-For example, this Renegade catalog runs the regular campaign and a private
+For example, this Afterbaud catalog runs the regular campaign and a private
 testing realm with a smaller ancestry selection. Replace the executable and
 world paths with paths on your board, and use the BBS account numbers of your
 testers.
@@ -202,7 +202,7 @@ testers.
 The Realms reads and writes UTF-8, so leave `encoding` out of these entries
 (or set `"encoding": "utf8"`).
 
-Start Renegade with `--doors /path/to/doors.json`, or set
+Start Afterbaud with `--doors /path/to/doors.json`, or set
 `PLAY_DOORS_FILE=/path/to/doors.json` for its local play launcher.
 `allow_player_ids` limits entry to the listed accounts when it is nonempty.
 `deny_player_ids` takes precedence. These checks apply alongside the
@@ -407,11 +407,11 @@ After saving, only the operator can change gender in the character editor.
 
 See [NPC administration and dialogue](NPCS.md) for the Orchard cast and operator tools.
 
-In Renegade, open **Personal Settings → MCP credentials → Create an agent key**
+In Afterbaud, open **Personal Settings → MCP credentials → Create an agent key**
 and select The Realms. SysOps can grant **Admin · Read** to browse rulers and
 inspect characters, or **Admin · Read and edit** to save changes. Player and
 admin permissions are independent. Connect once at the board’s `/mcp` URL
-and use `renegade_list_games` to find the installation prefix. The same key
+and use `afterbaud_list_games` to find the installation prefix. The same key
 works at `/mcp/games/the-realms` with unprefixed tool names. Both roles use
 the same worker and database. No additional process is required.
 
@@ -427,7 +427,7 @@ The process is bound to that realm. Use `operator_list_rulers` and
 `operator_inspect_character` for their sheet, edit options, and current
 revision. Pass that revision and the fields to change to
 `operator_edit_character`. If the character's player is active, read the
-warning before acknowledging it in the edit. Renegade's **Read and play**
+warning before acknowledging it in the edit. Afterbaud's **Read and play**
 credentials expose the player tools.
 
 To set an installation-wide ruler creation limit, run this as the local
@@ -449,7 +449,7 @@ When either limit blocks creation, MCP `list_players` includes
 
 Open **Messages** after selecting a ruler. The account welcome is shared by
 your rulers. Each ruler sees their own notices. The first-entry choice and
-the **Renegade mailbox copies** setting apply to the whole account. Turning
+the **Afterbaud mailbox copies** setting apply to the whole account. Turning
 copies off cancels pending copies and leaves the in-game inbox available.
 Turning copies back on applies to new notices. A TAP-capable terminal plays a
 short cue after a message first appears. The sound setting in Westgate also
@@ -466,15 +466,15 @@ the relief engineers and test the gate's inspection lever. Both rescues grant
 120 mission XP among that company's eligible adventurers. **Westgate records**
 shows your ruler's claims and identifies the first freight opening.
 
-Renegade provisions the sender under **SysOp Menu → Doors → The Realms**.
-**Mail administration → Connection details** shows the Renegade board ID and
+Afterbaud provisions the sender under **SysOp Menu → Doors → The Realms**.
+**Mail administration → Connection details** shows the Afterbaud board ID and
 the door installation ID. Realms on the same board share its board ID. The
-stored Renegade database keeps this identifier across restarts, and a fresh
-Renegade database gets a new one.
+stored Afterbaud database keeps this identifier across restarts, and a fresh
+Afterbaud database gets a new one.
 The world worker reports the current binding and sends pending messages
 while callers are offline. The host operator can check it on the worker's
 private Unix socket. Use the socket path from the worker's `--socket`
-argument and **your own** Renegade account number for a test.
+argument and **your own** Afterbaud account number for a test.
 
 ```sh
 therealms mail check --socket PATH --world-id the-realms

@@ -57,7 +57,7 @@ func TestHostedDoorCreatesAndSelectsRuler(t *testing.T) {
 	term.send(t, "C")
 	prompt := term.waitFor(t, len(roster), "Ruler name:")
 	term.send(t, "Mara\r")
-	welcome := term.waitFor(t, len(prompt), "Continue with Renegade mailbox copies")
+	welcome := term.waitFor(t, len(prompt), "Continue with Afterbaud mailbox copies")
 	term.send(t, "N")
 	founding := term.waitFor(t, len(welcome), "Choose your town")
 	term.send(t, "B")

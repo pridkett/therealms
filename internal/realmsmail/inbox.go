@@ -25,8 +25,8 @@ var (
 const (
 	welcomeSubject = "Welcome to The Realms"
 	welcomeBody    = "Welcome to The Realms. When another ruler finishes a mission you’re pursuing, " +
-		"or one of your towns comes under siege, we can send a letter here to your Renegade personal mailbox. " +
-		"You can read every notice in **The Realms → Messages**. To stop BBS copies, turn off **Renegade mailbox copies** in Messages settings."
+		"or one of your towns comes under siege, we can send a letter here to your Afterbaud personal mailbox. " +
+		"You can read every notice in **The Realms → Messages**. To stop BBS copies, turn off **Afterbaud mailbox copies** in Messages settings."
 )
 
 // NoticeInput is a trusted game effect. PublishTx records it in the transaction

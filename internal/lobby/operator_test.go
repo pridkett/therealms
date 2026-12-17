@@ -98,7 +98,7 @@ func TestOperatorCanSendTestOnlyToTheirLaunchAccount(t *testing.T) {
 		t.Fatalf("operator scheduled movement %d times", movementRequests.Load())
 	}
 	term.send(t, "M")
-	mail := term.waitFor(t, len(policy), "Send test to my Renegade mailbox")
+	mail := term.waitFor(t, len(policy), "Send test to my Afterbaud mailbox")
 	term.send(t, "T")
 	out := term.waitFor(t, len(mail), "Test delivered to your mailbox (message 7).")
 	if recipient.Load() != 42 || testRequests.Load() != 1 {

@@ -45,7 +45,7 @@ func TestOperatorMailBoardIDIsInConnectionDetails(t *testing.T) {
 	const boardID = "FT356PZKLPLOCBAPIRFATZ2EBA"
 	status := world.MailDiagnostics{
 		Binding: doormail.Binding{BoardID: boardID, InstallationID: "westgate", State: doormail.MissingBinding},
-		Pending: 4, Failed: 2, Message: "Assign a service identity to this installation in Renegade → Doors.",
+		Pending: 4, Failed: 2, Message: "Assign a service identity to this installation in Afterbaud → Doors.",
 	}
 	for _, size := range []image.Point{image.Pt(640, 400), image.Pt(1400, 800)} {
 		frame := paintOperatorMail(size, 'T', status, "Westgate", "Test delivered to your mailbox (message 7).", false)

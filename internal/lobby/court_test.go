@@ -17,7 +17,7 @@ func TestHostedDoorStationsAndFieldsAReserveFromTheRulerMenu(t *testing.T) {
 	output := terminal.waitFor(t, 0, firstLandingFrame)
 	press := actorTestPress(t, terminal, &output)
 	press("P", "Your rulers")
-	press("1", "Continue with Renegade mailbox copies")
+	press("1", "Continue with Afterbaud mailbox copies")
 	press("N", "Movement remaining:")
 	press("Z", "Court and reserves")
 	press("S", "Station at")

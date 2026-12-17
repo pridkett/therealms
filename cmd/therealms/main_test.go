@@ -12,7 +12,7 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
-func TestServeSeedsBoardZoneFromRenegade(t *testing.T) {
+func TestServeSeedsBoardZoneFromAfterbaud(t *testing.T) {
 	root, err := os.MkdirTemp("/tmp", "rlm-zone-")
 	if err != nil {
 		t.Fatal(err)

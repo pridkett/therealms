@@ -25,7 +25,7 @@ func TestHostedCampPausesAndAppliesPreparationAfterRest(t *testing.T) {
 		landed = terminal.waitFor(t, len(landed), want)
 	}
 	pressed("P", "Your rulers")
-	pressed("1", "Continue with Renegade mailbox copies")
+	pressed("1", "Continue with Afterbaud mailbox copies")
 	pressed("N", "Choose your town")
 	pressed("1", "Found your company")
 	pressed("A", "Choose a class")
