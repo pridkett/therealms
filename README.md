@@ -483,3 +483,17 @@ therealms mail test --socket PATH --world-id the-realms --recipient-id ID
 ```
 
 Reuse `--request-id` to repeat a test whose acknowledgment was lost.
+
+### Two MCP players in the duel yard
+
+Use separate accounts with play grants. Each confirmed company needs its
+own `start_session` in the same location. Use `list_duels` for nearby rulers.
+One sends `duel_order` with action `offer` and the opponent ruler ID. The
+other reads the invitation with `get_duel` and repeats its exact terms on
+`accept`. Try practice before wagering gold or risking persistent wounds.
+
+Use the current expected revision and a new command ID per decision.
+Only the active controller can `act`. Refresh after each order and use
+`yield` to concede. Retry a lost receipt with the identical order and
+command ID. Each ruler gets their own recap. Prefix tools with `realms_`
+on Afterbaud’s unified endpoint.

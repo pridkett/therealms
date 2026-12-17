@@ -20,7 +20,12 @@ func duelTestFixture(t *testing.T) (sharedWestgateFixture, world.Scope, world.Sc
 	t.Helper()
 	config, clock := timedConfig(t, instant("2026-12-09T12:00:00Z"))
 	client, stop, ctx := runTimedWorld(t, config)
-	lead := testSession(t, ctx, client, config.WorldID)
+	leadOwner := mcpOwner(doormcp.Caller{BoardID: "board", PlayerID: 41, World: config.WorldID, Grant: "first", Play: true})
+	lr := createTestRuler(t, ctx, client, leadOwner, "Alice")
+	lead, e := client.StartSession(ctx, world.RulerRef{WorldID: leadOwner.WorldID, OwnerID: leadOwner.OwnerID, RulerID: lr.ID})
+	if e != nil {
+		t.Fatal(e)
+	}
 	caller := doormcp.Caller{BoardID: "board", PlayerID: 42, World: config.WorldID, Grant: "duel-ruler", Play: true}
 	owner := mcpOwner(caller)
 	ruler := createTestRuler(t, ctx, client, owner, "Isha")
@@ -428,4 +433,53 @@ func TestDuelSingleDisconnectUsesRemainingGraceAndSettlesOnce(t *testing.T) {
 		result.Revision != last.Revision {
 		t.Fatalf("reconnect applied a second settlement: %+v, %v", last, err)
 	}
+}
+
+func TestTwoMCPRulersExchangeTurnsAndSettleOnce(t *testing.T) {
+	f, lead, guest := duelTestFixture(t)
+	_, _, ctx := runTimedWorld(t, f.config)
+	first := f.caller
+	first.PlayerID, first.Grant = 41, "first"
+	a, b := connectRulerMCP(t, ctx, f.config.Socket, first), connectRulerMCP(t, ctx, f.config.Socket, f.caller)
+	var s1, s2 world.Scope
+	type args = map[string]any
+	callRulerMCP(t, ctx, a, "start_session", args{"ruler_id": lead.RulerID}, &s1, false)
+	callRulerMCP(t, ctx, b, "start_session", args{"ruler_id": guest.RulerID}, &s2, false)
+	var nearby world.DuelList
+	callRulerMCP(t, ctx, a, "list_duels", args{"session_id": s1.SessionID}, &nearby, false)
+	if len(nearby.Candidates) != 1 || nearby.Candidates[0].ID != guest.RulerID {
+		t.Fatalf("nearby companies: %+v", nearby)
+	}
+	var offer, accepted, ended, replay world.DuelReceipt
+	terms := world.DuelTerms{Consequential: true, Wager: 5}
+	callRulerMCP(t, ctx, a, "duel_order", args{"session_id": s1.SessionID, "command_id": "create", "action": "offer", "opponent_ruler_id": guest.RulerID, "terms": terms}, &offer, false)
+	id := offer.Duel.ID
+	callRulerMCP(t, ctx, b, "duel_order", args{"session_id": s2.SessionID, "command_id": "agree", "duel_id": id, "expected_revision": offer.Duel.Revision, "action": "accept", "terms": terms}, &accepted, false)
+	if accepted.Duel.Status != world.DuelLive {
+		t.Fatal(accepted)
+	}
+	match := accepted.Duel
+	seen := map[string]bool{}
+	for i := 0; i < 6 && len(seen) < 2; i++ {
+		c, s := a, s1
+		if match.Scene.ActiveController == guest.RulerID {
+			c, s = b, s2
+		}
+		var receipt world.DuelReceipt
+		callRulerMCP(t, ctx, c, "duel_order", args{"session_id": s.SessionID, "command_id": fmt.Sprintf("turn-%d", i), "duel_id": id, "expected_revision": match.Revision, "action": "act", "order": expedition.Command{Kind: expedition.EndTurn}}, &receipt, false)
+		seen[s.SessionID] = true
+		match = receipt.Duel
+	}
+	if len(seen) != 2 {
+		t.Fatal("did not exchange turns")
+	}
+	concede := args{"session_id": s2.SessionID, "command_id": "concede", "duel_id": id, "expected_revision": match.Revision, "action": "yield"}
+	callRulerMCP(t, ctx, b, "duel_order", concede, &ended, false)
+	callRulerMCP(t, ctx, b, "duel_order", concede, &replay, false)
+	var winner world.Duel
+	callRulerMCP(t, ctx, a, "get_duel", args{"session_id": s1.SessionID, "duel_id": id}, &winner, false)
+	if winner.Recap == nil || ended.Duel.Recap == nil || !reflect.DeepEqual(ended, replay) || winner.Recap.Winner != lead.RulerID || winner.Recap.PurseDelta != 5 || ended.Duel.Recap.PurseDelta != -5 {
+		t.Fatal("incorrect settlement")
+	}
+	t.Log("Two MCP players offered and accepted, both ended turns, second yielded, receipt replayed, recaps +5/-5")
 }
