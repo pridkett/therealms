@@ -60,7 +60,8 @@ const (
 )
 
 type Command struct {
-	// Cost is a quote only. Apply recomputes every cost from the current state.
+	// Cost and Range are quotes. Apply checks both against the current state.
+	Range  int    `json:"range,omitempty"`
 	Cost   *int   `json:"cost,omitempty"`
 	Kind   Action `json:"kind"`
 	Actor  string `json:"actor,omitempty"`
@@ -268,6 +269,9 @@ func (s State) Actor(id string) (Actor, bool) {
 func (s State) VisibleActors() []Actor {
 	result := make([]Actor, 0, len(s.Actors))
 	for _, actor := range s.Actors {
+		if s.Signature != nil && actor.Team == Crew && actor.Escaped {
+			continue // Evacuated crew have no position on the map.
+		}
 		if !actor.Concealed && (s.Exploration == nil || actor.Team == Party || s.explorationSight(actor.At)) &&
 			(s.Signature == nil || actor.Team == Party || s.signatureSight(actor.At)) {
 			if actor.Control != nil {
@@ -437,12 +441,18 @@ func deployedEncounter(approach Approach, heroes []Actor, participants []Partici
 	return b.state, nil
 }
 
+// DistinguishNames resolves namesakes after the worker installs a local cast.
+func (s *State) DistinguishNames() { distinguishNames(s.Actors) }
+
 // Actors are deployed in marching order before local characters. Keep
 // the first name and qualify namesakes without changing saved hero sheets.
 func distinguishNames(actors []Actor) {
 	used := make(map[string]bool)
 	for i := range actors {
 		a := &actors[i]
+		if a.Team != Party && used[strings.ToLower(a.Name)] {
+			a.Name = "NPC " + a.Name
+		}
 		name := a.Name
 		for n := 2; used[strings.ToLower(a.Name)]; n++ {
 			a.Name = fmt.Sprintf("%s (%d)", name, n)

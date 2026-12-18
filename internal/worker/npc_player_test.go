@@ -2,6 +2,7 @@ package worker
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/pridkett/doorgames-common/doormcp"
@@ -21,7 +22,7 @@ func TestNPCQuestionsStayWithRuler(t *testing.T) {
 		callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": id}, &scope, false)
 		return map[string]any{"session_id": scope.SessionID}
 	}
-	session := start(ruler.ID)
+	session := start(strings.TrimPrefix(ruler.ID, "ruler:"))
 	inspect := map[string]any{"session_id": scope.SessionID, "npc_id": "keeper-halwen"}
 	callRulerMCP(t, ctx, agent, "inspect_npc", inspect, nil, true)
 	var entry world.WestgateReceipt
@@ -46,7 +47,12 @@ func TestNPCQuestionsStayWithRuler(t *testing.T) {
 	requireToolRefusal(t, ctx, agent, "start_expedition", req, "confirmed_entry_cost")
 	req["confirmed_entry_cost"] = price
 	callRulerMCP(t, ctx, agent, "start_expedition", req, &entry, false)
-	if entry.Scene.Remaining != view.Remaining-price {
+	var inside world.TravelView
+	callRulerMCP(t, ctx, agent, "get_overland", session, &inside, false)
+	if len(entry.Scene.Tiles) != 0 || len(entry.Scene.Recent) != 0 || len(entry.Scene.Actors) == 0 {
+		t.Fatal("expected compact entry with visible figures")
+	}
+	if inside.Location.EntryCost != price || entry.EntryCost != price || inside.Remaining != entry.Scene.Remaining || entry.Scene.Remaining != view.Remaining-price {
 		t.Fatal("entry did not debit the quoted cost exactly once")
 	}
 	var contacts npcContacts

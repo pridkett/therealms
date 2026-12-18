@@ -68,7 +68,7 @@ func TestWagonStatusUsesPlaceNames(t *testing.T) {
 
 func TestMarketPlanShowsCostAndRoundTrip(t *testing.T) {
 	view := world.TradeView{Town: &world.TradeTown{Name: "Westgate Ford"}}
-	market := world.NeutralMarket{ID: world.OldMarchMarket, Name: "Old March Market", At: travel.Hex{Q: 4}, Journey: 48 * time.Hour}
+	market := world.NeutralMarket{ID: world.OldMarchMarket, Name: "Old March Market", At: travel.Hex{Q: 4}, JourneyHours: 48}
 	wagon := world.TradeWagon{Name: "Old Bramble"}
 	title, info := marketPlan(view, market, wagon, world.TradeCommand{Directive: "market_buy",
 		Cargo: caravan.Cargo{Good: "stone", Units: 4}, Price: 3})

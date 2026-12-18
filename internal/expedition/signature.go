@@ -225,6 +225,8 @@ func (b *battle) signatureIntent(actor *Actor, cmd Command) (intent, error) {
 			return intent{}, illegal("the tide ledger is unavailable here")
 		}
 		at, target = *layout.Ledger, "tide-ledger"
+	} else if cmd.Kind == LowerPortcullis && layout.Fixture != nil && layout.Fixture.Feature == cmd.Kind && s.Changed {
+		return intent{}, illegal("the portcullis is already lowered and cannot be raised")
 	} else if layout.Fixture == nil || cmd.Kind != layout.Fixture.Feature || s.Changed {
 		return intent{}, illegal("the fixture is unavailable here")
 	} else {
@@ -234,13 +236,36 @@ func (b *battle) signatureIntent(actor *Actor, cmd Command) (intent, error) {
 			at = layout.Fixture.Toggle
 		}
 	}
-	if cmd.Target != target || actor.AP < 3 || !touch(b.state, actor.At, at) {
-		return intent{}, illegal("stand beside the fixture with three action points")
+	if cmd.Target != target || !touch(b.state, actor.At, at) {
+		return intent{}, illegal("move closer and stand beside the fixture")
+	}
+	if actor.AP < 3 {
+		return intent{}, illegal("the fixture requires three action points")
 	}
 	if cmd.Kind == LowerPortcullis && occupant(b.state, layout.Fixture.Toggle) != nil {
 		return intent{}, illegal("the portcullis cannot close on a figure")
 	}
 	return intent{at: at, cost: 3}, nil
+}
+
+// PortcullisHint uses the same eligibility check as the order itself.
+func (s State) PortcullisHint() string {
+	if s.Signature == nil {
+		return ""
+	}
+	f := s.Signature.layout().Fixture
+	if f == nil || f.Feature != LowerPortcullis || s.signatureObservedTile(f.At).Object != f.Object {
+		return ""
+	}
+	b := battle{state: s}
+	actor := b.actor(s.Active)
+	if actor == nil {
+		return "There is no active hero."
+	}
+	if _, err := b.check(actor, Command{Kind: f.Feature, Target: f.Object}); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 func (b *battle) operateSignature(actor *Actor, action Action, at Point) {

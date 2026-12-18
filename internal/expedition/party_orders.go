@@ -1,6 +1,9 @@
 package expedition
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 const (
 	EndRound   Action = "end_round"
@@ -15,13 +18,26 @@ func partyOrder(s State, ruler string, command Command) (State, []Event, error) 
 	}
 	leaving := command.Kind == LeaveParty
 	if leaving && !s.rescueComplete() {
-		return s, nil, illegal("finish the objectives before leaving as a party")
+		var left []string
+		for _, goal := range s.Goals() {
+			if !goal.Done {
+				left = append(left, goal.Text)
+			}
+		}
+		return s, nil, illegal("before leaving as a party, finish these objectives: " + strings.Join(left, " / "))
 	}
 	next := s
 	var events []Event
 	// A completed site has no more than one room to cross. Bound the
 	// sequence even if a changing hazard repeatedly forces a detour.
 	for turns := 0; turns < Width+Height && next.Result == nil && next.ControlsActive(ruler); {
+		// Delayed figures keep their unspent AP for an explicit order.
+		if !leaving && next.Turn >= len(next.Initiative) {
+			if turns == 0 {
+				return s, nil, illegal("finish the resumed turn with an action or end_turn")
+			}
+			break
+		}
 		actor, _ := next.Actor(next.Active)
 		if actor.Casting != nil || actor.Team != Party || actor.RulerID != ruler {
 			if len(events) == 0 && turns == 0 {

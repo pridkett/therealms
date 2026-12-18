@@ -41,14 +41,18 @@ func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
 		t.Fatalf("the wagon was not named and placed in words: %+v, town %+v", wagon, view.Town)
 	}
 	var old world.NeutralMarket
-	if err := json.Unmarshal([]byte(`{"journey_from_home":950400000000000}`), &old); err != nil || old.Journey != 264*time.Hour {
-		t.Fatalf("saved market journey: %v, %v", old.Journey, err)
+	if err := json.Unmarshal([]byte(`{"journey_from_home":950400000000000}`), &old); err != nil || old.Journey() != 264*time.Hour {
+		t.Fatalf("saved market journey: %v, %v", old.Journey(), err)
 	}
-	if !strings.Contains(string(encodeFixture(t, view.Markets[0])), "journey_from_home_nanoseconds") {
+	var previous world.NeutralMarket
+	if err := json.Unmarshal([]byte(`{"journey_from_home_nanoseconds":950400000000000}`), &previous); err != nil || previous.Journey() != 264*time.Hour {
+		t.Fatalf("previous market journey: %v, %v", previous.Journey(), err)
+	}
+	if !strings.Contains(string(encodeFixture(t, view.Markets[0])), `"journey_from_home_hours":216`) {
 		t.Fatal("journey duration omitted its unit")
 	}
-	if view.Markets[0].Journey != 216*time.Hour {
-		t.Fatalf("eighteen road hexes should take nine days, got %v", view.Markets[0].Journey)
+	if view.Markets[0].Journey() != 216*time.Hour {
+		t.Fatalf("eighteen road hexes should take nine days, got %v", view.Markets[0].Journey())
 	}
 	if raw := string(encodeFixture(t, wagon)); strings.Contains(raw, "estimated_arrival") || strings.Contains(raw, "next_crossing") {
 		t.Errorf("idle wagon has travel times: %s", raw)
@@ -177,7 +181,7 @@ func TestMarchMarketHubsTradeOnceKnown(t *testing.T) {
 	}
 	market := view.Markets[hub]
 	if market.Name != "March Market 2" || market.At != (travel.Hex{Q: frontier.HubSpacing}) || market.Stock != hubFounding(2) ||
-		market.Journey != 59*12*time.Hour { // fifty-nine road hexes at half a day each
+		market.Journey() != 59*12*time.Hour { // fifty-nine road hexes at half a day each
 		t.Fatalf("March Market 2 = %+v", market)
 	}
 	if pack := view.Text; pack.Hub(2, hubSpecialty(2)).Factor == "" {

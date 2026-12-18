@@ -150,7 +150,7 @@ func (s *store) startSignature(ctx context.Context, req world.WestgateStart) (wo
 		if err := saveCompanyConsequences(ctx, tx, scope, expedition.State{}, next); err != nil {
 			return world.WestgateReceipt{}, err
 		}
-		return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
+		return expeditionEntryReceipt(ctx, tx, scope, req.CommandID, cost, current.projection(player.RemainingMovement))
 	})
 }
 

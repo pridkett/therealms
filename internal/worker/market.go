@@ -161,7 +161,7 @@ func addNeutralTrade(ctx context.Context, tx *sql.Tx, state tradeCommandState, v
 			continue
 		}
 		if path, err := knownTradeRoute(ctx, tx, state.scope, state.region, state.home, market.At, nil); err == nil {
-			market.Journey = caravan.Journey(state.region, path)
+			market.JourneyHours = caravan.Journey(state.region, path).Hours()
 		}
 		view.Markets = append(view.Markets, market)
 	}

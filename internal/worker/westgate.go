@@ -127,7 +127,7 @@ func projectEncounter(s expedition.State, revision int64, remaining int, recent 
 		})
 	}
 	scene := world.WestgateScene{
-		Site: s.SiteID(), Initiative: s.VisibleInitiative(),
+		Site: s.SiteID(), Initiative: s.VisibleInitiative(), PortcullisHint: s.PortcullisHint(),
 		ReliefCrew: s.ReliefCrew, LeverTested: s.LeverTested,
 		ArtRevision:   artRevision,
 		PackNamespace: s.PackNamespace, PackVersion: s.PackVersion,
@@ -300,7 +300,7 @@ func (s *store) startWestgate(ctx context.Context, req world.WestgateStart) (wor
 					return world.WestgateReceipt{}, err
 				}
 			}
-			return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
+			return expeditionEntryReceipt(ctx, tx, scope, req.CommandID, travelView.ThresholdCost, current.projection(player.RemainingMovement))
 		})
 }
 

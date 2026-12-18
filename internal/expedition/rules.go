@@ -197,6 +197,8 @@ func (b *battle) react(mover *Actor, from Point) {
 	}
 }
 
+const bindRange = 6
+
 type intent struct {
 	target  *Actor
 	at      Point
@@ -351,7 +353,7 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		}
 		selected = intent{target: target, at: target.At, cost: 4}
 	case Bind:
-		if actor.Binds == 0 || target == nil || !opponents(*actor, *target) || !canStrike(b.state, actor.At, *target, weapon{reach: 6}) {
+		if actor.Binds == 0 || target == nil || !opponents(*actor, *target) || !canStrike(b.state, actor.At, *target, weapon{reach: bindRange}) {
 			return selected, illegal("choose a visible opponent within six squares when binding is prepared")
 		}
 		selected = intent{target: target, at: target.At, cost: 4}
@@ -654,6 +656,14 @@ func actions(s State) []Command {
 		command := Command{Kind: kind, Actor: actor.ID, Target: target}
 		if selected, err := b.check(actor, command); err == nil {
 			command.At, command.Cost = selected.at, new(selected.cost)
+			switch kind {
+			case Attack, FlamingShot:
+				command.Range = equippedWeapon(*actor).reach
+			case Bind:
+				command.Range = bindRange
+			case Cure:
+				command.Range = 1
+			}
 			result = append(result, command)
 		}
 	}
@@ -717,7 +727,7 @@ func actions(s State) []Command {
 		rule, _ := SpellInfo(use.Spell)
 		if rule.Duration > 0 {
 			for _, other := range s.Actors {
-				command := Command{Kind: CastControl, Actor: actor.ID, Target: other.ID, Spell: use.Spell}
+				command := Command{Kind: CastControl, Range: rule.Range, Actor: actor.ID, Target: other.ID, Spell: use.Spell}
 				if selected, err := b.check(actor, command); err == nil {
 					command.At, command.Cost = selected.at, new(selected.cost)
 					result = append(result, command)
@@ -725,7 +735,7 @@ func actions(s State) []Command {
 			}
 			continue
 		}
-		command := Command{Kind: StartSpell, Actor: actor.ID, Spell: use.Spell}
+		command := Command{Kind: StartSpell, Range: rule.Range, Actor: actor.ID, Spell: use.Spell}
 		if selected, err := b.check(actor, command); err == nil {
 			command.Cost = new(selected.cost)
 			result = append(result, command)

@@ -40,6 +40,12 @@ const travelMigration = `
 	FROM westgate_encounters;
 `
 
+// A caller inside a site can recover the actual charge even after the
+// movement budget resets. Older entries have no recorded quote.
+const entryCostMigration = `
+	ALTER TABLE travel_locations ADD COLUMN entry_cost INTEGER NOT NULL DEFAULT 0;
+`
+
 // frontierVisitMigration remembers the hexes each party has stood on, so the
 // lobby can announce an encounter site the first time the party arrives.
 const frontierVisitMigration = `
@@ -123,8 +129,8 @@ func loadLocation(ctx context.Context, tx *sql.Tx, scope world.Scope) (world.Loc
 		return world.Location{}, err
 	}
 	err = tx.QueryRowContext(ctx, `
-		SELECT q, r, interior, revision FROM travel_locations WHERE world_id = ? AND ruler_id = ?`,
-		scope.WorldID, scope.RulerID).Scan(&hex.Q, &hex.R, &location.Interior, &location.Revision)
+		SELECT q, r, interior, revision, entry_cost FROM travel_locations WHERE world_id = ? AND ruler_id = ?`,
+		scope.WorldID, scope.RulerID).Scan(&hex.Q, &hex.R, &location.Interior, &location.Revision, &location.EntryCost)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return world.Location{}, err
 	}
@@ -153,7 +159,7 @@ func saveLocation(ctx context.Context, tx *sql.Tx, scope world.Scope, from world
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO travel_locations(world_id, ruler_id, q, r, interior, revision) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(world_id, ruler_id) DO UPDATE SET q = excluded.q, r = excluded.r,
-		interior = excluded.interior, revision = excluded.revision`,
+		interior = excluded.interior, revision = excluded.revision, entry_cost = 0`,
 		scope.WorldID, scope.RulerID, to.Q, to.R, interior, next.Revision)
 	return next, err
 }
@@ -350,6 +356,15 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 			}
 			return receipt, nil
 		})
+}
+
+// Record the amount paid by this ruler only. A second company may
+// share the leader's location without having paid for the entry.
+func expeditionEntryReceipt(ctx context.Context, tx *sql.Tx, scope world.Scope, id string, cost int, scene world.WestgateScene) (world.WestgateReceipt, error) {
+	if _, err := tx.ExecContext(ctx, `UPDATE travel_locations SET entry_cost = ? WHERE world_id=? AND ruler_id=? AND interior=?`, cost, scope.WorldID, scope.RulerID, scene.Site); err != nil {
+		return world.WestgateReceipt{}, err
+	}
+	return world.WestgateReceipt{EntryCost: cost, CommandID: id, Scene: scene}, nil
 }
 
 func spendTravel(ctx context.Context, tx *sql.Tx, player *world.Snapshot, cost int) error {

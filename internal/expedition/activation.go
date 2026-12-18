@@ -152,13 +152,25 @@ func (b *battle) guideEngineer(actor *Actor) {
 	}
 	start := actor.At
 	path, ok := bestExitPath(b.state, *actor, exits)
+	var danger bool
 	if ok {
+		if threat := b.state.EncounterThreat(); threat != nil {
+			for i, step := range path.Steps {
+				if slices.Contains(threat.Cells, step) {
+					danger = true
+					path.Steps = path.Steps[:i]
+					break
+				}
+			}
+		}
 		b.moveAlong(actor, path)
 	}
 	if actor.At == start && !slices.Contains(exits, start) {
 		reason := "the path is blocked. Clear the route to safety."
 		if actor.Still {
 			reason = "a binding prevents movement."
+		} else if danger && len(path.Steps) == 0 {
+			reason = "the route crosses a warned danger zone."
 		} else if ok {
 			reason = "the next step costs more action points than are available."
 		}

@@ -13,27 +13,28 @@ import (
 // Use the same readings as Inspect, Field party and the combat dashboard.
 // Pointers distinguish a displayed zero from a reading the player can't see.
 type mcpFigure struct {
-	ID         string                `json:"id"`
-	Name       string                `json:"name"`
-	Kind       string                `json:"kind"`
-	Team       expedition.Team       `json:"team"`
-	At         expedition.Point      `json:"at"`
-	Condition  expedition.Condition  `json:"condition"`
-	RulerID    string                `json:"ruler_id,omitempty"`
-	HP         *int                  `json:"hp,omitempty"`
-	MaxHP      *int                  `json:"max_hp,omitempty"`
-	AP         *int                  `json:"ap,omitempty"`
-	MaxAP      *int                  `json:"max_ap,omitempty"`
-	Defense    *int                  `json:"defense,omitempty"`
-	Weapon     string                `json:"weapon,omitempty"`
-	Ammunition *int                  `json:"ammunition,omitempty"`
-	Motive     string                `json:"motive,omitempty"`
-	Morale     string                `json:"morale,omitempty"`
-	Carried    string                `json:"carried,omitempty"`
-	Control    *mcpControl           `json:"control,omitempty"`
-	Escaped    bool                  `json:"escaped,omitempty"`
-	Destroyed  bool                  `json:"destroyed,omitempty"`
-	Crew       expedition.CrewStatus `json:"crew,omitempty"`
+	ID          string                `json:"id"`
+	Name        string                `json:"name"`
+	Kind        string                `json:"kind"`
+	Team        expedition.Team       `json:"team"`
+	At          expedition.Point      `json:"at"`
+	Condition   expedition.Condition  `json:"condition"`
+	RulerID     string                `json:"ruler_id,omitempty"`
+	HP          *int                  `json:"hp,omitempty"`
+	MaxHP       *int                  `json:"max_hp,omitempty"`
+	AP          *int                  `json:"ap,omitempty"`
+	MaxAP       *int                  `json:"max_ap,omitempty"`
+	Defense     *int                  `json:"defense,omitempty"`
+	WeaponRange int                   `json:"weapon_range,omitempty"`
+	Weapon      string                `json:"weapon,omitempty"`
+	Ammunition  *int                  `json:"ammunition,omitempty"`
+	Motive      string                `json:"motive,omitempty"`
+	Morale      string                `json:"morale,omitempty"`
+	Carried     string                `json:"carried,omitempty"`
+	Control     *mcpControl           `json:"control,omitempty"`
+	Escaped     bool                  `json:"escaped,omitempty"`
+	Destroyed   bool                  `json:"destroyed,omitempty"`
+	Crew        expedition.CrewStatus `json:"crew,omitempty"`
 }
 
 type mcpControl struct {
@@ -66,6 +67,7 @@ func projectFigure(a expedition.Actor, active string) mcpFigure {
 	}
 	if a.Team == expedition.Party && a.Founder != nil {
 		f.Weapon = a.Founder.Weapon.Name
+		f.WeaponRange = a.Founder.Weapon.Range
 		if a.Founder.Weapon.Ammunition != "" {
 			f.Ammunition = &a.Ammunition
 		}
@@ -99,9 +101,7 @@ func projectResult(v *expedition.Result) *mcpResult {
 	if combat.Numerator > 0 {
 		out.CombatXP = combat.String()
 	}
-	if mission.Numerator > 0 {
-		out.MissionXP = mission.String()
-	}
+	out.MissionXP = mission.String()
 	for _, item := range v.Items {
 		out.Items = append(out.Items, item.Name)
 	}
@@ -314,6 +314,7 @@ func (s *mcpScene) compact(order *world.WestgateReceipt) {
 }
 
 type mcpReceipt struct {
+	EntryCost int                `json:"entry_cost_charged,omitempty"`
 	CommandID string             `json:"command_id"`
 	Scene     mcpScene           `json:"scene"`
 	Events    []expedition.Event `json:"events,omitempty"`
@@ -321,9 +322,9 @@ type mcpReceipt struct {
 
 func projectReceipt(v world.WestgateReceipt) mcpReceipt {
 	return mcpReceipt{
-		CommandID: v.CommandID,
-		Scene:     projectScene(v.Scene),
-		Events:    projectEvents(v.Events),
+		EntryCost: v.EntryCost, CommandID: v.CommandID,
+		Scene:  projectScene(v.Scene),
+		Events: projectEvents(v.Events),
 	}
 }
 

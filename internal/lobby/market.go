@@ -67,8 +67,8 @@ func marketRouteEntry(terminal *door.Session, view world.TradeView, market world
 	if factor.Factor != "" {
 		detail = factor.Factor + " · " + detail
 	}
-	if market.Journey > 0 {
-		detail += " · " + journeyWords(market.Journey) + " away"
+	if market.Journey() > 0 {
+		detail += " · " + journeyWords(market.Journey()) + " away"
 	}
 	var notes []string
 	if factor.Role != "" {
@@ -203,9 +203,9 @@ func marketMenu(view world.TradeView, market world.NeutralMarket) (screen.Menu, 
 		info = append(info, "Every wagon is busy. A wagon must be empty and parked at home or here to trade.")
 	case buyer.At == market.At:
 		info = append(info, fmt.Sprintf("%s is here and can load at once.", buyer.Label()))
-	case market.Journey > 0:
+	case market.Journey() > 0:
 		info = append(info, fmt.Sprintf("%s waits at %s, %s away. One order sends it, buys on arrival and brings the goods home.",
-			buyer.Label(), homeName(view), journeyWords(market.Journey)))
+			buyer.Label(), homeName(view), journeyWords(market.Journey())))
 	}
 	if road := view.RoadCrisis; road != nil && !road.Resolved && market.ID != world.LanternAbbey {
 		info = append(info, text.Ford.Title+": "+fordStage(text.Ford, road))
@@ -245,7 +245,7 @@ func marketWagon(view world.TradeView, market world.NeutralMarket, buying bool) 
 				return wagon, true
 			}
 		}
-		if market.Journey == 0 {
+		if market.Journey() == 0 {
 			return world.TradeWagon{}, false
 		}
 	}
@@ -379,12 +379,12 @@ func chooseMarketCargo(terminal *door.Session, market world.NeutralMarket, view 
 func marketPlan(view world.TradeView, market world.NeutralMarket, wagon world.TradeWagon, order world.TradeCommand) (string, []string) {
 	total := order.Cargo.Units * order.Price
 	goods := fmt.Sprintf("%d %s", order.Cargo.Units, order.Cargo.Good)
-	trip := journeyWords(market.Journey)
+	trip := journeyWords(market.Journey())
 	if order.Directive == "market_sell" {
 		return fmt.Sprintf("Sell %s for %d gold", goods, total), []string{
 			fmt.Sprintf("%s pays %d gold when the wagon arrives.", marketText(tradeText(view), market).Factor, total),
 			fmt.Sprintf("%s loads at %s, reaches %s in %s and is home empty in %s.",
-				wagon.Label(), homeName(view), market.Name, trip, journeyWords(2*market.Journey)),
+				wagon.Label(), homeName(view), market.Name, trip, journeyWords(2*market.Journey())),
 		}
 	}
 	info := []string{fmt.Sprintf("Paid now and held until the %s is home. If the wagon is turned back or seized, the gold comes back.", order.Cargo.Good)}
@@ -392,7 +392,7 @@ func marketPlan(view world.TradeView, market world.NeutralMarket, wagon world.Tr
 		info = append(info, fmt.Sprintf("%s loads here and is home in %s.", wagon.Label(), trip))
 	} else {
 		info = append(info, fmt.Sprintf("%s rolls out empty, loads at %s in %s and is home in %s.",
-			wagon.Label(), market.Name, trip, journeyWords(2*market.Journey)))
+			wagon.Label(), market.Name, trip, journeyWords(2*market.Journey())))
 	}
 	if order.Cargo.Good == "grain" && market.ID != world.LanternAbbey {
 		if road := view.RoadCrisis; road != nil && !road.Resolved {
