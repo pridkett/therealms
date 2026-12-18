@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"strings"
 
+	"github.com/pridkett/doorgames-common/companion"
 	"github.com/pridkett/doorgames-common/door"
 	"github.com/pridkett/doorgames-common/screen"
 	"github.com/pridkett/therealms/internal/doorsound"
@@ -17,6 +19,12 @@ import (
 func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Client, scope world.Scope, ruler world.Ruler, sound *doorsound.Player) error {
 	if err := client.SaveSessionView(ctx, world.SessionCheckpoint{Scope: scope, View: world.ViewRuler}); err != nil {
 		return err
+	}
+	// A launch link belongs to one installation. Never reuse it for
+	// another world selected from the realm picker.
+	var helper *companion.Widget
+	if scope.WorldID == terminal.Ctx.InstallationID {
+		helper = companion.NewWidget(terminal, scope.RulerID)
 	}
 	var notice string
 	setupShown := false
@@ -57,12 +65,24 @@ func rulerWorld(ctx context.Context, terminal *door.Session, client *world.Clien
 		if position.Settlement != nil {
 			items = append(items, screen.Item{Key: 'I', Label: "Local settlement", Detail: settlementTitle(*position.Settlement)})
 		}
-		selected, err := chooseAdventureHub(terminal, adventureHub{
+		if hint := helper.HintKey('!'); hint != "" {
+			items = append(items, screen.Item{Key: '!', Label: strings.TrimPrefix(hint, "[!] ")})
+		}
+		selected, shown, err := chooseAdventureHub(terminal, adventureHub{
 			ruler: adventureLabel(ruler.Name), boardDay: scope.BoardDay,
 			remaining: position.Remaining, notice: adventureLabel(notice), company: company, position: position, items: items,
 		}, focus)
 		if err != nil || selected < 0 || items[selected].Key == 'B' {
 			return err
+		}
+		if items[selected].Key == '!' {
+			// The graphical canvas has closed. Return directly to this hub
+			// after the private ANSI question, without submitting a game action.
+			focus = shown
+			if err := helper.Run(nil); err != nil {
+				return err
+			}
+			continue
 		}
 		focus = door.Key(items[selected].Key)
 		switch items[selected].Key {

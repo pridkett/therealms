@@ -48,10 +48,10 @@ github.com/ncruces/go-strftime v1.1.0 h1:vtPmPWMkb539RGV9WpWT9EwJGvrOCKvMNI4obWL
 github.com/ncruces/go-strftime v1.1.0/go.mod h1:yVaq7iwCN09vHRrKBrrflXT0M9tTMG2KmZ9Fj7xeG/g=
 github.com/pridkett/agentterm v0.0.0-20261214021831-bd5051349b67 h1:o35RYxnqPiDbsFcVYan5PLAnbI3PI65JRSO07nFHKas=
 github.com/pridkett/agentterm v0.0.0-20261214021831-bd5051349b67/go.mod h1:w5cNleCyOnRDMOfd/CXC6RkuWKTKbAnAi32CL3k31mE=
-github.com/pridkett/bbs-common v0.7.1-0.20261215015105-8264b9fe47d9 h1:nIg5ocqTzYVUhsSjpxY+dIMvgCv1LlkEpeXw6JFRGl4=
-github.com/pridkett/bbs-common v0.7.1-0.20261215015105-8264b9fe47d9/go.mod h1:CAA5OHN5Ezhwq/BXLJ3DZnmtUQ038JsVKMcHAZ/sox0=
-github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261215231725-63d2fd124438 h1:56q2W6huvN5M7pLKxvcrTjVSvHvliFuch87yz+5gAJQ=
-github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261215231725-63d2fd124438/go.mod h1:nwlcx6WVMhgAYXHGbNe76GJAr8wCqh6o07bJ1qYFhgE=
+github.com/pridkett/bbs-common v0.7.1-0.20261218040227-1c6315ae04ba h1:qIhR0CT0ywrTC2W98kyXfQPSx12aJRo+B46NSjtkOKE=
+github.com/pridkett/bbs-common v0.7.1-0.20261218040227-1c6315ae04ba/go.mod h1:CAA5OHN5Ezhwq/BXLJ3DZnmtUQ038JsVKMcHAZ/sox0=
+github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261218040327-464ba28d7c4c h1:T0xgl7GtLKH2xa0Tt6je+hmRIxXHbLwccitwPSx7KcM=
+github.com/pridkett/doorgames-common v0.2.0-rc.1.0.20261218040327-464ba28d7c4c/go.mod h1:b/MNMZJqLBd1jzEe7SbbWlmqvEH5xSJi33Ul70j7HDc=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec/go.mod h1:qqbHyh8v60DhA7CoWK5oRCqLrMHRGoxYCSS9EjAz6Eo=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=

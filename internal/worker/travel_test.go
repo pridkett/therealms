@@ -12,6 +12,24 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
+func TestSafeSoloQuote(t *testing.T) {
+	config := testConfig(t)
+	client, _, ctx := runTimedWorld(t, config)
+	scope := testSession(t, ctx, client, config.WorldID)
+	req := world.TravelMove{Scope: scope, CommandID: "solo", To: travel.Hex{Q: 1}, SafeSoloCost: 1}
+	_, err := client.MoveOverland(ctx, req)
+	checkRemoteError(t, err, "travel_blocked")
+	req.SafeSoloCost = 2
+	req.Then = []travel.Hex{{Q: 2}}
+	_, err = client.MoveOverland(ctx, req)
+	checkRemoteError(t, err, "travel_blocked")
+	req.Then = nil
+	moved, err := client.MoveOverland(ctx, req)
+	if err != nil || moved.Cost != 2 || moved.View.Remaining != 94 || moved.View.Location.Hex.At != req.To {
+		t.Fatalf("solo step: %+v, %v", moved, err)
+	}
+}
+
 func TestOverlandRouteRollbackAndReplay(t *testing.T) {
 	config := testConfig(t)
 	client, _, ctx := runTimedWorld(t, config)

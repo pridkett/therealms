@@ -73,6 +73,7 @@ func recordFrontierVisit(ctx context.Context, tx *sql.Tx, scope world.Scope, at 
 }
 
 var (
+	errUnsafeTravel   = errors.New("the quoted solo step is unavailable")
 	errTravelRevision = errors.New("the party location has changed; reopen the map before moving")
 	errTravelInterior = errors.New("finish the expedition or retreat before traveling overland")
 	errTravelBudget   = errors.New("the party has insufficient movement for another world hex")
@@ -319,6 +320,17 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 					return world.TravelReceipt{}, travel.ErrBlocked
 				}
 				cost := frontier.TravelCost(rules.UnitsPerHex, region.At(from.Hex.At), region.At(to))
+				// A follower can join after a caller reads the map. Check the
+				// entire solo order inside the transaction before any debit.
+				if req.SafeSoloCost != 0 {
+					followers, err := travelFollowers(ctx, tx, scope.WorldID, scope.RulerID)
+					if err != nil {
+						return world.TravelReceipt{}, err
+					}
+					if len(followers) != 0 || len(req.Then) != 0 || cost != req.SafeSoloCost || wildernessExposure(region.At(to)) != 0 {
+						return world.TravelReceipt{}, errUnsafeTravel
+					}
+				}
 				if player.RemainingMovement < cost {
 					return world.TravelReceipt{}, errTravelBudget
 				}

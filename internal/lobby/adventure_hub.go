@@ -66,14 +66,14 @@ func adventureHubItems(scene world.WestgateScene, companyReady bool) []screen.It
 	}
 }
 
-func chooseAdventureHub(terminal *door.Session, hub adventureHub, start door.Key) (int, error) {
+func chooseAdventureHub(terminal *door.Session, hub adventureHub, start door.Key) (int, door.Key, error) {
 	active := adventureGroupFor(start)
 	shown := start
 	if hub.index(start) < 0 {
 		shown = hub.firstIn(active)
 	}
 	key, _, err := founderGraphicChoice(menuDisplay{Session: terminal}, shown, func(size image.Point, focus door.Key) (founderFrame, error) {
-		if hub.index(focus) >= 0 && focus != 'B' {
+		if hub.index(focus) >= 0 && focus != 'B' && focus != '!' {
 			shown = focus
 		}
 		return paintAdventureHub(size, hub, active, shown, focus), nil
@@ -102,12 +102,13 @@ func chooseAdventureHub(terminal *door.Session, hub adventureHub, start door.Key
 				items[i].Detail = adventureDescription(item, hub.company.Confirmed)
 			}
 		}
-		return screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
+		index, err := screen.Choose(menuPort{terminal}, terminal.GetKey, screen.Menu{
 			Title: hub.ruler, Subtitle: "Board day " + hub.boardDay,
 			Info: info, Theme: screen.Amber, Items: items, Default: hub.index(start),
 		})
+		return index, shown, err
 	}
-	return hub.index(key), err
+	return hub.index(key), shown, err
 }
 
 func adventureGroupFor(key door.Key) int {
@@ -226,8 +227,14 @@ func paintAdventureHub(size image.Point, hub adventureHub, active int, shown, fo
 	paintAdventureChoice(p, back, 'B', "Back to your rulers", "", focus == 'B', false)
 	frame.controls = append(frame.controls, founderControl{back, 'B', 'B'})
 	frame.order = append(frame.order, 'B')
-	p.write(image.Rect(preview.Min.X, foot.Min.Y, foot.Max.X, foot.Max.Y),
-		"Hover or use arrows to preview   ·   Enter or click to open", 13, false, founderMuted, false)
+	rightFoot := image.Rect(preview.Min.X, foot.Min.Y, foot.Max.X, foot.Max.Y)
+	if i := hub.index('!'); i >= 0 {
+		paintAdventureChoice(p, rightFoot, '!', hub.items[i].Label, "", focus == '!', false)
+		frame.controls = append(frame.controls, founderControl{rightFoot, '!', '!'})
+		frame.order = append(frame.order, '!')
+	} else {
+		p.write(rightFoot, "Hover or use arrows to preview   ·   Enter or click to open", 13, false, founderMuted, false)
+	}
 	return frame
 }
 
@@ -327,7 +334,13 @@ func (hub adventureHub) projection(active int, shown door.Key) []string {
 		lines = append(lines, adventureDescription(hub.items[at], hub.company.Confirmed))
 	}
 	lines = append(lines, adventureGroups[active].label, hub.companyStatus())
+	if i := hub.index('!'); i >= 0 {
+		lines = append(lines, "[!] "+hub.items[i].Label)
+	}
 	for _, item := range hub.items {
+		if item.Key == '!' {
+			continue
+		}
 		lines = append(lines, fmt.Sprintf("[%c] %s", item.Key, item.Label))
 	}
 	return lines

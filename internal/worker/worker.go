@@ -476,7 +476,7 @@ func writeResponse(w http.ResponseWriter, reply any, err error) {
 			status, code, message = http.StatusConflict, "travel_budget", err.Error()
 		case errors.Is(err, errTravelInterior):
 			status, code, message = http.StatusConflict, "travel_in_expedition", err.Error()
-		case errors.Is(err, travel.ErrBlocked):
+		case errors.Is(err, errUnsafeTravel), errors.Is(err, travel.ErrBlocked):
 			status, code, message = http.StatusBadRequest, "travel_blocked", err.Error()
 		case errors.Is(err, errWestgateNoMovement):
 			status, code, message = http.StatusConflict, "westgate_movement", err.Error()

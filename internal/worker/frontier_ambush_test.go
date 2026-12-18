@@ -108,6 +108,14 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 	if ambushReq.CommandID == "" {
 		t.Fatal("the route never reached ambush terrain")
 	}
+	for _, tile := range view.Neighbors {
+		if tile.At == ambushReq.To {
+			guarded := ambushReq
+			guarded.SafeSoloCost = tile.Cost
+			_, err := client.MoveOverland(ctx, guarded)
+			checkRemoteError(t, err, "travel_blocked")
+		}
+	}
 	road := view.Location.Hex.At
 	ambushReq.Then = []travel.Hex{road}
 	move, err := client.MoveOverland(ctx, ambushReq)

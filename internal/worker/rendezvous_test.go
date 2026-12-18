@@ -88,6 +88,8 @@ func TestRendezvousCostsOwnTravelUntilFollowingAndFreezesTheRoster(t *testing.T)
 	if joined.State.Leader != leader.RulerID {
 		t.Fatalf("the exhausted party could not follow: %+v", joined.State)
 	}
+	_, err = client.MoveOverland(ctx, world.TravelMove{Scope: leader, CommandID: "solo", To: travel.Hex{Q: 1}, SafeSoloCost: 2})
+	checkRemoteError(t, err, "travel_blocked")
 	moved := walk(leader, "together", travel.Hex{Q: 1})
 	var behind world.TravelView
 	callRulerMCP(t, ctx, guestMCP, "get_overland", map[string]any{"session_id": guestScope.SessionID}, &behind, false)
