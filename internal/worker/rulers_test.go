@@ -272,3 +272,36 @@ func callRulerMCP(t *testing.T, ctx context.Context, session *mcp.ClientSession,
 		}
 	}
 }
+
+func TestCompanionOwnedRulers(t *testing.T) {
+	config := testConfig(t)
+	_, _, ctx := runTimedWorld(t, config)
+	caller := doormcp.Caller{BoardID: "board", PlayerID: 42, World: config.WorldID, Grant: "play", Play: true}
+	agent := connectRulerMCP(t, ctx, config.Socket, caller)
+	callRulerMCP(t, ctx, agent, "create_player", map[string]any{"name": "Wren", "request_id": "first"}, nil, false)
+	caller.Play = false
+	reader := connectRulerMCP(t, ctx, config.Socket, caller)
+	caller.PlayerID++
+	other := connectRulerMCP(t, ctx, config.Socket, caller)
+	var skill struct {
+		Version int
+		Tools   []string
+	}
+	callRulerMCP(t, ctx, reader, "companion_skill", map[string]any{}, &skill, false)
+	if skill.Version != 1 || len(skill.Tools) != 2 {
+		t.Fatal(skill)
+	}
+	for _, name := range skill.Tools {
+		var report struct {
+			Rulers []struct {
+				Ruler  string
+				Active bool
+			}
+		}
+		callRulerMCP(t, ctx, reader, name, map[string]any{}, &report, false)
+		if len(report.Rulers) != 1 || report.Rulers[0].Ruler != "Wren" || report.Rulers[0].Active {
+			t.Fatal(report)
+		}
+		callRulerMCP(t, ctx, other, name, map[string]any{}, nil, true)
+	}
+}

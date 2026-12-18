@@ -25,6 +25,7 @@ type mcpSessionInput struct {
 func (s *store) playerMCP() http.Handler {
 	server := doormcp.NewGameServer("therealms", "0.1.0",
 		"List or create a ruler, then start a session to control that ruler.")
+	addCompanionSkill(server, s)
 	doormcp.AddTool(server, "list_players", "List this account's rulers. If creation_blocked_reason is present, new rulers cannot be added. Existing rulers can still play.", false,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			After string `json:"after,omitempty" jsonschema:"Continuation cursor from the previous page"`
