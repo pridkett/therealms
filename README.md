@@ -309,6 +309,14 @@ prioritize it behind the active job. Closing Town returns to the same dungeon
 square and cursor.
 Healing and chest transfers still require the company to arrive in town.
 
+## Ask a private question
+
+With an available Afterbaud companion for this installation, press **!**
+at the adventure hub. Choose a helper, type a question and press Enter.
+The ANSI prompt sends only the submitted question with the ruler ID.
+Esc cancels. Dismiss the answer to return to the same graphical tab.
+The helper gets no play session or game controls.
+
 ## Worker client API
 
 The [world client package](world/client.go) connects trusted adapters under the
@@ -354,6 +362,11 @@ distant site, send its exact `entry_cost` as `confirmed_entry_cost` to
 square. At the entrance only the dungeon square costs movement.
 The start receipt reports `entry_cost_charged`. While inside, check
 `location.entry_cost_charged` and `remaining_movement` in `get_overland`.
+
+For a single solo step, set `safe_solo_cost` to the positive price of an
+adjacent hex. The worker rejects a different price, a route with extra
+steps, any follower or any wilderness ambush exposure before charging.
+Omitting this option keeps ordinary travel and group movement available.
 
 Pass the location revision and first destination in `to` to
 `move_overland`. Add an array of adjacent hexes in `then` to travel up

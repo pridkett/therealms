@@ -24,14 +24,15 @@ func (s *store) registerTravelTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "move_overland", "Enter an adjacent known world hex at the quoted cost. Optionally follow additional adjacent hexes in then (128 steps total). Stop on ambush. Invalid or unaffordable steps roll back the trip.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
-			Revision  int64        `json:"expected_revision" jsonschema:"Location revision from get_overland"`
-			OrderID   string       `json:"command_id" jsonschema:"Stable ID for this route"`
-			Then      []travel.Hex `json:"then,omitempty" jsonschema:"Subsequent adjacent hexes in order"`
-			FullScene bool         `json:"full_scene,omitempty"`
-			To        travel.Hex   `json:"to" jsonschema:"Axial coordinates of an adjacent hex from get_overland"`
+			Revision     int64        `json:"expected_revision" jsonschema:"Location revision from get_overland"`
+			SafeSoloCost int          `json:"safe_solo_cost,omitempty" jsonschema:"Positive quote to require one step at that exact price without followers or ambush exposure"`
+			OrderID      string       `json:"command_id" jsonschema:"Stable ID for this route"`
+			Then         []travel.Hex `json:"then,omitempty" jsonschema:"Subsequent adjacent hexes in order"`
+			FullScene    bool         `json:"full_scene,omitempty"`
+			To           travel.Hex   `json:"to" jsonschema:"Axial coordinates of an adjacent hex from get_overland"`
 		}) (mcpTravelReceipt, error) {
 			out, err := s.moveOverland(ctx, world.TravelMove{
-				Scope: mcpScope(caller, in.Session), Revision: in.Revision, CommandID: in.OrderID, To: in.To, Then: in.Then,
+				Scope: mcpScope(caller, in.Session), Revision: in.Revision, CommandID: in.OrderID, To: in.To, Then: in.Then, SafeSoloCost: in.SafeSoloCost,
 			})
 			receipt := projectTravelReceipt(out)
 			if receipt.Ambush != nil && !in.FullScene {
@@ -44,7 +45,7 @@ func (s *store) registerTravelTools(server *doormcp.Server) {
 func mcpTravelError(err error) error {
 	switch {
 	case errors.Is(err, errTravelQuote), errors.Is(err, errTravelRevision), errors.Is(err, errTravelInterior),
-		errors.Is(err, errTravelBudget), errors.Is(err, travel.ErrBlocked):
+		errors.Is(err, errTravelBudget), errors.Is(err, errUnsafeTravel), errors.Is(err, travel.ErrBlocked):
 		return doormcp.Refuse(err.Error())
 	default:
 		return rendezvousError(err)

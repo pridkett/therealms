@@ -54,6 +54,7 @@ type TravelView struct {
 }
 
 type TravelMove struct {
+	SafeSoloCost int `json:"safe_solo_cost,omitempty"`
 	Scope
 	CommandID string       `json:"command_id"`
 	Revision  int64        `json:"expected_revision"`
