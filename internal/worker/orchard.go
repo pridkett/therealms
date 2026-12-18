@@ -157,6 +157,7 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 				}
 			}
 		}
+		next.DistinguishNames()
 		next.ArtRevision, err = activeArtRevision(ctx, tx, scope.WorldID)
 		if err != nil {
 			return world.WestgateReceipt{}, err
@@ -180,7 +181,7 @@ func (s *store) startOrchard(ctx context.Context, req world.WestgateStart) (worl
 		if err := saveCompanyConsequences(ctx, tx, scope, expedition.State{}, next); err != nil {
 			return world.WestgateReceipt{}, err
 		}
-		return world.WestgateReceipt{CommandID: req.CommandID, Scene: current.projection(player.RemainingMovement)}, nil
+		return expeditionEntryReceipt(ctx, tx, scope, req.CommandID, cost, current.projection(player.RemainingMovement))
 	})
 }
 

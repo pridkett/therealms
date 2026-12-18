@@ -247,3 +247,36 @@ func TestObservationDoorHidesAndRemembersFeaturesThroughHandoff(t *testing.T) {
 		}
 	}
 }
+
+func TestPortcullisHints(t *testing.T) {
+	s, err := expedition.NewSignature(expedition.FerrySite, expedition.SignatureNorth, nil, 1, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Actors[0].At = expedition.Point{X: 5, Y: 4}
+	s.Actors[0].AP = 6
+	s.Actors = append(s.Actors, expedition.Actor{ID: "blocker", Team: expedition.Party, HP: 1, MaxHP: 1, At: expedition.Point{X: 7, Y: 4}})
+	check := func(want string) {
+		t.Helper()
+		f, ok := observedFeature(projectEncounter(s, 1, 80, nil), "portcullis-lever")
+		if !ok || len(f.Actions) != 0 || !strings.Contains(f.Hint, want) {
+			t.Fatalf("expected %q, got %+v", want, f)
+		}
+	}
+	check("cannot close on a figure")
+	s.Actors = s.Actors[:len(s.Actors)-1]
+	s.Actors[0].AP = 2
+	check("three action points")
+	s.Actors[0].AP = 6
+	s, _, err = expedition.Apply(s, expedition.Command{Kind: expedition.LowerPortcullis, Target: "portcullis-lever"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("already lowered")
+}
+func TestResultShowsZeroMissionXP(t *testing.T) {
+	result := projectResult(&expedition.Result{Awards: []expedition.Award{{CombatXP: 3}}})
+	if result.MissionXP != "0" || result.CombatXP != "3" {
+		t.Fatal(result)
+	}
+}

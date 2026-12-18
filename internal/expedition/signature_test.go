@@ -221,3 +221,56 @@ func TestSignatureTrollRiseIsHeardOutOfSight(t *testing.T) {
 		t.Fatalf("the risen troll should be marked as the same troll: %q", troll.Name)
 	}
 }
+
+func TestArchiveGoalsSeparateEvacuationFromLedger(t *testing.T) {
+	s, err := NewSignature(LibrarySite, SignatureSouth, nil, 1, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := battle{state: s}
+	hero := b.actor(s.Active)
+	hero.At, hero.AP = Point{13, 7}, 8
+	goals := s.Goals()
+	if len(goals) != 2 || goals[0].Count != 0 || goals[0].SquaresToExit["oren"] != 12 || goals[1].Done || goals[1].Target != "tide-ledger" || goals[1].At == nil || *goals[1].At != (Point{14, 7}) {
+		t.Fatalf("missing objectives: %+v", goals)
+	}
+	b.actor("index-apparition").HP = 0
+	b.finishSignatureIfDone()
+	goals = b.state.Goals()
+	if !goals[0].Done || goals[0].Count != 1 || goals[1].Done || slices.ContainsFunc(b.state.VisibleActors(), func(a Actor) bool { return a.ID == "oren" }) {
+		t.Fatalf("evacuation: %+v", goals)
+	}
+	if _, _, err := Apply(b.state, Command{Kind: LeaveParty}); err == nil || !strings.Contains(err.Error(), "tide ledger") {
+		t.Fatalf("missing refusal: %v", err)
+	}
+	completed, _, err := Apply(b.state, Command{Kind: goals[1].Action, Target: goals[1].Target})
+	if err != nil || completed.Result == nil || completed.Result.Outcome != Departed || !completed.Goals()[1].Done {
+		t.Fatalf("retrieving ledger: %v, %v", err, completed.Result)
+	}
+}
+
+func TestEscortWaitsForWarnedBreathToPass(t *testing.T) {
+	s, err := NewSignature(CastleSite, SignatureNorth, nil, 1, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := battle{state: s}
+	fen := b.actor("fen")
+	fen.At, fen.AP, fen.Crew = Point{6, 3}, 5, Escorting
+	exits := s.Signature.layout().Exits
+	path, ok := bestExitPath(s, *fen, exits[:])
+	if !ok || len(path.Steps) == 0 {
+		t.Fatal("missing route")
+	}
+	start := fen.At
+	b.state.Threat = &Threat{Actor: "sunbreak-dragon", Cells: []Point{path.Steps[0]}}
+	b.guideEngineer(fen)
+	if fen.At != start || len(b.events) != 1 || b.events[0].Kind != "escort_blocked" {
+		t.Fatalf("entered danger: %+v", b.events)
+	}
+	b.state.Threat = nil
+	b.guideEngineer(fen)
+	if fen.At == start {
+		t.Fatal("escort failed to resume")
+	}
+}

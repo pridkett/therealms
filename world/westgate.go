@@ -38,6 +38,7 @@ type WestgatePreview struct {
 // WestgateScene is the visible projection of the saved encounter. The random
 // stream, hidden creatures and pending internal effects stay with the worker.
 type WestgateScene struct {
+	PortcullisHint  string `json:"portcullis_hint,omitempty"`
 	Exploring       bool   `json:"exploring,omitempty"`
 	Searching       bool   `json:"searching,omitempty"`
 	ExplorationTime int    `json:"exploration_time,omitempty"`
@@ -77,6 +78,7 @@ type WestgateScene struct {
 }
 
 type WestgateReceipt struct {
+	EntryCost int                `json:"entry_cost_charged,omitempty"`
 	Changed   []string           `json:"changed_figures,omitempty"`
 	Hidden    []string           `json:"no_longer_visible,omitempty"`
 	CommandID string             `json:"command_id"`

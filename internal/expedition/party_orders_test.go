@@ -91,12 +91,32 @@ func TestBlockedEscortAndDuplicateNames(t *testing.T) {
 	distinguishNames(s.Actors)
 	b := battle{state: s}
 	worker := b.actor("pruner-2")
-	if worker == nil || worker.Name == "Wren" {
+	if worker == nil || worker.Name != "NPC Wren" {
 		t.Fatal("crew kept a hero name")
 	}
 	worker.Crew, worker.AP = Escorting, 3
 	b.guideEngineer(worker)
 	if len(b.events) != 1 || b.events[0].Kind != "escort_blocked" || !strings.Contains(b.events[0].Text, worker.Name) {
 		t.Fatalf("no explanation: %+v", b.events)
+	}
+}
+
+func TestEndRoundStopsAtDelayedCaster(t *testing.T) {
+	s := patrolTestState()
+	s.Actors[0].Kind = "wizard"
+	s.Actors[0].Spells = []SpellUse{{Spell: Fireball, Remaining: 1}}
+	s.Actors = append(s.Actors, Actor{ID: "guard", At: Point{5, 8}, Kind: "fighter", Team: Foes, HP: 10, MaxHP: 10})
+	waiting, _ := playInitiativeAction(t, s, Command{Kind: Delay})
+	resumed, _ := playInitiativeAction(t, roundTrip(t, waiting), Command{Kind: EndRound})
+	if resumed.Active != "leader" || resumed.Actors[0].AP != 8 || resumed.Round != s.Round {
+		t.Fatal("the resumed turn was spent")
+	}
+	for kind, reach := range map[Action]int{Attack: 6, StartSpell: 8} {
+		if !slices.ContainsFunc(Actions(resumed), func(c Command) bool { return c.Kind == kind && c.Range == reach }) {
+			t.Fatalf("missing %s at range %d", kind, reach)
+		}
+	}
+	if _, _, err := Apply(resumed, Command{Kind: EndRound}); err == nil {
+		t.Fatal("end_round consumed resumed turn")
 	}
 }

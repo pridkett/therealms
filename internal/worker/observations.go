@@ -85,7 +85,17 @@ func (s *store) observations(ctx context.Context, scope world.Scope, site string
 		return world.ObservedEvents{}, err
 	}
 	if site == "" {
-		site = world.WestgateSite
+		location, err := loadLocation(ctx, tx, scope)
+		if err != nil {
+			return world.ObservedEvents{}, err
+		}
+		site = location.Interior
+		if site == "" {
+			site = world.WestgateSite
+		}
+		if !supportedEncounterSite(site) {
+			return world.ObservedEvents{}, errInput
+		}
 	}
 	out := world.ObservedEvents{Site: site, Batches: []world.EventBatch{}}
 	var rows *sql.Rows
@@ -204,6 +214,8 @@ func observedFeature(scene world.WestgateScene, id string) (world.ObservedFeatur
 			}
 			if len(out.Actions) == 0 {
 				switch {
+				case id == "portcullis-lever" && scene.PortcullisHint != "":
+					out.Hint = scene.PortcullisHint
 				case scene.Site == world.OrchardSite && tile.Passable && (id == expedition.OrchardBridge || id == expedition.OrchardStair):
 					out.Hint = "Already open."
 				case scene.Site == world.OrchardSite && id == expedition.OrchardBridge:

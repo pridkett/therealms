@@ -28,9 +28,10 @@ type TravelSettings struct {
 }
 
 type Location struct {
-	Hex      travel.Landmark `json:"hex"`
-	Interior string          `json:"interior,omitempty"`
-	Revision int64           `json:"revision"`
+	EntryCost int             `json:"entry_cost_charged,omitempty"`
+	Hex       travel.Landmark `json:"hex"`
+	Interior  string          `json:"interior,omitempty"`
+	Revision  int64           `json:"revision"`
 }
 
 type ExpeditionSite struct {

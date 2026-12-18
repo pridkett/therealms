@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/pridkett/doorgames-common/doormcp"
 	"github.com/pridkett/therealms/internal/armybattle"
@@ -46,6 +47,9 @@ func (s *store) playerMCP() http.Handler {
 			CopyToBBS *bool  `json:"copy_to_bbs,omitempty" jsonschema:"Welcome and notice copies to the Afterbaud mailbox; defaults on at first entry"`
 		}) (world.Scope, error) {
 			owner := mcpOwner(c)
+			if in.RulerID != "" && !strings.Contains(in.RulerID, ":") {
+				in.RulerID = "ruler:" + in.RulerID
+			}
 			scope, err := s.startSession(ctx, world.RulerRef{
 				WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: in.RulerID, ControllerGrant: c.Grant,
 				MailEntry: &world.MailEntryOptions{BoardID: c.BoardID, PlayerID: c.PlayerID, CopyToBBS: in.CopyToBBS},

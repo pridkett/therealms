@@ -53,24 +53,28 @@ type NeutralMarket struct {
 	At     travel.Hex    `json:"at"`
 	Stock  town.Goods    `json:"stock"`
 	Prices []MarketPrice `json:"prices"`
-	// Journey is the one-way wagon time from the ruler's town over roads
+	// JourneyHours is the one-way wagon time from the ruler's town over roads
 	// the ruler knows; zero when no known road reaches the market.
-	Journey time.Duration `json:"journey_from_home_nanoseconds,omitempty"`
+	JourneyHours float64 `json:"journey_from_home_hours,omitempty"`
 }
 
-// UnmarshalJSON preserves the trip time in saved trade receipts written
-// before the wire field included its unit.
+func (m NeutralMarket) Journey() time.Duration {
+	return time.Duration(m.JourneyHours * float64(time.Hour))
+}
+
+// UnmarshalJSON accepts both previous nanosecond fields on saved receipts.
 func (m *NeutralMarket) UnmarshalJSON(raw []byte) error {
 	type market NeutralMarket
 	data := struct {
 		*market
+		Nanoseconds   time.Duration `json:"journey_from_home_nanoseconds"`
 		LegacyJourney time.Duration `json:"journey_from_home"`
 	}{market: (*market)(m)}
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return err
 	}
-	if m.Journey == 0 {
-		m.Journey = data.LegacyJourney
+	if m.JourneyHours == 0 {
+		m.JourneyHours = max(data.Nanoseconds, data.LegacyJourney).Hours()
 	}
 	return nil
 }

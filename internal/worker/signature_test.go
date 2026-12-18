@@ -90,9 +90,9 @@ func TestSignatureTannerySharesVisibleFallAndRiseAcrossClients(t *testing.T) {
 	}
 	var fallen world.ObservedEvents
 	callRulerMCP(t, ctx, bridge, "read_events", map[string]any{
-		"site": expedition.TannerySite, "session_id": mcp.SessionID, "after_cursor": 1, "limit": 1,
+		"session_id": mcp.SessionID, "after_cursor": 1, "limit": 1,
 	}, &fallen, false)
-	if fallen.Next != fall.Scene.Revision || !sameObservations(fallen.Batches[0].Events, fall.Events) {
+	if fallen.Site != expedition.TannerySite || fallen.Next != fall.Scene.Revision || !sameObservations(fallen.Batches[0].Events, fall.Events) {
 		t.Fatalf("native fall did not reach the MCP journal: %+v", fallen)
 	}
 

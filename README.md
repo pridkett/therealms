@@ -295,7 +295,9 @@ Open **Encounter sites** from the ruler menu for Cinder Tannery, Lantern
 Archive, Bellwater Ferry Fort, and Sunbreak Audience Hall. Each site has two
 approaches and saves its scene independently. Board MCP uses
 `start_expedition`, `get_scene`, `act`, `inspect_map`, and `read_events`
-with the site ID. See [Signature encounters](SIGNATURE-ENCOUNTERS.md).
+with the site ID. If omitted on `read_events`, the site defaults to the
+current expedition, or Westgate outside an expedition.
+See [Signature encounters](SIGNATURE-ENCOUNTERS.md).
 
 Open **T Town** from a dungeon view to read the construction queue, issue
 standing orders, locate reserve adventurers, and check route delays. The
@@ -350,6 +352,8 @@ coordinates, approaches and entry costs. Zero means out of reach. For a
 distant site, send its exact `entry_cost` as `confirmed_entry_cost` to
 `start_expedition`. The price includes the march and the first dungeon
 square. At the entrance only the dungeon square costs movement.
+The start receipt reports `entry_cost_charged`. While inside, check
+`location.entry_cost_charged` and `remaining_movement` in `get_overland`.
 
 Pass the location revision and first destination in `to` to
 `move_overland`. Add an array of adjacent hexes in `then` to travel up
@@ -363,19 +367,27 @@ With `partial_actors`, retain other figures except those listed in
 `no_longer_visible`. Use `get_scene` for the current visible roster.
 Moves appear as `moves_xy_cost` triples of x, y and cost. The scene's
 `cost_unit` applies to these triples and the other action costs.
-Set `full_scene` on `get_scene`, `act` or `move_overland` for the map,
+Attack and spell orders include range in squares. A target must also
+be in sight. Escort goals report direct distance to the nearest exit
+for each visible civilian, ignoring obstacles. Escorts wait before
+stepping into a visible breath warning.
+
+Set `full_scene` on `start_expedition`, `get_scene`, `act` or
+`move_overland` for the map,
 expanded moves and recent history. Replay the original command ID with
 `full_scene` to inspect the map at the time of that action.
 
 Send `end_round` as the order kind to finish your consecutive turns in
-this round. After objectives are complete, `leave_party` walks heroes to
+this round. It stops before a delayed hero resumes. Spend their remaining
+points or send `end_turn`. After objectives are complete, `leave_party` walks heroes to
 an exit under normal combat rules. Both orders stop for another
 controller or a spell decision. Check the result and active figure
 before continuing. Individual `retreat` allows early withdrawal and has
 the same effect as `leave` once the goals are complete.
 
 To buy from a discovered market, use `inspect_routes` to find an empty
-wagon, a market and its asking price. Send `route_order` with directive
+wagon, a market and its asking price. The market's
+`journey_from_home_hours` gives the one-way travel time. Send `route_order` with directive
 `market_buy`, `wagon_id`, `site_id`, `cargo` and `gold_per_unit`. Omit
 `route` to follow known terrain. From home, you can specify the round
 trip by listing adjacent hexes from home through the market. The wagon
