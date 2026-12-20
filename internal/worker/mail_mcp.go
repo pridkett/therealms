@@ -51,7 +51,7 @@ func (s *store) registerMailTools(server *doormcp.Server, mail *realmsmail.Store
 			})
 			return reply, mailToolError(err)
 		})
-	doormcp.AddTool(server, "read_inbox", "List up to five subjects and unread markers. Use read_message to open a notice.", false,
+	doormcp.AddTool(server, "read_inbox", "List up to five subjects and unread markers. Notice numbers are global and can skip. Use read_message to open a notice.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
 			Before int64 `json:"before,omitempty" jsonschema:"Cursor returned by the previous page"`

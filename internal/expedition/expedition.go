@@ -61,6 +61,7 @@ const (
 
 type Command struct {
 	// Cost and Range are quotes. Apply checks both against the current state.
+	Effect string `json:"effect,omitempty"`
 	Range  int    `json:"range,omitempty"`
 	Cost   *int   `json:"cost,omitempty"`
 	Kind   Action `json:"kind"`
@@ -447,17 +448,13 @@ func (s *State) DistinguishNames() { distinguishNames(s.Actors) }
 // Actors are deployed in marching order before local characters. Keep
 // the first name and qualify namesakes without changing saved hero sheets.
 func distinguishNames(actors []Actor) {
-	used := make(map[string]bool)
+	used := make(founder.DisplayNames)
 	for i := range actors {
 		a := &actors[i]
 		if a.Team != Party && used[strings.ToLower(a.Name)] {
-			a.Name = "NPC " + a.Name
+			a.Name += " of the Vale"
 		}
-		name := a.Name
-		for n := 2; used[strings.ToLower(a.Name)]; n++ {
-			a.Name = fmt.Sprintf("%s (%d)", name, n)
-		}
-		used[strings.ToLower(a.Name)] = true
+		a.Name = used.Next(a.Name)
 	}
 }
 

@@ -61,6 +61,7 @@ func NewOrchard(pack OrchardPack, approach Approach, company []founder.Hero, see
 		pruner.Crew = Waiting
 		state.Actors = append(state.Actors, pruner)
 	}
+	spaceEntrance(state, len(heroes))
 	distinguishNames(state.Actors)
 	b := battle{state: state}
 	b.rollInitiative()

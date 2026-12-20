@@ -163,8 +163,22 @@ func TestMCPAndDoorShareTheSameOrchard(t *testing.T) {
 	if !reflect.DeepEqual(scene, projectScene(entry.Scene)) {
 		t.Fatal("MCP did not recover the Orchard as seen by the door")
 	}
+	var compact mcpMap
+	callRulerMCP(t, ctx, agent, "inspect_map", args, &compact, false)
+	if len(compact.Rows) != len(scene.Tiles) || compact.Tiles != nil {
+		t.Fatal("expected compact map")
+	}
+	for y, row := range scene.Tiles {
+		for x, tile := range row {
+			if compact.Legend[compact.Rows[y][x]] != tile {
+				t.Fatal("map changed")
+			}
+		}
+	}
 	var mapView world.ObservedMap
+	args["full_tiles"] = true
 	callRulerMCP(t, ctx, agent, "inspect_map", args, &mapView, false)
+	delete(args, "full_tiles")
 	if mapView.Site != scene.Site || !reflect.DeepEqual(mapView.Tiles, scene.Tiles) {
 		t.Fatal("the Orchard map did not use the visible scene")
 	}

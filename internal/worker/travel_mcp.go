@@ -10,9 +10,17 @@ import (
 )
 
 func (s *store) registerTravelTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "survey_frontier", "Read viable settlement offers and this ruler’s surveyed hexes.", false,
-		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.FrontierSurvey, error) {
+	doormcp.AddTool(server, "survey_frontier", "Read initial founding offers or, after founding, offers on surveyed land and this ruler’s surveyed hexes. Set compact to omit landscape art hints.", false,
+		func(ctx context.Context, caller doormcp.Caller, in struct {
+			mcpSessionInput
+			Compact bool `json:"compact,omitempty"`
+		}) (world.FrontierSurvey, error) {
 			survey, err := s.frontierSurvey(ctx, mcpScope(caller, in.Session))
+			if in.Compact {
+				for i := range survey.Known {
+					survey.Known[i].Landscape = nil
+				}
+			}
 			return survey, mcpGameError(err)
 		})
 

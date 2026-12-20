@@ -468,7 +468,7 @@ func townProjectBenefit(project town.Project) string {
 	case "barracks":
 		return "Allows the town to muster military formations through Retinue and formations."
 	case "timber-landing":
-		return "Adds a timber landing to the town charter."
+		return "Adds 1 timber per day at full labor, even on farmland."
 	case "guild-extension":
 		return "Raises the town guild’s ordinary training ceiling from level 4 to 8."
 	case "guild-academy":

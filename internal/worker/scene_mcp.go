@@ -82,10 +82,15 @@ type mcpResult struct {
 	CrewSaved int                    `json:"crew_saved"`
 	Headline  string                 `json:"headline,omitempty"`
 	Story     []string               `json:"story,omitempty"`
-	CombatXP  string                 `json:"combat_xp,omitempty"`
-	MissionXP string                 `json:"mission_xp,omitempty"`
+	CombatXP  float64                `json:"combat_xp"`
+	MissionXP float64                `json:"mission_xp"`
+	Rewards   string                 `json:"rewards,omitempty"`
 	Items     []string               `json:"items,omitempty"`
 	Reprieved bool                   `json:"reprieved,omitempty"`
+}
+
+func xpNumber(x founder.Experience) float64 {
+	return float64(x.Numerator) / float64(max(1, x.Denominator))
 }
 
 func projectResult(v *expedition.Result) *mcpResult {
@@ -98,10 +103,18 @@ func projectResult(v *expedition.Result) *mcpResult {
 		combat = combat.Add(a.CombatExperience())
 		mission = mission.Add(a.MissionExperience())
 	}
-	if combat.Numerator > 0 {
-		out.CombatXP = combat.String()
+	out.CombatXP, out.MissionXP = xpNumber(combat), xpNumber(mission)
+	if v.Duel == nil {
+		if v.Outcome == expedition.Departed {
+			out.Outcome = "success"
+			if out.Headline == "" {
+				out.Headline = "Mission complete"
+			}
+		} else if v.Outcome == expedition.Withdrew && v.FoesSlain && len(v.Lost) > 0 {
+			out.Headline = "Room cleared, rescue incomplete. The company withdrew."
+		}
+		out.Rewards = "Conscious adventurers who escape share XP equally. Signature sites pay combat XP only, including on replays. Mission XP is for eligible Westgate and Orchard rescues."
 	}
-	out.MissionXP = mission.String()
 	for _, item := range v.Items {
 		out.Items = append(out.Items, item.Name)
 	}
@@ -177,6 +190,7 @@ func projectDeadline(v world.WestgateScene) *mcpDeadline {
 }
 
 type mcpScene struct {
+	ThreatUnchanged  bool                     `json:"threat_unchanged,omitempty"`
 	Hidden           []string                 `json:"no_longer_visible,omitempty"`
 	Moves            [][3]int                 `json:"moves_xy_cost,omitempty"`
 	PartialActors    bool                     `json:"partial_actors,omitempty"`
@@ -267,6 +281,11 @@ func projectScene(v world.WestgateScene) mcpScene {
 // later orders. Compare only readings that the controller can see.
 func encounterReceipt(id string, before expedition.State, viewer string, scene world.WestgateScene, events []expedition.Event) world.WestgateReceipt {
 	out := world.WestgateReceipt{CommandID: id, Scene: scene, Events: events}
+	threat := before.EncounterThreat()
+	if len(before.Participants) > 0 {
+		threat = before.VisibleThreatFor(viewer)
+	}
+	out.ThreatUnchanged = scene.Threat != nil && reflect.DeepEqual(threat, scene.Threat)
 	visible := before.VisibleActorsFor(viewer)
 	for _, a := range scene.Actors {
 		i := slices.IndexFunc(visible, func(old expedition.Actor) bool { return old.ID == a.ID })
@@ -299,6 +318,10 @@ func (s *mcpScene) compact(order *world.WestgateReceipt) {
 	if order == nil {
 		return
 	}
+	if order.ThreatUnchanged {
+		s.Threat = nil
+		s.ThreatUnchanged = true
+	}
 	s.Hidden = order.Hidden
 	touched := map[string]bool{s.Active: true}
 	for _, id := range order.Changed {
@@ -314,6 +337,7 @@ func (s *mcpScene) compact(order *world.WestgateReceipt) {
 }
 
 type mcpReceipt struct {
+	Notice    string             `json:"notice,omitempty"`
 	EntryCost int                `json:"entry_cost_charged,omitempty"`
 	CommandID string             `json:"command_id"`
 	Scene     mcpScene           `json:"scene"`

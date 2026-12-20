@@ -42,6 +42,11 @@ func TestFrontierFoundingClaimsAndRulerMapsRemainSeparate(t *testing.T) {
 	if !reflect.DeepEqual(survey, agentSurvey) {
 		t.Fatal("native and MCP founding surveys differ")
 	}
+	var compact world.FrontierSurvey
+	callRulerMCP(t, ctx, agent, "survey_frontier", map[string]any{"session_id": second.SessionID, "compact": true}, &compact, false)
+	if len(compact.Known) != len(survey.Known) || compact.Known[0].Landscape != nil {
+		t.Fatal("compact survey omitted terrain or retained art hints")
+	}
 	order := world.FounderOrder{
 		Scope: first, CommandID: "home", Order: founder.Command{Kind: founder.ChooseTown, TownID: survey.Sites[0].ID},
 	}

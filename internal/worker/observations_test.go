@@ -268,6 +268,11 @@ func TestPortcullisHints(t *testing.T) {
 	s.Actors[0].AP = 2
 	check("three action points")
 	s.Actors[0].AP = 6
+	if !slices.ContainsFunc(expedition.Actions(s), func(c expedition.Command) bool {
+		return c.Kind == expedition.LowerPortcullis && strings.Contains(c.Effect, "(7,4)")
+	}) {
+		t.Fatal("missing gate location")
+	}
 	s, _, err = expedition.Apply(s, expedition.Command{Kind: expedition.LowerPortcullis, Target: "portcullis-lever"})
 	if err != nil {
 		t.Fatal(err)
@@ -276,7 +281,7 @@ func TestPortcullisHints(t *testing.T) {
 }
 func TestResultShowsZeroMissionXP(t *testing.T) {
 	result := projectResult(&expedition.Result{Awards: []expedition.Award{{CombatXP: 3}}})
-	if result.MissionXP != "0" || result.CombatXP != "3" {
+	if result.MissionXP != 0 || result.CombatXP != 3 || result.Rewards == "" {
 		t.Fatal(result)
 	}
 }

@@ -211,9 +211,13 @@ func (s *store) frontierSurvey(ctx context.Context, scope world.Scope) (world.Fr
 	if err != nil {
 		return world.FrontierSurvey{}, err
 	}
-	settlements, _, err := settlementViews(ctx, tx, scope, known, region, occupied, seat)
+	settlements, home, err := settlementViews(ctx, tx, scope, known, region, occupied, seat)
 	if err != nil {
 		return world.FrontierSurvey{}, err
+	}
+	// Unfounded companies need the entire shortlist to pick a home.
+	if home != nil {
+		out.Sites = slices.DeleteFunc(out.Sites, func(site frontier.Offer) bool { return !known[site.At] || site.Name == home.Name })
 	}
 	for at := range known {
 		tile := region.At(at)
@@ -221,6 +225,9 @@ func (s *store) frontierSurvey(ctx context.Context, scope world.Scope) (world.Fr
 		tile.Landscape = &landscape
 		if site, observed := settlements[at]; observed {
 			tile.Landmark = site.Name
+			if site.Resource != "" {
+				tile.Resource = site.Resource
+			}
 			out.Settlements = append(out.Settlements, site)
 		}
 		if town, observed := damage[at]; observed {

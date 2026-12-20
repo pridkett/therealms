@@ -10,24 +10,57 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
+type mcpMap struct {
+	Site     string              `json:"site"`
+	Revision int64               `json:"revision"`
+	Origin   expedition.Point    `json:"origin"`
+	Rows     [][]int             `json:"rows,omitempty"`
+	Legend   []expedition.Tile   `json:"legend,omitempty"`
+	Tiles    [][]expedition.Tile `json:"tiles,omitempty"`
+}
+
+func projectMap(view world.ObservedMap, detailed bool) mcpMap {
+	out := mcpMap{Site: view.Site, Revision: view.Revision, Origin: view.Origin}
+	if detailed {
+		out.Tiles = view.Tiles
+		return out
+	}
+	indices := map[expedition.Tile]int{}
+	for _, tiles := range view.Tiles {
+		row := make([]int, len(tiles))
+		for x, tile := range tiles {
+			idx, found := indices[tile]
+			if !found {
+				idx = len(out.Legend)
+				indices[tile] = idx
+				out.Legend = append(out.Legend, tile)
+			}
+			row[x] = idx
+		}
+		out.Rows = append(out.Rows, row)
+	}
+	return out
+}
+
 func (s *store) registerObservationTools(server *doormcp.Server) {
 	doormcp.AddTool(server, "get_westgate_records", "Read owned Westgate property and the site fixtures when the party is at Westgate.", false,
 		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (mcpSiteRecords, error) {
 			status, err := s.siteStatus(ctx, mcpScope(caller, in.Session))
 			return projectRecords(status), mcpGameError(err)
 		})
-	doormcp.AddTool(server, "inspect_map", "Inspect the discovered encounter map or a rectangular subset of it. Bounds are one-based and inclusive.", false,
+	doormcp.AddTool(server, "inspect_map", "Inspect the discovered encounter map or a rectangular subset of it. Full maps return rows of zero-based legend indices. Set full_tiles for tile objects or supply one-based inclusive bounds.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSiteInput
-			From *expedition.Point `json:"from,omitempty"`
-			To   *expedition.Point `json:"to,omitempty"`
-		}) (world.ObservedMap, error) {
+			FullTiles bool              `json:"full_tiles,omitempty"`
+			From      *expedition.Point `json:"from,omitempty"`
+			To        *expedition.Point `json:"to,omitempty"`
+		}) (mcpMap, error) {
 			scene, err := s.readEncounterSite(ctx, mcpScope(caller, in.Session), in.Site)
 			if err != nil {
-				return world.ObservedMap{}, mcpExpeditionError(err)
+				return mcpMap{}, mcpExpeditionError(err)
 			}
 			out, err := observedMap(scene, in.From, in.To)
-			return out, mcpExpeditionError(err)
+			return projectMap(out, in.FullTiles || in.From != nil || in.To != nil), mcpExpeditionError(err)
 		})
 	doormcp.AddTool(server, "inspect_figure", "Inspect a party member or another currently visible figure from the scene.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {

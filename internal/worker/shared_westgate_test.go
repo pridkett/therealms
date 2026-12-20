@@ -102,7 +102,7 @@ func TestSharedWestgateSettlementChargesAndAwardsActualOwners(t *testing.T) {
 	callRulerMCP(t, ctx, connection, "act", request, &complete, false)
 	callRulerMCP(t, ctx, connection, "act", request, &replay, false)
 	if !reflect.DeepEqual(complete, replay) || complete.Scene.Result == nil ||
-		len(complete.Scene.Result.Items) != 0 || complete.Scene.Result.CombatXP == "" && complete.Scene.Result.MissionXP == "" {
+		len(complete.Scene.Result.Items) != 0 || complete.Scene.Result.CombatXP == 0 && complete.Scene.Result.MissionXP == 0 {
 		t.Fatalf("guest reward scope or idempotence was lost: %+v", complete)
 	}
 	leaderView, err := client.Westgate(ctx, leader)

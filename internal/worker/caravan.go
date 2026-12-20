@@ -946,9 +946,10 @@ func (s *store) tradeRoutes(mux *http.ServeMux) {
 }
 
 func (s *store) registerTradeTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "inspect_routes", "See your discovered neutral markets and stock, grain-road conditions, trading contacts, escrow, caravans and current-hex sightings.", false,
+	doormcp.AddTool(server, "inspect_routes", "See your discovered neutral markets and stock, grain-road conditions, trading contacts, escrow, caravans and current-hex sightings. Journey durations are simulated campaign hours.", false,
 		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (world.TradeView, error) {
 			view, err := s.tradeView(ctx, mcpScope(c, in.Session))
+			view.Text = nil
 			return view, mcpGameError(err)
 		})
 	doormcp.AddTool(server, "route_order", "Give a physical wagon or purchase order: scout, wander, purchase, ship, return, cancel_purchase, intercept, unload, settle, seek_outpost, supply_outpost, stand_supply, stop_supply, guard_wagon, release_wagon, market_scout, market_buy, market_sell, repair_road or supply_siege.", true,

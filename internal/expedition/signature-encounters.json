@@ -481,7 +481,7 @@
         "crew_safe": "{name} reaches safety at the western doors.",
         "crew_safe_clear": "{name} is safe now that the room is clear.",
         "escaped": "{name} leaves the Sunbreak Audience Hall.",
-        "breath_windup": "The dragon draws a breath. Deep window recesses lie outside the threatened band.",
+        "breath_windup": "The dragon draws a breath. Avoid the marked squares west of the dragon in the three-row band. Recesses and squares outside the band are safe.",
         "breath_hit": "Dragon breath burns {name} for 5.",
         "breath_missed": "The fire rolls past the deep recesses."
       },

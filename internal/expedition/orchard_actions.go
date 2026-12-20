@@ -1,5 +1,7 @@
 package expedition
 
+import "fmt"
+
 func orchardFeature(action Action) string {
 	switch action {
 	case FreePin:
@@ -81,10 +83,10 @@ func (b *battle) orchardParley(speaker, keeper *Actor) {
 		if speaker.Founder != nil {
 			influence = speaker.Founder.Influence
 		}
-		if b.roll(20)+influence+b.state.Orchard.KeeperInfluence < 13 {
+		roll := b.roll(20)
+		if roll+influence+b.state.Orchard.KeeperInfluence < 13 {
 			b.emit("parley_refused", speaker.ID, keeper.ID, keeper.At, 0,
-				"The keeper refuses passage. The maintenance stair remains an option.", "")
-			b.endTurn(speaker)
+				fmt.Sprintf("The keeper refuses passage. d20 (%d) + influence (%d) + keeper rapport (%d) fell short of 13. The maintenance stair remains an option.", roll, influence, b.state.Orchard.KeeperInfluence), "")
 			return
 		}
 	}

@@ -135,11 +135,12 @@ func rosterState(s founder.State) founderMCPState {
 		out.Pending = &rosterDraft{HeroID: d.HeroID, Name: d.Name, Class: d.Class, Ancestry: d.Ancestry, Gender: d.Gender,
 			Background: d.Background, BackgroundSkill: d.BackgroundSkill, Scores: d.Scores, KitID: d.KitID, Appearance: visibleAppearance(d.Appearance), Prepared: d.Prepared}
 	}
+	names := founder.DisplayNames{}
 	for _, h := range s.Heroes {
 		// Match inspectHero and sheetLines, including the equipped weapon.
 		sheet := h.Sheet()
 		out.Heroes = append(out.Heroes, rosterHero{
-			rosterName: rosterName{h.ID, h.Name}, Class: h.Class, Level: h.Level, Ancestry: h.Ancestry, Gender: h.Gender.Effective(),
+			rosterName: rosterName{h.ID, names.Next(h.Name)}, Class: h.Class, Level: h.Level, Ancestry: h.Ancestry, Gender: h.Gender.Effective(),
 			Appearance: visibleAppearance(h.Appearance), HP: h.HP, MaxHP: h.MaxHP, Condition: h.Condition(), Experience: h.Experience,
 			Weapon: h.EquippedWeapon().Name, Gear: h.Gear.Name, Defense: sheet.Defense, AP: sheet.ActionPoints, Aim: sheet.Aim,
 			DamageSides: sheet.DamageSides, DamageBonus: sheet.DamageBonus, StrikeAP: sheet.StrikeAP, Prepared: h.Prepared, Specialty: h.Specialty,
