@@ -163,6 +163,49 @@ func chooseTown(state State, id string, offers []TownOffer) (State, error) {
 	return state, invalid("choose one of the surveyed towns")
 }
 
+// Arrows counts all stacks, including supplies carried for a readied bow.
+func (h Hero) Arrows() int {
+	n := 0
+	for _, item := range h.Gear.Pack {
+		if item.ID == "arrow" {
+			n += item.Quantity
+		}
+	}
+	return n
+}
+
+// RestockArrows tops up a bow user's issued quiver at the home inn.
+func (h *Hero) RestockArrows() bool {
+	if h.EquippedWeapon().Ammunition != "arrow" && h.Gear.Weapon.Ammunition != "arrow" {
+		return false
+	}
+	missing := 20 - h.Arrows()
+	if missing <= 0 {
+		return false
+	}
+	h.Gear.Pack = slices.Clone(h.Gear.Pack)
+	for i := range h.Gear.Pack {
+		if h.Gear.Pack[i].ID == "arrow" {
+			h.Gear.Pack[i].Quantity += missing
+			return true
+		}
+	}
+	h.Gear.Pack = append(h.Gear.Pack, Item{ID: "arrow", Name: "Arrows", Quantity: missing})
+	return true
+}
+
+// DisplayNames assigns presentation-only suffixes in marching order.
+type DisplayNames map[string]bool
+
+func (used DisplayNames) Next(name string) string {
+	candidate := name
+	for n := 2; used[strings.ToLower(candidate)]; n++ {
+		candidate = fmt.Sprintf("%s (%d)", name, n)
+	}
+	used[strings.ToLower(candidate)] = true
+	return candidate
+}
+
 // AvailableName avoids namesakes in generated drafts and recruitment offers.
 func AvailableName(preferred string, heroes []Hero) string {
 	for _, name := range []string{preferred, "Brin", "Nessa", "Hale", "Aisla", "Tern", "Rowan"} {

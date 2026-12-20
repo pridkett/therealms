@@ -78,12 +78,13 @@ type WestgateScene struct {
 }
 
 type WestgateReceipt struct {
-	EntryCost int                `json:"entry_cost_charged,omitempty"`
-	Changed   []string           `json:"changed_figures,omitempty"`
-	Hidden    []string           `json:"no_longer_visible,omitempty"`
-	CommandID string             `json:"command_id"`
-	Scene     WestgateScene      `json:"scene"`
-	Events    []expedition.Event `json:"events,omitempty"`
+	ThreatUnchanged bool               `json:"threat_unchanged,omitempty"`
+	EntryCost       int                `json:"entry_cost_charged,omitempty"`
+	Changed         []string           `json:"changed_figures,omitempty"`
+	Hidden          []string           `json:"no_longer_visible,omitempty"`
+	CommandID       string             `json:"command_id"`
+	Scene           WestgateScene      `json:"scene"`
+	Events          []expedition.Event `json:"events,omitempty"`
 }
 
 func (c *Client) Westgate(ctx context.Context, scope Scope) (WestgateScene, error) {

@@ -26,6 +26,9 @@ func TestRoutinePartyOrders(t *testing.T) {
 		}
 	}
 	s.CrossingOpen, s.PinFreed = true, true
+	if !slices.ContainsFunc(Actions(s), func(c Command) bool { return c.Kind == LeaveParty }) {
+		t.Fatal("party departure not offered")
+	}
 	manual := s
 	for manual.Round == s.Round {
 		manual, _, err = Apply(manual, Command{Kind: EndTurn})
@@ -91,7 +94,7 @@ func TestBlockedEscortAndDuplicateNames(t *testing.T) {
 	distinguishNames(s.Actors)
 	b := battle{state: s}
 	worker := b.actor("pruner-2")
-	if worker == nil || worker.Name != "NPC Wren" {
+	if worker == nil || worker.Name != "Wren of the Vale" {
 		t.Fatal("crew kept a hero name")
 	}
 	worker.Crew, worker.AP = Escorting, 3

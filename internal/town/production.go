@@ -135,16 +135,27 @@ func (s State) Next() time.Time {
 	return s.NextWork
 }
 
+// A working landing supplies one timber per full workforce per day,
+// in addition to any natural timber production.
+func (s State) timberYield() int {
+	rate := 0
+	if s.Resource == "timber" {
+		rate = 2
+	}
+	if slices.Contains(s.Completed, "timber-landing") && !slices.Contains(s.DamagedServices, "timber-landing") {
+		rate++
+	}
+	return rate * s.workUnits()
+}
+
 func (s State) Estimates() Goods {
 	if s.Ruins {
 		return Goods{}
 	}
 	units := s.Households + s.Citizens
 	out := Goods{Grain: (3*24 - 4*s.Households) / 24, Gold: (8 * units) / 24}
-	switch s.Resource {
-	case "timber":
-		out.Timber = 2 * s.workUnits() / 24
-	case "stone":
+	out.Timber = s.timberYield() / 24
+	if s.Resource == "stone" {
 		out.Stone = 2 * s.workUnits() / 24
 	}
 	return out
@@ -317,11 +328,9 @@ func (s *State) harvest() {
 	fractions := s.Fractions
 	grain := 24*s.Stores.Grain + fractions.Grain + 3*24 - 4*s.Households
 	fractions.Gold += 8 * units
-	switch s.Resource {
-	case "stone":
+	fractions.Timber += s.timberYield()
+	if s.Resource == "stone" {
 		fractions.Stone += 2 * s.workUnits()
-	case "timber":
-		fractions.Timber += 2 * s.workUnits()
 	}
 	s.Stores = s.Stores.add(Goods{Timber: fractions.Timber / 24, Stone: fractions.Stone / 24, Gold: fractions.Gold / 24})
 	s.Shortage = grain < 0

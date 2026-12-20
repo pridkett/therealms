@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"github.com/pridkett/therealms/internal/founder"
 
 	"github.com/pridkett/doorgames-common/doormcp"
 )
@@ -37,9 +38,10 @@ func addCompanionSkill(server *doormcp.Server, s *store) {
 		func(ctx context.Context, c doormcp.Caller, _ struct{}) (map[string]any, error) {
 			return s.companionRulers(ctx, c, func(r operatorPlayerState) map[string]any {
 				heroes := []map[string]any{}
+				names := founder.DisplayNames{}
 				for _, h := range r.company.Heroes {
 					heroes = append(heroes, map[string]any{
-						"name": h.Name, "class": h.Class, "level": h.Level,
+						"name": names.Next(h.Name), "class": h.Class, "level": h.Level,
 						"hp": h.HP, "max_hp": h.MaxHP, "kit": h.Gear.Name,
 						"destroyed": h.Destroyed,
 					})

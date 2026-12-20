@@ -657,6 +657,14 @@ func actions(s State) []Command {
 		if selected, err := b.check(actor, command); err == nil {
 			command.At, command.Cost = selected.at, new(selected.cost)
 			switch kind {
+			case OfferSafePassage, Bluff, Intimidate:
+				command.Range = 4
+				if s.Orchard != nil && s.Orchard.Complication == "toll-watch" {
+					command.Effect = "Requires d20 + influence + keeper rapport of at least 13. Refusal closes parley."
+				}
+			case LowerPortcullis:
+				gate := s.Signature.layout().Fixture.Toggle
+				command.Effect = fmt.Sprintf("The lever permanently blocks (%d,%d) for both sides.", gate.X, gate.Y)
 			case Attack, FlamingShot:
 				command.Range = equippedWeapon(*actor).reach
 			case Bind:
@@ -720,6 +728,11 @@ func actions(s State) []Command {
 	// name, but keep accepting retreat for saved orders and fallback AI.
 	if s.rescueComplete() {
 		addAction(Leave, "")
+		if !s.Duel && actor.Team == Party {
+			if _, ok := nextDeparture(s, *actor); ok {
+				result = append(result, Command{Kind: LeaveParty, Actor: actor.ID, Effect: "Walk the party to an exit over as many turns as needed."})
+			}
+		}
 	} else {
 		addAction(Retreat, "")
 	}

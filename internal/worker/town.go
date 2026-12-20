@@ -288,11 +288,18 @@ func (s *store) townRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/town/order", westgateHandler(s.orderTown))
 }
 
+func availableProjects(view world.TownView) world.TownView {
+	view.Projects = slices.DeleteFunc(slices.Clone(view.Projects), func(p town.Project) bool {
+		return slices.Contains(view.State.Completed, p.ID) || slices.ContainsFunc(view.State.Queue, func(q town.FundedProject) bool { return q.Project.ID == p.ID })
+	})
+	return view
+}
+
 func (s *store) registerTownTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "inspect_town", "Read your governor's ledger, projects, reserves and separate party purse from anywhere.", false,
+	doormcp.AddTool(server, "inspect_town", "Read your governor's ledger, projects, reserves and separate party purse from anywhere. A timber landing adds 1 timber per day at full labor. Tuition draws on town gold above reserves.", false,
 		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (world.TownView, error) {
 			view, err := s.inspectTown(ctx, mcpScope(c, in.Session))
-			return view, mcpGameError(err)
+			return availableProjects(view), mcpGameError(err)
 		})
 	doormcp.AddTool(server, "town_order", "Fund a project, move a paid waiting project next, set reserves or give a standing order using the current town ledger revision. An empty project clears a standing order.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
@@ -305,6 +312,7 @@ func (s *store) registerTownTools(server *doormcp.Server) {
 		}) (world.TownReceipt, error) {
 			receipt, err := s.orderTown(ctx, world.TownOrder{Scope: mcpScope(c, in.Session), CommandID: in.CommandID,
 				Revision: in.Revision, Directive: in.Directive, Project: in.Project, Reserves: in.Reserves})
+			receipt.View = availableProjects(receipt.View)
 			return receipt, mcpGameError(err)
 		})
 }

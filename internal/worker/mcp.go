@@ -61,7 +61,7 @@ func (s *store) playerMCP() http.Handler {
 		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (struct{}, error) {
 			return struct{}{}, mcpGameError(s.endSession(ctx, mcpScope(c, in.Session)))
 		})
-	doormcp.AddTool(server, "get_ruler", "Read your ruler and current movement allowance.", false,
+	doormcp.AddTool(server, "get_ruler", "Read your ruler and current movement allowance. Expedition_seconds measures accumulated simulated time, including camp recovery.", false,
 		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (world.Snapshot, error) {
 			out, err := s.snapshot(ctx, mcpScope(c, in.Session))
 			return out, mcpGameError(err)

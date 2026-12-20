@@ -150,6 +150,10 @@ func loadCampGround(ctx context.Context, tx *sql.Tx, scope world.Scope) (campGro
 		}
 		ground.site, ground.reason = camp.Inn, "The company is under the inn's protection."
 	}
+	names := founder.DisplayNames{}
+	for i := range ground.party {
+		ground.party[i].Name = names.Next(ground.party[i].Name)
+	}
 	if ground.site != "" && !slices.ContainsFunc(ground.party, func(m camp.Member) bool { return m.HP > 0 }) {
 		ground.site, ground.reason = "", "A conscious adventurer must make camp."
 	}
@@ -170,7 +174,7 @@ func (saved savedCamp) view(ground campGround) world.CampView {
 		Plans: saved.State.Plans, Last: saved.State.Last,
 	}
 	if view.Site == camp.Inn && view.Phase == camp.Ready {
-		view.Reason = "At your home inn, use camp_order with action begin to rest."
+		view.Reason = "At your home inn, use camp_order with begin and step to rest and refill bow quivers to 20 arrows."
 	}
 	if view.Phase == camp.Resting || view.Phase == camp.Paused {
 		view.Next = camp.NextStep(ground.party, view.Plans)
@@ -256,7 +260,19 @@ func applyCampOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, req worl
 				return world.CampReceipt{}, err
 			}
 		}
-		if next.Last.Kind == "cure" || next.Last.Kind == "rest" || next.Last.Kind == "ambush" {
+		restocked := false
+		if ground.site == camp.Inn {
+			for i := range ground.company.Heroes {
+				hero := &ground.company.Heroes[i]
+				if hero.Location == ground.company.Town.ID && hero.HP > 0 && hero.RestockArrows() {
+					restocked = true
+				}
+			}
+			if restocked {
+				next.Last.Text += " The inn refills bow quivers to 20 arrows."
+			}
+		}
+		if restocked || next.Last.Kind == "cure" || next.Last.Kind == "rest" || next.Last.Kind == "ambush" {
 			if err := ground.apply(ctx, tx, scope, party, next.Last, saved.revision); err != nil {
 				return world.CampReceipt{}, err
 			}

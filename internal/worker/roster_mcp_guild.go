@@ -48,8 +48,9 @@ func visibleRecruitment(v world.RecruitmentView) recruitMCPView {
 		out.Rerolls = &v.Rerolls
 		reset := v.NextRollover.UTC().Truncate(time.Minute)
 		out.NextRollover = &reset
+		names := founder.DisplayNames{}
 		for _, h := range v.Company {
-			out.Company = append(out.Company, rosterName{h.ID, h.Name})
+			out.Company = append(out.Company, rosterName{h.ID, names.Next(h.Name)})
 		}
 	}
 	if offer := v.Offer; offer != nil {
@@ -65,7 +66,7 @@ type lessonHero struct {
 	rosterName
 	Class      founder.Class      `json:"class"`
 	Level      int                `json:"level"`
-	Experience founder.Experience `json:"experience"`
+	Experience float64            `json:"experience"`
 	Specialty  *founder.Specialty `json:"specialty,omitempty"`
 }
 
@@ -81,6 +82,7 @@ type lessonMCPView struct {
 }
 
 type guildMCPView struct {
+	Guidance string          `json:"guidance"`
 	Town     string          `json:"town,omitempty"`
 	Sponsor  string          `json:"sponsor_town,omitempty"`
 	Gold     int             `json:"available_town_gold"`
@@ -99,7 +101,7 @@ type guildMCPReceipt struct {
 
 func visibleGuild(v world.GuildInstruction) guildMCPView {
 	if v.Hall == nil {
-		return guildMCPView{}
+		return guildMCPView{Guidance: "Confirm the company and visit a town with an owned or allied guildhall for instruction."}
 	}
 	out := guildMCPView{Town: v.Town, Sponsor: v.Sponsor, Gold: v.Gold, Ceiling: v.Ceiling, Revision: v.Revision}
 	if v.Ceiling >= 12 {
@@ -108,9 +110,11 @@ func visibleGuild(v world.GuildInstruction) guildMCPView {
 	for _, school := range v.Schools {
 		out.Schools = append(out.Schools, school.Name)
 	}
+	out.Guidance = "Conscious adventurers who escape split expedition XP equally. Tuition comes from sponsoring town stores above the gold reserve. Party purse gold is separate."
+	names := founder.DisplayNames{}
 	for _, l := range v.Lessons {
 		h := l.Hero
-		lesson := lessonMCPView{Hero: lessonHero{rosterName{h.ID, h.Name}, h.Class, h.Level, h.Experience, h.Specialty}, Unavailable: l.Unavailable, Inductions: l.Inductions}
+		lesson := lessonMCPView{Hero: lessonHero{rosterName{h.ID, names.Next(h.Name)}, h.Class, h.Level, xpNumber(h.Experience), h.Specialty}, Unavailable: l.Unavailable, Inductions: l.Inductions}
 		if l.NextLevel > 0 {
 			lesson.NextLevel, lesson.Tuition, lesson.HPGain, lesson.ProficiencyGain = l.NextLevel, l.Tuition, l.HPGain, l.ProficiencyGain
 		}

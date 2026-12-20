@@ -88,7 +88,16 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), CommandID: in.CommandID,
 				Approach: in.Approach, PartySize: in.PartySize, UseCompany: in.UseCompany, TravelRevision: in.TravelRevision, ConfirmedCost: &in.ConfirmedCost, Explore: in.Explore,
 			})
+			if err == nil && (in.Site == "" || in.Site == world.WestgateSite) && receipt.Scene.Result != nil {
+				return mcpReceipt{}, doormcp.Refuse("Westgate is already completed for this cycle. Read get_scene for the saved result.")
+			}
 			out := projectReceipt(receipt)
+			if in.Explore && in.Site != "" && in.Site != world.WestgateSite {
+				out.Notice = "Explore applies only at Westgate. This site starts in initiative."
+			}
+			if t := out.Scene.Threat; t != nil && t.Kind == "dragon-breath" {
+				out.Notice += " The dragon has already drawn breath. Leave the threatened cells before its next turn."
+			}
 			if !in.FullScene {
 				out.Scene.compact(nil)
 			}
@@ -144,9 +153,10 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			})
 			return preview, mcpExpeditionError(err)
 		})
-	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Returns events, changed, active and involved figures, legal actions and moves_xy_cost triples [x,y,cost]. Set full_scene for all figures, tiles and history. Use end_round to finish your remaining consecutive turns up to a delayed activation or leave_party to walk out after objectives. Retreat allows early departure and is equivalent to leave after success. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
+	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Returns events, changed, active and involved figures, legal actions and moves_xy_cost triples [x,y,cost]. Use omit_moves to skip paths. On threat_unchanged retain the last threat. Set full_scene for all figures, tiles and history. Use end_round to finish your remaining consecutive turns up to a delayed activation or leave_party to walk out after objectives. Retreat allows early departure and is equivalent to leave after success. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSceneInput
+			OmitMoves    bool               `json:"omit_moves,omitempty"`
 			CommandID    string             `json:"command_id" jsonschema:"Stable ID for this command"`
 			FullScene    bool               `json:"full_scene,omitempty" jsonschema:"Include map tiles and recent event history in the receipt"`
 			SiteRevision *int64             `json:"expected_site_revision,omitempty" jsonschema:"Shared site revision from get_scene"`
@@ -161,7 +171,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			} else if signatureRequestSite(in.Site) != "" {
 				order = s.orderSignature
 			}
-			in.Order.Cost, in.Order.Range = nil, 0
+			in.Order.Cost, in.Order.Range, in.Order.Effect = nil, 0, ""
 			receipt, err := order(ctx, world.WestgateOrder{
 				Scope: mcpScope(caller, in.Session), Site: signatureRequestSite(in.Site), CommandID: in.CommandID, Revision: in.Revision, SiteRevision: in.SiteRevision, Order: in.Order,
 			})
@@ -169,6 +179,9 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			out := projectReceipt(receipt)
 			if !in.FullScene {
 				out.Scene.compact(&receipt)
+				if in.OmitMoves {
+					out.Scene.Moves = nil
+				}
 			}
 			return out, mcpExpeditionError(err)
 		})

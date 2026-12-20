@@ -37,6 +37,7 @@ func listedItem(session, list, ref string, items []world.EquipmentItem) string {
 }
 
 type gearMember struct {
+	Arrows *int       `json:"arrows,omitempty"`
 	Hero   rosterName `json:"hero"`
 	Weapon string     `json:"weapon"`
 	Points *int       `json:"available_points,omitempty"`
@@ -83,9 +84,13 @@ func visibleGear(session string, v world.EquipmentView) gearMCPView {
 			canEnchant[item.Holder] = true
 		}
 	}
+	names := founder.DisplayNames{}
 	for _, m := range v.Members {
 		h := m.Hero
-		member := gearMember{Hero: rosterName{h.ID, h.Name}, Weapon: h.EquippedWeapon().Name}
+		member := gearMember{Hero: rosterName{h.ID, names.Next(h.Name)}, Weapon: h.EquippedWeapon().Name}
+		if h.EquippedWeapon().Ammunition == "arrow" {
+			member.Arrows = new(h.Arrows())
+		}
 		if canEnchant[h.ID] {
 			member.Points = &m.Points
 		}
@@ -146,9 +151,11 @@ func visibleChest(session string, v world.TownChest) chestMCPView {
 	if v.Controller != nil {
 		out.Controller = v.Controller.Name
 	}
+	names := founder.DisplayNames{}
 	for _, m := range v.Members {
+		name := names.Next(m.Hero.Name)
 		if h := m.Hero; h.Condition() == founder.Conscious && len(v.Stored) > 0 {
-			out.Members = append(out.Members, gearMember{Hero: rosterName{h.ID, h.Name}, Weapon: h.EquippedWeapon().Name})
+			out.Members = append(out.Members, gearMember{Hero: rosterName{h.ID, name}, Weapon: h.EquippedWeapon().Name})
 		}
 	}
 	for _, item := range v.Deposit {

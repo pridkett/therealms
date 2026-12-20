@@ -299,6 +299,19 @@ with the site ID. If omitted on `read_events`, the site defaults to the
 current expedition, or Westgate outside an expedition.
 See [Signature encounters](SIGNATURE-ENCOUNTERS.md).
 
+For a whole map, `inspect_map` returns rows of zero-based indices into
+`legend`. Request `full_tiles` or a rectangle to get tile objects. Use
+`omit_moves` on compact `act` replies to skip the path list. When
+`threat_unchanged` is true, keep the previous scene's threat. Otherwise
+replace it, clearing it if absent. Read `get_scene` to recover a full
+threat preview after reconnecting.
+
+Successful MCP expedition results use `outcome: success` and numeric XP.
+Signature encounters give combat XP on every run. Eligible Westgate and
+Orchard rescues can also pay mission XP. At the home inn, use `camp_order`
+with `begin` then `step` to refill a conscious archer's quiver to 20 arrows,
+even if the party is healthy.
+
 Open **T Town** from a dungeon view to read the construction queue, issue
 standing orders, locate reserve adventurers, and check route delays. The
 governor and construction screens share a town-stores bar. Browse a project

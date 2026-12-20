@@ -16,7 +16,7 @@ func (s *store) equipmentRoutes(mux *http.ServeMux) {
 }
 
 func (s *store) registerEquipmentTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "get_equipment", "See recovered weapons, current holder, workshop choices and personal enchantment points.", false,
+	doormcp.AddTool(server, "get_equipment", "See arrows (begin and step camp at the home inn to refill to 20), recovered weapons, current holder, workshop choices and personal enchantment points.", false,
 		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (gearMCPView, error) {
 			view, err := s.equipment(ctx, mcpScope(caller, in.Session))
 			return visibleGear(in.Session, view), equipmentError(err)
