@@ -68,9 +68,17 @@ func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
 		sent.View.Markets[0].Stock.Timber != 9 || getTown(t, ctx, client, scope).State.Stores.Gold != 31 {
 		t.Fatalf("a home order did not reserve and send an empty wagon: %+v, %+v", out, sent.View.Markets[0])
 	}
-	clock.Add(int64(216 * time.Hour))
+	if out.Crossing == nil || out.Crossing.Elapsed != 0 || out.Crossing.Total != 12*3600 || out.Reserved == nil || *out.Reserved != order.Cargo {
+		t.Fatalf("missing crossing or reservation: %+v", out)
+	}
+	clock.Add(int64(6 * time.Hour))
+	halfway := getTrade(t, ctx, client, scope).Wagons[0]
+	if halfway.Step != out.Step || halfway.Crossing == nil || halfway.Crossing.Elapsed != 6*3600 || halfway.Crossing.Total != out.Crossing.Total {
+		t.Fatalf("missing progress between crossings: %+v", halfway)
+	}
+	clock.Add(int64(210 * time.Hour))
 	loading := getTrade(t, ctx, client, scope).Wagons[0]
-	if loading.Phase != caravan.Hauling || loading.Cargo != order.Cargo || loading.At != frontier.Market {
+	if loading.Reserved != nil || loading.Phase != caravan.Hauling || loading.Cargo != order.Cargo || loading.At != frontier.Market {
 		t.Fatalf("the wagon did not load its paid order at the market: %+v", loading)
 	}
 	clock.Add(int64(216 * time.Hour))
@@ -109,15 +117,23 @@ func TestOneOrderFromHomeFetchesAMarketPurchase(t *testing.T) {
 	args["order"] = order
 	requireToolRefusal(t, ctx, agent, "route_order", args, "(3,0) is not adjacent")
 	order.Path = out.Path
+	order.Cargo = caravan.Cargo{Good: "stone", Units: 4}
 	args["command_id"], args["order"] = "buy-from-home", order
 	var receipt world.TradeReceipt
 	callRulerMCP(t, ctx, agent, "route_order", args, &receipt, false)
 	if got := receipt.View.Wagons[0]; got.Phase != caravan.Fetching || !slices.Equal(got.Path, order.Path) ||
-		receipt.View.Markets[0].Stock.Timber != 7 {
+		receipt.View.Markets[0].Stock.Stone != 0 || got.Reserved == nil || *got.Reserved != order.Cargo {
 		t.Fatalf("explicit route failed to reserve exactly one purchase: %+v", got)
 	}
 	if sale := receipt.View.Offers[len(receipt.View.Offers)-1]; !slices.Equal(sale.Route, caravan.ReturnRoute(order.Path, len(order.Path)-1)) {
 		t.Fatalf("wagon will not retrace the route home: %v", sale.Route)
+	}
+	clock.Add(int64(216 * time.Hour))
+	var arrived world.TradeView
+	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &active, false)
+	callRulerMCP(t, ctx, agent, "inspect_routes", map[string]any{"session_id": active.SessionID}, &arrived, false)
+	if got := arrived.Wagons[0]; got.Phase != caravan.Hauling || arrived.Markets[0].Stock.Stone != 0 || got.Cargo != order.Cargo {
+		t.Fatalf("the empty market did not load reserved goods: %+v", got)
 	}
 }
 

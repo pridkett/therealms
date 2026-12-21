@@ -67,6 +67,7 @@ type WestgateScene struct {
 	Approach         expedition.Approach      `json:"approach,omitempty"`
 	Actors           []expedition.Actor       `json:"actors"`
 	Tiles            [][]expedition.Tile      `json:"tiles"`
+	BlockedShots     []expedition.BlockedShot `json:"blocked_shots,omitempty"`
 	Actions          []expedition.Command     `json:"actions"`
 	Threat           *expedition.Threat       `json:"threat,omitempty"`
 	Areas            []expedition.SpellArea   `json:"spell_areas,omitempty"`

@@ -304,13 +304,25 @@ For a whole map, `inspect_map` returns rows of zero-based indices into
 `omit_moves` on compact `act` replies to skip the path list. When
 `threat_unchanged` is true, keep the previous scene's threat. Otherwise
 replace it, clearing it if absent. Read `get_scene` to recover a full
-threat preview after reconnecting.
+threat preview after reconnecting. In solo encounters, `blocked_shots`
+explains why the active archer cannot attack a visible opponent. Terrain
+can block a shot even when an ally sees the target. Dragons signal breath
+on their initiative when they see a target, then fire on their next turn.
+They can act before the first hero. Initiative omits unseen creatures.
 
 Successful MCP expedition results use `outcome: success` and numeric XP.
 Signature encounters give combat XP on every run. Eligible Westgate and
-Orchard rescues can also pay mission XP. At the home inn, use `camp_order`
+Orchard rescues can also pay mission XP. The mission board lists the
+five most recent discoveries, Westgate claims and successful signature
+or Orchard runs. The latter two enter history from the first completion
+after upgrading, including each replay.
+
+At the home inn, use `camp_order`
 with `begin` then `step` to refill a conscious archer's quiver to 20 arrows,
-even if the party is healthy.
+even if the party is healthy. You can begin again from `recovered`.
+Refills alone take no time. Rest stretches for healing or preparing
+spells take eight hours each. The party purse pays for temple services
+and duel wagers. Tuition comes from town stores above the gold reserve.
 
 Open **T Town** from a dungeon view to read the construction queue, issue
 standing orders, locate reserve adventurers, and check route delays. The
@@ -418,7 +430,10 @@ wagon, a market and its asking price. The market's
 `route` to follow known terrain. From home, you can specify the round
 trip by listing adjacent hexes from home through the market. The wagon
 retraces them with the goods. A route starting at the market describes
-only the delivery home.
+only the delivery home. A purchase reserves goods immediately. The
+wagon loads `reserved_at_market` even when the remaining stock is zero.
+For a moving wagon, `crossing.elapsed_seconds` and `crossing.total_seconds`
+measure progress to its next hex in campaign time.
 
 `get_scene`, `get_duel`, `inspect_figure` and action receipts use the
 player's combat display. Figures report condition, roster readings and

@@ -946,7 +946,7 @@ func (s *store) tradeRoutes(mux *http.ServeMux) {
 }
 
 func (s *store) registerTradeTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "inspect_routes", "See your discovered neutral markets and stock, grain-road conditions, trading contacts, escrow, caravans and current-hex sightings. Journey durations are simulated campaign hours.", false,
+	doormcp.AddTool(server, "inspect_routes", "See your discovered neutral markets and stock, grain-road conditions, trading contacts, escrow, caravans and current-hex sightings. Market journeys use campaign hours. Crossing progress uses campaign seconds. Market buys reserve goods immediately. Even if stock reaches zero, the wagon loads its reserved goods on arrival.", false,
 		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (world.TradeView, error) {
 			view, err := s.tradeView(ctx, mcpScope(c, in.Session))
 			view.Text = nil

@@ -29,6 +29,9 @@ func TestGuildProjectsExpandLevelsAndReserveOnlyTwoMasterSchools(t *testing.T) {
 	client, _, ctx = runTimedWorld(t, config)
 	scope = instructionSession(t, ctx, client, owner, ruler.ID)
 	view := readInstruction(t, ctx, client, scope)
+	if guide := visibleGuild(view).Guidance; !strings.Contains(guide, "temple services") || !strings.Contains(guide, "duel wagers") {
+		t.Fatalf("missing uses for the party purse: %s", guide)
+	}
 	first := instructionCommand(scope, view, "first-level", "train", "")
 	result, err := client.OrderInstruction(ctx, first)
 	if err != nil || result.Paid != 20 || result.Guild.Lessons[0].Hero.Level != 2 {

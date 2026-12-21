@@ -63,7 +63,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			}
 			return info, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "start_expedition", "Enter a site with the saved company or a sample party. Set explore to walk before contact at Westgate. Check get_overland for sites and costs. Confirm the exact entry cost when marching from another hex. Set full_scene to include tiles and recent events.", true,
+	doormcp.AddTool(server, "start_expedition", "Enter a site with the saved company or a sample party. Set explore to walk before contact at Westgate. Check get_overland for sites and costs. Confirm the exact entry cost when marching from another hex. Set full_scene to include tiles and recent events. Dragons draw breath on their initiative with a visible target and fire on their next turn. Unseen foes can act before you and are omitted from initiative.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSiteInput
 			FullScene      bool                `json:"full_scene,omitempty"`

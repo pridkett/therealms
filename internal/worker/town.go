@@ -296,7 +296,7 @@ func availableProjects(view world.TownView) world.TownView {
 }
 
 func (s *store) registerTownTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "inspect_town", "Read your governor's ledger, projects, reserves and separate party purse from anywhere. A timber landing adds 1 timber per day at full labor. Tuition draws on town gold above reserves.", false,
+	doormcp.AddTool(server, "inspect_town", "Read your governor's ledger, projects, reserves and separate party purse from anywhere. A timber landing adds 1 timber per day at full labor. Tuition draws on town gold above reserves. The party purse pays for temple services and duel wagers.", false,
 		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (world.TownView, error) {
 			view, err := s.inspectTown(ctx, mcpScope(c, in.Session))
 			return availableProjects(view), mcpGameError(err)

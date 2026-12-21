@@ -3,6 +3,7 @@ package expedition
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/pridkett/therealms/internal/founder"
 )
@@ -47,15 +48,24 @@ func (a Actor) Opposes(b Actor) bool {
 }
 
 func canStrike(s State, from Point, target Actor, w weapon) bool {
-	if target.Condition() != Conscious || target.Concealed || target.Escaped ||
-		distance(from, target.At) > w.reach {
-		return false
+	return strikeBlock(s, from, target, w) == ""
+}
+
+func strikeBlock(s State, from Point, target Actor, w weapon) string {
+	if target.Condition() != Conscious || target.Concealed || target.Escaped {
+		return "target is unavailable"
+	}
+	if distance(from, target.At) > w.reach {
+		return "target is beyond weapon range"
 	}
 	if w.reach == 1 {
-		return touch(s, from, target.At)
+		if !touch(s, from, target.At) {
+			return "a corner blocks melee reach"
+		}
+	} else if clear, _ := sightline(s, from, target.At); !clear {
+		return "terrain blocks line of sight from the active figure"
 	}
-	clear, _ := sightline(s, from, target.At)
-	return clear
+	return ""
 }
 
 func (b *battle) weaponAttack(source, target *Actor, w weapon) {
@@ -275,8 +285,11 @@ func (b *battle) check(actor *Actor, command Command) (intent, error) {
 		if outOfAmmunition(*actor) {
 			return selected, illegal("the readied weapon has no ammunition")
 		}
-		if target == nil || !opponents(*actor, *target) || !canStrike(b.state, actor.At, *target, w) {
-			return selected, illegal("target is outside the weapon's reach or sight")
+		if target == nil || !opponents(*actor, *target) {
+			return selected, illegal("target is unavailable")
+		}
+		if reason := strikeBlock(b.state, actor.At, *target, w); reason != "" {
+			return selected, illegal(reason)
 		}
 		selected = intent{target: target, at: target.At, cost: w.cost}
 	case Guard:
@@ -627,6 +640,34 @@ func (b *battle) surface() {
 	drake.Concealed = false
 	pack, _ := b.state.contentPack()
 	b.emit("drake_surfaces", drake.ID, "", drake.At, 0, pack.Creatures["mooring-drake"].Introduction, "chain-strain")
+}
+
+// BlockedShot explains a missing ranged attack without advertising an
+// illegal command or disclosing enemies outside the company's sight.
+type BlockedShot struct {
+	Target string `json:"target"`
+	Reason string `json:"reason"`
+}
+
+func (s State) BlockedShots() []BlockedShot {
+	if s.Result != nil || s.Exploration != nil || !s.ControlsActive("") {
+		return nil
+	}
+	actor, _ := s.Actor(s.Active)
+	if equippedWeapon(actor).reach <= 1 {
+		return nil
+	}
+	b := battle{state: s}
+	var shots []BlockedShot
+	for _, target := range s.VisibleActors() {
+		if !opponents(actor, target) || target.Condition() != Conscious || target.Escaped {
+			continue
+		}
+		if _, err := b.check(&actor, Command{Kind: Attack, Actor: actor.ID, Target: target.ID}); err != nil {
+			shots = append(shots, BlockedShot{Target: target.ID, Reason: strings.TrimPrefix(err.Error(), ErrIllegal.Error()+": ")})
+		}
+	}
+	return shots
 }
 
 // Actions lists the same legal decisions accepted by Apply at this state.

@@ -111,6 +111,12 @@ func TestCampCurePauseAndRecoverySurviveMCPHandoff(t *testing.T) {
 		t.Fatalf("MCP recovery = %+v", recovered)
 	}
 
+	fresh := order(recovered.Revision, "camp-again", camp.Command{Action: camp.Begin}).View
+	ready := order(fresh.Revision, "healthy-step", camp.Command{Action: camp.Step}).View
+	if ready.Phase != camp.Recovered || ready.Elapsed != 0 || !strings.Contains(ready.Last.Text, "No time passes") {
+		t.Fatalf("healthy rest after recovery: %+v", ready)
+	}
+
 	callRulerMCP(t, ctx, connection, "end_session", map[string]any{"session_id": control.SessionID}, nil, false)
 	scope, err = client.StartSession(ctx, ref)
 	if err != nil {
