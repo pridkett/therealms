@@ -21,7 +21,7 @@ func (s *store) registerCampTools(server *doormcp.Server) {
 			view, err := s.campView(ctx, mcpScope(caller, input.Session))
 			return view, mcpCampError(err)
 		})
-	doormcp.AddTool(server, "camp_order", "Use order.action begin at your home inn or a safe pump house campsite. Join, skip, pause, resume or break camp, choose spell preparation, or step one cure or at most eight simulated hours.", true,
+	doormcp.AddTool(server, "camp_order", "Use order.action begin at your home inn (even after recovery) or a safe pump house campsite. Inn quiver refills alone take no time. Join, skip, pause, resume or break camp, choose spell preparation, or step one cure or at most eight simulated hours.", true,
 		func(ctx context.Context, caller doormcp.Caller, input struct {
 			mcpSessionInput
 			Revision int64        `json:"expected_revision" jsonschema:"Camp revision from get_camp or the previous receipt"`

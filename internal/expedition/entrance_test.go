@@ -2,18 +2,41 @@ package expedition
 
 import (
 	"fmt"
-	"github.com/pridkett/therealms/internal/founder"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/pridkett/therealms/internal/founder"
 )
 
-func TestCrowdedEntrances(t *testing.T) {
+func entranceCompany() []founder.Hero {
 	var heroes []founder.Hero
 	for i := 0; i < 6; i++ {
 		id := fmt.Sprint(i)
 		heroes = append(heroes, founder.Hero{ID: id, Name: id, Class: founder.Fighter, HP: 10, MaxHP: 10, Gear: founder.Kit{Weapon: founder.Weapon{Range: 1, AP: 3, DamageSides: 6}}})
 	}
+	return heroes
+}
+
+func TestSunbreakNorthOpeningLane(t *testing.T) {
+	heroes := entranceCompany()
+	for _, count := range []int{5, 6} {
+		// This seed gives the corner adventurer the first activation.
+		s, err := NewSignature(CastleSite, SignatureNorth, heroes[:count], 0, 7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		active, ok := s.Actor(s.Active)
+		if !ok || !slices.ContainsFunc(Actions(s), func(c Command) bool {
+			return c.Kind == Move && distance(active.At, c.At) > 1 && !TileAt(s, c.At).Exit
+		}) {
+			t.Errorf("%d heroes: first actor %q has no route out of the corner", count, s.Active)
+		}
+	}
+}
+
+func TestCrowdedEntrances(t *testing.T) {
+	heroes := entranceCompany()
 	check := func(s State, err error) {
 		t.Helper()
 		if err != nil {

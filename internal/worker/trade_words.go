@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
+	"github.com/pridkett/therealms/internal/caravan"
 	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/marketpack"
 	"github.com/pridkett/therealms/internal/town"
@@ -43,7 +45,18 @@ func describeTrade(ctx context.Context, tx *sql.Tx, state tradeCommandState, vie
 		places.names[market.At] = market.Name
 	}
 	for i := range view.Wagons {
-		places.describe(&view.Wagons[i])
+		w := &view.Wagons[i]
+		places.describe(w)
+		if !w.Next.IsZero() && w.Step >= 0 && w.Step+1 < len(w.Path) {
+			total := caravan.Journey(state.region, w.Path[w.Step:w.Step+2])
+			elapsed := max(0, min(total, total-w.Next.Sub(state.now)))
+			w.Crossing = &world.CrossingProgress{Elapsed: int64(elapsed / time.Second), Total: int64(total / time.Second)}
+		}
+		if w.Phase == caravan.Fetching {
+			if sale := state.ledger.Offers[w.Sale]; sale.State == caravan.InTransit && sale.Wagon == w.ID {
+				w.Reserved = &sale.Cargo
+			}
+		}
 	}
 	for i := range view.Sightings {
 		view.Sightings[i].Name = pack.WagonName(wagonSerial(view.Sightings[i].ID))

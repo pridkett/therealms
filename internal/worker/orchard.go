@@ -252,6 +252,12 @@ func (s *store) orderOrchard(ctx context.Context, req world.WestgateOrder) (worl
 			}
 		}
 		if next.Result != nil {
+			if next.Result.Outcome == expedition.Departed {
+				title := next.Orchard.Pack.Manifest.Encounters[world.OrchardSite].Name
+				if err := recordCompletion(ctx, tx, scope, title, from.Hex.At); err != nil {
+					return world.WestgateReceipt{}, err
+				}
+			}
 			if next.Result.HarvestReady {
 				if err := reportRescue(ctx, tx, scope, next, current.revision+1); err != nil {
 					return world.WestgateReceipt{}, err

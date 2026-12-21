@@ -22,7 +22,9 @@ type TradeContact struct {
 
 type TradeWagon struct {
 	caravan.Wagon
-	ETA time.Time `json:"estimated_arrival,omitzero"`
+	Crossing *CrossingProgress `json:"crossing,omitempty"`
+	Reserved *caravan.Cargo    `json:"reserved_at_market,omitempty"`
+	ETA      time.Time         `json:"estimated_arrival,omitzero"`
 	// Name, Place and Destination say where the wagon is in words: its
 	// name from the market pack, the place it stands and where it is bound.
 	Name        string `json:"name,omitempty"`
@@ -36,6 +38,11 @@ func (w TradeWagon) Label() string {
 		return w.Name
 	}
 	return w.ID
+}
+
+type CrossingProgress struct {
+	Elapsed int64 `json:"elapsed_seconds"`
+	Total   int64 `json:"total_seconds"`
 }
 
 type TradeOffer struct {

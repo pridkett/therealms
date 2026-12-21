@@ -173,7 +173,7 @@ func (saved savedCamp) view(ground campGround) world.CampView {
 		Risk: saved.Site.Risk(), Elapsed: saved.State.Elapsed, Party: ground.party,
 		Plans: saved.State.Plans, Last: saved.State.Last,
 	}
-	if view.Site == camp.Inn && view.Phase == camp.Ready {
+	if view.Site == camp.Inn && (view.Phase == camp.Ready || view.Phase == camp.Recovered) {
 		view.Reason = "At your home inn, use camp_order with begin and step to rest and refill bow quivers to 20 arrows."
 	}
 	if view.Phase == camp.Resting || view.Phase == camp.Paused {
@@ -238,6 +238,11 @@ func applyCampOrder(ctx context.Context, tx *sql.Tx, scope world.Scope, req worl
 	saved = saved.at(ground)
 	if ground.site == "" && req.Order.Action != camp.Pause && req.Order.Action != camp.Break {
 		return world.CampReceipt{}, fmt.Errorf("%w: %s", camp.ErrAction, ground.reason)
+	}
+	// At the inn, beginning again after recovery is equivalent to
+	// breaking the old camp and making a new one at the same revision.
+	if ground.site == camp.Inn && saved.State.Phase == camp.Recovered && req.Order.Action == camp.Begin {
+		saved.State = camp.State{Phase: camp.Ready}
 	}
 	if saved.State.Phase == camp.Ready && (req.Order.Action == camp.Begin || req.Order.Action == camp.Prepare) {
 		var seed [8]byte

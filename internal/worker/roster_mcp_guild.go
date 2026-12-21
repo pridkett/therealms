@@ -110,7 +110,7 @@ func visibleGuild(v world.GuildInstruction) guildMCPView {
 	for _, school := range v.Schools {
 		out.Schools = append(out.Schools, school.Name)
 	}
-	out.Guidance = "Conscious adventurers who escape split expedition XP equally. Tuition comes from sponsoring town stores above the gold reserve. Party purse gold is separate."
+	out.Guidance = "Conscious adventurers who escape split expedition XP equally. Tuition comes from sponsoring town stores above the gold reserve. Party purse gold is separate and pays for temple services and duel wagers."
 	names := founder.DisplayNames{}
 	for _, l := range v.Lessons {
 		h := l.Hero

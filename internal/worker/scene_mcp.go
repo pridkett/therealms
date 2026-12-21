@@ -216,6 +216,7 @@ type mcpScene struct {
 	Approach         expedition.Approach      `json:"approach,omitempty"`
 	Actors           []mcpFigure              `json:"actors"`
 	Tiles            [][]expedition.Tile      `json:"tiles,omitempty"`
+	BlockedShots     []expedition.BlockedShot `json:"blocked_shots,omitempty"`
 	Actions          []expedition.Command     `json:"actions"`
 	Threat           *mcpThreat               `json:"threat,omitempty"`
 	Areas            []mcpArea                `json:"spell_areas,omitempty"`
@@ -250,6 +251,7 @@ func projectScene(v world.WestgateScene) mcpScene {
 		Approach:         v.Approach,
 		Tiles:            v.Tiles,
 		Actions:          v.Actions,
+		BlockedShots:     v.BlockedShots,
 		Recent:           projectEvents(v.Recent),
 		Result:           projectResult(v.Result),
 	}

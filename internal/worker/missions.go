@@ -28,6 +28,46 @@ const missionBoardMigration = `
 	JOIN board_calendar b USING(world_id) WHERE t.interior = ''
 	AND ((t.q=4 AND t.r=0) OR (t.q=0 AND t.r IN (2,4)) OR (t.q>=12 AND t.q%12=0 AND t.r IN (0,2)));`
 
+// Replaying a site replaces its encounter. Keep the completed runs
+// independently, in the same transaction as the command receipt.
+const expeditionHistoryMigration = `
+    CREATE TABLE mission_completions (
+        world_id TEXT NOT NULL, ruler_id TEXT NOT NULL,
+        title TEXT NOT NULL, q INTEGER NOT NULL, r INTEGER NOT NULL,
+        completed_ns INTEGER NOT NULL,
+        FOREIGN KEY (world_id,ruler_id) REFERENCES rulers(world_id,ruler_id)
+    ) STRICT;
+    CREATE INDEX recent_completions ON mission_completions(world_id,ruler_id,completed_ns);`
+
+const recentMissionLimit = 5
+
+func recordCompletion(ctx context.Context, tx *sql.Tx, scope world.Scope, title string, at travel.Hex) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO mission_completions(world_id,ruler_id,title,q,r,completed_ns)
+        SELECT world_id,?,?,?,?,campaign_time_ns FROM board_calendar WHERE world_id=?`,
+		scope.RulerID, title, at.Q, at.R, scope.WorldID)
+	return err
+}
+
+func recentCompletions(ctx context.Context, tx *sql.Tx, scope world.Scope) ([]missionMilestone, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT title,q,r,completed_ns FROM mission_completions
+        WHERE world_id=? AND ruler_id=? ORDER BY completed_ns DESC, rowid DESC LIMIT ?`,
+		scope.WorldID, scope.RulerID, recentMissionLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var results []missionMilestone
+	for rows.Next() {
+		var m missionMilestone
+		m.record.Status = world.MissionCompleted
+		if err := rows.Scan(&m.record.Title, &m.record.At.Q, &m.record.At.R, &m.atNS); err != nil {
+			return nil, err
+		}
+		results = append(results, m)
+	}
+	return results, rows.Err()
+}
+
 var errMissionUnavailable = errors.New("that mission offer is no longer available to your company")
 
 type missionMilestone struct {
@@ -112,7 +152,7 @@ func recentSurveySites(ctx context.Context, tx *sql.Tx, scope world.Scope, regio
 			return nil, nil, err
 		}
 		seen[at] = true
-		if offer, ok := surveyOffer(region.At(at)); ok && len(recent) < 3 {
+		if offer, ok := surveyOffer(region.At(at)); ok && len(recent) < recentMissionLimit {
 			recent = append(recent, missionMilestone{
 				record:  world.MissionRecord{Title: offer.Site, At: at, Status: world.MissionDiscovered},
 				history: missions.History{Verb: offer.Verb, Site: offer.Site, Opposition: offer.Opposition},
@@ -125,7 +165,7 @@ func recentSurveySites(ctx context.Context, tx *sql.Tx, scope world.Scope, regio
 
 func recentWestgateResults(ctx context.Context, tx *sql.Tx, scope world.Scope) ([]missionMilestone, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT site_cycle,COALESCE(NULLIF(claimed_ns,0),unixepoch(mission_day)*1000000000)
-		FROM westgate_mission_claims WHERE world_id=? AND ruler_id=? ORDER BY site_cycle DESC LIMIT 3`, scope.WorldID, scope.RulerID)
+		FROM westgate_mission_claims WHERE world_id=? AND ruler_id=? ORDER BY site_cycle DESC LIMIT ?`, scope.WorldID, scope.RulerID, recentMissionLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -208,11 +248,21 @@ func boardMissions(ctx context.Context, tx *sql.Tx, scope world.Scope) (world.Mi
 		return board, 0, err
 	}
 	recent = append(recent, results...)
-	slices.SortStableFunc(recent, func(a, b missionMilestone) int { return cmp.Compare(b.atNS, a.atNS) })
+	newest := func(a, b missionMilestone) int { return cmp.Compare(b.atNS, a.atNS) }
+	slices.SortStableFunc(recent, newest)
+	// Only Westgate and surveys participate in offer ranking.
 	var history []missions.History
 	for _, result := range recent[:min(len(recent), 3)] {
-		board.Recent = append(board.Recent, result.record)
 		history = append(history, result.history)
+	}
+	runs, err := recentCompletions(ctx, tx, scope)
+	if err != nil {
+		return board, 0, err
+	}
+	recent = append(runs, recent...)
+	slices.SortStableFunc(recent, newest)
+	for _, result := range recent[:min(len(recent), recentMissionLimit)] {
+		board.Recent = append(board.Recent, result.record)
 	}
 	var eligible []missions.Candidate
 	local := make(map[string]world.MissionEntry)

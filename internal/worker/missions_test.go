@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"reflect"
@@ -153,5 +154,52 @@ func TestMissionDiscoveryUsesActualVisitsAndStaysPrivateThroughMCP(t *testing.T)
 		return offer.Status == world.MissionPursued
 	}) {
 		t.Fatalf("MCP acceptance failed or leaked interest: %+v / %+v", accepted, untouched)
+	}
+}
+
+func TestMissionBoardIncludesSignatureReplaysOncePerCompletion(t *testing.T) {
+	f := newWestgateMissionFixture(t)
+	owner, other := f.ruler("Mara", 51), f.ruler("Isha", 52)
+	for run := range 2 {
+		entry, err := f.store.startSignature(f.ctx, world.WestgateStart{
+			Scope: owner, Site: expedition.TannerySite, Approach: expedition.SignatureNorth, CommandID: fmt.Sprintf("enter-%d", run),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.tx(func(tx *sql.Tx) error {
+			current, err := loadSignature(f.ctx, tx, owner, expedition.TannerySite)
+			if err != nil {
+				return err
+			}
+			for i := range current.state.Actors {
+				actor := &current.state.Actors[i]
+				if actor.Team == expedition.Crew {
+					actor.Crew, actor.Escaped = expedition.Safe, true
+				} else if actor.ID == current.state.Active {
+					actor.At = expedition.Point{X: 2, Y: 3}
+				}
+			}
+			return current.save(f.ctx, tx, owner, nil)
+		})
+		req := world.WestgateOrder{Scope: owner, Site: expedition.TannerySite, Revision: entry.Scene.Revision,
+			CommandID: fmt.Sprintf("leave-%d", run), Order: expedition.Command{Kind: expedition.Leave, Actor: entry.Scene.Active}}
+		for range 2 {
+			done, err := f.store.orderSignature(f.ctx, req)
+			if err != nil || done.Scene.Result == nil || done.Scene.Result.Outcome != expedition.Departed {
+				t.Fatalf("finish %d: %+v %v", run, done.Scene.Result, err)
+			}
+		}
+	}
+	board, err := f.store.missionBoard(f.ctx, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := mcpHistory{Title: "Cinder Tannery", Status: world.MissionCompleted}
+	if got := projectBoard(owner.SessionID, board).Recent; !slices.Equal(got, []mcpHistory{row, row}) {
+		t.Fatalf("replay history: %+v", got)
+	}
+	if board, err := f.store.missionBoard(f.ctx, other); err != nil || len(board.Recent) != 0 {
+		t.Fatalf("private history: %+v %v", board.Recent, err)
 	}
 }

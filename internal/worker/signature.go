@@ -174,6 +174,11 @@ func (s *store) orderSignature(ctx context.Context, req world.WestgateOrder) (wo
 		}
 		visible := expedition.SignatureEvents(current.state, next, events)
 		if next.Result != nil {
+			if next.Result.Outcome == expedition.Departed && req.Site != expedition.AmbushSite {
+				if err := recordCompletion(ctx, tx, scope, next.SignatureName(), from.Hex.At); err != nil {
+					return world.WestgateReceipt{}, err
+				}
+			}
 			to := from.Hex.At
 			if next.Result.Reprieved != "" {
 				to, err = settledAt(ctx, tx, scope)

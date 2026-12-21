@@ -236,7 +236,7 @@ func finish(s *State, party []Member) {
 	} else if s.Last.Kind == "rest" {
 		s.Last.Text = "Eight hours pass. The company is healed and its prepared spells are ready."
 	} else {
-		s.Last = Event{Kind: "recovered", Text: "The company is healed and its prepared spells are ready."}
+		s.Last = Event{Kind: "recovered", Text: "No time passes. The company is already healed and its prepared spells are ready."}
 	}
 }
 
@@ -273,7 +273,7 @@ func NextStep(party []Member, plans map[string][]founder.Preparation) string {
 	case needsStretch(party, plans):
 		return "The company can attempt an eight-hour rest."
 	default:
-		return "The company can finish camp."
+		return "The company can finish camp without spending time. HP and spells need no rest."
 	}
 }
 

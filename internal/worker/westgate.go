@@ -133,7 +133,8 @@ func projectEncounter(s expedition.State, revision int64, remaining int, recent 
 		PackNamespace: s.PackNamespace, PackVersion: s.PackVersion,
 		Revision: revision, Remaining: remaining, Active: s.Active, Round: s.Round,
 		Approach: s.Approach, Exploring: s.Exploration != nil && s.Result == nil, Actors: s.VisibleActors(), Tiles: tiles, Actions: actions,
-		Threat: s.EncounterThreat(), PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
+		BlockedShots: s.BlockedShots(),
+		Threat:       s.EncounterThreat(), PinFreed: s.PinFreed, CrossingOpen: s.CrossingOpen, LockerOpened: s.LockerOpened,
 		Areas:  s.VisibleAreas(),
 		Recent: recent, Result: s.Result, Goals: s.Goals(),
 	}

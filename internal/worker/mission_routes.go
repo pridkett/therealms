@@ -15,7 +15,7 @@ func (s *store) missionRoutes(mux *http.ServeMux) {
 }
 
 func (s *store) registerMissionTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "get_mission_board", "Read public opportunities, their terms and recent Westgate records and survey discoveries. Signature and Orchard expeditions have separate get_scene results.", false,
+	doormcp.AddTool(server, "get_mission_board", "Read public opportunities and the five latest survey discoveries, Westgate claims and successful signature or Orchard runs, including replays. Read get_scene for detailed results.", false,
 		func(ctx context.Context, c doormcp.Caller, in mcpSessionInput) (mcpMissionBoard, error) {
 			out, err := s.missionBoard(ctx, mcpScope(c, in.Session))
 			return projectBoard(in.Session, out), mcpGameError(err)
