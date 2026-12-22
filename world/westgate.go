@@ -79,6 +79,7 @@ type WestgateScene struct {
 }
 
 type WestgateReceipt struct {
+	GoalsUnchanged  bool               `json:"goals_unchanged,omitempty"`
 	ThreatUnchanged bool               `json:"threat_unchanged,omitempty"`
 	EntryCost       int                `json:"entry_cost_charged,omitempty"`
 	Changed         []string           `json:"changed_figures,omitempty"`

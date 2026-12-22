@@ -10,12 +10,16 @@ import (
 )
 
 func (s *store) registerTravelTools(server *doormcp.Server) {
-	doormcp.AddTool(server, "survey_frontier", "Read initial founding offers or, after founding, offers on surveyed land and this ruler’s surveyed hexes. Set compact to omit landscape art hints.", false,
+	doormcp.AddTool(server, "survey_frontier", "Read initial founding offers or, after founding, offers on surveyed land and this ruler’s surveyed hexes. Set compact to omit landscape art hints. Limit known hexes and settlements by radius around the party.", false,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
+			Radius  *int `json:"radius,omitempty" jsonschema:"Maximum distance from party, in hexes. Zero shows the current hex."`
 			Compact bool `json:"compact,omitempty"`
 		}) (world.FrontierSurvey, error) {
-			survey, err := s.frontierSurvey(ctx, mcpScope(caller, in.Session))
+			if in.Radius != nil && *in.Radius < 0 {
+				return world.FrontierSurvey{}, doormcp.Refuse("Radius must be nonnegative.")
+			}
+			survey, err := s.surveyWithin(ctx, mcpScope(caller, in.Session), in.Radius)
 			if in.Compact {
 				for i := range survey.Known {
 					survey.Known[i].Landscape = nil
@@ -24,12 +28,12 @@ func (s *store) registerTravelTools(server *doormcp.Server) {
 			return survey, mcpGameError(err)
 		})
 
-	doormcp.AddTool(server, "get_overland", "Read the party location, remaining movement, the cost of each adjacent passable hex, and all expedition sites, approaches and entry costs including travel. Zero means out of reach.", false,
+	doormcp.AddTool(server, "get_overland", "Read the party location, remaining movement, the cost of each adjacent passable hex, and all expedition sites, approaches and entry costs including travel. Unreachable sites have no entry cost.", false,
 		func(ctx context.Context, caller doormcp.Caller, in mcpSessionInput) (world.TravelView, error) {
 			view, err := s.travelView(ctx, mcpScope(caller, in.Session))
 			return view, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "move_overland", "Enter an adjacent known world hex at the quoted cost. Optionally follow additional adjacent hexes in then (128 steps total). Stop on ambush. Invalid or unaffordable steps roll back the trip.", true,
+	doormcp.AddTool(server, "move_overland", "Enter an adjacent known world hex at the quoted cost. Optionally follow additional adjacent hexes in then (128 steps total). Returns each step’s cost, terrain, road and named places entered. Stop on ambush. Invalid or unaffordable steps roll back the trip.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSessionInput
 			Revision     int64        `json:"expected_revision" jsonschema:"Location revision from get_overland"`

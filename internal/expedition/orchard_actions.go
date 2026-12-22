@@ -86,7 +86,7 @@ func (b *battle) orchardParley(speaker, keeper *Actor) {
 		roll := b.roll(20)
 		if roll+influence+b.state.Orchard.KeeperInfluence < 13 {
 			b.emit("parley_refused", speaker.ID, keeper.ID, keeper.At, 0,
-				fmt.Sprintf("The keeper refuses passage. d20 (%d) + influence (%d) + keeper rapport (%d) fell short of 13. The maintenance stair remains an option.", roll, influence, b.state.Orchard.KeeperInfluence), "")
+				fmt.Sprintf("The keeper refuses passage. d20 (%d) + influence (%d) + keeper rapport (%d) fell short of 13. The keeper can attack on their next turn. The maintenance stair remains an option.", roll, influence, b.state.Orchard.KeeperInfluence), "")
 			return
 		}
 	}

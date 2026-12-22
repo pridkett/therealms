@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/pridkett/therealms/internal/expedition"
+	"github.com/pridkett/therealms/internal/frontier"
 	"github.com/pridkett/therealms/internal/travel"
 	"github.com/pridkett/therealms/world"
 )
@@ -41,6 +43,10 @@ func TestOverlandRouteRollbackAndReplay(t *testing.T) {
 	moved, err := client.MoveOverland(ctx, req)
 	if err != nil || moved.Cost != 8 || moved.View.Remaining != 88 || moved.View.Location.Revision != 3 || moved.View.Location.Hex.At != travel.PumpHouse {
 		t.Fatalf("route: %+v, %v", moved, err)
+	}
+	steps := projectTravelReceipt(moved).Steps
+	if len(steps) != 3 || !slices.ContainsFunc(steps[0].Discovered, func(l travel.Landmark) bool { return l.Name == "River bend" }) || steps[0].Cost != 2 || steps[1].Cost != 2 || steps[2].Cost != 4 || !steps[0].Road || steps[1].Place != "River bend" || steps[1].Terrain == "" || steps[2].Description == "" {
+		t.Fatalf("route details: %+v", steps)
 	}
 	replay, err := client.MoveOverland(ctx, req)
 	if err != nil || !reflect.DeepEqual(replay, moved) {
@@ -235,4 +241,17 @@ func TestOverlandKeepsLegacyLocationAndTravelReceipt(t *testing.T) {
 		t.Fatalf("restored travel state changed: %+v, %v", view, err)
 	}
 	assertTravelQuote(t, view, river, 2)
+}
+
+func TestArrivalExplainsFoundingAndSurvey(t *testing.T) {
+	tile := frontier.Region{Seed: 143}.At(frontier.Stoneford)
+	site := &world.Settlement{Name: "Stoneford Rise", Kind: world.SettlementFounding, Relation: world.SettlementUnclaimed}
+	step := arrivalStep(tile, world.TravelView{Settlement: site}, 2)
+	if !strings.Contains(step.Description, "outpost") || !strings.Contains(step.Description, "survey") {
+		t.Fatal(step)
+	}
+	site.Relation = world.SettlementReserved
+	if got := arrivalStep(tile, world.TravelView{Settlement: site}, 2); !strings.Contains(got.Description, "Reserved") {
+		t.Fatal(got)
+	}
 }

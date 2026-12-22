@@ -47,6 +47,11 @@ func TestFrontierFoundingClaimsAndRulerMapsRemainSeparate(t *testing.T) {
 	if len(compact.Known) != len(survey.Known) || compact.Known[0].Landscape != nil {
 		t.Fatal("compact survey omitted terrain or retained art hints")
 	}
+	var local world.FrontierSurvey
+	callRulerMCP(t, ctx, agent, "survey_frontier", map[string]any{"session_id": second.SessionID, "compact": true, "radius": 0}, &local, false)
+	if len(local.Known) != 1 || local.Known[0].Landscape != nil {
+		t.Fatalf("radius zero: %+v", local)
+	}
 	order := world.FounderOrder{
 		Scope: first, CommandID: "home", Order: founder.Command{Kind: founder.ChooseTown, TownID: survey.Sites[0].ID},
 	}

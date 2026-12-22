@@ -162,6 +162,10 @@ func recordExploration(ctx context.Context, tx *sql.Tx, scope world.Scope, at tr
 }
 
 func (s *store) frontierSurvey(ctx context.Context, scope world.Scope) (world.FrontierSurvey, error) {
+	return s.surveyWithin(ctx, scope, nil)
+}
+
+func (s *store) surveyWithin(ctx context.Context, scope world.Scope, radius *int) (world.FrontierSurvey, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return world.FrontierSurvey{}, err
@@ -220,6 +224,9 @@ func (s *store) frontierSurvey(ctx context.Context, scope world.Scope) (world.Fr
 		out.Sites = slices.DeleteFunc(out.Sites, func(site frontier.Offer) bool { return !known[site.At] || site.Name == home.Name })
 	}
 	for at := range known {
+		if radius != nil && frontier.Distance(current.Hex.At, at) > *radius {
+			continue
+		}
 		tile := region.At(at)
 		landscape := region.Landscape(tile)
 		tile.Landscape = &landscape

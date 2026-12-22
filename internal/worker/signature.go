@@ -17,6 +17,8 @@ import (
 	"github.com/pridkett/therealms/world"
 )
 
+var errSignatureOver = errors.New("this encounter is over. Check get_overland before giving another order")
+
 var errSignatureMissing = errors.New("enter this encounter before giving an order")
 
 func (s *store) signatureRoutes(mux *http.ServeMux) {
@@ -163,6 +165,9 @@ func (s *store) orderSignature(ctx context.Context, req world.WestgateOrder) (wo
 		current, err := signatureAtRevision(ctx, tx, scope, req.Site, req.Revision)
 		if err != nil {
 			return world.WestgateReceipt{}, err
+		}
+		if current.state.Result != nil {
+			return world.WestgateReceipt{}, errSignatureOver
 		}
 		if from.Interior != req.Site {
 			return world.WestgateReceipt{}, errSignatureMissing

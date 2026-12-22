@@ -42,16 +42,16 @@ func (s *store) playerMCP() http.Handler {
 			ruler, err := s.createRuler(ctx, world.CreateRuler{OwnerRef: mcpOwner(c), RequestID: in.RequestID, Name: in.Name})
 			return ruler, mcpGameError(err)
 		})
-	doormcp.AddTool(server, "start_session", "Start or resume an owned ruler for the current day. An active terminal or MCP controller in this world must finish first.", true,
+	doormcp.AddTool(server, "start_session", "Start or resume an owned ruler for the current day. Use pending_encounter as the site for get_scene before moving. An active terminal or MCP controller in this world must finish first.", true,
 		func(ctx context.Context, c doormcp.Caller, in struct {
 			RulerID   string `json:"ruler_id,omitempty" jsonschema:"Stable ID from list_players; optional only when exactly one ruler qualifies"`
 			CopyToBBS *bool  `json:"copy_to_bbs,omitempty" jsonschema:"Welcome and notice copies to the Afterbaud mailbox; defaults on at first entry"`
-		}) (world.Scope, error) {
+		}) (world.SessionStart, error) {
 			owner := mcpOwner(c)
 			if in.RulerID != "" && !strings.Contains(in.RulerID, ":") {
 				in.RulerID = "ruler:" + in.RulerID
 			}
-			scope, err := s.startSession(ctx, world.RulerRef{
+			scope, err := s.openSession(ctx, world.RulerRef{
 				WorldID: owner.WorldID, OwnerID: owner.OwnerID, RulerID: in.RulerID, ControllerGrant: c.Grant,
 				MailEntry: &world.MailEntryOptions{BoardID: c.BoardID, PlayerID: c.PlayerID, CopyToBBS: in.CopyToBBS},
 			})

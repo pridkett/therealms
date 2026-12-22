@@ -83,12 +83,22 @@ func TestVisibleLessonsAndProjects(t *testing.T) {
 
 func TestCompactThreatAndMissionResult(t *testing.T) {
 	before := expedition.State{Threat: &expedition.Threat{Kind: "dragon-breath", Cells: []expedition.Point{{X: 3, Y: 5}}}}
-	scene := world.WestgateScene{Threat: before.Threat}
+	scene := world.WestgateScene{Threat: before.Threat, Goals: before.Goals(), Title: "Siege", Objective: "Cross", Approach: expedition.ApproachToll, Initiative: []string{"hero", "foe"}}
 	receipt := encounterReceipt("test", before, "", scene, nil)
 	out := projectScene(scene)
 	out.compact(&receipt)
 	if !out.ThreatUnchanged || out.Threat != nil || receipt.Scene.Threat == nil {
 		t.Fatal(out)
+	}
+	if !slices.Equal(out.Initiative, scene.Initiative) || len(out.Goals) != 0 || out.Title != "" || out.Approach != "" || out.Objective != "" || len(receipt.Scene.Goals) == 0 {
+		t.Fatal(out)
+	}
+	scene.Goals[0].Done = !scene.Goals[0].Done
+	changed := encounterReceipt("changed", before, "", scene, nil)
+	out = projectScene(scene)
+	out.compact(&changed)
+	if len(out.Goals) == 0 {
+		t.Fatal("lost objective progress")
 	}
 	scene.Threat = &expedition.Threat{Kind: "dragon-breath"}
 	if encounterReceipt("test", before, "", scene, nil).ThreatUnchanged {
