@@ -35,10 +35,11 @@ type Location struct {
 }
 
 type ExpeditionSite struct {
-	ID         string     `json:"id"`
-	At         travel.Hex `json:"at"`
-	EntryCost  int        `json:"entry_cost"`
-	Approaches []string   `json:"approaches"`
+	ID          string     `json:"id"`
+	At          travel.Hex `json:"at"`
+	EntryCost   int        `json:"entry_cost,omitempty"`
+	Unreachable bool       `json:"unreachable,omitempty"`
+	Approaches  []string   `json:"approaches"`
 }
 
 type TravelView struct {
@@ -47,7 +48,7 @@ type TravelView struct {
 	Neighbors     []travel.Landmark `json:"neighbors"`
 	Remaining     int               `json:"remaining_movement"`
 	PublicTemple  string            `json:"public_temple,omitempty"`
-	ThresholdCost int               `json:"westgate_entry_cost"`
+	ThresholdCost int               `json:"westgate_entry_cost,omitempty"`
 	Rules         MovementRules     `json:"movement_rules"`
 	Settlement    *Settlement       `json:"settlement,omitempty"`
 	Home          *Settlement       `json:"home_seat,omitempty"`
@@ -62,7 +63,18 @@ type TravelMove struct {
 	Then      []travel.Hex `json:"then,omitempty"`
 }
 
+type TravelStep struct {
+	Discovered  []travel.Landmark `json:"discovered,omitempty"`
+	At          travel.Hex        `json:"at"`
+	Terrain     string            `json:"terrain"`
+	Road        bool              `json:"road"`
+	Cost        int               `json:"cost"`
+	Place       string            `json:"place,omitempty"`
+	Description string            `json:"description,omitempty"`
+}
+
 type TravelReceipt struct {
+	Steps     []TravelStep   `json:"steps,omitempty"`
 	CommandID string         `json:"command_id"`
 	Cost      int            `json:"cost"`
 	View      TravelView     `json:"view"`

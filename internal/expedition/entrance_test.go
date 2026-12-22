@@ -85,11 +85,11 @@ func TestRefusedOrchardParleyCostsNoAP(t *testing.T) {
 		if a.Kind != OfferSafePassage {
 			continue
 		}
-		if a.Range != 4 || a.Cost == nil || *a.Cost != 0 || !strings.Contains(a.Effect, "13") {
+		if a.Range != 4 || a.Cost == nil || *a.Cost != 0 || !strings.Contains(a.Effect, "13") || !strings.Contains(a.Effect, "Rapport -20") {
 			t.Fatal(a)
 		}
 		next, events, err := Apply(s, a)
-		if err != nil || !next.ParleyClosed || next.Active != s.Active || next.Actors[0].AP != s.Actors[0].AP || len(events) == 0 || events[0].Kind != "parley_refused" || !strings.Contains(events[0].Text, "d20") {
+		if err != nil || !next.ParleyClosed || next.Active != s.Active || next.Actors[0].AP != s.Actors[0].AP || len(events) == 0 || events[0].Kind != "parley_refused" || !strings.Contains(events[0].Text, "d20") || !strings.Contains(events[0].Text, "can attack") {
 			t.Fatalf("%+v, %v", events, err)
 		}
 		return

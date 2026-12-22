@@ -283,6 +283,7 @@ func projectScene(v world.WestgateScene) mcpScene {
 // later orders. Compare only readings that the controller can see.
 func encounterReceipt(id string, before expedition.State, viewer string, scene world.WestgateScene, events []expedition.Event) world.WestgateReceipt {
 	out := world.WestgateReceipt{CommandID: id, Scene: scene, Events: events}
+	out.GoalsUnchanged = reflect.DeepEqual(before.Goals(), scene.Goals)
 	threat := before.EncounterThreat()
 	if len(before.Participants) > 0 {
 		threat = before.VisibleThreatFor(viewer)
@@ -335,7 +336,11 @@ func (s *mcpScene) compact(order *world.WestgateReceipt) {
 	n := len(s.Actors)
 	s.Actors = slices.DeleteFunc(s.Actors, func(a mcpFigure) bool { return !touched[a.ID] })
 	s.PartialActors = len(s.Actors) < n
-	s.Initiative, s.Participants = nil, nil
+	s.Participants = nil
+	s.Title, s.Objective, s.Approach = "", "", ""
+	if order.GoalsUnchanged {
+		s.Goals = nil
+	}
 }
 
 type mcpReceipt struct {
@@ -412,15 +417,17 @@ func projectDuelReceipt(v world.DuelReceipt) mcpDuelReceipt {
 }
 
 type mcpTravelReceipt struct {
-	CommandID  string           `json:"command_id"`
-	Cost       int              `json:"cost"`
-	View       world.TravelView `json:"view"`
-	Ambush     *mcpScene        `json:"ambush,omitempty"`
-	FirstVisit bool             `json:"first_visit,omitempty"`
+	Steps      []world.TravelStep `json:"steps,omitempty"`
+	CommandID  string             `json:"command_id"`
+	Cost       int                `json:"cost"`
+	View       world.TravelView   `json:"view"`
+	Ambush     *mcpScene          `json:"ambush,omitempty"`
+	FirstVisit bool               `json:"first_visit,omitempty"`
 }
 
 func projectTravelReceipt(v world.TravelReceipt) mcpTravelReceipt {
 	out := mcpTravelReceipt{
+		Steps:      v.Steps,
 		CommandID:  v.CommandID,
 		Cost:       v.Cost,
 		View:       v.View,

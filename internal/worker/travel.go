@@ -256,10 +256,10 @@ func (s *store) travelView(ctx context.Context, scope world.Scope) (world.Travel
 		if err != nil {
 			return world.TravelView{}, err
 		}
-		view.Sites = []world.ExpeditionSite{{ID: world.WestgateSite, At: travel.PumpHouse, EntryCost: view.ThresholdCost, Approaches: []string{"loading", "gallery", "toll"}}}
+		view.Sites = []world.ExpeditionSite{{ID: world.WestgateSite, At: travel.PumpHouse, EntryCost: view.ThresholdCost, Unreachable: view.ThresholdCost == 0, Approaches: []string{"loading", "gallery", "toll"}}}
 		quote := func(id string, at travel.Hex, approaches ...string) {
 			cost := expeditionEntryCost(region, loc.Hex.At, at, rules.UnitsPerHex)
-			view.Sites = append(view.Sites, world.ExpeditionSite{ID: id, At: at, EntryCost: cost, Approaches: approaches})
+			view.Sites = append(view.Sites, world.ExpeditionSite{ID: id, At: at, EntryCost: cost, Unreachable: cost == 0, Approaches: approaches})
 		}
 		quote(world.OrchardSite, expedition.OrchardGrounds, "orchard-upper", "orchard-lower")
 		for _, site := range pack.RescueSites() {
@@ -278,6 +278,57 @@ func confirmEntry(req world.WestgateStart, cost int) error {
 		return fmt.Errorf("%w: entry costs %d movement including the march. Check get_overland and set confirmed_entry_cost to %d", errTravelQuote, cost, cost)
 	}
 	return nil
+}
+
+func arrivalStep(tile frontier.Tile, view world.TravelView, cost int) world.TravelStep {
+	step := world.TravelStep{At: tile.At, Cost: cost, Road: tile.Road, Terrain: tile.Terrain, Place: tile.Landmark}
+	switch {
+	case view.Settlement != nil:
+		step.Place = view.Settlement.Name
+		switch site := view.Settlement; site.Kind {
+		case world.SettlementFounding:
+			step.Description = "Unclaimed land. Settlers can establish an outpost here."
+			if site.Relation == world.SettlementReserved {
+				step.Description = "Reserved for a founding company."
+			}
+		case world.SettlementRuins:
+			step.Description = "Ruins. No town services remain."
+		case world.SettlementOutpost:
+			step.Description = "Outpost without town facilities."
+		default:
+			step.Description = "Town. See get_overland for local services and access."
+		}
+	case tile.Service != "":
+		step.Description = "Public " + tile.Service + "."
+	case tile.Memo != "":
+		step.Description = tile.Memo
+	case tile.Landmark != "":
+		step.Description = "Landmark on " + tile.Terrain + ". No public service here."
+	}
+	if _, ok := surveyOffer(tile); ok {
+		step.Description += " This visit counts toward the survey automatically."
+	}
+	return step
+}
+
+// Check only new edges of the sight radius, before saveLocation records
+// them. The party already sees the opening neighborhood even on a new map.
+func newlySeen(ctx context.Context, tx *sql.Tx, scope world.Scope, from, to travel.Hex) (map[travel.Hex]bool, error) {
+	found := make(map[travel.Hex]bool)
+	for _, at := range frontier.Neighborhood(to) {
+		if frontier.Distance(from, at) <= 1 {
+			continue
+		}
+		var known bool
+		err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM frontier_known WHERE world_id=? AND ruler_id=? AND q=? AND r=?)", scope.WorldID, scope.RulerID, at.Q, at.R).Scan(&known)
+		if err != nil {
+			return nil, err
+		}
+		if !known {
+			found[at] = true
+		}
+	}
+	return found, nil
 }
 
 func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.TravelReceipt, error) {
@@ -337,6 +388,10 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 				if err := spendTravel(ctx, tx, &player, cost); err != nil {
 					return world.TravelReceipt{}, err
 				}
+				discovered, err := newlySeen(ctx, tx, scope, from.Hex.At, to)
+				if err != nil {
+					return world.TravelReceipt{}, err
+				}
 				next, err := saveLocation(ctx, tx, scope, from, to, "")
 				if err != nil {
 					return world.TravelReceipt{}, err
@@ -355,10 +410,19 @@ func (s *store) moveOverland(ctx context.Context, req world.TravelMove) (world.T
 				if err != nil {
 					return world.TravelReceipt{}, err
 				}
+				// Use the same settlement names as get_overland. An ambush
+				// clears neighbors from the final view, so capture them first.
+				step := arrivalStep(region.At(to), view, cost)
+				for _, near := range view.Neighbors {
+					if discovered[near.At] && (region.At(near.At).Landmark != "" || near.Name != regionalLandmark(region, near.At).Name) {
+						step.Discovered = append(step.Discovered, near)
+					}
+				}
 				ambush, err := s.arrivalAmbush(ctx, tx, scope, region.At(to), &view)
 				if err != nil {
 					return world.TravelReceipt{}, err
 				}
+				receipt.Steps = append(receipt.Steps, step)
 				receipt.Cost += cost
 				receipt.View, receipt.Ambush, receipt.FirstVisit = view, ambush, firstVisit
 				if ambush != nil {

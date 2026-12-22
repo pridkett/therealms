@@ -153,7 +153,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 			})
 			return preview, mcpExpeditionError(err)
 		})
-	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Returns events, changed, active and involved figures, legal actions and moves_xy_cost triples [x,y,cost]. Use omit_moves to skip paths. On threat_unchanged retain the last threat. Set full_scene for all figures, tiles and history. Use end_round to finish your remaining consecutive turns up to a delayed activation or leave_party to walk out after objectives. Retreat allows early departure and is equivalent to leave after success. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
+	doormcp.AddTool(server, "act", "Commit a legal order from get_scene. Returns events, changed, active and involved figures, legal actions and moves_xy_cost triples [x,y,cost]. Keep prior title, approach, objective and goals when omitted. Use omit_moves to skip paths. On threat_unchanged retain the last threat. Set full_scene for all figures, tiles and history. Use end_round to finish your remaining consecutive turns up to a delayed activation or leave_party to walk out after objectives. Retreat allows early departure and is equivalent to leave after success. Repeat its command ID and original revision to retrieve the same receipt after interruption.", true,
 		func(ctx context.Context, caller doormcp.Caller, in struct {
 			mcpSceneInput
 			OmitMoves    bool               `json:"omit_moves,omitempty"`
@@ -189,7 +189,7 @@ func (s *store) registerExpeditionTools(server *doormcp.Server) {
 
 func mcpExpeditionError(err error) error {
 	switch {
-	case errors.Is(err, expedition.ErrIllegal), errors.Is(err, errWestgateNoMovement), errors.Is(err, errWestgateMissing), errors.Is(err, errOrchardMissing), errors.Is(err, errSignatureMissing), errors.Is(err, errUnfoundedCompany),
+	case errors.Is(err, expedition.ErrIllegal), errors.Is(err, errWestgateNoMovement), errors.Is(err, errWestgateMissing), errors.Is(err, errOrchardMissing), errors.Is(err, errSignatureOver), errors.Is(err, errSignatureMissing), errors.Is(err, errUnfoundedCompany),
 		errors.Is(err, errSharedCompany), errors.Is(err, errRosterLocked):
 		return doormcp.Refuse(err.Error())
 	case errors.Is(err, errSiteRevision), errors.Is(err, errWestgateRevision):

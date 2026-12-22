@@ -701,7 +701,7 @@ func actions(s State) []Command {
 			case OfferSafePassage, Bluff, Intimidate:
 				command.Range = 4
 				if s.Orchard != nil && s.Orchard.Complication == "toll-watch" {
-					command.Effect = "Requires d20 + influence + keeper rapport of at least 13. Refusal closes parley."
+					command.Effect = fmt.Sprintf("Requires d20 + influence + keeper rapport of at least 13. Rapport %d is fixed on entry by standing with the keeper. Refusal closes parley.", s.Orchard.KeeperInfluence)
 				}
 			case LowerPortcullis:
 				gate := s.Signature.layout().Fixture.Toggle

@@ -103,7 +103,15 @@ func (s *store) openSession(ctx context.Context, ruler world.RulerRef) (world.Se
 	if *resume == (world.SessionResume{}) {
 		resume = nil
 	}
-	return world.SessionStart{Scope: scope, Resume: resume}, tx.Commit()
+	location, err := loadLocation(ctx, tx, scope)
+	if err != nil {
+		return world.SessionStart{}, err
+	}
+	start := world.SessionStart{Scope: scope, Resume: resume, Location: location}
+	if supportedEncounterSite(location.Interior) {
+		start.PendingEncounter = location.Interior
+	}
+	return start, tx.Commit()
 }
 
 func selectOnlyRuler(ctx context.Context, tx *sql.Tx, worldID, ownerID string) (string, error) {

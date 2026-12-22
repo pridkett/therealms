@@ -22,6 +22,8 @@ type RulerRef struct {
 
 // SessionStart reports the scope and any saved play available on entry.
 type SessionStart struct {
+	Location         Location `json:"location"`
+	PendingEncounter string   `json:"pending_encounter,omitempty"`
 	Scope
 	Resume *SessionResume `json:"resume,omitempty"`
 }

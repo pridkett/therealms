@@ -3,9 +3,11 @@ package worker
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/pridkett/doorgames-common/doormcp"
@@ -46,6 +48,12 @@ func TestMarchTempleOffersThePublicHealingServiceOnArrival(t *testing.T) {
 	}
 	if view, err = client.Travel(ctx, scope); err != nil || view.Location.Hex.At != start {
 		t.Fatalf("company did not start on the road at %v: %+v, %v", start, view.Location, err)
+	}
+	if len(view.Sites) == 0 || !view.Sites[0].Unreachable {
+		t.Fatalf("expected unreachable Westgate from %v: %+v", start, view.Sites)
+	}
+	if raw, err := json.Marshal(view.Sites[0]); err != nil || strings.Contains(string(raw), "entry_cost") {
+		t.Fatalf("unreachable site quoted as free: %s, %v", raw, err)
 	}
 	for i, at := range path {
 		move, err := client.MoveOverland(ctx, world.TravelMove{
@@ -125,8 +133,11 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 		t.Fatalf("ambush step = %+v, %v", move, err)
 	}
 	agent := connectRulerMCP(t, ctx, config.Socket, caller)
-	var active world.Scope
+	var active world.SessionStart
 	callRulerMCP(t, ctx, agent, "start_session", map[string]any{"ruler_id": ruler.ID}, &active, false)
+	if active.PendingEncounter != expedition.AmbushSite || active.Location.Hex.At != ambushReq.To || len(move.Steps) != 1 {
+		t.Fatalf("resumed ambush: %+v, steps %+v", active, move.Steps)
+	}
 	args := map[string]any{"session_id": active.SessionID, "command_id": "wrong-site", "expected_revision": move.Ambush.Revision + 1, "order": expedition.Command{Kind: expedition.Retreat}}
 	requireToolRefusal(t, ctx, agent, "act", args, "missing or wrong site")
 	for _, site := range []string{world.WestgateSite, world.OrchardSite, "cinder-tannery"} {
@@ -179,6 +190,10 @@ func TestTravelAmbushPersistsUntilRetreatAndStartsOnlyOncePerDay(t *testing.T) {
 	view, err = client.Travel(ctx, scope)
 	if err != nil || view.Location.Interior != "" || view.Location.Hex.At != ambushReq.To {
 		t.Fatalf("travel after retreat = %+v, %v", view, err)
+	}
+	_, err = client.OrderSignature(ctx, world.WestgateOrder{Scope: scope, Site: expedition.AmbushSite, CommandID: "after-retreat", Revision: scene.Revision, Order: expedition.Command{Kind: expedition.Retreat}})
+	if err == nil || !strings.Contains(err.Error(), "encounter is over") {
+		t.Fatalf("after retreat: %v", err)
 	}
 	for i, at := range []travel.Hex{road, ambushReq.To} {
 		step, err := client.MoveOverland(ctx, world.TravelMove{
